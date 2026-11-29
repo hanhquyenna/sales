@@ -287,7 +287,7 @@ export default function TableView({
 
   async function addColumn(actionKey: ActionKey) {
     const def = ACTIONS[actionKey];
-    if (!def.sellable) { push(def.label, "This action isn't on sale yet - see the note in the price table."); return; }
+    if (!def.sellable) { push(def.label, "This action is not available yet."); return; }
     const res = await fetch(`/api/tables/${table.id}/columns`, {
       method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ actionKey }),
@@ -411,7 +411,7 @@ export default function TableView({
     const made = j.orders?.length ?? 0;
     push(
       `Placed ${def.label} × ${made}`,
-      `Charged ${fmtCredits(j.charged ?? 0)} credits - the charge is only finalised when the meeting is Held.${(j.rejected?.length ?? 0) > 0 ? ` ${j.rejected.length} contacts were blocked by guarantee guards.` : ""}`,
+      `Charged ${fmtCredits(j.charged ?? 0)} credits - you only pay in full once the meeting has taken place.${(j.rejected?.length ?? 0) > 0 ? ` ${j.rejected.length} contacts could not be added - see the reasons in the order.` : ""}`,
     );
     setRejections(j.rejected ?? []);
     if (made > 0) { setSelected(new Set()); setUpgradeType(null); router.refresh(); }
@@ -548,8 +548,8 @@ export default function TableView({
       {/* Selection / upgrade bar */}
       {selected.size > 0 && (
         <div className="mt-3 flex flex-wrap items-center gap-2 rounded-2xl bg-ink px-4 py-3 text-white">
-          <span className="text-sm font-semibold">{selected.size} people selected</span>
-          <span className="text-xs text-white/70">Upgrade - charged in credits, handled by the supplier behind the scenes:</span>
+          <span className="text-sm font-semibold">{selected.size} {selected.size === 1 ? "person" : "people"} selected</span>
+          <span className="text-xs text-white/70">Turn the selected people into a booked call or a held meeting - charged in credits:</span>
           <button onClick={() => openUpgrade("call")} className="rounded-full bg-white px-4 py-1.5 text-sm font-semibold text-ink">
             Book discovery call - {fmtCredits(UPGRADES.call.credits)} credits/person
           </button>
@@ -806,14 +806,14 @@ export default function TableView({
         </div>
       )}
 
-      {/* Upgrade intake modal - acceptance definition (mirrors what suppliers need) */}
+      {/* Upgrade intake modal - the booking brief: who counts, in the customer's words */}
       {upgradeType && (
         <div className="fixed inset-0 z-[80] flex items-center justify-center p-4">
           <div className="absolute inset-0 bg-ink/40" onClick={() => setUpgradeType(null)} />
           <div className="relative max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-[24px] bg-white p-6 shadow-2xl">
-            <div className="text-lg font-bold">{UPGRADES[upgradeType].label} - acceptance definition</div>
+            <div className="text-lg font-bold">{UPGRADES[upgradeType].label}</div>
             <p className="mt-1 text-sm text-ink-soft">
-              {selected.size} people · {fmtCredits(UPGRADES[upgradeType].credits)} credits/person. The evidence the supplier submits will be checked against this definition - if it does not match, it does not count as “booked/held”. The charge is only finalised when the meeting is Held; for a no-show you can choose to reschedule or refund the credits.
+              {selected.size} {selected.size === 1 ? "person" : "people"} · {fmtCredits(UPGRADES[upgradeType].credits)} credits per person. Tell us exactly who you want to meet - the titles, seniority and kind of company below. We book against these details: a meeting only counts as booked when the other side confirms a time with someone who matches, and it only counts as held when the meeting actually takes place. You pay in full only once a meeting is held; if the other side does not show up, you can reschedule or get the credits back.
             </p>
             <div className="mt-4 space-y-3 text-sm">
               <label className="block">
@@ -857,7 +857,7 @@ export default function TableView({
             </div>
             {rejections.length > 0 && (
               <div className="mt-4 rounded-2xl bg-red-50 p-3.5 text-sm ring-1 ring-red-200">
-                <div className="font-bold text-red-800">Blocked by guarantee guards:</div>
+                <div className="font-bold text-red-800">These contacts could not be added:</div>
                 <ul className="mt-1 list-disc pl-5 text-red-800">
                   {rejections.map((r, i) => <li key={i}><b>{r.person}</b> - {r.reason}</li>)}
                 </ul>

@@ -65,7 +65,7 @@ export default async function OrderDetail({ params }: { params: Promise<{ id: st
 
       <div className="mt-5 grid gap-4 md:grid-cols-2">
         <div className="rounded-[24px] bg-white p-5 ring-1 ring-line">
-          <div className="font-bold">Acceptance definition (intake)</div>
+          <div className="font-bold">Your booking brief</div>
           <dl className="mt-2 space-y-1.5 text-sm">
             <div><dt className="inline font-semibold">Titles: </dt><dd className="inline">{def.titles.join(", ") || "-"}</dd></div>
             <div><dt className="inline font-semibold">Seniority: </dt><dd className="inline">{def.seniority.join(", ") || "-"}</dd></div>
@@ -77,16 +77,15 @@ export default async function OrderDetail({ params }: { params: Promise<{ id: st
           </dl>
         </div>
         <div className="rounded-[24px] bg-white p-5 ring-1 ring-line">
-          <div className="font-bold">Delivery evidence (verified reports)</div>
+          <div className="font-bold">Booking details</div>
           {Object.keys(ev).length === 0 ? (
-            <p className="mt-2 text-sm text-ink-soft">No evidence yet - status moves only when the supplier reports back with evidence.</p>
+            <p className="mt-2 text-sm text-ink-soft">Nothing confirmed yet - this fills in as soon as your booking is confirmed.</p>
           ) : (
             <dl className="mt-2 space-y-1.5 text-sm">
               {ev.scheduledAt && <div><dt className="inline font-semibold">Scheduled: </dt><dd className="inline">{new Date(ev.scheduledAt).toLocaleString("en-GB")}</dd></div>}
               {ev.attendeeName && <div><dt className="inline font-semibold">Attendee: </dt><dd className="inline">{ev.attendeeName} ({ev.attendeeEmail})</dd></div>}
               {ev.attendeeTitle && <div><dt className="inline font-semibold">Title: </dt><dd className="inline">{ev.attendeeTitle} · {ev.attendeeCompany}</dd></div>}
               {ev.meetingLink && <div><dt className="inline font-semibold">Meeting: </dt><dd className="inline break-all">{ev.meetingLink}</dd></div>}
-              {ev.supplier && <div><dt className="inline font-semibold">Supplier: </dt><dd className="inline">{ev.supplier}</dd></div>}
               {order.bookedAt && <div><dt className="inline font-semibold">Booked at: </dt><dd className="inline">{order.bookedAt.toLocaleString("en-GB")}</dd></div>}
               {order.heldAt && <div><dt className="inline font-semibold">Held at: </dt><dd className="inline">{order.heldAt.toLocaleString("en-GB")}</dd></div>}
             </dl>
@@ -96,7 +95,7 @@ export default async function OrderDetail({ params }: { params: Promise<{ id: st
 
       <div className="mt-5 rounded-[24px] bg-white p-5 ring-1 ring-line">
         <div className="font-bold">Status timeline</div>
-        <p className="text-xs text-ink-soft">Derived only from verified reports - never from the initial dispatch.</p>
+        <p className="text-xs text-ink-soft">Every step below comes from a confirmed result - never from the order alone.</p>
         <ol className="mt-3 space-y-3">
           {history.map((h, i) => (
             <li key={i} className="flex gap-3">

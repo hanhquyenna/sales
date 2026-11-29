@@ -38,7 +38,6 @@ const WORKSPACE_ITEMS: Item[] = [
   { href: "/app/settings/ai-context", label: "AI context", icon: ICONS.ai },
   { href: "/app/settings/team", label: "Team", icon: ICONS.team },
   { href: "/app/settings/connections", label: "Connections", icon: ICONS.connections },
-  { href: "/app/settings/web-intent", label: "Web intent", icon: ICONS.webIntent },
   { href: "/app/settings/billing", label: "Plan & billing", icon: ICONS.billing },
   // The Usage page itself lives at /app/settings/credit-usage (the rail href
   // redirects there); both paths must resolve to this item for the active
@@ -46,9 +45,6 @@ const WORKSPACE_ITEMS: Item[] = [
   { href: "/app/settings/usage", label: "Usage", icon: ICONS.usage, aliases: ["/app/settings/credit-usage"] },
   { href: "/app/settings/referrals", label: "Referrals", icon: ICONS.referrals },
   { href: "/app/settings/enrichments", label: "Enrichments", icon: ICONS.enrichments },
-  { href: "/app/settings/agent-skills", label: "Agent skills", icon: ICONS.skills },
-  { href: "/app/settings/ads", label: "Ads", icon: ICONS.ads },
-  { href: "/app/settings/sequencer", label: "Sequencer", icon: ICONS.sequencer },
 ];
 
 const ACCOUNT_ITEMS: Item[] = [

@@ -95,7 +95,7 @@ const SECURITY = [
   ["Keys are shown only as a mask", "Provider keys you add are stored on our servers. After saving, a key is only ever displayed masked, and a connection reads Connected only when a key is really saved."],
   ["Card numbers never reach us", "Payments are handled by our payment provider at checkout. We keep only the card brand and the last four digits, never the full number."],
   ["Passwords are hashed", "Account passwords are stored as hashes, never in plain text, and sign-in sessions use httpOnly cookies."],
-  ["Every credit is on the record", "Adds, spends and refunds are written to a ledger with their reason. Open Usage at any time and audit the full history yourself."],
+  ["Every credit is on the record", "Credits added, spent and refunded are all listed with the reason. Open Usage at any time and check the full history yourself."],
 ];
 
 const FAQS: Array<[string, string]> = [

@@ -19,7 +19,7 @@ export default function ResolveButtons({ orderId, credits }: { orderId: string; 
     if (!res.ok) { push("Could not process that", j.error || ""); return; }
     push(
       choice === "replace" ? "Replacement requested" : "Credits refunded",
-      choice === "replace" ? "The supplier will rebook - the order goes back to in progress." : `${credits.toLocaleString("en-US")} credits are back in your wallet.`,
+      choice === "replace" ? "We will rebook for you - the order goes back to in progress." : `${credits.toLocaleString("en-US")} credits are back in your wallet.`,
     );
     router.refresh();
   }

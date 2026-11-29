@@ -33,7 +33,7 @@ function HeroTableMock() {
           <span className="rounded-full bg-cream px-3 py-1.5 text-[12.5px] font-semibold ring-1 ring-line">Manual view</span>
           <span className="rounded-full bg-cream px-3 py-1.5 text-[12.5px] font-semibold ring-1 ring-line">9/9 columns</span>
           <span className="rounded-full bg-cream px-3 py-1.5 text-[12.5px] font-semibold ring-1 ring-line">10/10 rows</span>
-          <span className="ml-auto rounded-full bg-pop-blue px-4 py-1.5 text-[12.5px] font-semibold text-white">Tools</span>
+          <span className="ml-auto rounded-full bg-accent px-4 py-1.5 text-[12.5px] font-semibold text-white">Tools</span>
         </div>
         <table className="w-full text-left text-[13.5px]">
           <thead>
@@ -172,11 +172,11 @@ const ROWS: Array<{ eyebrow: string; title: string; body: string; points: string
 
 const FEATURES: Array<[string, string, string]> = [
   ["Prices up front", "bg-accent", "Every column shows its price per row before you run it. Nothing is charged for a row that comes back empty."],
-  ["Results you can read", "bg-pop-blue", "Each cell says what happened in plain words, Found, Not found, Running, next to the value itself. No guessing from colours."],
-  ["One balance", "bg-pop-purple", "Searches, email lookups and booked meetings all pay from the same credit balance. One wallet, one bill."],
-  ["Start from anything", "bg-pop-peach", "Start from a search, upload a CSV file, or copy rows from a table you already have. Every list lands in the same place."],
-  ["Saved results cost half", "bg-pop-pink", "A result you already paid for is served from your workspace for 0.5 credits and tagged CACHE, so repeats are cheap and visible."],
-  ["Free CSV export", "bg-pop-lime", "Export any table as a clean CSV at no cost, any time. Your data leaves with you, ready for your sequencer or CRM."],
+  ["Results you can read", "bg-[#02693e]", "Each cell says what happened in plain words, Found, Not found, Running, next to the value itself. No guessing from colours."],
+  ["One balance", "bg-[#7a9a01]", "Searches, email lookups and booked meetings all pay from the same credit balance. One wallet, one bill."],
+  ["Start from anything", "bg-ink", "Start from a search, upload a CSV file, or copy rows from a table you already have. Every list lands in the same place."],
+  ["Saved results cost half", "bg-[#55534e]", "A result you already paid for is served from your workspace for 0.5 credits and tagged CACHE, so repeats are cheap and visible."],
+  ["Free CSV export", "bg-[#3859f9]", "Export any table as a clean CSV at no cost, any time. Your data leaves with you, ready for your sequencer or CRM."],
 ];
 
 const PRICE_ROWS: Array<[string, string, string]> = [
@@ -218,7 +218,7 @@ export default function TablesPage() {
           <div className="grid items-center gap-10 rounded-[32px] bg-white p-7 ring-1 ring-black/5 md:grid-cols-2 md:p-12">
             <Reveal>
               <div>
-                <Eyebrow tone="text-pop-blue">How it works</Eyebrow>
+                <Eyebrow tone="text-accent">How it works</Eyebrow>
                 <h2 className="mt-5 text-4xl font-extrabold leading-[1.08] tracking-[-0.02em] md:text-[44px]">From an empty grid to a finished list</h2>
                 <p className="mt-5 text-[17px] leading-relaxed text-ink-soft">
                   Start a table from a company search, a people search, or a CSV you already have. Creating it costs 0.1 credits per row, and the rows are deduped against everything you own as they land.
@@ -248,7 +248,7 @@ export default function TablesPage() {
             <Reveal key={d.title}>
               <div className={`grid items-center gap-10 rounded-[32px] bg-white p-7 ring-1 ring-black/5 md:grid-cols-2 md:p-12 ${d.flip ? "md:[&>*:first-child]:order-2" : ""}`}>
                 <div>
-                  <Eyebrow tone="text-pop-purple">{d.eyebrow}</Eyebrow>
+                  <Eyebrow tone="text-accent">{d.eyebrow}</Eyebrow>
                   <h3 className="mt-5 text-3xl font-extrabold leading-[1.12] tracking-[-0.02em] md:text-4xl">{d.title}</h3>
                   <p className="mt-4 text-[16.5px] leading-relaxed text-ink-soft">{d.body}</p>
                   <ul className="mt-6 space-y-3">

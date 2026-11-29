@@ -40,8 +40,8 @@ const SECTIONS: Array<{ h: string; body: React.ReactNode }> = [
           credits per row, finding a work email costs 1 credit per result, verifying an email costs 0.1 credits per
           result, and enriching a person or a company costs 5 or 2.5 credits per result. A lookup or enrichment that
           returns no result is not charged. A repeat lookup served from cache is charged at the lower cached price
-          and marked as cached. Your balance is a ledger: every grant, charge and refund is recorded, and you can
-          read it line by line in Settings, under Usage.
+          and marked as cached. Your balance is a running record: every credit added, charged and refunded is
+          listed, and you can read it line by line in Settings, under Usage.
         </p>
       </>
     ),
@@ -72,7 +72,7 @@ const SECTIONS: Array<{ h: string; body: React.ReactNode }> = [
           You can top up your balance at any time. Top-up packs are 1,000 credits for $100, 5,000 credits for $500
           and 10,000 credits for $1,000. Top-up credits do not expire and can pay for anything in Quarry, including
           upgrade orders. The sign-up grant of 150 credits is valid for 30 days from sign-up; any unused part is
-          then removed by a ledger entry that says so. Credits are a balance for use inside Quarry only. They have
+          then removed, with an entry in your credit history that says so. Credits are a balance for use inside Quarry only. They have
           no cash value, cannot be transferred between accounts, and are not refundable for cash, except where an
           order is refunded under the upgrade guarantee below or the law requires a refund.
         </p>
@@ -84,17 +84,17 @@ const SECTIONS: Array<{ h: string; body: React.ReactNode }> = [
     body: (
       <>
         <p>
-          An upgrade order turns selected rows of a table into a result, against an acceptance definition you write
+          An upgrade order turns selected rows of a table into a result, against a brief you write
           before you pay: the job titles, seniority and area that count as a match, anyone to exclude, your proof
           points and your calendar link. Two upgrade products exist.
         </p>
         <p>
           A <b>booked discovery call</b> costs 2,250 credits ($225). Booked means the invitation was sent and
-          accepted, and booking evidence, the time, the attendee and the meeting link, is recorded on the order.
+          accepted, and the time, the attendee and the meeting link are recorded on the order.
         </p>
         <p>
           A <b>held qualified meeting</b> costs 3,990 credits ($399). Held means the meeting time passed, attendance
-          was confirmed, and the meeting matches your acceptance definition. Booked is not held: your charge becomes
+          was confirmed, and the meeting matches your brief. Booked is not held: your charge becomes
           final only at Held.
         </p>
         <p>
@@ -152,7 +152,7 @@ const SECTIONS: Array<{ h: string; body: React.ReactNode }> = [
       <>
         <p>
           If something goes wrong, the upgrade guarantee and the refund rules above are the remedy for orders, and
-          mischarged credits are corrected in the ledger. To the extent the law allows, our total liability for any
+          mischarged credits are corrected in your credit history. To the extent the law allows, our total liability for any
           claim connected to Quarry is limited to the amount you paid Quarry in the three months before the claim.
           Nothing in these terms limits liability that cannot be limited by law.
         </p>

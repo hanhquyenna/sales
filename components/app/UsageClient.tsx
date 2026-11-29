@@ -608,13 +608,13 @@ export default function UsageClient(props: {
           <div className="animate-pop w-[min(460px,92vw)] rounded-2xl bg-white p-6 shadow-xl" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true">
             <h2 className="text-lg font-semibold">About function usage attribution</h2>
             <p className="mt-2 text-sm leading-relaxed text-ink-soft">
-              Every credit charge is written to your workspace ledger with the function that
-              caused it, so function usage is grouped by that label. Charges for rows served
-              from the cache are labelled with the same function and marked as cache. One
-              charge can only belong to one function.
+              Every charge in your credit history names the action that caused it, so usage
+              here is grouped by action. A row served from your saved results counts under
+              the same action and is marked as a saved result. One charge always belongs to
+              one action.
             </p>
             <div className="mt-5 flex justify-end">
-              <button onClick={() => setAboutOpen(false)} className="rounded-lg bg-[#0b5fff] px-4 py-2 text-sm font-semibold text-white">Done</button>
+              <button onClick={() => setAboutOpen(false)} className="rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-white">Done</button>
             </div>
           </div>
         </div>

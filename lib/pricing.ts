@@ -97,8 +97,8 @@ export const ACTIONS: Record<ActionKey, ActionDef> = {
     credits: 15,
     providers: "+2",
     sellable: false,
-    lockedNote: "NOT ON SALE YET",
-    description: "Not sellable yet: no resale-clean route with a confirmed price (see credit-price-book.csv).",
+    lockedNote: "Coming soon",
+    description: "Mobile numbers are not available yet - we will add this action once we can stand over the quality.",
   },
   cached_lookup: {
     key: "cached_lookup",
@@ -127,14 +127,14 @@ export const UPGRADES = {
     label: "Book discovery call",
     credits: 2250,
     priceUsd: 225,
-    note: "Booked + confirmed by a supplier behind the scenes.",
+    note: "We arrange the call for you and confirm the time with the other side.",
   },
   meeting: {
     key: "meeting",
     label: "Book held meeting",
     credits: 3990,
     priceUsd: 399,
-    note: "A qualified meeting that actually takes place, arranged by a supplier.",
+    note: "A qualified meeting that actually takes place, arranged for you.",
   },
 } as const;
 

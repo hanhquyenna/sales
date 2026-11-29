@@ -8,10 +8,10 @@ import { useToasts } from "./Toasts";
 type Period = "monthly" | "annual";
 
 const TILE_HUES: Record<PlanKey, string> = {
-  Free: "#2f7df6",
-  Launch: "#0a7a44",
-  Growth: "#c2439e",
-  Enterprise: "#7c3aed",
+  Free: "#3859f9",
+  Launch: "#02693e",
+  Growth: "#cc089e",
+  Enterprise: "#6040d0",
 };
 
 export default function PlanSelectorClient(props: {
@@ -92,7 +92,7 @@ export default function PlanSelectorClient(props: {
               {props.actionsUsed.toLocaleString("en-US")} of {current.monthlyActions.toLocaleString("en-US")}
             </span>
             <span className="h-2 flex-1 rounded-full bg-cream-dark">
-              <span className="block h-2 rounded-full bg-[#2f7df6]" style={{ width: `${actionsPct}%` }} />
+              <span className="block h-2 rounded-full bg-accent" style={{ width: `${actionsPct}%` }} />
             </span>
           </div>
         </div>
@@ -142,7 +142,7 @@ export default function PlanSelectorClient(props: {
             <button
               key={key}
               onClick={() => key !== "Enterprise" && setSelected(key)}
-              className={`rounded-2xl border bg-white p-5 text-left transition ${isSelected ? "border-[#2f7df6] ring-1 ring-[#2f7df6]" : "border-line"} ${key === "Enterprise" ? "cursor-default" : "hover:border-ink-soft/50"}`}
+              className={`rounded-2xl border bg-white p-5 text-left transition ${isSelected ? "border-accent ring-1 ring-accent" : "border-line"} ${key === "Enterprise" ? "cursor-default" : "hover:border-ink-soft/50"}`}
             >
               <span
                 className="flex h-11 w-11 items-center justify-center rounded-xl text-lg font-bold text-white"
@@ -169,7 +169,7 @@ export default function PlanSelectorClient(props: {
                 ✦ {plan.monthlyCredits > 0 ? `${fmtCredits(plan.monthlyCredits)} data credits/mo` : "Custom"}
               </span>
               {key === "Enterprise" && (
-                <span className="mt-4 block text-sm font-medium text-[#0b5fff]">Contact sales</span>
+                <span className="mt-4 block text-sm font-medium text-accent">Contact sales</span>
               )}
             </button>
           );
@@ -186,7 +186,7 @@ export default function PlanSelectorClient(props: {
           <button
             onClick={() => setReviewing(true)}
             disabled={!changed}
-            className="rounded-lg bg-[#0b5fff] px-4 py-2 text-sm font-semibold text-white disabled:opacity-40"
+            className="rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-white disabled:opacity-40"
           >
             Review changes
           </button>
@@ -216,7 +216,7 @@ export default function PlanSelectorClient(props: {
             )}
             <div className="mt-6 flex justify-end gap-2">
               <button onClick={() => setReviewing(false)} className="rounded-lg border border-line bg-white px-4 py-2 text-sm font-medium hover:bg-cream">Back</button>
-              <button onClick={confirm} disabled={saving} className="rounded-lg bg-[#0b5fff] px-4 py-2 text-sm font-semibold text-white disabled:opacity-40">
+              <button onClick={confirm} disabled={saving} className="rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-white disabled:opacity-40">
                 {saving ? "Applying…" : "Confirm change"}
               </button>
             </div>

@@ -24,7 +24,7 @@ const SECTIONS: Array<{ h: string; body: React.ReactNode }> = [
           When you create an account we store your email address and your password as a one-way cryptographic hash.
           The plain password is never stored and cannot be read back by us or by you; signing in checks a new hash
           against the stored one. Your workspace holds the data you create while using Quarry: tables and their
-          rows, saved searches and segments, your credit ledger, your upgrade orders, your plan and billing details,
+          rows, saved searches and segments, your credit history, your upgrade orders, your plan and billing details,
           and workspace settings such as name, billing email and appearance.
         </p>
         <p>
@@ -91,7 +91,7 @@ const SECTIONS: Array<{ h: string; body: React.ReactNode }> = [
           Card payments are handled by our payment processor. Quarry itself stores only the card brand, the last
           four digits and the expiry date, so you can recognise the card on your billing page. The full card number
           is never stored in Quarry. Your billing page also shows your plan, your next payment and a transaction
-          history drawn from your credit ledger.
+          history drawn from your credit history.
         </p>
       </>
     ),
@@ -102,9 +102,9 @@ const SECTIONS: Array<{ h: string; body: React.ReactNode }> = [
       <>
         <p>
           When you place an upgrade order for a booked discovery call or a held qualified meeting, the order details
-          are shared with the supplier fulfilling that order: the people you selected, your acceptance definition
+          are shared with the partner arranging that order: the people you selected, the brief you wrote
           (the titles, seniority, area and exclusions you set) and your calendar link. That information is shared
-          for that order only, so the supplier can book against your definition and report evidence back. Order
+          for that order only, so they can book the right people and confirm the result back to us. Order
           statuses in your workspace change only when a result is confirmed.
         </p>
       </>
@@ -116,7 +116,7 @@ const SECTIONS: Array<{ h: string; body: React.ReactNode }> = [
       <>
         <p>
           Tables marked as sample data contain fictional records created for evaluation. They are not real people,
-          and simulated supplier results are labelled as simulated wherever they appear, in the product and on this
+          and simulated results are labelled as simulated wherever they appear, in the product and on this
           site.
         </p>
       </>
@@ -141,8 +141,8 @@ const SECTIONS: Array<{ h: string; body: React.ReactNode }> = [
         <p>
           We keep the minimum operational logs needed to run and monitor the service, such as sign-in events, job
           runs and errors. Passwords are stored hashed, sessions are httpOnly, provider keys are shown masked, and
-          your credit balance is a ledger: every grant, charge and refund is a line you can read in Settings, under
-          Usage.
+          your credit balance is a running record: every credit added, charged and refunded is a line in your
+          credit history, which you can read in Settings, under Usage.
         </p>
       </>
     ),
@@ -155,8 +155,8 @@ const SECTIONS: Array<{ h: string; body: React.ReactNode }> = [
           Your workspace data is kept while your account is open. You can export any table as a CSV at any time,
           free. You can ask us to delete your account and workspace data at any time through the{" "}
           <Link href="/contact" className="font-semibold text-accent underline">Contact page</Link>; deletion
-          removes your tables, imports and account details. A small set of records, such as invoices and ledger
-          entries, may be kept for as long as accounting and tax rules require us to keep them, and for nothing
+          removes your tables, imports and account details. A small set of records, such as invoices and credit
+          records, may be kept for as long as accounting and tax rules require us to keep them, and for nothing
           else.
         </p>
       </>

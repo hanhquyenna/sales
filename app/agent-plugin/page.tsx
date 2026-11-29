@@ -12,14 +12,14 @@ import Faq from "@/components/site/product/Faq";
 function InstallPill() {
   return (
     <div className="relative mx-auto mt-9 w-fit max-w-full">
-      {/* soft multi-colour glow behind the pill, like Clay's */}
-      <span className="absolute -inset-2.5 rounded-full bg-[linear-gradient(90deg,rgba(232,145,58,0.32),rgba(46,107,230,0.28),rgba(122,154,1,0.32))] blur-xl" aria-hidden />
+      {/* soft deep-green glow behind the pill */}
+      <span className="absolute -inset-2.5 rounded-full bg-[#035d44]/20 blur-xl" aria-hidden />
       <div className="relative flex items-center gap-3 rounded-full bg-white py-2 pl-4 pr-2.5 shadow-[0_14px_34px_rgba(22,21,15,0.14)] ring-1 ring-line">
         <span className="flex -space-x-1.5" aria-hidden>
-          <span className="flex h-6 w-6 items-center justify-center rounded-full bg-pop-peach text-white ring-2 ring-white">
+          <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[#7a9a01] text-white ring-2 ring-white">
             <svg viewBox="0 0 12 12" className="h-3.5 w-3.5" fill="currentColor"><path d="M6 1l1.2 3.2L10.5 5 7.2 6.2 6 9.5 4.8 6.2 1.5 5l3.3-.8L6 1z" transform="scale(1.09)" /></svg>
           </span>
-          <span className="flex h-6 w-6 items-center justify-center rounded-full bg-pop-blue font-mono text-[9px] font-bold text-white ring-2 ring-white">&gt;_</span>
+          <span className="flex h-6 w-6 items-center justify-center rounded-full bg-ink font-mono text-[9px] font-bold text-white ring-2 ring-white">&gt;_</span>
           <span className="flex h-6 w-6 items-center justify-center rounded-full bg-accent text-white ring-2 ring-white">
             <svg viewBox="0 0 12 12" className="h-3.5 w-3.5" fill="none"><path d="M6 1.5l4 2.2v4.6L6 10.5l-4-2.3V3.7l4-2.2zM2 3.7l4 2.3 4-2.3M6 6v4.5" stroke="currentColor" strokeWidth="1.1" strokeLinejoin="round" /></svg>
           </span>
@@ -66,7 +66,7 @@ function Chip({ children, strong }: { children: React.ReactNode; strong?: boolea
 
 const FOUNDATION: Array<[string, string, string]> = [
   ["/art/icon-find-companies.webp", "Go 0 to 1 faster", "Rely on the same find, verify and enrich actions the app uses, instead of wiring up a dozen data vendors or triggering actions one by one."],
-  ["/art/icon-credits.webp", "Usage you can audit", "Every agent run is a tracked job with a credit cost you can see in Usage. Searches count exactly like the app, never in a hidden bucket."],
+  ["/art/icon-credits.webp", "Usage you can audit", "Every agent run shows its credit cost in Usage. Searches count exactly like the app, never in a hidden bucket."],
   ["/art/icon-trust-shield.webp", "Build on Quarry's guardrails", "Dedupe before paid actions, no charge on a miss, and statuses in words are all built in. Your agent inherits the rules, not just the data."],
 ];
 
@@ -129,7 +129,7 @@ export default function AgentPluginPage() {
                   Get started <span aria-hidden className="ml-1">→</span>
                 </Link>
               </div>
-              <div className="relative overflow-hidden rounded-[24px] bg-pop-blue p-5 md:p-7">
+              <div className="relative overflow-hidden rounded-[24px] bg-[#035d44] p-5 md:p-7">
                 <div className="flex flex-col items-center gap-3">
                   <Chip strong>Intent signal <span className="font-medium text-ink-soft">High · hiring</span></Chip>
                   <Chip>New account list</Chip>
@@ -159,7 +159,7 @@ export default function AgentPluginPage() {
             <div className="grid items-center gap-10 rounded-[32px] bg-white p-7 ring-1 ring-black/5 md:grid-cols-2 md:p-12">
               <div className="rounded-[24px] bg-tint-lime p-5 md:p-7">
                 <div className="overflow-hidden rounded-[18px] bg-white shadow-[0_16px_36px_rgba(22,21,15,0.10)]">
-                  <div className="border-b border-line px-5 py-3.5 text-[13px] font-bold">Enrichment run · job 412</div>
+                  <div className="border-b border-line px-5 py-3.5 text-[13px] font-bold">Enrichment run · #412</div>
                   <ul className="divide-y divide-line/60 px-5 text-[14px]">
                     {[
                       ["Find work email", "312 found · 38 from cache", "Done"],
@@ -200,7 +200,7 @@ export default function AgentPluginPage() {
                 <div className="text-[11px] font-bold uppercase tracking-[0.16em] text-ink-soft">Use case 03 · Upgrades</div>
                 <h3 className="mt-4 text-4xl font-extrabold leading-[1.1] tracking-[-0.02em]">From rows to booked calls, by API</h3>
                 <p className="mt-4 text-[16.5px] leading-relaxed text-ink-soft">
-                  Select rows in a table, or send them by API, and place an upgrade order: a booked discovery call, or a held qualified meeting against the acceptance definition you wrote. The charge is final only when the result is reported and inside the dispute window.
+                  Select rows in a table, or send them by API, and place an upgrade order: a booked discovery call, or a held qualified meeting against the brief you wrote - who counts, in your words. The charge is final only once the result is confirmed and the dispute window has passed.
                 </p>
                 <Link href="/pricing" className="mt-7 inline-flex rounded-full bg-white px-6 py-3 text-[15px] font-semibold ring-1 ring-line transition hover:-translate-y-0.5">
                   See upgrade pricing <span aria-hidden className="ml-1">→</span>

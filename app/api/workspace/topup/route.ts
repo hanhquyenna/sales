@@ -18,7 +18,7 @@ import {
 export async function POST(req: Request) {
   if (!stripeConfigured) {
     return NextResponse.json(
-      { error: "payments_not_configured", message: "Payments are not configured yet." },
+      { error: "payments_not_configured", message: "Checkout is not available yet." },
       { status: 501 },
     );
   }

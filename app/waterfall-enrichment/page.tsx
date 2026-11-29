@@ -34,7 +34,7 @@ function ToolsPanelMock() {
                 <svg viewBox="0 0 16 16" className="h-3.5 w-3.5 shrink-0 text-ink-soft" fill="none" aria-hidden><path d="M2 4h12M2 8h12M2 12h12" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" /></svg>
                 <span className="w-[86px] shrink-0 text-[12px] text-ink-soft">{label}</span>
                 <span className="flex items-center gap-2 text-[13.5px] font-semibold">
-                  <span className={`flex h-5 w-5 items-center justify-center rounded-[6px] text-[10px] font-extrabold text-white ${["bg-accent", "bg-pop-blue", "bg-pop-purple", "bg-pop-peach"][i]}`} aria-hidden>{i + 1}</span>
+                  <span className={`flex h-5 w-5 items-center justify-center rounded-[6px] text-[10px] font-extrabold text-white ${["bg-accent", "bg-[#02693e]", "bg-[#7a9a01]", "bg-ink"][i]}`} aria-hidden>{i + 1}</span>
                   {name}
                 </span>
                 <span className="ml-auto text-[12px] font-medium text-ink-soft">{price}</span>
@@ -45,7 +45,7 @@ function ToolsPanelMock() {
         </div>
         <div className="flex items-center justify-between border-t border-line px-5 py-4">
           <span className="text-[12.5px] font-medium text-ink-soft">250 rows selected</span>
-          <span className="rounded-full bg-pop-blue px-4 py-2 text-[13px] font-semibold text-white">Save and run</span>
+          <span className="rounded-full bg-accent px-4 py-2 text-[13px] font-semibold text-white">Save and run</span>
         </div>
       </div>
     </div>
@@ -125,11 +125,11 @@ const DATA_POINTS: Array<{ eyebrow: string; title: string; body: string; points:
 
 const SOURCE_KINDS: Array<[string, string, string]> = [
   ["Saved results", "bg-accent", "Every result you have already paid for is kept. The waterfall checks here first, so repeat lookups cost half and arrive instantly."],
-  ["Email finders", "bg-pop-blue", "Several independent finders, asked one at a time in a set order. Different finders hold different data, which is why coverage stacks."],
-  ["Verification services", "bg-pop-purple", "Dedicated checkers confirm an address is real and safe to send before it ever reaches your sequencer."],
-  ["Public registers", "bg-pop-peach", "Open company registers are queried live for company facts: registration, status, industry and address."],
-  ["Enrichment sources", "bg-pop-pink", "Firmographic and people data that fills in the columns around an email: role, seniority, company size, location."],
-  ["Your own accounts", "bg-pop-lime", "Bring your own provider keys in Settings and the waterfall can spend your credits there too. One table, one bill, your choice of supply."],
+  ["Email finders", "bg-[#02693e]", "Several independent finders, asked one at a time in a set order. Different finders hold different data, which is why coverage stacks."],
+  ["Verification services", "bg-[#7a9a01]", "Dedicated checkers confirm an address is real and safe to send before it ever reaches your sequencer."],
+  ["Public registers", "bg-ink", "Open company registers are queried live for company facts: registration, status, industry and address."],
+  ["Enrichment sources", "bg-[#55534e]", "Firmographic and people data that fills in the columns around an email: role, seniority, company size, location."],
+  ["Your own accounts", "bg-[#3859f9]", "Bring your own provider keys in Settings and the waterfall can spend your credits there too. One table, one bill, your choice of supply."],
 ];
 
 const PRICE_ROWS: Array<[string, string, string]> = [
@@ -170,7 +170,7 @@ export default function WaterfallPage() {
           <div className="grid items-center gap-10 rounded-[32px] bg-white p-7 ring-1 ring-black/5 md:grid-cols-2 md:p-12">
             <Reveal>
               <div>
-                <Eyebrow tone="text-pop-blue">How it works</Eyebrow>
+                <Eyebrow tone="text-accent">How it works</Eyebrow>
                 <h2 className="mt-5 text-4xl font-extrabold leading-[1.08] tracking-[-0.02em] md:text-[44px]">How waterfall enrichment works</h2>
                 <p className="mt-5 text-[17px] leading-relaxed text-ink-soft">
                   Search multiple sources one at a time to maximise quality and coverage. Looking for valid emails, company facts, or any other data point?
@@ -200,7 +200,7 @@ export default function WaterfallPage() {
             <Reveal key={d.title}>
               <div className={`grid items-center gap-10 rounded-[32px] bg-white p-7 ring-1 ring-black/5 md:grid-cols-2 md:p-12 ${d.flip ? "md:[&>*:first-child]:order-2" : ""}`}>
                 <div>
-                  <Eyebrow tone="text-pop-purple">{d.eyebrow}</Eyebrow>
+                  <Eyebrow tone="text-accent">{d.eyebrow}</Eyebrow>
                   <h3 className="mt-5 text-3xl font-extrabold leading-[1.12] tracking-[-0.02em] md:text-4xl">{d.title}</h3>
                   <p className="mt-4 text-[16.5px] leading-relaxed text-ink-soft">{d.body}</p>
                   <ul className="mt-6 space-y-3">
