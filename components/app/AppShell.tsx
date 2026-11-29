@@ -124,7 +124,7 @@ function Icon({ name, className = "h-4 w-4 shrink-0" }: { name: IconName; classN
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
-      strokeWidth={1.8}
+      strokeWidth={1.5}
       strokeLinecap="round"
       strokeLinejoin="round"
       className={className}
@@ -139,7 +139,7 @@ function NavItem({ href, label, active, tag, icon }: { href: string; label: stri
   return (
     <Link
       href={href}
-      className={`flex items-center gap-2 rounded-lg px-3 py-1.5 text-sm ${active ? "bg-[#e2f4e8] font-semibold dark:bg-[#173d27]" : "hover:bg-[#f4f4f0] dark:hover:bg-[#232322]"}`}
+      className={`flex items-center gap-2 rounded-md px-3 py-1.5 text-sm ${active ? "bg-[#f0efec] font-medium dark:bg-[#2c2c2b]" : "hover:bg-[#f4f4f0] dark:hover:bg-[#232322]"}`}
     >
       <Icon name={icon} />
       <span className="flex-1">{label}</span>
@@ -226,11 +226,11 @@ export default function AppShell({ data, children }: { data: ShellData; children
   ];
 
   if (isSettings) {
-    return <div className="min-h-screen bg-white dark:bg-[#141413]">{children}</div>;
+    return <div className="q-app min-h-screen bg-white dark:bg-[#141413]">{children}</div>;
   }
 
   return (
-    <div className="flex min-h-screen bg-white dark:bg-[#141413] dark:text-[#f2f1ec]">
+    <div className="q-app flex min-h-screen bg-white dark:bg-[#141413] dark:text-[#f2f1ec]">
       {isRail ? (
         <aside className="sticky top-0 flex h-screen w-[52px] shrink-0 flex-col items-center border-r border-line bg-white py-3 dark:border-[#2c2c2b] dark:bg-[#191918]">
           <Link href="/app" title="Quarry" className="mb-3 flex items-center justify-center">
@@ -242,7 +242,7 @@ export default function AppShell({ data, children }: { data: ShellData; children
                 key={item.label}
                 href={item.href}
                 title={item.label}
-                className={`flex h-9 w-9 items-center justify-center rounded-lg ${item.active ? "bg-[#e2f4e8] dark:bg-[#173d27]" : "hover:bg-[#f4f4f0] dark:hover:bg-[#232322]"}`}
+                className={`flex h-9 w-9 items-center justify-center rounded-md ${item.active ? "bg-[#f0efec] dark:bg-[#2c2c2b]" : "hover:bg-[#f4f4f0] dark:hover:bg-[#232322]"}`}
               >
                 <Icon name={item.icon} />
               </Link>
@@ -250,7 +250,7 @@ export default function AppShell({ data, children }: { data: ShellData; children
             <button
               onClick={() => setGuideOpen(true)}
               title="Help"
-              className="flex h-9 w-9 items-center justify-center rounded-lg hover:bg-[#f4f4f0] dark:hover:bg-[#232322]"
+              className="flex h-9 w-9 items-center justify-center rounded-md hover:bg-[#f4f4f0] dark:hover:bg-[#232322]"
             >
               <Icon name="help" />
             </button>
@@ -275,7 +275,7 @@ export default function AppShell({ data, children }: { data: ShellData; children
               <button
                 ref={findBtnRef}
                 onClick={toggleFind}
-                className="flex w-full items-center gap-2 rounded-lg px-3 py-1.5 text-left text-sm hover:bg-[#f4f4f0] dark:hover:bg-[#232322]"
+                className="flex w-full items-center gap-2 rounded-md px-3 py-1.5 text-left text-sm hover:bg-[#f4f4f0] dark:hover:bg-[#232322]"
               >
                 <Icon name="find" />
                 <span className="flex-1">Find leads</span><span>▾</span>
@@ -290,7 +290,7 @@ export default function AppShell({ data, children }: { data: ShellData; children
             <NavItem href="/app/api-cli" label="API and CLI" icon="api" active={pathname === "/app/api-cli"} />
             <NavItem href="/app/usage" label="Usage" icon="usage" active={pathname === "/app/usage"} />
             <NavItem href="/app/settings" label="Settings" icon="settings" active={pathname === "/app/settings"} />
-            <button onClick={() => setGuideOpen(true)} className="flex w-full items-center gap-2 rounded-lg px-3 py-1.5 text-left text-sm hover:bg-[#f4f4f0] dark:hover:bg-[#232322]">
+            <button onClick={() => setGuideOpen(true)} className="flex w-full items-center gap-2 rounded-md px-3 py-1.5 text-left text-sm hover:bg-[#f4f4f0] dark:hover:bg-[#232322]">
               <Icon name="help" />
               <span className="flex-1">Help</span>
             </button>
@@ -299,7 +299,7 @@ export default function AppShell({ data, children }: { data: ShellData; children
 
           {/* Credits - compact balance line + popover (PROVISIONAL: Clay billing popover not yet captured) */}
           <div className="relative mt-3 px-1">
-            <button onClick={() => setBillingOpen((v) => !v)} className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left hover:bg-[#f4f4f0] dark:hover:bg-[#232322]">
+            <button onClick={() => setBillingOpen((v) => !v)} className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left hover:bg-[#f4f4f0] dark:hover:bg-[#232322]">
               <span className="text-sm font-semibold">{fmtCredits(balance)} credits</span>
               {balance < LOW_BALANCE_THRESHOLD && <span className="text-[11px] font-semibold text-[#b3261e]">Low balance</span>}
               <span className="ml-auto text-ink-soft">⌄</span>
@@ -319,7 +319,7 @@ export default function AppShell({ data, children }: { data: ShellData; children
 
           {/* Workspace switcher / user menu */}
           <div className="relative mt-3">
-            <button onClick={() => setWsOpen((v) => !v)} className="flex w-full items-center gap-2.5 rounded-2xl px-2 py-2 hover:bg-[#f4f4f0] dark:hover:bg-[#232322]">
+            <button onClick={() => setWsOpen((v) => !v)} className="flex w-full items-center gap-2.5 rounded-md px-2 py-2 hover:bg-[#f4f4f0] dark:hover:bg-[#232322]">
               <span className="flex h-8 w-8 items-center justify-center rounded-full bg-accent text-sm font-bold text-white">
                 {data.userName.charAt(0).toUpperCase()}
               </span>
@@ -351,23 +351,23 @@ export default function AppShell({ data, children }: { data: ShellData; children
       {/* Main column */}
       <div className="min-w-0 flex-1">
         {!hideHeader && (
-          <header className="sticky top-0 z-30 flex items-center gap-2 border-b border-line bg-white/90 px-6 py-3 backdrop-blur dark:border-[#2c2c2b] dark:bg-[#141413]/90">
+          <header className="sticky top-0 z-30 flex items-center gap-2 border-b border-line bg-white px-5 py-2 dark:border-[#2c2c2b] dark:bg-[#141413]">
             <div className="ml-auto flex items-center gap-2">
-              <Link href="/pricing" className="rounded-full bg-accent px-4 py-2 text-sm font-semibold text-white hover:bg-accent-dark">
+              <Link href="/pricing" className="rounded-md bg-accent px-3.5 py-1.5 text-sm font-medium text-white hover:bg-accent-dark">
                 Upgrade your plan
               </Link>
-              <Link href="/app/api-cli" title="API and CLI" className="flex h-9 w-9 items-center justify-center rounded-full bg-white ring-1 ring-line hover:bg-cream-dark dark:bg-[#222221] dark:ring-[#2c2c2b] dark:hover:bg-[#2c2c2b]">
+              <Link href="/app/api-cli" title="API and CLI" className="flex h-8 w-8 items-center justify-center rounded-md border border-line bg-white hover:bg-[#f7f7f5] dark:bg-[#222221] dark:border-[#2c2c2b] dark:hover:bg-[#2c2c2b]">
                 <Icon name="key" />
               </Link>
-              <button onClick={() => setNotifOpen(true)} title="Notifications" className="relative flex h-9 w-9 items-center justify-center rounded-full bg-white ring-1 ring-line hover:bg-cream-dark dark:bg-[#222221] dark:ring-[#2c2c2b] dark:hover:bg-[#2c2c2b]">
+              <button onClick={() => setNotifOpen(true)} title="Notifications" className="relative flex h-8 w-8 items-center justify-center rounded-md border border-line bg-white hover:bg-[#f7f7f5] dark:bg-[#222221] dark:border-[#2c2c2b] dark:hover:bg-[#2c2c2b]">
                 <Icon name="bell" />
                 {data.notifications.length > 0 && <span className="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full bg-[#b3261e]" />}
               </button>
-              <button onClick={() => setGuideOpen(true)} title="Help - open the guide" className="flex h-9 w-9 items-center justify-center rounded-full bg-white ring-1 ring-line hover:bg-cream-dark dark:bg-[#222221] dark:ring-[#2c2c2b] dark:hover:bg-[#2c2c2b]">?</button>
+              <button onClick={() => setGuideOpen(true)} title="Help - open the guide" className="flex h-8 w-8 items-center justify-center rounded-md border border-line bg-white hover:bg-[#f7f7f5] dark:bg-[#222221] dark:border-[#2c2c2b] dark:hover:bg-[#2c2c2b]">?</button>
             </div>
           </header>
         )}
-        <main className={isAudiences ? "" : "px-6 py-6"}>{children}</main>
+        <main className={isAudiences ? "" : "px-5 py-5"}>{children}</main>
       </div>
 
       {/* Notifications panel - Clay chrome; content = real ledger + order events */}
@@ -377,7 +377,7 @@ export default function AppShell({ data, children }: { data: ShellData; children
           <div className="animate-slide-in absolute right-0 top-0 flex h-full w-96 flex-col bg-white shadow-2xl dark:bg-[#1d1d1c]">
             <div className="flex items-center justify-between border-b border-line px-5 py-4 dark:border-[#2c2c2b]">
               <div className="font-bold">Notifications</div>
-              <button onClick={() => setNotifOpen(false)} className="rounded-full bg-cream-dark px-3 py-1 text-sm dark:bg-[#2c2c2b]">Close</button>
+              <button onClick={() => setNotifOpen(false)} className="rounded-md border border-line bg-white px-3 py-1 text-sm dark:bg-[#2c2c2b] dark:border-[#3a3a38]">Close</button>
             </div>
             <div className="flex-1 overflow-y-auto p-4">
               {data.notifications.length === 0 ? (
@@ -411,7 +411,7 @@ export default function AppShell({ data, children }: { data: ShellData; children
                 </button>
               ))}
             </div>
-            <button onClick={() => setTopupOpen(false)} className="mt-4 w-full rounded-full bg-cream-dark py-2 text-sm font-semibold dark:bg-[#2c2c2b]">Close</button>
+            <button onClick={() => setTopupOpen(false)} className="mt-4 w-full rounded-md border border-line bg-white py-1.5 text-sm font-medium dark:bg-[#2c2c2b] dark:border-[#3a3a38]">Close</button>
           </div>
         </div>
       )}

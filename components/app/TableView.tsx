@@ -450,7 +450,7 @@ export default function TableView({
       <div className="flex items-center gap-2 text-sm text-ink-soft">
         <Link href="/app" className="hover:underline">Home</Link> <span>/</span>
         <span className="relative">
-          <button onClick={() => setWbOpen((v) => !v)} className="rounded-lg px-1.5 py-0.5 hover:bg-cream-dark">
+          <button onClick={() => setWbOpen((v) => !v)} className="rounded-md px-1.5 py-0.5 hover:bg-cream-dark">
             Workbook ▾
           </button>
           {wbOpen && (
@@ -459,7 +459,7 @@ export default function TableView({
               {tablesList.length === 0 && <span className="block px-3 py-2 text-sm">No tables</span>}
               {tablesList.map((t) => (
                 <Link key={t.id} href={`/app/tables/${t.id}`} onClick={() => setWbOpen(false)}
-                  className={`block rounded-xl px-3 py-2 text-sm hover:bg-cream ${t.id === table.id ? "font-semibold" : ""}`}>
+                  className={`block rounded-md px-3 py-2 text-sm hover:bg-cream ${t.id === table.id ? "font-semibold" : ""}`}>
                   {t.name}{t.id === table.id ? " · current" : ""}
                 </Link>
               ))}
@@ -467,14 +467,14 @@ export default function TableView({
           )}
         </span> <span>/</span>
         <span className="relative">
-          <button onClick={() => setNameMenuOpen((v) => !v)} className="rounded-lg px-1.5 py-0.5 font-semibold text-ink hover:bg-cream-dark">
+          <button onClick={() => setNameMenuOpen((v) => !v)} className="rounded-md px-1.5 py-0.5 font-semibold text-ink hover:bg-cream-dark">
             {table.name} ▾
           </button>
           {nameMenuOpen && (
             <span className="absolute left-0 top-7 z-50 block w-48 rounded-3xl bg-white p-1.5 shadow-2xl ring-1 ring-line">
-              <button onClick={renameTable} className="block w-full rounded-xl px-3 py-2 text-left text-sm hover:bg-cream">Rename table</button>
-              <button onClick={toggleTableFavorite} className="block w-full rounded-xl px-3 py-2 text-left text-sm hover:bg-cream">Toggle favorite</button>
-              <button onClick={deleteTable} className="block w-full rounded-xl px-3 py-2 text-left text-sm text-[#b3261e] hover:bg-cream">Delete table</button>
+              <button onClick={renameTable} className="block w-full rounded-md px-3 py-2 text-left text-sm hover:bg-cream">Rename table</button>
+              <button onClick={toggleTableFavorite} className="block w-full rounded-md px-3 py-2 text-left text-sm hover:bg-cream">Toggle favorite</button>
+              <button onClick={deleteTable} className="block w-full rounded-md px-3 py-2 text-left text-sm text-[#b3261e] hover:bg-cream">Delete table</button>
             </span>
           )}
         </span>
@@ -484,32 +484,32 @@ export default function TableView({
           <button
             onClick={toggleSandbox}
             title="Sandbox runs are free, bypass the cache and are marked SANDBOX"
-            className={`rounded-full px-3 py-1 text-xs font-semibold ring-1 ${sandbox ? "bg-[#ffd479] text-ink ring-[#d9a514]" : "bg-white ring-line"}`}
+            className={`rounded-md border px-2.5 py-1 text-xs font-medium ${sandbox ? "border-[#d9a514] bg-[#fdf3d7] text-ink" : "border-line bg-white hover:bg-[#f7f7f5]"}`}
           >
             Sandbox Mode{sandbox ? " · ON" : ""}
           </button>
-          <button onClick={() => setSculptorOpen(true)} className="rounded-full bg-white px-3 py-1 text-xs font-semibold ring-1 ring-line hover:bg-cream-dark">Sculptor</button>
-          <button onClick={() => setToolsOpen(true)} className="rounded-full bg-accent px-3 py-1 text-xs font-semibold text-white">Tools</button>
+          <button onClick={() => setSculptorOpen(true)} className="rounded-md border border-line bg-white px-2.5 py-1 text-xs font-medium hover:bg-[#f7f7f5]">Sculptor</button>
+          <button onClick={() => setToolsOpen(true)} className="rounded-md bg-accent px-2.5 py-1 text-xs font-medium text-white hover:bg-accent-dark">Tools</button>
         </span>
       </div>
 
       {/* Toolbar - Clay shot 02 */}
       <div className="relative mt-3 flex flex-wrap items-center gap-2 text-sm">
-        <span className="rounded-lg bg-white px-3 py-1.5 ring-1 ring-line">↻ Manual ▾</span>
-        <span className="rounded-lg bg-white px-3 py-1.5 ring-1 ring-line">Default view</span>
-        <span className="rounded-lg bg-white px-3 py-1.5 ring-1 ring-line">{baseKeys.length + columns.length}/{baseKeys.length + columns.length} columns</span>
-        <span className="rounded-lg bg-white px-3 py-1.5 ring-1 ring-line">{displayRows.length}/{rows.length} rows</span>
+        <span className="rounded-md border border-line bg-white px-2.5 py-1">↻ Manual ▾</span>
+        <span className="rounded-md border border-line bg-white px-2.5 py-1">Default view</span>
+        <span className="rounded-md border border-line bg-white px-2.5 py-1">{baseKeys.length + columns.length}/{baseKeys.length + columns.length} columns</span>
+        <span className="rounded-md border border-line bg-white px-2.5 py-1">{displayRows.length}/{rows.length} rows</span>
         <span className="ml-auto flex gap-1.5">
           <button onClick={() => setFilterOpen((v) => !v)} title="Filter rows"
-            className={`flex h-8 w-8 items-center justify-center rounded-lg ring-1 ring-line ${filterOpen || statusFilter !== "all" ? "bg-ink text-white" : "bg-white"}`}>⧩</button>
+            className={`flex h-8 w-8 items-center justify-center rounded-md border border-line ${filterOpen || statusFilter !== "all" ? "bg-ink text-white" : "bg-white"}`}>⧩</button>
           <span className="relative">
             <button onClick={() => setSortOpen((v) => !v)} title="Sort rows"
-              className={`flex h-8 w-8 items-center justify-center rounded-lg ring-1 ring-line ${sortOpen || sortKey !== "default" ? "bg-ink text-white" : "bg-white"}`}>⇅</button>
+              className={`flex h-8 w-8 items-center justify-center rounded-md border border-line ${sortOpen || sortKey !== "default" ? "bg-ink text-white" : "bg-white"}`}>⇅</button>
             {sortOpen && (
               <span className="absolute right-0 top-10 z-50 block w-48 rounded-3xl bg-white p-1.5 shadow-2xl ring-1 ring-line">
                 {([["default", "Default order"], ["company", "Company A–Z"], ["person", "Name A–Z"]] as const).map(([k, label]) => (
                   <button key={k} onClick={() => { setSortKey(k); setSortOpen(false); }}
-                    className={`block w-full rounded-xl px-3 py-2 text-left text-sm hover:bg-cream ${sortKey === k ? "font-semibold" : ""}`}>
+                    className={`block w-full rounded-md px-3 py-2 text-left text-sm hover:bg-cream ${sortKey === k ? "font-semibold" : ""}`}>
                     {label}{sortKey === k ? " ✓" : ""}
                   </button>
                 ))}
@@ -517,21 +517,21 @@ export default function TableView({
             )}
           </span>
           <button onClick={() => setSearchOpen((v) => !v)} title="Search rows"
-            className={`flex h-8 w-8 items-center justify-center rounded-lg ring-1 ring-line ${searchOpen ? "bg-ink text-white" : "bg-white"}`}>🔍</button>
+            className={`flex h-8 w-8 items-center justify-center rounded-md border border-line ${searchOpen ? "bg-ink text-white" : "bg-white"}`}>🔍</button>
         </span>
       </div>
       {(filterOpen || searchOpen) && (
-        <div className="mt-2 flex flex-wrap items-center gap-2 rounded-2xl bg-white px-4 py-2.5 text-sm ring-1 ring-line">
+        <div className="mt-2 flex flex-wrap items-center gap-2 rounded-lg border border-line bg-white px-3 py-2 text-sm">
           {searchOpen && (
             <input autoFocus value={rowQuery} onChange={(e) => setRowQuery(e.target.value)} placeholder="Search rows…"
-              className="w-56 rounded-full bg-cream px-3.5 py-1.5 text-sm outline-none ring-1 ring-line" />
+              className="w-56 rounded-md border border-line bg-white px-2.5 py-1.5 text-sm outline-none" />
           )}
           {filterOpen && (
             <>
               <span className="text-xs font-bold uppercase tracking-wider text-ink-soft">Filter</span>
               {([["all", "All rows"], ["with", "With results"], ["without", "Without results"]] as const).map(([k, label]) => (
                 <button key={k} onClick={() => setStatusFilter(k)}
-                  className={`rounded-full px-3 py-1 text-xs font-medium ring-1 ring-line ${statusFilter === k ? "bg-ink text-white" : "bg-white"}`}>
+                  className={`rounded-md border border-line px-2.5 py-1 text-xs font-medium ${statusFilter === k ? "bg-ink text-white" : "bg-white"}`}>
                   {label}
                 </button>
               ))}
@@ -547,13 +547,13 @@ export default function TableView({
 
       {/* Selection / upgrade bar */}
       {selected.size > 0 && (
-        <div className="mt-3 flex flex-wrap items-center gap-2 rounded-2xl bg-ink px-4 py-3 text-white">
+        <div className="mt-3 flex flex-wrap items-center gap-2 rounded-lg bg-ink px-3 py-2.5 text-white">
           <span className="text-sm font-semibold">{selected.size} {selected.size === 1 ? "person" : "people"} selected</span>
           <span className="text-xs text-white/70">Turn the selected people into a booked call or a held meeting - charged in credits:</span>
-          <button onClick={() => openUpgrade("call")} className="rounded-full bg-white px-4 py-1.5 text-sm font-semibold text-ink">
+          <button onClick={() => openUpgrade("call")} className="rounded-md bg-white px-3 py-1.5 text-sm font-medium text-ink">
             Book discovery call - {fmtCredits(UPGRADES.call.credits)} credits/person
           </button>
-          <button onClick={() => openUpgrade("meeting")} className="rounded-full bg-accent px-4 py-1.5 text-sm font-semibold text-white">
+          <button onClick={() => openUpgrade("meeting")} className="rounded-md bg-accent px-3 py-1.5 text-sm font-medium text-white">
             Book held meeting - {fmtCredits(UPGRADES.meeting.credits)} credits/person
           </button>
           <button onClick={() => setSelected(new Set())} className="text-sm text-white/70 underline">Clear selection</button>
@@ -562,7 +562,7 @@ export default function TableView({
 
       {/* Grid (or the workbook Overview tab) */}
       {bottomTab === "overview" ? (
-        <div className="mt-3 rounded-[24px] bg-white p-6 ring-1 ring-line">
+        <div className="mt-3 rounded-lg border border-line bg-white p-5">
           <div className="text-lg font-bold">Overview - {table.name}</div>
           <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             {[
@@ -571,7 +571,7 @@ export default function TableView({
               ["Enrichment columns", String(columns.length)],
               ["Completed", `${pct}% of cells`],
             ].map(([k, v]) => (
-              <div key={k} className="rounded-2xl bg-cream p-4 ring-1 ring-line">
+              <div key={k} className="rounded-lg border border-line bg-[#f9f8f6] p-3.5">
                 <div className="text-xs font-bold uppercase tracking-wider text-ink-soft">{k}</div>
                 <div className="mt-1 font-semibold capitalize">{v}</div>
               </div>
@@ -580,7 +580,7 @@ export default function TableView({
           <p className="mt-4 text-sm text-ink-soft">
             Columns: {columns.length ? columns.map((c) => c.label).join(" · ") : "none yet - open Tools to add one."}
           </p>
-          <button onClick={() => setBottomTab("table")} className="mt-4 rounded-full bg-ink px-5 py-2 text-sm font-semibold text-white">Back to table</button>
+          <button onClick={() => setBottomTab("table")} className="mt-4 rounded-md bg-ink px-4 py-1.5 text-sm font-medium text-white">Back to table</button>
         </div>
       ) : (
       <div className="mt-3 overflow-x-auto border-y border-line bg-white">
@@ -600,7 +600,7 @@ export default function TableView({
                       onClick={() => requestRun(c)}
                       disabled={runningCol === c.id}
                       title="Run column"
-                      className="flex h-6 w-6 items-center justify-center rounded-full bg-accent text-[10px] text-white disabled:opacity-50"
+                      className="flex h-6 w-6 items-center justify-center rounded-md bg-accent text-[10px] text-white disabled:opacity-50"
                     >▶</button>
                   </span>
                 </th>
@@ -609,18 +609,18 @@ export default function TableView({
                 <button
                   onClick={() => { setToolsOpen(true); setToolsTab("Enrich"); }}
                   title="Add column"
-                  className="flex h-7 w-7 items-center justify-center rounded-full bg-ink text-base font-bold text-white"
+                  className="flex h-7 w-7 items-center justify-center rounded-md bg-ink text-base font-bold text-white"
                 >+</button>
               </th>
             </tr>
           </thead>
           <tbody>
             {/* Group header row - Clay shot 02 */}
-            <tr className="border-b border-line bg-cream/70">
+            <tr className="border-b border-line bg-white">
               <td colSpan={baseKeys.length + columns.length + 3} className="px-3 py-2">
                 <span className="flex items-center gap-2 text-xs">
                   <span className="font-semibold text-accent">✓ Up to date</span>
-                  <span className="rounded-full bg-cream-dark px-2 py-0.5 font-medium">{rows.length} rows</span>
+                  <span className="rounded-md bg-[#efede8] px-2 py-0.5 font-medium">{rows.length} rows</span>
                   <span className="text-ink-soft">Source: {table.sourceType === "demo" ? "Sample data" : table.sourceType}</span>
                   {sandbox && <span className="tag-beta">SANDBOX MODE</span>}
                 </span>
@@ -635,7 +635,8 @@ export default function TableView({
                 onDragStart={() => setDragId(r.id)}
                 onDragOver={(e) => e.preventDefault()}
                 onDrop={() => reorderRows(r.id)}
-                className="group h-8 border-b border-line/60 hover:bg-cream/60">                <td className="px-3 py-1.5 text-xs text-ink-soft">{r.position + 1}</td>
+                className="group h-8 border-b border-line/60 hover:bg-[#f9f8f6]">
+                <td className="px-3 py-1.5 text-xs text-ink-soft">{r.position + 1}</td>
                 <td className="px-2 py-1.5">
                   <span className="relative flex items-center gap-1">
                     <span title="Drag to reorder" className="cursor-grab text-ink-soft">⠿</span>
@@ -703,11 +704,11 @@ export default function TableView({
       <div className="sticky bottom-0 z-10 mt-3 flex flex-wrap items-center gap-2 border-t border-line bg-white py-2 text-sm">
         <span className="flex items-center gap-1">
           <button onClick={() => setBottomTab("overview")}
-            className={`rounded-full px-3.5 py-1.5 font-medium ${bottomTab === "overview" ? "bg-ink text-white" : "bg-white ring-1 ring-line"}`}>
+            className={`rounded-md px-3 py-1.5 font-medium ${bottomTab === "overview" ? "bg-ink text-white" : "border border-line bg-white"}`}>
             Overview
           </button>
           <span className="relative">
-            <button onClick={() => { setBottomTab("table"); setSwitchOpen((v) => !v); }} className={`rounded-full px-3.5 py-1.5 font-medium ${bottomTab === "table" ? "bg-ink text-white" : "bg-white ring-1 ring-line"}`}>
+            <button onClick={() => { setBottomTab("table"); setSwitchOpen((v) => !v); }} className={`rounded-md px-3 py-1.5 font-medium ${bottomTab === "table" ? "bg-ink text-white" : "border border-line bg-white"}`}>
               {table.name} ▾
             </button>
             {switchOpen && (
@@ -715,14 +716,14 @@ export default function TableView({
                 <span className="block px-3 py-1.5 text-xs font-bold uppercase tracking-wider text-ink-soft">Switch table</span>
                 {tablesList.map((t) => (
                   <Link key={t.id} href={`/app/tables/${t.id}`} onClick={() => setSwitchOpen(false)}
-                    className={`block rounded-xl px-3 py-2 text-sm hover:bg-cream ${t.id === table.id ? "font-semibold" : ""}`}>
+                    className={`block rounded-md px-3 py-2 text-sm hover:bg-cream ${t.id === table.id ? "font-semibold" : ""}`}>
                     {t.name}{t.id === table.id ? " · current" : ""}
                   </Link>
                 ))}
               </span>
             )}
           </span>
-          <button onClick={addTable} title="Add a new table" className="rounded-full bg-white px-3.5 py-1.5 font-medium ring-1 ring-line hover:bg-cream-dark">+ Add</button>
+          <button onClick={addTable} title="Add a new table" className="rounded-md border border-line bg-white px-3 py-1.5 font-medium hover:bg-[#f7f7f5]">+ Add</button>
         </span>
         <span className="ml-auto flex items-center gap-2.5">
           <span className="text-ink-soft">{pct}% of table completed</span>
@@ -732,23 +733,23 @@ export default function TableView({
           <button
             onClick={() => { stopRef.current = true; push("Stopped", "The column run will stop after the current row."); }}
             disabled={!runningCol}
-            className="rounded-full bg-white px-4 py-1.5 font-medium ring-1 ring-line disabled:opacity-50"
+            className="rounded-md border border-line bg-white px-3.5 py-1.5 font-medium disabled:opacity-50"
           >Stop</button>
-          <button onClick={openHistory} className="rounded-full bg-white px-4 py-1.5 font-medium ring-1 ring-line">History</button>
+          <button onClick={openHistory} className="rounded-md border border-line bg-white px-3.5 py-1.5 font-medium">History</button>
           <span className="relative">
             <button onClick={() => setGearOpen((v) => !v)} title="Table settings"
-              className="flex h-8 w-8 items-center justify-center rounded-full bg-white ring-1 ring-line">⚙</button>
+              className="flex h-8 w-8 items-center justify-center rounded-md border border-line bg-white">⚙</button>
             {gearOpen && (
               <span className="absolute bottom-10 right-0 z-50 block w-52 rounded-3xl bg-white p-1.5 shadow-2xl ring-1 ring-line">
                 <span className="block px-3 py-1.5 text-xs font-bold uppercase tracking-wider text-ink-soft">Table settings</span>
-                <button onClick={renameTable} className="block w-full rounded-xl px-3 py-2 text-left text-sm hover:bg-cream">Rename table</button>
-                <button onClick={toggleTableFavorite} className="block w-full rounded-xl px-3 py-2 text-left text-sm hover:bg-cream">
+                <button onClick={renameTable} className="block w-full rounded-md px-3 py-2 text-left text-sm hover:bg-cream">Rename table</button>
+                <button onClick={toggleTableFavorite} className="block w-full rounded-md px-3 py-2 text-left text-sm hover:bg-cream">
                   {tablesList.find((t) => t.id === table.id)?.favorite ? "Remove from favorites" : "Add to favorites"}
                 </button>
-                <button onClick={() => { setGearOpen(false); toggleSandbox(); }} className="block w-full rounded-xl px-3 py-2 text-left text-sm hover:bg-cream">
+                <button onClick={() => { setGearOpen(false); toggleSandbox(); }} className="block w-full rounded-md px-3 py-2 text-left text-sm hover:bg-cream">
                   Sandbox Mode: {sandbox ? "On" : "Off"}
                 </button>
-                <button onClick={deleteTable} className="block w-full rounded-xl px-3 py-2 text-left text-sm text-[#b3261e] hover:bg-cream">Delete table</button>
+                <button onClick={deleteTable} className="block w-full rounded-md px-3 py-2 text-left text-sm text-[#b3261e] hover:bg-cream">Delete table</button>
               </span>
             )}
           </span>
@@ -759,7 +760,7 @@ export default function TableView({
       {runConfirm && (
         <div className="fixed inset-0 z-[80] flex items-center justify-center p-4">
           <div className="absolute inset-0 bg-ink/40" onClick={() => setRunConfirm(null)} />
-          <div className="relative w-full max-w-md rounded-[24px] bg-white p-6 shadow-2xl">
+          <div className="relative w-full max-w-md rounded-2xl bg-white p-5 shadow-2xl">
             <div className="text-lg font-bold">Run “{runConfirm.col.label}”?</div>
             {(() => {
               const def = ACTIONS[runConfirm.col.actionKey as ActionKey];
@@ -779,12 +780,12 @@ export default function TableView({
                     Estimate at full price - cached rows cost less and rows with no result are never charged, so the real total is usually lower.
                   </p>
                   {sandbox && (
-                    <div className="mt-3 rounded-2xl bg-[#fdf3d7] px-4 py-3 text-sm ring-1 ring-[#d9a514]">
+                    <div className="mt-3 rounded-lg border border-[#d9a514] bg-[#fdf3d7] px-3.5 py-2.5 text-sm">
                       SANDBOX MODE is on - this run is free, bypasses the cache, and results are marked SANDBOX.
                     </div>
                   )}
                   {overBalance && (
-                    <div className="mt-3 rounded-2xl bg-[#fdf3d7] px-4 py-3 text-sm ring-1 ring-[#d9a514]">
+                    <div className="mt-3 rounded-lg border border-[#d9a514] bg-[#fdf3d7] px-3.5 py-2.5 text-sm">
                       ⚠ The estimate exceeds your balance. The run will <b>stop gracefully</b> when credits run out -
                       you are only charged for completed rows and the balance never goes negative.
                       Top up from the wallet (left sidebar) or the Usage page to run everything.
@@ -793,11 +794,11 @@ export default function TableView({
                   <div className="mt-5 flex gap-2">
                     <button
                       onClick={() => { const col = runConfirm.col; setRunConfirm(null); runColumn(col); }}
-                      className="flex-1 rounded-full bg-accent px-5 py-2.5 font-semibold text-white"
+                      className="flex-1 rounded-md bg-accent px-4 py-2 font-medium text-white hover:bg-accent-dark"
                     >
                       {sandbox ? "Run (sandbox - free)" : `Run - ~${fmtCredits(runConfirm.est)} credits`}
                     </button>
-                    <button onClick={() => setRunConfirm(null)} className="rounded-full bg-cream-dark px-5 py-2.5 font-medium">Cancel</button>
+                    <button onClick={() => setRunConfirm(null)} className="rounded-md border border-line bg-white px-4 py-2 font-medium">Cancel</button>
                   </div>
                 </>
               );
@@ -810,7 +811,7 @@ export default function TableView({
       {upgradeType && (
         <div className="fixed inset-0 z-[80] flex items-center justify-center p-4">
           <div className="absolute inset-0 bg-ink/40" onClick={() => setUpgradeType(null)} />
-          <div className="relative max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-[24px] bg-white p-6 shadow-2xl">
+          <div className="relative max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl bg-white p-5 shadow-2xl">
             <div className="text-lg font-bold">{UPGRADES[upgradeType].label}</div>
             <p className="mt-1 text-sm text-ink-soft">
               {selected.size} {selected.size === 1 ? "person" : "people"} · {fmtCredits(UPGRADES[upgradeType].credits)} credits per person. Tell us exactly who you want to meet - the titles, seniority and kind of company below. We book against these details: a meeting only counts as booked when the other side confirms a time with someone who matches, and it only counts as held when the meeting actually takes place. You pay in full only once a meeting is held; if the other side does not show up, you can reschedule or get the credits back.
@@ -818,7 +819,7 @@ export default function TableView({
             <div className="mt-4 space-y-3 text-sm">
               <label className="block">
                 <span className="font-semibold">Target titles (comma-separated)</span>
-                <input value={defForm.titles} onChange={(e) => setDefForm({ ...defForm, titles: e.target.value })} className="mt-1 w-full rounded-xl border border-line bg-cream px-3 py-2 outline-none" />
+                <input value={defForm.titles} onChange={(e) => setDefForm({ ...defForm, titles: e.target.value })} className="mt-1 w-full rounded-md border border-line bg-white px-2.5 py-1.5 outline-none" />
               </label>
               <div>
                 <span className="font-semibold">Seniority</span>
@@ -826,7 +827,7 @@ export default function TableView({
                   {["Board member", "Owner", "Partner", "C-suite", "VP", "Director", "Head", "Manager"].map((s) => (
                     <button key={s} type="button"
                       onClick={() => setDefForm({ ...defForm, seniority: defForm.seniority.includes(s) ? defForm.seniority.filter((x) => x !== s) : [...defForm.seniority, s] })}
-                      className={`rounded-full px-3 py-1 text-xs font-medium ring-1 ring-line ${defForm.seniority.includes(s) ? "bg-ink text-white" : "bg-white"}`}>
+                      className={`rounded-md border border-line px-2.5 py-1 text-xs font-medium ${defForm.seniority.includes(s) ? "bg-ink text-white" : "bg-white"}`}>
                       {s}
                     </button>
                   ))}
@@ -835,28 +836,28 @@ export default function TableView({
               <div className="grid grid-cols-2 gap-3">
                 <label className="block">
                   <span className="font-semibold">Company size</span>
-                  <input value={defForm.companySize} onChange={(e) => setDefForm({ ...defForm, companySize: e.target.value })} placeholder="11-50" className="mt-1 w-full rounded-xl border border-line bg-cream px-3 py-2 outline-none" />
+                  <input value={defForm.companySize} onChange={(e) => setDefForm({ ...defForm, companySize: e.target.value })} placeholder="11-50" className="mt-1 w-full rounded-md border border-line bg-white px-2.5 py-1.5 outline-none" />
                 </label>
                 <label className="block">
                   <span className="font-semibold">Industry</span>
-                  <input value={defForm.industry} onChange={(e) => setDefForm({ ...defForm, industry: e.target.value })} className="mt-1 w-full rounded-xl border border-line bg-cream px-3 py-2 outline-none" />
+                  <input value={defForm.industry} onChange={(e) => setDefForm({ ...defForm, industry: e.target.value })} className="mt-1 w-full rounded-md border border-line bg-white px-2.5 py-1.5 outline-none" />
                 </label>
               </div>
               <label className="block">
                 <span className="font-semibold">Geography</span>
-                <input value={defForm.geography} onChange={(e) => setDefForm({ ...defForm, geography: e.target.value })} className="mt-1 w-full rounded-xl border border-line bg-cream px-3 py-2 outline-none" />
+                <input value={defForm.geography} onChange={(e) => setDefForm({ ...defForm, geography: e.target.value })} className="mt-1 w-full rounded-md border border-line bg-white px-2.5 py-1.5 outline-none" />
               </label>
               <label className="block">
                 <span className="font-semibold">Exclusion list (one name / company / domain per line - blocked as soon as you place the order)</span>
-                <textarea value={defForm.exclusions} onChange={(e) => setDefForm({ ...defForm, exclusions: e.target.value })} rows={3} className="mt-1 w-full rounded-xl border border-line bg-cream px-3 py-2 outline-none" />
+                <textarea value={defForm.exclusions} onChange={(e) => setDefForm({ ...defForm, exclusions: e.target.value })} rows={3} className="mt-1 w-full rounded-md border border-line bg-white px-2.5 py-1.5 outline-none" />
               </label>
               <label className="block">
                 <span className="font-semibold">Calendar link (your booking link)</span>
-                <input value={defForm.calendarLink} onChange={(e) => setDefForm({ ...defForm, calendarLink: e.target.value })} placeholder="https://cal.com/…" className="mt-1 w-full rounded-xl border border-line bg-cream px-3 py-2 outline-none" />
+                <input value={defForm.calendarLink} onChange={(e) => setDefForm({ ...defForm, calendarLink: e.target.value })} placeholder="https://cal.com/…" className="mt-1 w-full rounded-md border border-line bg-white px-2.5 py-1.5 outline-none" />
               </label>
             </div>
             {rejections.length > 0 && (
-              <div className="mt-4 rounded-2xl bg-red-50 p-3.5 text-sm ring-1 ring-red-200">
+              <div className="mt-4 rounded-lg border border-red-200 bg-red-50 p-3.5 text-sm">
                 <div className="font-bold text-red-800">These contacts could not be added:</div>
                 <ul className="mt-1 list-disc pl-5 text-red-800">
                   {rejections.map((r, i) => <li key={i}><b>{r.person}</b> - {r.reason}</li>)}
@@ -864,10 +865,10 @@ export default function TableView({
               </div>
             )}
             <div className="mt-5 flex gap-2">
-              <button onClick={submitUpgrade} className="flex-1 rounded-full bg-accent px-5 py-2.5 font-semibold text-white">
+              <button onClick={submitUpgrade} className="flex-1 rounded-md bg-accent px-4 py-2 font-medium text-white hover:bg-accent-dark">
                 Place {UPGRADES[upgradeType].label} - {fmtCredits(UPGRADES[upgradeType].credits * selected.size)} credits
               </button>
-              <button onClick={() => setUpgradeType(null)} className="rounded-full bg-cream-dark px-5 py-2.5 font-medium">Cancel</button>
+              <button onClick={() => setUpgradeType(null)} className="rounded-md border border-line bg-white px-4 py-2 font-medium">Cancel</button>
             </div>
           </div>
         </div>
@@ -880,7 +881,7 @@ export default function TableView({
           <div className="absolute right-0 top-0 flex h-full w-96 flex-col bg-white shadow-2xl">
             <div className="flex items-center justify-between border-b border-line px-5 py-4">
               <div className="font-bold">History - Jobs</div>
-              <button onClick={() => setHistoryOpen(false)} className="rounded-full bg-cream-dark px-3 py-1 text-sm">Close</button>
+              <button onClick={() => setHistoryOpen(false)} className="rounded-md border border-line bg-white px-3 py-1 text-sm">Close</button>
             </div>
             <div className="flex-1 overflow-y-auto p-4">
               {history.length === 0 ? (
@@ -888,7 +889,7 @@ export default function TableView({
               ) : (
                 <ul className="space-y-2">
                   {history.map((j) => (
-                    <li key={j.id} className="rounded-2xl bg-cream p-3.5 ring-1 ring-line">
+                    <li key={j.id} className="rounded-lg border border-line bg-[#f9f8f6] p-3.5">
                       <div className="flex items-center justify-between text-sm font-semibold">
                         <span>{j.type}</span>
                         <span className={`pill ${j.status === "done" ? "pill-green" : j.status === "failed" ? "pill-red" : j.status === "running" ? "pill-yellow" : "pill-grey"}`}>{j.status}</span>
@@ -912,14 +913,14 @@ export default function TableView({
           <div className="animate-slide-in absolute right-0 top-0 flex h-full w-[35vw] min-w-[400px] max-w-[600px] flex-col bg-white shadow-2xl">
             <div className="flex items-center justify-between border-b border-line px-5 py-4">
               <div className="font-bold">Tools</div>
-              <button onClick={() => setToolsOpen(false)} className="rounded-full bg-cream-dark px-3 py-1 text-sm">Close</button>
+              <button onClick={() => setToolsOpen(false)} className="rounded-md border border-line bg-white px-3 py-1 text-sm">Close</button>
             </div>
             <div className="border-b border-line px-5 py-3">
               <input
                 value={toolsQuery}
                 onChange={(e) => setToolsQuery(e.target.value)}
                 placeholder="Search providers, enrichments, owners…"
-                className="w-full rounded-xl border border-line bg-white px-3.5 py-2 text-sm outline-none focus:ring-2 focus:ring-accent/40"
+                className="w-full rounded-md border border-line bg-white px-2.5 py-1.5 text-sm outline-none focus:border-accent focus:ring-2 focus:ring-accent/15"
               />
               <div className="mt-3 flex gap-4 overflow-x-auto">
                 {TOOLS_TABS.map((t) => (
@@ -942,8 +943,8 @@ export default function TableView({
                       ["Use cases", "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"],
                       ["Templates", "M4 4h16v16H4zM4 9h16M9 9v11"],
                     ] as Array<[string, string]>).map(([t, d]) => (
-                      <button key={t} onClick={() => setToolsTab("Enrich")} className="flex items-center gap-2.5 rounded-2xl bg-cream px-4 py-3.5 text-left text-sm font-semibold ring-1 ring-line hover:bg-cream-dark">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round" className="h-5 w-5 shrink-0 text-accent" aria-hidden="true"><path d={d} /></svg>
+                      <button key={t} onClick={() => setToolsTab("Enrich")} className="flex items-center gap-2.5 rounded-lg border border-line bg-[#f9f8f6] px-3.5 py-3 text-left text-sm font-medium hover:bg-[#f0efec]">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round" className="h-5 w-5 shrink-0 text-accent" aria-hidden="true"><path d={d} /></svg>
                         {t}
                       </button>
                     ))}
@@ -971,11 +972,11 @@ export default function TableView({
                 <>
                   <p className="text-sm text-ink-soft">Sources add rows to a table. Searches cost {fmtCredits(ACTIONS.find_company.credits)} credits per row returned.</p>
                   <div className="mt-3 space-y-1">
-                    <Link href="/app/find/companies" className="block rounded-2xl px-3 py-2.5 hover:bg-cream">
+                    <Link href="/app/find/companies" className="block rounded-md px-3 py-2.5 hover:bg-[#f4f4f2]">
                       <div className="text-sm font-semibold">Find companies</div>
                       <div className="text-xs text-ink-soft">Source · By Quarry - {fmtCredits(ACTIONS.find_company.credits)} credit / row</div>
                     </Link>
-                    <Link href="/app/find/people" className="block rounded-2xl px-3 py-2.5 hover:bg-cream">
+                    <Link href="/app/find/people" className="block rounded-md px-3 py-2.5 hover:bg-[#f4f4f2]">
                       <div className="text-sm font-semibold">Find people</div>
                       <div className="text-xs text-ink-soft">Source · By Quarry - {fmtCredits(ACTIONS.find_people.credits)} credit / row</div>
                     </Link>
@@ -1016,19 +1017,19 @@ export default function TableView({
                   )}
                   {enrichSection === "connections" && (
                     <div className="mt-3 space-y-1">
-                      <Link href="/app/find/companies" className="block rounded-2xl px-3 py-2.5 hover:bg-cream">
+                      <Link href="/app/find/companies" className="block rounded-md px-3 py-2.5 hover:bg-[#f4f4f2]">
                         <div className="text-sm font-semibold">Find companies</div>
                         <div className="text-xs text-ink-soft">Connected source · By Quarry</div>
                       </Link>
-                      <Link href="/app/find/people" className="block rounded-2xl px-3 py-2.5 hover:bg-cream">
+                      <Link href="/app/find/people" className="block rounded-md px-3 py-2.5 hover:bg-[#f4f4f2]">
                         <div className="text-sm font-semibold">Find people</div>
                         <div className="text-xs text-ink-soft">Connected source · By Quarry</div>
                       </Link>
-                      <Link href="/app/import" className="block rounded-2xl px-3 py-2.5 hover:bg-cream">
+                      <Link href="/app/import" className="block rounded-md px-3 py-2.5 hover:bg-[#f4f4f2]">
                         <div className="text-sm font-semibold">Import data</div>
                         <div className="text-xs text-ink-soft">Connection · CSV file or Quarry table</div>
                       </Link>
-                      <Link href="/app/api-cli" className="block rounded-2xl px-3 py-2.5 hover:bg-cream">
+                      <Link href="/app/api-cli" className="block rounded-md px-3 py-2.5 hover:bg-[#f4f4f2]">
                         <div className="text-sm font-semibold">API and CLI</div>
                         <div className="text-xs text-ink-soft">Connection · workspace API key</div>
                       </Link>
@@ -1077,7 +1078,7 @@ export default function TableView({
                 <div className="font-bold">Sculptor</div>
                 <div className="text-xs text-ink-soft">AI column suggestions for this table</div>
               </div>
-              <button onClick={() => setSculptorOpen(false)} className="rounded-full bg-cream-dark px-3 py-1 text-sm">Close</button>
+              <button onClick={() => setSculptorOpen(false)} className="rounded-md border border-line bg-white px-3 py-1 text-sm">Close</button>
             </div>
             <div className="flex-1 overflow-y-auto p-5">
               <p className="text-sm text-ink-soft">
@@ -1094,7 +1095,7 @@ export default function TableView({
                     find_mobile: "Direct dials for call-first outreach.",
                   };
                   return (
-                    <div key={k} className="rounded-2xl bg-cream p-4 ring-1 ring-line">
+                    <div key={k} className="rounded-lg border border-line bg-[#f9f8f6] p-3.5">
                       <div className="flex items-center gap-2 text-sm font-semibold">
                         {a.label}
                         {!a.sellable && <span className="tag-locked">{a.lockedNote}</span>}
