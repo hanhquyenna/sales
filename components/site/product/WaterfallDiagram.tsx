@@ -76,7 +76,7 @@ export default function WaterfallDiagram() {
 
         {/* Source rails */}
         {COLS.map((col, ci) => (
-          <div key={col.label} className={`flex flex-1 flex-col gap-2 rounded-[14px] p-1.5 md:p-2 ${col.rail}`}>
+          <div key={col.label} className={`flex flex-1 flex-col gap-2 rounded-[12px] p-1.5 md:p-2 ${col.rail}`}>
             <div className={`flex ${HEAD_H} items-center justify-center rounded-[9px] px-2 text-center text-[12.5px] font-bold md:text-[15px] ${col.head}`}>
               {col.label}
             </div>
@@ -107,7 +107,7 @@ export default function WaterfallDiagram() {
         </div>
 
         {/* Result rail */}
-        <div className="flex flex-[1.18] flex-col gap-2 rounded-[14px] bg-[#dcd8cc] p-1.5 md:p-2">
+        <div className="flex flex-[1.18] flex-col gap-2 rounded-[12px] bg-[#dcd8cc] p-1.5 md:p-2">
           <div className={`flex ${HEAD_H} items-center justify-center gap-2 rounded-[9px] bg-ink px-2 text-white`}>
             <span className="inline-block h-4 w-4 rounded-[4px] bg-[linear-gradient(180deg,#7a9a01_0_33%,#e8913a_33%_66%,#065231_66%)]" aria-hidden />
             <span className="text-[13px] font-semibold tracking-tight md:text-[16px]">Quarry</span>

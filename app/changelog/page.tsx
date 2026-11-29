@@ -12,7 +12,7 @@ import { FinalCta, WRAP } from "@/components/site/product/shared";
 
 function TerminalCover({ className = "min-h-[240px]", big = false }: { className?: string; big?: boolean }) {
   return (
-    <div className={`relative flex h-full flex-col overflow-hidden rounded-[20px] bg-[#171713] p-6 ${className}`}>
+    <div className={`relative flex h-full flex-col overflow-hidden rounded-[12px] bg-[#171713] p-6 ${className}`}>
       {big && <div className="mb-2 text-center text-[40px] font-semibold tracking-tight text-white/90 md:text-[54px]">Agent Plugin</div>}
       <div className="text-center font-mono text-[13px] tracking-wide text-white/45">AGENT PLUGIN</div>
       <div className="mt-5 font-mono text-[12.5px] leading-relaxed">
@@ -30,11 +30,11 @@ function TerminalCover({ className = "min-h-[240px]", big = false }: { className
 
 function ConnectionsCover({ className = "min-h-[240px]" }: { className?: string }) {
   return (
-    <div className={`relative flex h-full flex-col overflow-hidden rounded-[20px] bg-[#065231] p-6 ${className}`}>
+    <div className={`relative flex h-full flex-col overflow-hidden rounded-[12px] bg-[#065231] p-6 ${className}`}>
       <div className="font-mono text-[13px] tracking-wide text-white/60">SETTINGS · CONNECTIONS</div>
       <div className="mt-5 space-y-2">
         {[["Icypeas", "API key"], ["HubSpot", "Service key"], ["Reoon", "API key"]].map(([n, s]) => (
-          <div key={n} className="flex items-center justify-between rounded-[12px] bg-white/95 px-4 py-2.5 text-[13px]">
+          <div key={n} className="flex items-center justify-between rounded-[8px] bg-white/95 px-4 py-2.5 text-[13px]">
             <span className="font-bold">{n}</span>
             <span className="pill pill-grey">{s}</span>
           </div>
@@ -47,7 +47,7 @@ function ConnectionsCover({ className = "min-h-[240px]" }: { className?: string 
 
 function CreditsCover({ className = "min-h-[240px]" }: { className?: string }) {
   return (
-    <div className={`relative flex h-full flex-col overflow-hidden rounded-[20px] bg-pop-peach p-6 ${className}`}>
+    <div className={`relative flex h-full flex-col overflow-hidden rounded-[12px] bg-pop-peach p-6 ${className}`}>
       <div className="font-mono text-[13px] tracking-wide text-white/70">CREDITS, SIMPLIFIED</div>
       <div className="mt-4 text-[44px] font-semibold leading-none tracking-tight text-white">1 credit<br />= $0.10</div>
       <div className="mt-auto pt-5 text-[13px] leading-relaxed text-white/85">$100 now gives you 1,000 credits. Same prices, numbers that read like money.</div>
