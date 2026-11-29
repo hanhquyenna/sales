@@ -166,7 +166,7 @@ export default function PricingPage() {
       {/* Hero */}
       <section className={`${WRAP} pt-14 text-center md:pt-20`}>
         <Reveal>
-          <h1 className="mx-auto max-w-[820px] text-[44px] font-semibold leading-[1.04] tracking-[-0.03em] md:text-[56px]">
+          <h1 className="mx-auto max-w-[820px] text-[44px] font-semibold leading-[1] tracking-[-0.03em] md:text-[56px]">
             One balance for data,{" "}<span className="text-ink/45">calls and meetings</span>
           </h1>
           <p className="mx-auto mt-5 max-w-[620px] text-[19px] leading-relaxed text-ink-soft">
@@ -253,7 +253,7 @@ export default function PricingPage() {
             className={`grid transition-all duration-500 [transition-timing-function:cubic-bezier(0.22,0.9,0.28,1)] ${compareOpen ? "mt-6 grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"}`}
           >
             <div className="overflow-hidden">
-              <div className="overflow-x-auto rounded-[26px] bg-white ring-1 ring-black/5">
+              <div className="overflow-x-auto rounded-[28px] bg-white ring-1 ring-black/5">
                 <table className="w-full min-w-[720px] text-left text-[15px]">
                   <thead>
                     <tr className="border-b border-line">
@@ -292,7 +292,7 @@ export default function PricingPage() {
                             {v === true ? (
                               <svg className="text-green" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" aria-label="Included"><path d="M4 12.5 9.5 18 20 6.5" /></svg>
                             ) : v === false ? (
-                              <span className="text-ink/30" aria-label="Not included">—</span>
+                              <span className="text-ink/30" aria-label="Not included">✕</span>
                             ) : (
                               <span>{v}</span>
                             )}
@@ -440,9 +440,9 @@ export default function PricingPage() {
             </h2>
             <div className="mt-10 grid gap-5 md:grid-cols-3">
               {CUSTOMERS.map((c) => (
-                <article key={c.name} className="overflow-hidden rounded-[26px] bg-white ring-1 ring-black/5 transition duration-300">
+                <article key={c.name} className="overflow-hidden rounded-[28px] bg-white ring-1 ring-black/5 transition duration-300">
                   <div className="relative h-[190px]">
-                    <Image src={c.photo} alt="" fill className="photo-grade object-cover" sizes="(max-width: 768px) 100vw, 400px" />
+                    <Image src={c.photo} alt="" fill className="photo-grade object-cover" sizes="(max-width: 768px) 100vw, 828px" />
                     <div className="photo-veil absolute inset-0" />
                   </div>
                   <div className="p-6">
@@ -470,7 +470,7 @@ export default function PricingPage() {
           </p>
           <div className="mt-10 grid gap-4 md:grid-cols-2 lg:grid-cols-4">
             {SECURITY.map(([title, line]) => (
-              <div key={title} className="rounded-[24px] bg-[#F9F8F6] p-6 ring-1 ring-black/5 transition duration-300 [transition-timing-function:cubic-bezier(0.075,0.82,0.165,1)]">
+              <div key={title} className="rounded-[28px] bg-[#F9F8F6] p-6 ring-1 ring-black/5 transition duration-300 [transition-timing-function:cubic-bezier(0.075,0.82,0.165,1)]">
                 <span className="relative block h-11 w-11 overflow-hidden rounded-[13px] bg-cream ring-1 ring-black/5">
                   <Image src="/art/icon-trust-shield.webp" alt="" fill className="object-contain p-1" sizes="44px" />
                 </span>
