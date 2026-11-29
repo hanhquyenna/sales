@@ -18,15 +18,15 @@ That model is powerful, but it means a user has to forecast two different consum
 
 ## What Quarry charges
 
-- **One credit balance.** 1 credit = $0.01. Everything draws from the same wallet: a company or people search is **1 credit per row**, finding a work email is **10 credits**, verifying an email is **1 credit**, filling in one person's details is **50 credits**.
-- **Outcomes are credits too.** A booked discovery call is **22,500 credits** ($225) and a held qualified meeting is **39,900 credits** ($399) - ordered from the same table, paid from the same balance.
-- **No charge on no result.** If a source-by-source check finds nothing, the row is not charged. If a result comes from cache, it costs the cached price (5 credits) and is tagged CACHE.
-- **Every movement is in a ledger.** Each deduction carries its reason, so the wallet always explains itself.
+- **One credit balance.** 1 credit = $0.10. Everything draws from the same wallet: a company or people search is **0.1 credits per row**, finding a work email is **1 credit**, verifying an email is **0.1 credits**, filling in one person's details is **5 credits**.
+- **Outcomes are credits too.** A booked discovery call is **2,250 credits** ($225) and a held qualified meeting is **3,990 credits** ($399) - ordered from the same table, paid from the same balance.
+- **No charge on no result.** If a source-by-source check finds nothing, the row is not charged. If a result comes from cache, it costs the cached price (0.5 credits) and is tagged CACHE.
+- **Every movement is listed with its reason.** Each deduction is written down in your credit movements, so the wallet always explains itself.
 
 Quarry's per-action prices above are the real prices. Packages are priced per result: a 25-pack of leads is £99-£149 in the UK or $129-$189 in the US, a booked discovery call is £175 (UK) / $225 (US), and a held qualified meeting is £325 (UK) / $399 (US).
 
 ## The real difference: aggregation
 
-Clay is a tool you operate: you bring provider keys, build source-by-source checks, and pay per seat. Quarry aggregates the suppliers behind one front - data vendors for lookups, and outcome suppliers for calls and meetings - and sells the *result* at one marked-up price per result. You never pick a provider, never paste an API key, and never reconcile two meters.
+Clay is a tool you operate: you bring provider keys, build source-by-source checks, and pay per seat. Quarry puts every source behind one table and sells the *result* at one published credit price. You never have to pick a provider, and never reconcile two meters.
 
 If you already run Clay well, Clay is excellent. If you want the finished row - or the held meeting - at a known price, that is what Quarry is for.

@@ -43,8 +43,8 @@ export default function DocsPage() {
             Dispatching a job is only half the contract. Operators and agents report results back with progress,
             evidence and status changes; customer-facing statuses are derived from those verified reports, never
             from the initial dispatch. Upgrade orders additionally enforce the guarantee state machine:
-            received → in progress → booked (evidence validated against the row and the order's acceptance
-            definition) → held (meeting time passed, attendance confirmed - the charge becomes final and the
+            received → in progress → booked (evidence validated against the row and the rules set on the
+            order) → held (meeting time passed, attendance confirmed - the charge becomes final and the
             7-day dispute window starts) - or no-show, which the customer resolves as a replacement booking or
             a credit refund.
           </p>

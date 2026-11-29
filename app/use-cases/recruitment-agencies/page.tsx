@@ -177,8 +177,7 @@ export default function RecruitmentAgenciesPage() {
 function SectionHeadAlign() {
   return (
     <div>
-      <span className="inline-flex items-center gap-2 rounded-full bg-white px-3.5 py-1.5 text-[11px] font-bold uppercase tracking-[0.14em] text-accent ring-1 ring-line">
-        <span className="h-1.5 w-1.5 rounded-full bg-current" />
+      <span className="block text-[11px] font-semibold uppercase tracking-[0.14em] text-ink">
         The problem
       </span>
       <h2 className="mt-5 text-4xl font-semibold leading-[1.08] tracking-[-0.02em] md:text-[44px]">Client acquisition runs on <span className="text-ink-soft">who you know</span></h2>
