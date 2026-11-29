@@ -520,7 +520,7 @@ function Testimonials() {
     return () => clearInterval(t);
   }, [hover]);
   return (
-    <section className={`${WRAP} pt-24`} onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)}>
+    <section className={`${WRAP} pb-6 pt-28`} onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)}>
       <Reveal>
         <div className="flex items-end justify-between gap-6">
           <h2 className="text-[40px] font-semibold tracking-[-0.02em] md:text-[48px]">
@@ -535,11 +535,11 @@ function Testimonials() {
             </button>
           </div>
         </div>
-        <div className="mt-8 overflow-hidden">
+        <div className="mt-10 overflow-hidden">
           <div className="carousel-track flex gap-5" style={{ transform: `translateX(calc(-${index} * (400px + 20px)))` }}>
             {TESTIMONIALS.map((t) => (
               <article key={t.name} className="w-[400px] max-w-[86vw] shrink-0 overflow-hidden rounded-[28px] bg-white shadow-[0_14px_36px_rgba(22,21,15,0.08)] ring-1 ring-black/5">
-                <div className="relative h-[220px]">
+                <div className="relative h-[300px]">
                   <Image src={t.photo} alt="" fill className="photo-grade object-cover" sizes="400px" />
                   <div className="photo-veil absolute inset-0" />
                   <span className="absolute inset-0 flex items-center justify-center">
@@ -548,16 +548,16 @@ function Testimonials() {
                     </span>
                   </span>
                 </div>
-                <div className="p-6">
-                  <p className="text-[16.5px] leading-relaxed">&ldquo;{t.quote}&rdquo;</p>
-                  <div className="mt-5 text-[15px] font-semibold">{t.name}</div>
+                <div className="p-8">
+                  <p className="text-[18px] leading-relaxed">&ldquo;{t.quote}&rdquo;</p>
+                  <div className="mt-6 text-[15px] font-semibold">{t.name}</div>
                   <div className="text-[13.5px] text-ink-soft">{t.role}</div>
                 </div>
               </article>
             ))}
           </div>
         </div>
-        <div className="mt-6 flex justify-center gap-1.5">
+        <div className="mt-8 flex justify-center gap-1.5">
           {TESTIMONIALS.map((t, i) => (
             <button key={t.name} aria-label={`Go to testimonial ${i + 1}`} onClick={() => setIndex(i)} className={`h-2 rounded-full transition-all duration-300 ${i === index ? "w-7 bg-ink" : "w-2 bg-ink/25 hover:bg-ink/45"}`} />
           ))}

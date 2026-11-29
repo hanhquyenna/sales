@@ -11,6 +11,9 @@
   --color-ink-soft: #4d4a41;
   --color-accent: #0a7a44;
   --color-accent-dark: #075c33;
+  /* Bare `green` = the accent green. Without this token, text-green / bg-green
+     silently computed to inherited ink (43 rendered elements, checker round 3). */
+  --color-green: #0a7a44;
   --color-line: #e3ddcd;
   --color-panel: #fffefa;
   /* Marketing system (Clay-parity rebuild, Nov 2026): deep saturated green
