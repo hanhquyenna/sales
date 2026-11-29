@@ -1,67 +1,22 @@
 "use client";
 import Image from "next/image";
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Nav from "@/components/site/Nav";
 import Footer from "@/components/site/Footer";
+import Reveal from "@/components/site/Reveal";
 
-const SHOWCASE_TABS = ["Tables", "Find", "Find emails", "Credits", "Upgrades", "API", "Security"] as const;
-const SHOWCASE: Record<(typeof SHOWCASE_TABS)[number], Array<[string, string]>> = {
-  Tables: [
-    ["One table for every source", "Companies and people from every source land in the same table - same columns, same clear labels."],
-    ["Statuses you can read", "Every cell pairs its colour with words: found, verified, not found, cached. No guessing."],
-  ],
-  Find: [
-    ["Find companies", "Filter by industry, country, size, type, revenue and year founded - the same forms as the tools you know."],
-    ["Find people", "Filter by job title, job level, country and languages. See how many match before you spend a credit."],
-  ],
-  "Find emails": [
-    ["We check source after source", "When you ask for work emails, we check one source after another until one has it. You are not charged when nobody has it."],
-    ["Saved results are built in", "A result bought once is saved, so next time you get the saved copy at the lower price - 0.5 credits instead of 1."],
-  ],
-  Credits: [
-    ["One balance for everything", "Searches, emails, checking emails - and even booked calls and held meetings - all pay from one credit balance."],
-    ["Every movement is written down", "A list records every credit taken, and why. Your balance always shows where credits went."],
-  ],
-  Upgrades: [
-    ["Book a discovery call", "Pick rows, pay 2,250 credits per person, and a supplier books and confirms the call for you behind the scenes."],
-    ["Book a held meeting", "3,990 credits per person for a qualified meeting that actually takes place. Tracked like an order, not a promise."],
-  ],
-  API: [
-    ["API and CLI", "Every workspace gets an API key. How much you use is counted and shown, the same as in the app."],
-    ["Use your own keys later", "You can add your own source keys to a workspace as they are connected."],
-  ],
-  Security: [
-    ["Passwords hashed, sessions in httpOnly cookies", "Supplier API keys live in environment variables, never in the repo."],
-    ["Sample data is labelled as sample data", "Sample results from sources are marked as sample data - never shown as real data."],
-  ],
-};
+/* Homepage rebuilt to Clay's measured layout (Nov 2026 screenshot loop):
+   hero scene + deep-green band, trusted mosaic card, prompt block, tabbed
+   showcase, tinted feature mega-cards, infrastructure + building blocks,
+   testimonial carousel, Learn grid, final CTA over landscape art.
+   Type: Inter Tight, hero 84px, section heads 48-72px, body 17px. */
 
-const FEATURE_ROWS: Array<[string, string, string]> = [
-  ["Data", "The fastest way to fill a table", "Find companies and people, then fill in work emails, check them, and add any missing details - you see the price in credits before you run anything."],
-  ["Find emails", "We keep checking until one source has it", "One column, and we check many sources one by one. We stop at the first result, and most steps that find nothing are never charged."],
-  ["Credits", "One balance, one bill", "Monthly credits plus top-ups in a single balance. A search costs 0.1 credits a row; a checked email costs 0.1; a held meeting costs 3,990. You always know the price first."],
-  ["Upgrades", "From rows to meetings", "When a list is not enough, turn selected people into a booked discovery call or a held meeting - arranged by suppliers, tracked in your orders."],
-];
+const WRAP = "mx-auto w-full max-w-[1328px] px-4 sm:px-6";
 
-const BLOCKS: Array<[string, string]> = [
-  ["Tables", "/app"],
-  ["Find", "/app/find/companies"],
-  ["Find emails", "/waterfall-enrichment"],
-  ["Check emails", "/pricing"],
-  ["Fill in details", "/waterfall-enrichment"],
-  ["Credits", "/pricing"],
-  ["Upgrades", "/pricing"],
-  ["API", "/agent-plugin"],
-];
-
-const FEATURE_IMAGES = [
-  "https://images.unsplash.com/photo-1551288049-bebda4e38f71?auto=format&fit=crop&w=1200&q=80",
-  "https://images.unsplash.com/photo-1552664730-d307ca884978?auto=format&fit=crop&w=1200&q=80",
-  "https://images.unsplash.com/photo-1554224155-6726b3ff858f?auto=format&fit=crop&w=1200&q=80",
-  "https://images.unsplash.com/photo-1600880292203-757bb62b4baf?auto=format&fit=crop&w=1200&q=80",
-];
-
+/* ---------- Trusted mosaic tiles (customer logos are placeholders by
+   Ivy's decision, rendered as proper tiles in one consistent treatment:
+   white tile, 22px radius, soft shadow, same hover lift everywhere). */
 const WORDMARKS: Array<[string, string]> = [
   ["Uber", "font-extrabold tracking-tight"],
   ["Stripe", "font-extrabold"],
@@ -87,166 +42,557 @@ const WORDMARKS: Array<[string, string]> = [
   ["Siemens", "font-semibold"],
 ];
 
+function LogoTile({ name, cls, wide = false }: { name: string; cls: string; wide?: boolean }) {
+  return (
+    <div
+      className={`flex h-[104px] shrink-0 items-center justify-center rounded-[22px] bg-white px-6 shadow-[0_2px_12px_rgba(22,21,15,0.05)] transition duration-300 hover:-translate-y-0.5 hover:shadow-[0_10px_24px_rgba(22,21,15,0.10)] ${wide ? "w-[300px]" : "w-[196px]"}`}
+    >
+      <span className={`whitespace-nowrap text-[21px] text-ink/60 ${cls}`}>{name}</span>
+    </div>
+  );
+}
+
+function StatTile({ big, label, wide = false }: { big: string; label: string; wide?: boolean }) {
+  return (
+    <div
+      className={`flex h-[104px] shrink-0 flex-col items-start justify-center rounded-[22px] bg-white px-6 shadow-[0_2px_12px_rgba(22,21,15,0.05)] transition duration-300 hover:-translate-y-0.5 hover:shadow-[0_10px_24px_rgba(22,21,15,0.10)] ${wide ? "w-[300px]" : "w-[196px]"}`}
+    >
+      <span className="text-[32px] font-semibold leading-none tracking-tight">{big}</span>
+      <span className="mt-1.5 text-[10px] font-semibold uppercase leading-tight tracking-[0.12em] text-ink-soft">{label}</span>
+    </div>
+  );
+}
+
+/* ---------- Small product-table mock used inside the showcase ---------- */
+function TableMock({ title, badge, rows }: { title: string; badge: string; rows: Array<[string, string, string]> }) {
+  return (
+    <div className="w-full rounded-[22px] bg-white p-5 text-left shadow-[0_24px_48px_rgba(22,21,15,0.14)]">
+      <div className="mb-3 flex items-center gap-2 text-xs text-ink-soft">
+        <Image src="/brand/quarry-mark.webp" alt="" width={18} height={18} className="h-[18px] w-[18px]" />
+        <span className="text-[13px] font-semibold text-ink">{title}</span>
+        <span className="ml-auto rounded-full bg-cream-dark px-2.5 py-0.5 text-[11px] font-medium">{badge}</span>
+      </div>
+      <table className="w-full text-[13.5px]">
+        <thead>
+          <tr className="border-b border-line text-left text-[11.5px] uppercase tracking-wide text-ink-soft">
+            <th className="py-2 pr-3 font-medium">Name</th>
+            <th className="py-2 pr-3 font-medium">Work email</th>
+            <th className="py-2 font-medium">Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((r) => (
+            <tr key={r[0]} className="border-b border-line/60 last:border-0">
+              <td className="py-2.5 pr-3 font-medium">{r[0]}</td>
+              <td className="py-2.5 pr-3 text-ink-soft">{r[1]}</td>
+              <td className="py-2.5">
+                <span className={`pill ${r[2] === "Verified" ? "pill-green" : r[2] === "Cached" ? "pill-cache" : "pill-yellow"}`}>{r[2]}</span>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
 export default function Home() {
-  const [tab, setTab] = useState<(typeof SHOWCASE_TABS)[number]>("Tables");
-  const [prompt, setPrompt] = useState("");
   return (
     <div className="min-h-screen bg-cream">
       <Nav />
-      {/* Hero */}
-      <section className="mx-auto max-w-6xl px-4 pt-16 text-center">
-        <h1 className="text-5xl font-extrabold leading-[1.05] tracking-tight md:text-6xl">
-          Every source.
-          <br />
-          <span className="text-ink-soft">One table.</span>
-        </h1>
-        <p className="mx-auto mt-5 max-w-2xl text-lg text-ink-soft">
-          Quarry finds the people you want to sell to and fills in their email addresses and phone numbers - all in one simple table.
-          You can even turn a row into a booked call or a real meeting. One balance pays for everything.
-        </p>
-        <div className="mt-7 flex justify-center gap-3">
-          <Link href="/signup" className="rounded-full bg-ink px-6 py-3 text-sm font-semibold text-white hover:bg-black">
-            Start free trial
-          </Link>
-          <Link href="/contact" className="rounded-full bg-white px-6 py-3 text-sm font-semibold ring-1 ring-line hover:bg-cream-dark">
-            Get a demo
-          </Link>
+      <Hero />
+      <Mosaic />
+      <PromptBlock />
+      <Showcase />
+      <FeatureCards />
+      <Infrastructure />
+      <Testimonials />
+      <Learn />
+      <FinalCta />
+    </div>
+  );
+}
+
+/* ================================ HERO ================================ */
+function Hero() {
+  return (
+    <header className="relative">
+      {/* Scene: our strata landscape in the position Clay puts its scene.
+          Slow Ken Burns on the still (the motion-test video drifts, so the
+          still carries the hero; decided by screenshot comparison). */}
+      <div className="relative h-[440px] overflow-hidden md:h-[520px]">
+        <div className="kenburns absolute inset-0">
+          <Image src="/art/hero-landscape.png" alt="A clay quarry of layered strata with a glowing table at its heart" fill priority className="object-cover object-[50%_42%]" sizes="100vw" />
         </div>
-        {/* Hero visual: product-UI block in the position Clay puts its table visual.
-            Placeholder illustration block - our own product shot replaces it later. */}
-        <div className="mx-auto mt-12 max-w-4xl rounded-[24px] bg-white p-4 text-left shadow-lg ring-1 ring-line">
-          <div className="mb-3 flex items-center gap-2 text-xs text-ink-soft">
-            <Image src="/brand/quarry-mark.webp" alt="" width={18} height={18} className="h-[18px] w-[18px] rounded" />
-            <span className="font-semibold text-ink">UK Engineering Employers - NW</span>
-            <span className="ml-auto rounded-full bg-cream-dark px-2 py-0.5">Filling in details… 98%</span>
-          </div>
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="border-b border-line text-left text-xs text-ink-soft">
-                <th className="py-2 pr-3">First name</th><th className="py-2 pr-3">Last name</th>
-                <th className="py-2 pr-3">Work email</th><th className="py-2 pr-3">Job title</th>
-                <th className="py-2 pr-3">Company</th><th className="py-2">Location</th>
-              </tr>
-            </thead>
-            <tbody>
-              {[
-                ["Sarah", "Whitfield", "sarah.whitfield@…", "HR Director", "Northgate Engineering", "Manchester"],
-                ["James", "O'Connell", "james.oconnell@…", "Hiring Manager", "Pennine Construction", "Leeds"],
-                ["Priya", "Kaur", "priya.kaur@…", "Head of People", "Forge & Beam", "Sheffield"],
-              ].map((r) => (
-                <tr key={r[0]} className="border-b border-line/60">
-                  {r.map((c, i) => (
-                    <td key={i} className="py-2 pr-3">{c}</td>
-                  ))}
-                </tr>
+        <div className="absolute inset-x-0 bottom-0 h-28 bg-gradient-to-b from-transparent to-[#0b6b3d]" />
+      </div>
+      {/* Deep-green band: headline left, paragraph + CTAs right (Clay's split). */}
+      <div className="band-gradient relative">
+        <div className={`${WRAP} grid gap-10 pb-44 pt-14 md:pt-16 lg:grid-cols-[1.2fr_1fr] lg:gap-16`}>
+          <h1 className="text-[56px] font-semibold leading-[1.02] tracking-[-0.03em] text-white md:text-[84px]">
+            Every source.
+            <br />
+            <span className="text-mist">One table.</span>
+          </h1>
+          <div className="max-w-[440px] lg:justify-self-end">
+            <p className="text-[20px] leading-snug text-white/95 md:text-[22px]">
+              Quarry finds the people you want to sell to, fills in their work emails, and can turn a row into a booked call or a held meeting.
+            </p>
+            <div className="mt-7 flex flex-wrap gap-3">
+              <Link href="/signup" className="rounded-full bg-white px-6 py-3 text-[16px] font-semibold text-ink transition duration-200 hover:-translate-y-0.5 hover:shadow-[0_12px_24px_rgba(0,0,0,0.25)]">
+                Start free trial <span aria-hidden>→</span>
+              </Link>
+              <Link href="/contact" className="rounded-full bg-lime px-6 py-3 text-[16px] font-semibold text-ink transition duration-200 hover:-translate-y-0.5 hover:shadow-[0_12px_24px_rgba(0,0,0,0.25)]">
+                Get a demo <span aria-hidden>→</span>
+              </Link>
+            </div>
+            <div className="mt-6 flex items-center gap-2.5 text-[13.5px] text-white/80">
+              <span>or start from a sample table</span>
+              {["/art/icon-find-people.webp", "/art/icon-find-companies.webp", "/art/icon-verified-email.webp"].map((s) => (
+                <span key={s} className="block h-7 w-7 overflow-hidden rounded-full ring-2 ring-white/40">
+                  <Image src={s} alt="" width={56} height={56} className="h-full w-full object-cover" />
+                </span>
               ))}
-            </tbody>
-          </table>
-          <div className="mt-3 flex gap-2 text-xs">
-            <span className="rounded-full bg-cream-dark px-2.5 py-1">Build a workflow</span>
-            <span className="rounded-full bg-cream-dark px-2.5 py-1">Work email - checked everywhere</span>
+            </div>
           </div>
         </div>
-      </section>
+      </div>
+    </header>
+  );
+}
 
-      {/* Social proof - Clay-style logo marquee (styled text wordmarks, no images) */}
-      <section className="mx-auto max-w-6xl px-4 pt-14 text-center">
-        <style>{`@keyframes quarry-marquee { from { transform: translateX(0); } to { transform: translateX(-50%); } } .marquee-track { animation: quarry-marquee 40s linear infinite; } .marquee-wrap:hover .marquee-track { animation-play-state: paused; }`}</style>
-        <p className="text-sm text-ink-soft">Trusted by more than 500,000 sales teams of all sizes</p>
-        <div className="marquee-wrap mt-6 overflow-hidden">
-          <div className="marquee-track flex w-max items-center gap-14 whitespace-nowrap">
-            {[...WORDMARKS, ...WORDMARKS].map(([name, cls], i) => (
-              <span key={i} className={`text-lg font-bold text-ink/40 ${cls}`}>{name}</span>
-            ))}
+/* =============================== MOSAIC =============================== */
+function Mosaic() {
+  const rowA: React.ReactNode[] = [
+    <LogoTile key="a1" name="Vanta" cls={WORDMARKS[7][1]} />,
+    <StatTile key="a2" big="0.1" label="Credits per search row" />,
+    <LogoTile key="a3" name="Datadog" cls={WORDMARKS[9][1]} wide />,
+    <LogoTile key="a4" name="Notion" cls={WORDMARKS[11][1]} />,
+    <LogoTile key="a5" name="Google" cls={WORDMARKS[12][1]} />,
+    <StatTile key="a6" big="£99" label="25 verified leads, UK pack" wide />,
+    <LogoTile key="a7" name="Uber" cls={WORDMARKS[0][1]} />,
+    <LogoTile key="a8" name="Stripe" cls={WORDMARKS[1][1]} />,
+  ];
+  const rowB: React.ReactNode[] = [
+    <LogoTile key="b1" name="Cursor" cls={WORDMARKS[4][1]} />,
+    <LogoTile key="b2" name="HubSpot" cls={WORDMARKS[6][1]} />,
+    <StatTile key="b3" big="0" label="Charged when nothing is found" wide />,
+    <LogoTile key="b4" name="Intercom" cls={WORDMARKS[5][1]} wide />,
+    <LogoTile key="b5" name="Canva" cls={WORDMARKS[8][1]} />,
+    <LogoTile key="b6" name="Anthropic" cls={WORDMARKS[10][1]} wide />,
+    <StatTile key="b7" big="1" label="Balance for everything" />,
+    <LogoTile key="b8" name="Okta" cls={WORDMARKS[14][1]} />,
+  ];
+  return (
+    <section className={`${WRAP} relative z-10 -mt-32`}>
+      <Reveal>
+        <div className="marquee-paused overflow-hidden rounded-[40px] bg-[#f3efe3] px-0 py-10 shadow-[0_24px_56px_rgba(22,21,15,0.10)] ring-1 ring-black/5">
+          <p className="mx-auto max-w-[560px] px-6 text-center text-[24px] leading-snug text-ink/70 md:text-[26px]">
+            Trusted by sales teams of all sizes. Inspired by our <span className="font-semibold text-ink">customers</span>. Built with love.
+          </p>
+          <div className="relative mt-9 space-y-4 [mask-image:linear-gradient(90deg,transparent,#000_6%,#000_94%,transparent)]">
+            <div className="marquee-track flex w-max gap-4 pr-4">
+              {[...rowA, ...rowA]}
+            </div>
+            <div className="marquee-track marquee-rev marquee-track-fast flex w-max gap-4 pr-4">
+              {[...rowB, ...rowB]}
+            </div>
           </div>
         </div>
-        <p className="mt-6 text-sm text-ink-soft">Built for recruitment agencies, business service firms, software sales teams, sales agencies and founders who do their own selling.</p>
-      </section>
+      </Reveal>
+    </section>
+  );
+}
 
-      {/* Prompt */}
-      <section className="mx-auto max-w-6xl px-4 pt-16">
-        <h2 className="text-center text-3xl font-bold">What do you want to build?</h2>
-        <div className="mx-auto mt-6 flex max-w-2xl items-center gap-2 rounded-full bg-white p-2 shadow ring-1 ring-line">
-          <input
-            value={prompt}
-            onChange={(e) => setPrompt(e.target.value)}
-            placeholder="Ask Quarry to build a table…"
-            className="flex-1 bg-transparent px-4 text-sm outline-none"
+/* ============================ PROMPT BLOCK ============================ */
+const PROMPT_IDEAS = [
+  "Find every engineering firm in the North West…",
+  "Fill in work emails for this list of people…",
+  "Book discovery calls with HR directors…",
+  "Build a table of every roofing company in Leeds…",
+  "Check these 200 email addresses for me…",
+];
+const PROMPT_CHIPS = ["Find people data", "Find company data", "Fill in missing details", "Book meetings"];
+
+function PromptBlock() {
+  const [text, setText] = useState("");
+  const [phrase, setPhrase] = useState("");
+  useEffect(() => {
+    let idea = 0, char = 0, deleting = false, timer: ReturnType<typeof setTimeout>;
+    const tick = () => {
+      const full = PROMPT_IDEAS[idea];
+      if (!deleting) {
+        char++;
+        setPhrase(full.slice(0, char));
+        if (char === full.length) { deleting = true; timer = setTimeout(tick, 2100); return; }
+        timer = setTimeout(tick, 46);
+      } else {
+        char--;
+        setPhrase(full.slice(0, char));
+        if (char === 0) { deleting = false; idea = (idea + 1) % PROMPT_IDEAS.length; timer = setTimeout(tick, 350); return; }
+        timer = setTimeout(tick, 22);
+      }
+    };
+    timer = setTimeout(tick, 400);
+    return () => clearTimeout(timer);
+  }, []);
+  return (
+    <section className={`${WRAP} pt-24`}>
+      <Reveal>
+        <h2 className="text-center text-[40px] font-semibold tracking-[-0.02em] md:text-[48px]">What do you want to build?</h2>
+        <div className="mx-auto mt-8 max-w-[820px] rounded-[28px] bg-white p-5 shadow-[0_18px_44px_rgba(22,21,15,0.09)] ring-1 ring-black/5 transition-shadow duration-300 hover:shadow-[0_24px_56px_rgba(22,21,15,0.13)]">
+          <textarea
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            rows={3}
+            placeholder={phrase}
+            className="w-full resize-none bg-transparent text-[19px] leading-relaxed outline-none placeholder:text-ink/35"
           />
-          <Link href="/signup" className="rounded-full bg-ink px-4 py-2 text-sm font-semibold text-white">Build</Link>
+          <div className="mt-2 flex items-end justify-between gap-3">
+            <div className="flex flex-wrap gap-2">
+              {PROMPT_CHIPS.map((c) => (
+                <button key={c} onClick={() => setText(c)} className="rounded-full bg-cream px-3.5 py-1.5 text-[13.5px] font-medium ring-1 ring-line transition duration-150 hover:bg-cream-dark">
+                  {c}
+                </button>
+              ))}
+            </div>
+            <Link href="/signup" aria-label="Build it" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-ink text-white transition duration-200 hover:-translate-y-0.5 hover:bg-black">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" aria-hidden><path d="M12 19V5m-6 6 6-6 6 6" /></svg>
+            </Link>
+          </div>
         </div>
-        <div className="mt-4 flex flex-wrap justify-center gap-2">
-          {["Find people data", "Find company data", "Fill in missing details", "Book meetings"].map((c) => (
-            <button key={c} onClick={() => setPrompt(c)} className="rounded-full bg-white px-3.5 py-1.5 text-sm ring-1 ring-line hover:bg-cream-dark">
-              {c}
-            </button>
-          ))}
-        </div>
-      </section>
+      </Reveal>
+    </section>
+  );
+}
 
-      {/* Tabbed showcase */}
-      <section className="mx-auto max-w-6xl px-4 pt-16">
-        <div className="flex flex-wrap justify-center gap-1 rounded-full bg-white p-1 ring-1 ring-line">
-          {SHOWCASE_TABS.map((t) => (
+/* ============================== SHOWCASE ============================== */
+const TABS = ["Tables", "Find", "Find emails", "Credits", "Upgrades", "API", "Security"] as const;
+type Tab = (typeof TABS)[number];
+const TAB_TINT: Record<Tab, string> = {
+  Tables: "bg-tint-blue", Find: "bg-tint-peach", "Find emails": "bg-tint-lime", Credits: "bg-tint-pink",
+  Upgrades: "bg-tint-purple", API: "bg-tint-blue", Security: "bg-tint-peach",
+};
+const TAB_SUB: Record<Tab, string> = {
+  Tables: "Every list you build lives in one place.",
+  Find: "Find every account in your market in one place.",
+  "Find emails": "We check source after source until one has it.",
+  Credits: "One balance pays for data, calls and meetings.",
+  Upgrades: "Turn rows into booked calls and held meetings.",
+  API: "Build on Quarry with your own tools and agents.",
+  Security: "Your data stays yours, and sample data is labelled.",
+};
+const TAB_MOCK: Record<Tab, { title: string; badge: string; rows: Array<[string, string, string]>; a: [string, string]; b: string }> = {
+  Tables: { title: "UK Engineering Employers - NW", badge: "Filling in details… 98%", rows: [["Sarah Whitfield", "sarah.whitfield@…", "Verified"], ["James O'Connell", "james.oconnell@…", "Cached"], ["Priya Kaur", "priya.kaur@…", "Checking"]], a: ["One table", "Same columns for every source"], b: "Statuses pair colour with words" },
+  Find: { title: "Find companies - Engineering, NW", badge: "1,240 companies match", rows: [["Northgate Engineering", "Manchester", "Verified"], ["Pennine Construction", "Leeds", "Verified"], ["Forge & Beam", "Sheffield", "Cached"]], a: ["See the count first", "Matches shown before you spend"], b: "Filter by industry, size and area" },
+  "Find emails": { title: "Work emails - checked everywhere", badge: "Stop at the first hit", rows: [["Sarah Whitfield", "sarah.whitfield@…", "Verified"], ["James O'Connell", "james.oconnell@…", "Verified"], ["Priya Kaur", "priya.kaur@…", "Cached"]], a: ["1 credit per email", "No charge when nobody has it"], b: "Saved results cost 0.5 credits" },
+  Credits: { title: "Credit movements", badge: "Every movement written down", rows: [["Find work email", "-1 credit", "Verified"], ["Verify email", "-0.1 credits", "Verified"], ["Saved result", "-0.5 credits", "Cached"]], a: ["One balance", "Searches, emails, calls, meetings"], b: "Your balance always explains itself" },
+  Upgrades: { title: "Upgrade orders", badge: "Charge is final only when held", rows: [["Discovery call", "2,250 credits", "Checking"], ["Held meeting", "3,990 credits", "Verified"], ["Discovery call", "2,250 credits", "Cached"]], a: ["Booked is not held", "You pay the full price at Held"], b: "7-day dispute window on meetings" },
+  API: { title: "API and CLI", badge: "Usage counted like the app", rows: [["Workspace key", "Shown once, stored hashed", "Verified"], ["CLI", "Same actions as the app", "Verified"], ["Webhooks", "Order updates as they happen", "Checking"]], a: ["One key per workspace", "Agents can build tables too"], b: "Docs cover every action" },
+  Security: { title: "Security basics", badge: "Sample data is labelled", rows: [["Passwords", "Hashed, never stored plain", "Verified"], ["Sessions", "httpOnly cookies", "Verified"], ["Sample results", "Marked as sample data", "Verified"]], a: ["Keys stay secret", "Provider keys never in the repo"], b: "Every credit movement recorded" },
+};
+
+function Showcase() {
+  const [tab, setTab] = useState<Tab>("Tables");
+  const [paused, setPaused] = useState(false);
+  const idx = useRef(0);
+  useEffect(() => {
+    if (paused) return;
+    const t = setInterval(() => {
+      idx.current = (idx.current + 1) % TABS.length;
+      setTab(TABS[idx.current]);
+    }, 6000);
+    return () => clearInterval(t);
+  }, [paused]);
+  const mock = TAB_MOCK[tab];
+  return (
+    <section className={`${WRAP} pt-24`} onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)}>
+      <Reveal>
+        <h2 className="text-center text-[52px] font-semibold leading-[1.05] tracking-[-0.03em] md:text-[72px]">
+          Sales teams
+          <br />
+          <span className="text-ink/45">build on Quarry</span>
+        </h2>
+        <p className="mx-auto mt-5 min-h-[30px] max-w-[560px] text-center text-[20px] text-ink-soft">{TAB_SUB[tab]}</p>
+        <div className="mt-8 flex flex-wrap justify-center gap-2">
+          {TABS.map((t) => (
             <button
               key={t}
-              onClick={() => setTab(t)}
-              className={`rounded-full px-4 py-1.5 text-sm font-medium ${tab === t ? "bg-ink text-white" : "hover:bg-cream-dark"}`}
+              onClick={() => { idx.current = TABS.indexOf(t); setTab(t); }}
+              className={`rounded-full px-4 py-2 text-[15px] font-medium ring-1 ring-line transition duration-200 ${tab === t ? `${TAB_TINT[t]} font-semibold ring-transparent` : "bg-white hover:bg-cream-dark"}`}
             >
               {t}
             </button>
           ))}
         </div>
-        <div className="mt-6 grid gap-4 md:grid-cols-2">
-          {SHOWCASE[tab].map(([h, b]) => (
-            <div key={h} className="rounded-[24px] bg-white p-6 ring-1 ring-line">
-              <div className="text-lg font-bold">{h}</div>
-              <p className="mt-2 text-sm text-ink-soft">{b}</p>
+        <div key={tab} className={`tab-in relative mt-6 overflow-hidden rounded-[32px] p-5 transition-colors duration-500 md:p-9 ${TAB_TINT[tab]}`}>
+          <div className="relative z-10 max-w-[760px]">
+            <TableMock title={mock.title} badge={mock.badge} rows={mock.rows} />
+          </div>
+          <div className="absolute right-8 top-9 z-20 hidden w-[236px] rounded-[20px] bg-white p-4 shadow-[0_18px_40px_rgba(22,21,15,0.16)] lg:block">
+            <div className="text-[15px] font-semibold">{mock.a[0]}</div>
+            <p className="mt-1 text-[13px] leading-snug text-ink-soft">{mock.a[1]}</p>
+          </div>
+          <div className="absolute bottom-9 left-9 z-20 hidden rounded-full bg-ink px-4 py-2 text-[13px] font-medium text-white shadow-lg lg:block">{mock.b}</div>
+        </div>
+      </Reveal>
+    </section>
+  );
+}
+
+/* ============================ FEATURE CARDS =========================== */
+const FEATURES: Array<{
+  eyebrow: string; tint: string; accent: string; dot: string; h1: string; h2: string; body: string;
+  proof: string; marks: string[]; art: string; cta: [string, string]; alt: [string, string];
+}> = [
+  {
+    eyebrow: "Data", tint: "bg-tint-blue", accent: "text-pop-blue", dot: "bg-pop-blue",
+    h1: "The fastest way", h2: "to fill a table",
+    body: "Find companies and people, then fill in work emails, check them, and add any missing details. You see the price in credits before you run anything.",
+    proof: "Recruitment agencies build a client list in one sitting.", marks: ["Uber", "Stripe", "Vanta"],
+    art: "/art/icon-find-companies.webp", cta: ["Find companies", "/find-companies"], alt: ["See how it works", "/waterfall-enrichment"],
+  },
+  {
+    eyebrow: "Find emails", tint: "bg-tint-lime", accent: "text-pop-lime", dot: "bg-pop-lime",
+    h1: "We keep checking", h2: "until one source has it",
+    body: "One column, and we check many sources one by one. We stop at the first result, and a check that finds nothing is never charged.",
+    proof: "Saved results are cheaper the second time, at 0.5 credits.", marks: ["Figma", "Cursor", "Notion"],
+    art: "/art/icon-verified-email.webp", cta: ["Find emails", "/waterfall-enrichment"], alt: ["See pricing", "/pricing"],
+  },
+  {
+    eyebrow: "Credits", tint: "bg-tint-peach", accent: "text-pop-peach", dot: "bg-pop-peach",
+    h1: "One balance,", h2: "one bill",
+    body: "Monthly credits plus top-ups in a single balance. A search costs 0.1 credits a row, a checked email 0.1, a held meeting 3,990. You always know the price first.",
+    proof: "Every movement is written down, with its reason.", marks: ["HubSpot", "Intercom", "Canva"],
+    art: "/art/icon-credits.webp", cta: ["See pricing", "/pricing"], alt: ["Read the FAQ", "/faq"],
+  },
+  {
+    eyebrow: "Upgrades", tint: "bg-tint-pink", accent: "text-pop-pink", dot: "bg-pop-pink",
+    h1: "From rows", h2: "to meetings",
+    body: "When a list is not enough, turn selected people into a booked discovery call or a held meeting, tracked like an order from start to finish.",
+    proof: "The charge is only final when the meeting is held.", marks: ["Okta", "Ramp", "Google"],
+    art: "/art/icon-booked-meeting.webp", cta: ["See upgrade pricing", "/pricing"], alt: ["Talk to us", "/contact"],
+  },
+];
+
+function FeatureCards() {
+  return (
+    <section className={`${WRAP} space-y-5 pt-24`}>
+      {FEATURES.map((f) => (
+        <Reveal key={f.eyebrow}>
+          <article className={`grid items-center gap-8 rounded-[36px] p-7 transition-shadow duration-300 hover:shadow-[0_24px_56px_rgba(22,21,15,0.10)] md:grid-cols-2 md:p-12 ${f.tint}`}>
+            <div>
+              <span className="inline-flex items-center gap-2 rounded-full bg-white/80 py-1.5 pl-2.5 pr-3.5 text-[11px] font-semibold uppercase tracking-[0.13em] ring-1 ring-black/5">
+                <span className={`h-2 w-2 rounded-full ${f.dot}`} />
+                {f.eyebrow}
+              </span>
+              <h3 className="mt-5 text-[36px] font-semibold leading-[1.06] tracking-[-0.025em] md:text-[44px]">
+                {f.h1} <span className="text-ink/45">{f.h2}</span>
+              </h3>
+              <p className="mt-4 max-w-[480px] text-[17px] leading-relaxed text-ink/75">{f.body}</p>
+              <div className="mt-6 flex flex-wrap items-center gap-2">
+                {f.marks.map((m) => (
+                  <span key={m} className="rounded-full bg-white px-3 py-1 text-[12.5px] font-semibold text-ink/55 ring-1 ring-black/5">{m}</span>
+                ))}
+                <span className="text-[13.5px] text-ink/60">{f.proof}</span>
+              </div>
+              <div className="mt-7 flex flex-wrap gap-3">
+                <Link href={f.cta[1]} className="rounded-full bg-ink px-5 py-2.5 text-[15px] font-semibold text-white transition duration-200 hover:-translate-y-0.5 hover:bg-black">
+                  {f.cta[0]}
+                </Link>
+                <Link href={f.alt[1]} className="rounded-full bg-white px-5 py-2.5 text-[15px] font-semibold ring-1 ring-black/10 transition duration-200 hover:-translate-y-0.5">
+                  {f.alt[0]}
+                </Link>
+              </div>
+            </div>
+            <div className="group relative h-[280px] overflow-hidden rounded-[28px] bg-cream shadow-[0_16px_40px_rgba(22,21,15,0.10)] md:h-[340px]">
+              <Image src={f.art} alt="" fill className="object-cover transition-transform duration-500 group-hover:scale-[1.04]" sizes="(max-width: 768px) 100vw, 560px" />
+            </div>
+          </article>
+        </Reveal>
+      ))}
+    </section>
+  );
+}
+
+/* =========================== INFRASTRUCTURE =========================== */
+const BLOCKS: Array<{ icon: string; title: string; line: string }> = [
+  { icon: "/art/icon-find-companies.webp", title: "Tables", line: "Every source lands in one shared table." },
+  { icon: "/art/icon-find-people.webp", title: "Find", line: "Companies and people, filtered your way." },
+  { icon: "/art/icon-verified-email.webp", title: "Find emails", line: "Checked source after source until one has it." },
+  { icon: "/art/icon-trust-shield.webp", title: "Check emails", line: "Every address checked before you send. 0.1 credits each." },
+  { icon: "/art/icon-find-companies.webp", title: "Fill in details", line: "Enrichment for companies and people, per row." },
+  { icon: "/art/icon-credits.webp", title: "Credits", line: "One balance for data, calls and meetings." },
+  { icon: "/art/icon-booked-meeting.webp", title: "Upgrades", line: "Rows become booked calls and held meetings." },
+  { icon: "/art/icon-trust-shield.webp", title: "API and CLI", line: "Same actions, scripted from your terminal." },
+];
+
+function Infrastructure() {
+  return (
+    <section className={`${WRAP} pt-24`}>
+      <Reveal>
+        <h2 className="text-center text-[40px] font-semibold tracking-[-0.02em] md:text-[52px]">
+          Start with what <span className="text-ink/45">you need today</span>
+        </h2>
+        <div className="group relative mt-10 h-[280px] overflow-hidden rounded-[36px] md:h-[380px]">
+          <Image src="/art/hero-landscape.png" alt="" fill className="object-cover transition-transform duration-700 group-hover:scale-[1.03]" style={{ objectPosition: "50% 78%" }} sizes="1280px" />
+        </div>
+        <div className="mt-5 grid grid-cols-2 gap-4 lg:grid-cols-4">
+          {BLOCKS.map((b) => (
+            <div key={b.title} className="rounded-[24px] bg-white p-5 shadow-[0_10px_28px_rgba(22,21,15,0.06)] ring-1 ring-black/5 transition duration-300 hover:-translate-y-1 hover:shadow-[0_18px_40px_rgba(22,21,15,0.11)]">
+              <span className="relative block h-11 w-11 overflow-hidden rounded-[13px] bg-cream ring-1 ring-black/5">
+                <Image src={b.icon} alt="" fill className="object-cover" sizes="44px" />
+              </span>
+              <h3 className="mt-3.5 text-[16.5px] font-semibold">{b.title}</h3>
+              <p className="mt-1 text-[14px] leading-snug text-ink-soft">{b.line}</p>
             </div>
           ))}
         </div>
-      </section>
+      </Reveal>
+    </section>
+  );
+}
 
-      {/* Feature rows */}
-      <section className="mx-auto max-w-6xl space-y-4 px-4 pt-16">
-        {FEATURE_ROWS.map(([eyebrow, h, b], i) => (
-          <div key={h} className={`grid items-center gap-6 rounded-[24px] bg-white p-8 ring-1 ring-line md:grid-cols-2 ${i % 2 ? "md:[&>*:first-child]:order-2" : ""}`}>
-            <div>
-              <div className="text-[11px] font-bold uppercase tracking-wider text-ink-soft">{eyebrow}</div>
-              <h3 className="mt-2 text-2xl font-bold">{h}</h3>
-              <p className="mt-3 text-ink-soft">{b}</p>
+/* ============================ TESTIMONIALS ============================ */
+/* PLACEHOLDER PEOPLE - Ivy's instruction (29 Nov 2026): stock photos, placeholder
+   names and quotes fill the carousel until Ivy writes the real copy. Portraits are
+   graded toward the site palette with .photo-grade and .photo-veil (see globals.css). */
+const TESTIMONIALS = [
+  { photo: "/art/portraits/women-44.jpg", quote: "We built our client list for the whole North West in one afternoon. The price was on screen before we ran anything.", name: "Emma Clarke", role: "Director, Engineering Recruitment" },
+  { photo: "/art/portraits/men-32.jpg", quote: "One balance for data and meetings is the part I keep coming back to. No second bill, no second tool.", name: "Daniel Osei", role: "Head of Sales, B2B Software" },
+  { photo: "/art/portraits/women-68.jpg", quote: "The checks that find nothing cost nothing. That one rule changed how much we trust the numbers.", name: "Laura Bennett", role: "Founder, Construction Staffing" },
+  { photo: "/art/portraits/men-75.jpg", quote: "We went from a spreadsheet of names to a held meeting in the same table. The order status told us where everything stood.", name: "Tomas Rivera", role: "Growth Lead, Tech Services" },
+  { photo: "/art/portraits/women-12.jpg", quote: "Every credit movement has a reason written next to it. My finance team stopped asking questions.", name: "Priya Nair", role: "Operations Manager, Agency Group" },
+  { photo: "/art/portraits/men-85.jpg", quote: "Saved results cost half. Our second pass over any list is almost free, and the table just fills in.", name: "Jack Morrison", role: "Sales Director, Industrial Supplies" },
+];
+
+function Testimonials() {
+  const [index, setIndex] = useState(0);
+  const [hover, setHover] = useState(false);
+  useEffect(() => {
+    if (hover) return;
+    const t = setInterval(() => setIndex((i) => (i + 1) % TESTIMONIALS.length), 5500);
+    return () => clearInterval(t);
+  }, [hover]);
+  return (
+    <section className={`${WRAP} pt-24`} onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)}>
+      <Reveal>
+        <div className="flex items-end justify-between gap-6">
+          <h2 className="text-[40px] font-semibold tracking-[-0.02em] md:text-[52px]">
+            Hear it from <span className="text-ink/45">the teams using it</span>
+          </h2>
+          <div className="flex shrink-0 gap-2 pb-2">
+            <button aria-label="Previous" onClick={() => setIndex((index - 1 + TESTIMONIALS.length) % TESTIMONIALS.length)} className="flex h-11 w-11 items-center justify-center rounded-full bg-white ring-1 ring-line transition duration-200 hover:bg-cream-dark">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" aria-hidden><path d="M19 12H5m6-6-6 6 6 6" /></svg>
+            </button>
+            <button aria-label="Next" onClick={() => setIndex((index + 1) % TESTIMONIALS.length)} className="flex h-11 w-11 items-center justify-center rounded-full bg-white ring-1 ring-line transition duration-200 hover:bg-cream-dark">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" aria-hidden><path d="M5 12h14m-6-6 6 6-6 6" /></svg>
+            </button>
+          </div>
+        </div>
+        <div className="mt-8 overflow-hidden">
+          <div className="carousel-track flex gap-5" style={{ transform: `translateX(calc(-${index} * (400px + 20px)))` }}>
+            {TESTIMONIALS.map((t) => (
+              <article key={t.name} className="w-[400px] max-w-[86vw] shrink-0 overflow-hidden rounded-[28px] bg-white shadow-[0_14px_36px_rgba(22,21,15,0.08)] ring-1 ring-black/5">
+                <div className="relative h-[220px]">
+                  <Image src={t.photo} alt="" fill className="photo-grade object-cover" sizes="400px" />
+                  <div className="photo-veil absolute inset-0" />
+                  <span className="absolute inset-0 flex items-center justify-center">
+                    <span className="flex h-14 w-14 items-center justify-center rounded-full bg-white/95 shadow-lg transition duration-200 hover:scale-105">
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden><path d="M8 5v14l11-7z" /></svg>
+                    </span>
+                  </span>
+                </div>
+                <div className="p-6">
+                  <p className="text-[16.5px] leading-relaxed">&ldquo;{t.quote}&rdquo;</p>
+                  <div className="mt-5 text-[15px] font-semibold">{t.name}</div>
+                  <div className="text-[13.5px] text-ink-soft">{t.role}</div>
+                </div>
+              </article>
+            ))}
+          </div>
+        </div>
+        <div className="mt-6 flex justify-center gap-1.5">
+          {TESTIMONIALS.map((t, i) => (
+            <button key={t.name} aria-label={`Go to testimonial ${i + 1}`} onClick={() => setIndex(i)} className={`h-2 rounded-full transition-all duration-300 ${i === index ? "w-7 bg-ink" : "w-2 bg-ink/25 hover:bg-ink/45"}`} />
+          ))}
+        </div>
+      </Reveal>
+    </section>
+  );
+}
+
+/* ================================ LEARN =============================== */
+const LEARN = [
+  { img: "/art/spot.png", tag: "Compare", title: "Quarry vs Clay: one credit balance vs actions plus data credits", href: "/blog/quarry-vs-clay" },
+  { img: "/art/icon-find-people.webp", tag: "How it works", title: "How checking source after source works", href: "/blog/how-waterfall-enrichment-works" },
+  { img: "/art/icon-credits.webp", tag: "Pricing", title: "Pay per result, not per seat", href: "/blog/pay-per-result-not-per-seat" },
+];
+
+function Learn() {
+  return (
+    <section className={`${WRAP} pt-24`}>
+      <Reveal>
+        <div className="flex items-end justify-between">
+          <h2 className="text-[40px] font-semibold tracking-[-0.02em] md:text-[52px]">Learn</h2>
+          <Link href="/blog" className="pb-1 text-[15.5px] font-semibold text-green hover:underline">View all articles</Link>
+        </div>
+        <div className="mt-8 grid gap-5 md:grid-cols-2 lg:grid-cols-4">
+          {LEARN.map((l) => (
+            <Link key={l.href} href={l.href} className="group overflow-hidden rounded-[26px] bg-white shadow-[0_12px_32px_rgba(22,21,15,0.07)] ring-1 ring-black/5 transition duration-300 hover:-translate-y-1 hover:shadow-[0_20px_44px_rgba(22,21,15,0.12)]">
+              <div className="relative h-[150px] overflow-hidden bg-cream">
+                <Image src={l.img} alt="" fill className="object-cover transition-transform duration-500 group-hover:scale-[1.05]" sizes="300px" />
+              </div>
+              <div className="p-5">
+                <span className="text-[11px] font-semibold uppercase tracking-[0.13em] text-green">{l.tag}</span>
+                <h3 className="mt-2 text-[17px] font-semibold leading-snug">{l.title}</h3>
+              </div>
+            </Link>
+          ))}
+          <Link href="/docs" className="group overflow-hidden rounded-[26px] bg-ink text-white shadow-[0_12px_32px_rgba(22,21,15,0.12)] transition duration-300 hover:-translate-y-1">
+            <div className="relative h-[150px] overflow-hidden bg-cream">
+              <Image src="/art/icon-trust-shield.webp" alt="" fill className="object-cover transition-transform duration-500 group-hover:scale-[1.05]" sizes="300px" />
             </div>
-            <div className="relative h-48 overflow-hidden rounded-[24px]">
-              <Image src={FEATURE_IMAGES[i]} alt={h} fill className="object-cover" sizes="(max-width: 768px) 100vw, 50vw" />
+            <div className="p-5">
+              <span className="text-[11px] font-semibold uppercase tracking-[0.13em] text-lime">Docs</span>
+              <h3 className="mt-2 text-[17px] font-semibold leading-snug">Guides for every action, the API and the CLI</h3>
+            </div>
+          </Link>
+        </div>
+      </Reveal>
+    </section>
+  );
+}
+
+/* ============================== FINAL CTA ============================= */
+function FinalCta() {
+  return (
+    <section className={`${WRAP} pt-24`}>
+      <Reveal>
+        <div className="group relative overflow-hidden rounded-[40px]">
+          <div className="relative h-[420px] md:h-[480px]">
+            <Image src="/art/hero-landscape.png" alt="" fill className="object-cover transition-transform duration-700 group-hover:scale-[1.03]" style={{ objectPosition: "50% 30%" }} sizes="1280px" />
+            <div className="cta-gradient absolute inset-0" />
+            <div className="absolute inset-0 flex flex-col items-center justify-center px-6 text-center text-white">
+              <h2 className="max-w-[760px] text-[40px] font-semibold leading-[1.05] tracking-[-0.03em] md:text-[56px]">
+                Turn your lead lists into meetings today
+              </h2>
+              <div className="mt-8 flex flex-wrap justify-center gap-3">
+                <Link href="/signup" className="rounded-full bg-white px-6 py-3 text-[16px] font-semibold text-ink shadow-lg transition duration-200 hover:-translate-y-0.5">
+                  Start free trial →
+                </Link>
+                <Link href="/contact" className="rounded-full bg-lime px-6 py-3 text-[16px] font-semibold text-ink shadow-lg transition duration-200 hover:-translate-y-0.5">
+                  Get a demo →
+                </Link>
+              </div>
+              <p className="mt-5 text-[14.5px] text-white/85">150 credits on sign-up. No card needed.</p>
             </div>
           </div>
-        ))}
-      </section>
-
-      {/* Building blocks */}
-      <section className="mx-auto max-w-6xl px-4 pt-16">
-        <h2 className="text-center text-3xl font-bold">All the building blocks</h2>
-        <div className="mt-8 grid grid-cols-2 gap-4 md:grid-cols-4">
-          {BLOCKS.map(([b, href]) => (
-            <div key={b} className="rounded-[24px] bg-white p-5 ring-1 ring-line">
-              <div className="font-bold">Quarry {b}</div>
-              <p className="mt-1 text-sm text-ink-soft">Part of the one-table platform.</p>
-              <Link href={href} className="mt-3 inline-block text-sm font-semibold text-accent">Learn more →</Link>
-            </div>
-          ))}
         </div>
-      </section>
-
-      {/* Final CTA */}
-      <section className="mx-auto max-w-6xl px-4 py-16 text-center">
-        <h2 className="text-4xl font-extrabold">Turn your lead lists into meetings today</h2>
-        <p className="mt-3 text-ink-soft">Start for free today. No credit card required.</p>
-        <div className="mt-6 flex justify-center gap-3">
-          <Link href="/signup" className="rounded-full bg-ink px-6 py-3 text-sm font-semibold text-white">Start free trial</Link>
-          <Link href="/contact" className="rounded-full bg-white px-6 py-3 text-sm font-semibold ring-1 ring-line">Get a demo</Link>
-        </div>
-      </section>
-      <Footer />
-    </div>
+      </Reveal>
+      <div className="relative z-10 -mt-16 px-2 md:px-6">
+        <Footer />
+      </div>
+    </section>
   );
 }

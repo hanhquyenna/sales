@@ -51,8 +51,8 @@ const COLS: Array<[string, Array<[string, string]>]> = [
 
 export default function Footer() {
   return (
-    <footer className="mx-auto w-full max-w-6xl px-4 pb-10">
-      <div className="rounded-[24px] bg-white p-8 ring-1 ring-line">
+    <footer className="mx-auto w-full max-w-[1280px] px-4 pb-10 sm:px-6">
+      <div className="rounded-[32px] bg-white p-8 shadow-[0_18px_48px_rgba(22,21,15,0.08)] ring-1 ring-black/5 md:p-10">
         <div className="grid grid-cols-2 gap-8 md:grid-cols-4 lg:grid-cols-7">
           {COLS.map(([title, items]) => (
             <div key={title}>
@@ -70,7 +70,9 @@ export default function Footer() {
           ))}
         </div>
         <div className="mt-10 flex flex-wrap items-center gap-4 border-t border-line pt-5">
-          <Image src="/brand/quarry-mark.webp" alt="Quarry" width={28} height={28} className="h-7 w-7 rounded" />
+          <span className="block h-7 w-7 overflow-hidden">
+            <Image src="/brand/quarry-mark.webp" alt="Quarry" width={56} height={56} className="h-7 w-7 scale-[1.12] object-contain" />
+          </span>
           <span className="text-xs text-ink-soft">© 2026 Quarry. Every source. One table.</span>
           <span className="ml-auto flex gap-4 text-xs text-ink-soft">
             <Link href="/blog" className="hover:underline">Blog</Link>

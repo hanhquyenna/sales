@@ -1,5 +1,7 @@
 @import "tailwindcss";
 
+@custom-variant dark (&:where(.dark, .dark *));
+
 /* Quarry brand palette: sampled from the logo: warm cream, ink black,
    deep green accent (#0a7a44). Layout/components follow the Clay spec. */
 @theme {
@@ -11,7 +13,23 @@
   --color-accent-dark: #075c33;
   --color-line: #e3ddcd;
   --color-panel: #fffefa;
-  --font-sans: ui-sans-system, system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  /* Marketing system (Clay-parity rebuild, Nov 2026): deep saturated green
+     band, one saturated accent + pastel tint per section. */
+  --color-band: #065231;
+  --color-band-deep: #043d24;
+  --color-lime: #d7e94f;
+  --color-mist: #a8d8bc;
+  --color-tint-blue: #e3edfc;
+  --color-tint-peach: #fcefd9;
+  --color-tint-lime: #f0f5d8;
+  --color-tint-pink: #fbe6f1;
+  --color-tint-purple: #eae4fc;
+  --color-pop-blue: #2e6be6;
+  --color-pop-peach: #e8913a;
+  --color-pop-lime: #7a9a01;
+  --color-pop-pink: #d63384;
+  --color-pop-purple: #6c3ce9;
+  --font-sans: var(--font-inter-tight), ui-sans-system, system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
 
@@ -46,3 +64,41 @@ html, body {
 .tag-upgrade { font-size: 10px; font-weight: 700; color: #8a6d00; background: #fdf0cd; border-radius: 4px; padding: 0 5px; }
 .tag-beta { font-size: 10px; font-weight: 700; color: #55534c; background: #efede8; border-radius: 4px; padding: 0 5px; }
 .tag-locked { font-size: 10px; font-weight: 700; color: #b3261e; background: #fbe7e4; border-radius: 4px; padding: 0 5px; }
+
+/* ---- Marketing motion & treatment (Clay-parity rebuild) ----
+   Clay's motion is slow and subtle: marquee drift 40-60s, tab cross-fades,
+   carousel ease ~0.7s, hover = gentle lift. Nothing bounces, nothing spins. */
+@keyframes quarry-marquee { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+.marquee-track { animation: quarry-marquee 58s linear infinite; will-change: transform; }
+.marquee-track-fast { animation-duration: 46s; }
+.marquee-rev { animation-direction: reverse; }
+.marquee-paused:hover .marquee-track { animation-play-state: paused; }
+
+@keyframes quarry-kenburns { from { transform: scale(1.0); } to { transform: scale(1.09); } }
+.kenburns { animation: quarry-kenburns 36s ease-in-out infinite alternate; will-change: transform; }
+
+@keyframes quarry-tab-in { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+.tab-in { animation: quarry-tab-in .55s cubic-bezier(.22, .9, .28, 1) both; }
+
+.carousel-track { transition: transform .72s cubic-bezier(.22, .9, .28, 1); }
+
+/* Reveal on scroll: opacity + 14px rise, once, 0.7s ease-out. */
+.reveal { opacity: 0; transform: translateY(14px); transition: opacity .7s ease-out, transform .7s cubic-bezier(.22, .9, .28, 1); }
+.reveal.is-in { opacity: 1; transform: translateY(0); }
+@media (prefers-reduced-motion: reduce) {
+  .marquee-track, .kenburns, .tab-in { animation: none; }
+  .reveal { opacity: 1; transform: none; transition: none; }
+  .carousel-track { transition: none; }
+}
+
+/* Placeholder photo grade: pulls stock portraits toward the site palette
+   (warm cream + deep green, moderate saturation, no cold blue cast) so every
+   testimonial still receives the same treatment: warm sepia lift, gentle
+   contrast, plus a cream multiply veil applied via .photo-veil overlay. */
+.photo-grade { filter: sepia(.22) saturate(1.08) contrast(.97) brightness(1.03) hue-rotate(-6deg); }
+.photo-veil { background: linear-gradient(180deg, rgba(247,244,236,.10), rgba(6,82,49,.14)); mix-blend-mode: multiply; }
+
+/* Deep-green hero band: saturated at the top where it meets the scene,
+   deepening downward, exactly the direction Clay's band grades. */
+.band-gradient { background: linear-gradient(180deg, #0b6b3d 0%, #065231 46%, #04402a 100%); }
+.cta-gradient { background: linear-gradient(180deg, rgba(4,64,42,.18) 0%, rgba(4,64,42,.78) 62%, rgba(3,48,31,.94) 100%); }
