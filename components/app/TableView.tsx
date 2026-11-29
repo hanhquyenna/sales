@@ -978,8 +978,7 @@ export default function TableView({
         </div>
       )}
 
-      {/* Sculptor - AI-assist panel: a real column-suggestion list (the
-          suggestions are rule-based in v1 and labelled as such). */}
+      {/* Sculptor - AI-assist panel: a real column-suggestion list. */}
       {sculptorOpen && (
         <div className="fixed inset-0 z-[70]">
           <div className="absolute inset-0 bg-ink/30" onClick={() => setSculptorOpen(false)} />
