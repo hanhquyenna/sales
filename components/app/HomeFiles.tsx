@@ -19,7 +19,7 @@ function CardIcon({ name }: { name: CardIconName }) {
     export: (<><path d="M12 13V3" /><path d="m7 7 5-5 5 5" /><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" /></>),
   };
   return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" className="h-7 w-7 text-accent" aria-hidden="true">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" className="h-7 w-7 text-accent dark:text-[#4cc38a]" aria-hidden="true">
       {paths[name]}
     </svg>
   );
@@ -85,7 +85,7 @@ export default function HomeFiles({ firstName, files }: { firstName: string; fil
     <div>
       <div className="flex items-start justify-between">
         <h1 className="text-2xl font-bold">Hey {firstName}, ready to get started?</h1>
-        <button onClick={() => setShowLess((v) => !v)} className="rounded-full bg-white px-3 py-1 text-xs text-ink-soft ring-1 ring-line hover:bg-cream-dark">
+        <button onClick={() => setShowLess((v) => !v)} className="rounded-full bg-white px-3 py-1 text-xs text-ink-soft ring-1 ring-line hover:bg-cream-dark dark:bg-[#222221] dark:text-[#a3a29b] dark:ring-[#2c2c2b] dark:hover:bg-[#2c2c2b]">
           {showLess ? "Show more ▾" : "Show less ▾"}
         </button>
       </div>
@@ -93,7 +93,7 @@ export default function HomeFiles({ firstName, files }: { firstName: string; fil
       {!showLess && (
         <>
           {/* AI ask bar */}
-          <div className="mt-4 flex max-w-xl items-center gap-2 rounded-full bg-white p-2 shadow-sm ring-1 ring-line">
+          <div className="mt-4 flex max-w-xl items-center gap-2 rounded-full bg-white p-2 shadow-sm ring-1 ring-line dark:bg-[#222221] dark:ring-[#2c2c2b]">
             <svg viewBox="0 0 24 24" className="ml-1 h-5 w-5 shrink-0" aria-hidden="true">
               <defs>
                 <linearGradient id="askSwirl" x1="0" y1="0" x2="24" y2="24" gradientUnits="userSpaceOnUse">
@@ -107,16 +107,16 @@ export default function HomeFiles({ firstName, files }: { firstName: string; fil
               onChange={(e) => setAsk(e.target.value)}
               onKeyDown={(e) => { if (e.key === "Enter") submitAsk(); }}
               placeholder="Ask me anything about Quarry or describe what you'd like to do…"
-              className="flex-1 bg-transparent text-sm outline-none"
+              className="flex-1 bg-transparent text-sm outline-none dark:placeholder:text-[#a3a29b]"
             />
-            <button onClick={submitAsk} title="Search people with this job title" className="flex h-7 w-7 items-center justify-center rounded-full bg-ink text-sm text-white">↑</button>
+            <button onClick={submitAsk} title="Search people with this job title" className="flex h-7 w-7 items-center justify-center rounded-full bg-ink text-sm text-white dark:bg-[#f2f1ec] dark:text-[#141413]">↑</button>
           </div>
           <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             {CARDS.map(([icon, title, body, href]) => (
-              <Link key={title} href={href} className="rounded-[24px] bg-[#f7f7f4] p-5 ring-1 ring-line transition hover:shadow-md hover:ring-accent">
+              <Link key={title} href={href} className="rounded-[24px] bg-[#f7f7f4] p-5 ring-1 ring-line transition hover:shadow-md hover:ring-accent dark:bg-[#222221] dark:ring-[#2c2c2b] dark:hover:ring-[#4cc38a]">
                 <CardIcon name={icon} />
                 <div className="mt-2 font-bold">{title}</div>
-                <p className="mt-1 text-sm text-ink-soft">{body}</p>
+                <p className="mt-1 text-sm text-ink-soft dark:text-[#a3a29b]">{body}</p>
               </Link>
             ))}
           </div>
@@ -130,7 +130,7 @@ export default function HomeFiles({ firstName, files }: { firstName: string; fil
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search files…"
-            className="rounded-full bg-white px-3.5 py-1.5 text-sm ring-1 ring-line outline-none placeholder:text-ink-soft"
+            className="rounded-full bg-white px-3.5 py-1.5 text-sm ring-1 ring-line outline-none placeholder:text-ink-soft dark:bg-[#222221] dark:ring-[#2c2c2b] dark:placeholder:text-[#a3a29b]"
           />
           <Link href="/app/find/companies" className="rounded-full bg-accent px-4 py-1.5 text-sm font-semibold text-white hover:bg-accent-dark">
             + New
@@ -138,49 +138,49 @@ export default function HomeFiles({ firstName, files }: { firstName: string; fil
         </div>
       </div>
       <div className="relative mt-3">
-        <div className="inline-flex gap-1 rounded-full bg-[#f0f0ea] p-0.5">
+        <div className="inline-flex gap-1 rounded-full bg-[#f0f0ea] p-0.5 dark:bg-[#222221]">
           {(["all", "recent", "favorites"] as const).map((t) => (
             <button key={t} onClick={() => setTab(t)}
-              className={`rounded-full px-3.5 py-1.5 text-sm font-medium ${tab === t ? "bg-white text-ink shadow-sm" : "text-ink-soft"}`}>
+              className={`rounded-full px-3.5 py-1.5 text-sm font-medium ${tab === t ? "bg-white text-ink shadow-sm dark:bg-[#2c2c2b] dark:text-[#f2f1ec]" : "text-ink-soft dark:text-[#a3a29b]"}`}>
               {t === "all" ? "All files" : t === "recent" ? "Recent" : "Favorites"}
             </button>
           ))}
         </div>
         <div className="relative mt-2 flex items-center gap-2">
         <select value={ownerFilter} onChange={(e) => setOwnerFilter(e.target.value as "all" | "me")}
-          className="rounded-full bg-white px-3 py-1.5 text-sm ring-1 ring-line outline-none">
+          className="rounded-full bg-white px-3 py-1.5 text-sm ring-1 ring-line outline-none dark:bg-[#222221] dark:ring-[#2c2c2b]">
           <option value="all">Owner · All</option>
           <option value="me">Owner · Me</option>
         </select>
         <select value={typeFilter} onChange={(e) => setTypeFilter(e.target.value)}
-          className="rounded-full bg-white px-3 py-1.5 text-sm ring-1 ring-line outline-none">
+          className="rounded-full bg-white px-3 py-1.5 text-sm ring-1 ring-line outline-none dark:bg-[#222221] dark:ring-[#2c2c2b]">
           <option value="all">Resource type · All</option>
           <option value="companies">Companies</option>
           <option value="people">People</option>
           <option value="demo">Sample</option>
           <option value="import">Import</option>
         </select>
-        <button onClick={() => setFiltersOpen((v) => !v)} className="rounded-full bg-white px-3 py-1.5 text-sm ring-1 ring-line">⧩ Filters</button>
+        <button onClick={() => setFiltersOpen((v) => !v)} className="rounded-full bg-white px-3 py-1.5 text-sm ring-1 ring-line dark:bg-[#222221] dark:ring-[#2c2c2b]">⧩ Filters</button>
         {filtersOpen && (
-          <div className="absolute right-0 top-10 z-40 w-60 rounded-3xl bg-white p-4 shadow-2xl ring-1 ring-line">
+          <div className="absolute right-0 top-10 z-40 w-60 rounded-3xl bg-white p-4 shadow-2xl ring-1 ring-line dark:bg-[#222221] dark:ring-[#2c2c2b]">
             <label className="flex items-center gap-2 text-sm">
               <input type="checkbox" checked={favOnly} onChange={(e) => setFavOnly(e.target.checked)} className="accent-[#0a7a44]" />
               Favorites only
             </label>
             <button onClick={() => { setFavOnly(false); setTypeFilter("all"); setOwnerFilter("all"); setQuery(""); }}
-              className="mt-3 text-sm font-medium text-accent">Clear all filters</button>
+              className="mt-3 text-sm font-medium text-accent dark:text-[#4cc38a]">Clear all filters</button>
           </div>
         )}
         </div>
       </div>
 
-      <div className="mt-3 overflow-hidden border-t border-line bg-white">
+      <div className="mt-3 overflow-hidden border-t border-line bg-white dark:border-[#2c2c2b] dark:bg-[#1d1d1c]">
         {visible.length === 0 ? (
-          <div className="py-16 text-center text-sm text-ink-soft">No results</div>
+          <div className="py-16 text-center text-sm text-ink-soft dark:text-[#a3a29b]">No results</div>
         ) : (
           <table className="w-full text-sm">
             <thead>
-              <tr className="border-b border-line text-left text-xs text-ink-soft">
+              <tr className="border-b border-line text-left text-xs text-ink-soft dark:border-[#2c2c2b] dark:text-[#a3a29b]">
                 <th className="px-5 py-2">Name</th><th className="px-5 py-2">Favorite</th><th className="px-5 py-2">Tags</th>
                 <th className="px-5 py-2">Created</th><th className="px-5 py-2">Last opened by me</th>
                 <th className="px-5 py-2">Owner</th><th className="px-5 py-2">Access</th><th className="px-5 py-2"></th>
@@ -188,21 +188,21 @@ export default function HomeFiles({ firstName, files }: { firstName: string; fil
             </thead>
             <tbody>
               {visible.map((t) => (
-                <tr key={t.id} className="border-b border-line/60 hover:bg-cream/60">
+                <tr key={t.id} className="border-b border-line/60 hover:bg-cream/60 dark:border-[#2c2c2b] dark:hover:bg-[#232322]">
                   <td className="px-5 py-2">
                     <Link href={`/app/tables/${t.id}`} className="font-medium hover:underline">
-                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} className="mr-1.5 inline h-4 w-4 align-[-2px] text-ink-soft" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M3 10h18M9 10v10M15 10v10" /></svg>
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} className="mr-1.5 inline h-4 w-4 align-[-2px] text-ink-soft dark:text-[#a3a29b]" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M3 10h18M9 10v10M15 10v10" /></svg>
                       {t.name}
                     </Link>
                     {t.sourceType === "demo" && <span className="tag-beta ml-2">SAMPLE</span>}
-                    <span className="ml-2 text-xs text-ink-soft">{t.rows} rows</span>
+                    <span className="ml-2 text-xs text-ink-soft dark:text-[#a3a29b]">{t.rows} rows</span>
                   </td>
                   <td className="px-5 py-2">
                     <button onClick={() => toggleFavorite(t)} title={t.favorite ? "Remove from favorites" : "Add to favorites"} className="text-base">
                       {t.favorite ? "★" : "☆"}
                     </button>
                   </td>
-                  <td className="px-5 py-2 text-ink-soft">-</td>
+                  <td className="px-5 py-2 text-ink-soft dark:text-[#a3a29b]">-</td>
                   <td className="px-5 py-2">{t.created}</td>
                   <td className="px-5 py-2">{t.updated}</td>
                   <td className="px-5 py-2">
@@ -211,14 +211,14 @@ export default function HomeFiles({ firstName, files }: { firstName: string; fil
                   </td>
                   <td className="px-5 py-2">Edit</td>
                   <td className="relative px-5 py-2">
-                    <button onClick={() => setMenuId(menuId === t.id ? null : t.id)} className="text-ink-soft">•••</button>
+                    <button onClick={() => setMenuId(menuId === t.id ? null : t.id)} className="text-ink-soft dark:text-[#a3a29b]">•••</button>
                     {menuId === t.id && (
-                      <div className="absolute right-4 top-9 z-40 w-44 rounded-2xl bg-white p-1.5 shadow-2xl ring-1 ring-line">
-                        <Link href={`/app/tables/${t.id}`} className="block rounded-xl px-3 py-2 text-sm hover:bg-cream">Open</Link>
-                        <button onClick={() => { setMenuId(null); toggleFavorite(t); }} className="block w-full rounded-xl px-3 py-2 text-left text-sm hover:bg-cream">
+                      <div className="absolute right-4 top-9 z-40 w-44 rounded-2xl bg-white p-1.5 shadow-2xl ring-1 ring-line dark:bg-[#222221] dark:ring-[#2c2c2b]">
+                        <Link href={`/app/tables/${t.id}`} className="block rounded-xl px-3 py-2 text-sm hover:bg-cream dark:hover:bg-[#2c2c2b]">Open</Link>
+                        <button onClick={() => { setMenuId(null); toggleFavorite(t); }} className="block w-full rounded-xl px-3 py-2 text-left text-sm hover:bg-cream dark:hover:bg-[#2c2c2b]">
                           {t.favorite ? "Remove favorite" : "Add favorite"}
                         </button>
-                        <button onClick={() => deleteTable(t)} className="block w-full rounded-xl px-3 py-2 text-left text-sm text-[#b3261e] hover:bg-cream">Delete</button>
+                        <button onClick={() => deleteTable(t)} className="block w-full rounded-xl px-3 py-2 text-left text-sm text-[#b3261e] hover:bg-cream dark:text-[#f28b82] dark:hover:bg-[#2c2c2b]">Delete</button>
                       </div>
                     )}
                   </td>
