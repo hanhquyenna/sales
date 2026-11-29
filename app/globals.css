@@ -92,6 +92,7 @@ html, body {
 .reveal.is-in { opacity: 1; transform: translateY(0); }
 @media (prefers-reduced-motion: reduce) {
   .marquee-track, .kenburns, .tab-in { animation: none; }
+  .hero-video { display: none; }
   .reveal { opacity: 1; transform: none; transition: none; }
   .carousel-track { transition: none; }
 }

@@ -126,18 +126,22 @@ export default function Home() {
 /* ================================ HERO ================================ */
 function Hero() {
   return (
-    <header className="relative">
-      {/* Scene: our strata landscape in the position Clay puts its scene.
-          Slow Ken Burns on the still (the motion-test video drifts, so the
-          still carries the hero; decided by screenshot comparison). */}
-      <div className="relative h-[440px] overflow-hidden md:h-[520px]">
-        <div className="kenburns absolute inset-0">
-          <Image src="/art/hero-landscape.png" alt="A clay quarry of layered strata with a glowing table at its heart" fill priority className="object-cover object-[50%_42%]" sizes="100vw" />
-        </div>
-        <div className="absolute inset-x-0 bottom-0 h-28 bg-gradient-to-b from-transparent to-[#035d44]" />
+    <header className="band-gradient relative">
+      {/* Scene: our strata landscape as a living loop, in the position Clay
+          puts its scene. The band gradient is the header's own background
+          and the scene is masked out over its lower stretch, so artwork and
+          band read as one continuous piece — no pasted-rectangle edge at
+          any viewport width. The still sits underneath as the poster /
+          fallback (and is what reduced-motion visitors get). */}
+      <div className="relative h-[440px] overflow-hidden [mask-image:linear-gradient(to_bottom,black_52%,transparent_98%)] [-webkit-mask-image:linear-gradient(to_bottom,black_52%,transparent_98%)] md:h-[520px]">
+        <Image src="/art/hero-landscape.png" alt="A clay quarry of layered strata with a glowing table at its heart" fill priority className="object-cover object-[50%_42%]" sizes="100vw" />
+        <video className="hero-video absolute inset-0 h-full w-full object-cover object-[50%_42%]" autoPlay muted loop playsInline poster="/art/hero-landscape.png" preload="auto" aria-hidden="true">
+          <source src="/art/hero-loop.webm" type="video/webm" />
+          <source src="/art/hero-loop.mp4" type="video/mp4" />
+        </video>
       </div>
       {/* Deep-green band: headline left, paragraph + CTAs right (Clay's split). */}
-      <div className="band-gradient relative">
+      <div className="relative">
         <div className={`${WRAP} grid gap-10 pb-44 pt-14 md:pt-16 lg:grid-cols-[1.2fr_1fr] lg:gap-16`}>
           <h1 className="text-[56px] font-semibold leading-[1.02] tracking-[-0.03em] text-[#fefdfb] md:text-[84px]">
             Every source.
@@ -461,15 +465,15 @@ function FeatureCards() {
 }
 
 /* =========================== INFRASTRUCTURE =========================== */
-const BLOCKS: Array<{ icon: string; title: string; line: string }> = [
-  { icon: "/art/icon-find-companies.webp", title: "Tables", line: "Every source lands in one shared table." },
-  { icon: "/art/icon-find-people.webp", title: "Find", line: "Companies and people, filtered your way." },
-  { icon: "/art/icon-verified-email.webp", title: "Find emails", line: "Checked source after source until one has it." },
-  { icon: "/art/icon-trust-shield.webp", title: "Check emails", line: "Every address checked before you send. 0.1 credits each." },
-  { icon: "/art/icon-find-companies.webp", title: "Fill in details", line: "Enrichment for companies and people, per row." },
-  { icon: "/art/icon-credits.webp", title: "Credits", line: "One balance for data, calls and meetings." },
-  { icon: "/art/icon-booked-meeting.webp", title: "Upgrades", line: "Rows become booked calls and held meetings." },
-  { icon: "/art/icon-trust-shield.webp", title: "API and CLI", line: "Same actions, scripted from your terminal." },
+const BLOCKS: Array<{ art: string; title: string; line: string }> = [
+  { art: "/art/card-tables.webp", title: "Tables", line: "Every source lands in one shared table." },
+  { art: "/art/card-find.webp", title: "Find", line: "Companies and people, filtered your way." },
+  { art: "/art/card-find-emails.webp", title: "Find emails", line: "Checked source after source until one has it." },
+  { art: "/art/card-check-emails.webp", title: "Check emails", line: "Every address checked before you send. 0.1 credits each." },
+  { art: "/art/card-fill-details.webp", title: "Fill in details", line: "Enrichment for companies and people, per row." },
+  { art: "/art/card-credits.webp", title: "Credits", line: "One balance for data, calls and meetings." },
+  { art: "/art/card-upgrades.webp", title: "Upgrades", line: "Rows become booked calls and held meetings." },
+  { art: "/art/card-api-cli.webp", title: "API and CLI", line: "Same actions, scripted from your terminal." },
 ];
 
 function Infrastructure() {
@@ -484,12 +488,14 @@ function Infrastructure() {
         </div>
         <div className="mt-5 grid grid-cols-2 gap-4 lg:grid-cols-4">
           {BLOCKS.map((b) => (
-            <div key={b.title} className="rounded-[24px] bg-white p-5 ring-1 ring-black/5 transition duration-300">
-              <span className="relative block h-11 w-11 overflow-hidden rounded-[13px] bg-cream ring-1 ring-black/5">
-                <Image src={b.icon} alt="" fill className="object-cover" sizes="44px" />
-              </span>
-              <h3 className="mt-3.5 text-[16.5px] font-semibold">{b.title}</h3>
-              <p className="mt-1 text-[14px] leading-snug text-ink-soft">{b.line}</p>
+            <div key={b.title} className="group overflow-hidden rounded-[24px] bg-white ring-1 ring-black/5 transition-[background-color] duration-300 [transition-timing-function:cubic-bezier(0.075,0.82,0.165,1)] hover:bg-[#faf7ee]">
+              <div className="relative aspect-[16/10] overflow-hidden">
+                <Image src={b.art} alt="" fill className="object-cover" sizes="(max-width: 768px) 50vw, 300px" />
+              </div>
+              <div className="p-5">
+                <h3 className="text-[16.5px] font-semibold">{b.title}</h3>
+                <p className="mt-1 text-[14px] leading-snug text-ink-soft">{b.line}</p>
+              </div>
             </div>
           ))}
         </div>
