@@ -1,7 +1,7 @@
 "use client";
 import Image from "next/image";
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import Nav from "@/components/site/Nav";
 import Footer from "@/components/site/Footer";
 import Reveal from "@/components/site/Reveal";
@@ -60,48 +60,6 @@ function StatTile({ big, label, wide = false }: { big: string; label: string; wi
     >
       <span className="text-[32px] font-semibold leading-none tracking-tight">{big}</span>
       <span className="mt-1.5 text-[10px] font-semibold uppercase leading-tight tracking-[0.12em] text-ink-soft">{label}</span>
-    </div>
-  );
-}
-
-/* ---------- Small product-table mock used inside the showcase ---------- */
-function TableMock({ title, badge, rows }: { title: string; badge: string; rows: Array<[string, string, string]> }) {
-  return (
-    <div aria-hidden className="w-full rounded-[22px] bg-white p-5 text-left md:p-6 pointer-events-none">
-      <div className="mb-3 flex items-center gap-2 text-xs text-ink-soft">
-        <Image src="/brand/quarry-mark.webp" alt="" width={18} height={18} className="h-[18px] w-[18px]" />
-        <span className="text-[13px] font-semibold text-ink">{title}</span>
-        <span className="ml-auto rounded-full bg-cream-dark px-2.5 py-0.5 text-[11px] font-medium">{badge}</span>
-      </div>
-      <div className="mb-2 flex flex-wrap gap-1.5">
-        {["All rows", "Verified only", "Saved results", "+ Add column"].map((chip) => (
-          <span key={chip} className={`rounded-full px-2.5 py-1 text-[11.5px] font-medium ${chip.startsWith("+") ? "border border-dashed border-line text-green" : "bg-cream text-ink-soft ring-1 ring-line"}`}>{chip}</span>
-        ))}
-      </div>
-      <table className="w-full text-[13.5px]">
-        <thead>
-          <tr className="border-b border-line text-left text-[11.5px] uppercase tracking-wide text-ink-soft">
-            <th className="py-2 pr-3 font-medium">Name</th>
-            <th className="py-2 pr-3 font-medium">Work email</th>
-            <th className="py-2 font-medium">Status</th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((r) => (
-            <tr key={r[0]} className="border-b border-line/60 last:border-0">
-              <td className="py-2.5 pr-3 font-medium">{r[0]}</td>
-              <td className="py-2.5 pr-3 text-ink-soft">{r[1]}</td>
-              <td className="py-2.5">
-                <span className={`pill ${r[2] === "Verified" ? "pill-green" : r[2] === "Cached" ? "pill-cache" : "pill-yellow"}`}>{r[2]}</span>
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      <div className="mt-3 flex items-center gap-2 border-t border-line/70 pt-3 text-[12px] text-ink-soft">
-        <span className="h-1.5 w-1.5 rounded-full bg-accent" />
-        Every row shows where its data came from, and what it cost.
-      </div>
     </div>
   );
 }
@@ -273,7 +231,7 @@ function PromptBlock() {
   }, []);
   return (
     <section className={`${WRAP} pt-24`}>
-      <Reveal>
+      <Reveal animate>
         <h2 className="text-center text-[40px] font-semibold tracking-[-0.02em] md:text-[48px]">What do you want to build?</h2>
         <div className="mx-auto mt-8 max-w-[820px] rounded-[28px] bg-white p-5 ring-1 ring-black/5">
           <textarea
@@ -301,95 +259,372 @@ function PromptBlock() {
   );
 }
 
-/* ============================== SHOWCASE ============================== */
-const TABS = ["Tables", "Find", "Find emails", "Credits", "Upgrades", "API", "Security"] as const;
-type Tab = (typeof TABS)[number];
-const TAB_TINT: Record<Tab, string> = {
-  Tables: "bg-tint-blue", Find: "bg-tint-peach", "Find emails": "bg-tint-lime", Credits: "bg-tint-pink",
-  Upgrades: "bg-tint-purple", API: "bg-tint-blue", Security: "bg-tint-peach",
-};
-const TAB_SUB: Record<Tab, string> = {
-  Tables: "Every list you build lives in one place.",
-  Find: "Find every account in your market in one place.",
-  "Find emails": "We check source after source until one has it.",
-  Credits: "One balance pays for data, calls and meetings.",
-  Upgrades: "Turn rows into booked calls and held meetings.",
-  API: "Build on Quarry with your own tools and agents.",
-  Security: "Your data stays yours, and sample data is labelled.",
-};
-const TAB_MOCK: Record<Tab, { title: string; badge: string; rows: Array<[string, string, string]>; a: [string, string]; b: string; stats: Array<[string, string]> }> = {
-  Tables: { title: "UK Engineering Employers - NW", badge: "Filling in details… 98%", rows: [["Sarah Whitfield", "sarah.whitfield@…", "Verified"], ["James O'Connell", "james.oconnell@…", "Cached"], ["Priya Kaur", "priya.kaur@…", "Checking"], ["Tom Ellery", "tom.ellery@…", "Verified"], ["Amelia Hart", "amelia.hart@…", "Verified"]], a: ["One table", "Same columns for every source"], b: "Statuses pair colour with words", stats: [["Rows in table", "248"], ["Columns filled", "96%"], ["Credits used", "31.5"]] },
-  Find: { title: "Find companies - Engineering, NW", badge: "1,240 companies match", rows: [["Northgate Engineering", "Manchester", "Verified"], ["Pennine Construction", "Leeds", "Verified"], ["Forge & Beam", "Sheffield", "Cached"], ["Atlas Fabrications", "Bolton", "Verified"], ["Ribble Structures", "Preston", "Checking"]], a: ["See the count first", "Matches shown before you spend"], b: "Filter by industry, size and area", stats: [["Companies matched", "1,240"], ["After your filters", "312"], ["Cost to add all", "31.2 credits"]] },
-  "Find emails": { title: "Work emails - checked everywhere", badge: "Stop at the first hit", rows: [["Sarah Whitfield", "sarah.whitfield@…", "Verified"], ["James O'Connell", "james.oconnell@…", "Verified"], ["Priya Kaur", "priya.kaur@…", "Cached"], ["Tom Ellery", "tom.ellery@…", "Checking"], ["Amelia Hart", "amelia.hart@…", "Verified"]], a: ["1 credit per email", "No charge when nobody has it"], b: "Saved results cost 0.5 credits", stats: [["People checked", "248"], ["Emails found", "212"], ["Charged on a miss", "0"]] },
-  Credits: { title: "Credit movements", badge: "Every movement written down", rows: [["Find work email", "-1 credit", "Verified"], ["Verify email", "-0.1 credits", "Verified"], ["Saved result", "-0.5 credits", "Cached"], ["Find companies", "-0.1 credits", "Verified"], ["Top-up pack", "+1,000 credits", "Verified"]], a: ["One balance", "Searches, emails, calls, meetings"], b: "Your balance always explains itself", stats: [["Balance", "2,150"], ["Spent this week", "184.6"], ["Refunds recorded", "2"]] },
-  Upgrades: { title: "Upgrade orders", badge: "Charge is final only when held", rows: [["Discovery call", "2,250 credits", "Checking"], ["Held meeting", "3,990 credits", "Verified"], ["Discovery call", "2,250 credits", "Cached"], ["Held meeting", "3,990 credits", "Verified"], ["Discovery call", "2,250 credits", "Checking"]], a: ["Booked is not held", "You pay the full price at Held"], b: "7-day dispute window on meetings", stats: [["Orders open", "3"], ["Calls booked", "12"], ["Meetings held", "9"]] },
-  API: { title: "API and CLI", badge: "Usage counted like the app", rows: [["Workspace key", "Shown once, stored hashed", "Verified"], ["CLI", "Same actions as the app", "Verified"], ["Webhooks", "Order updates as they happen", "Checking"], ["Rate limits", "Shown in the response", "Verified"], ["Usage", "Counted in the same balance", "Verified"]], a: ["One key per workspace", "Agents can build tables too"], b: "Docs cover every action", stats: [["Calls this week", "1,842"], ["Keys active", "1"], ["Errors", "0"]] },
-  Security: { title: "Security basics", badge: "Sample data is labelled", rows: [["Passwords", "Hashed, never stored plain", "Verified"], ["Sessions", "httpOnly cookies", "Verified"], ["Sample results", "Marked as sample data", "Verified"], ["Provider keys", "Shown only as a mask", "Verified"], ["Card numbers", "Never stored", "Verified"]], a: ["Keys stay secret", "Provider keys never in the repo"], b: "Every credit movement recorded", stats: [["Keys stored", "Masked"], ["Passwords", "Hashed"], ["Sample rows", "Labelled"]] },
-};
+/* ============================ PRODUCT TOUR ============================
+   Clay's homepage "flow" section, rebuilt with our features: a chip per
+   feature, and per chip a layered composition - a product table window
+   with floating cards over a soft tinted backdrop. The swap follows
+   Clay's measured recipe: layers stacked in one grid cell, crossfade +
+   slight rise + scale settle (see .tour-layer in globals.css). All mock
+   UI is inert and uses only the sample table's fictional data and the
+   decided prices (0.1 credits per search row, 1 per email found, 0.1
+   per verify, 2,250 per booked call, 3,990 per held meeting). */
+
+function MiniTable({ cols, rows }: { cols: string[]; rows: ReactNode[][] }) {
+  return (
+    <table className="w-full text-[13.5px]">
+      <thead>
+        <tr className="border-b border-line text-left text-[11.5px] uppercase tracking-wide text-ink-soft">
+          {cols.map((c) => (
+            <th key={c} className="py-2 pr-3 font-medium last:pr-0">{c}</th>
+          ))}
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map((r, i) => (
+          <tr key={i} className="border-b border-line/60 last:border-0">
+            {r.map((c, j) => (
+              <td key={j} className="py-2.5 pr-3 last:pr-0">{c}</td>
+            ))}
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
+function TourWindow({ title, badge, children }: { title: string; badge: string; children: ReactNode }) {
+  return (
+    <div className="w-full rounded-[20px] bg-white p-5 text-left shadow-[0_10px_36px_rgba(23,22,18,0.07)] ring-1 ring-black/5 md:p-6">
+      <div className="mb-2 flex items-center gap-2">
+        <Image src="/brand/quarry-mark.webp" alt="" width={18} height={18} className="h-[18px] w-[18px]" />
+        <span className="text-[13.5px] font-semibold text-ink">{title}</span>
+        <span className="ml-auto rounded-full bg-cream-dark px-2.5 py-0.5 text-[11px] font-medium text-ink-soft">{badge}</span>
+      </div>
+      {children}
+    </div>
+  );
+}
+
+function FloatCard({ title, children }: { title?: string; children: ReactNode }) {
+  return (
+    <div className="w-full rounded-[16px] bg-white p-4 text-left shadow-[0_18px_44px_rgba(23,22,18,0.14)] ring-1 ring-black/5">
+      {title ? <div className="mb-2 text-[13px] font-semibold">{title}</div> : null}
+      {children}
+    </div>
+  );
+}
+
+/* Clay's filter-dialog card: label / operator pill / value pill rows. */
+function FilterRows({ rows }: { rows: Array<[string, string, string]> }) {
+  return (
+    <div className="space-y-2">
+      {rows.map(([label, op, val]) => (
+        <div key={label} className="flex items-center gap-2 text-[12.5px]">
+          <span className="w-[72px] shrink-0 text-ink-soft">{label}</span>
+          <span className="rounded-md bg-cream-dark px-2 py-1 font-medium">{op}</span>
+          <span className="rounded-md px-2 py-1 font-medium ring-1 ring-line">{val}</span>
+        </div>
+      ))}
+      <div className="pt-1 text-[12.5px] font-semibold text-green">+ Add filter</div>
+    </div>
+  );
+}
+
+/* Window in the middle, two floating cards overlapping its edges on
+   desktop (Clay's arrangement); on smaller screens the cards sit in a
+   plain grid under the window. */
+function Composition({ window, cards }: { window: ReactNode; cards: [ReactNode, ReactNode] }) {
+  return (
+    <div aria-hidden className="pointer-events-none relative mx-auto max-w-[940px]">
+      {window}
+      <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:contents">
+        <div className="lg:absolute lg:-bottom-6 lg:-left-10 lg:z-10 lg:w-[292px]">{cards[0]}</div>
+        <div className="lg:absolute lg:-right-8 lg:top-14 lg:z-10 lg:w-[264px]">{cards[1]}</div>
+      </div>
+    </div>
+  );
+}
+
+const strong = (s: string) => <span className="font-medium">{s}</span>;
+const soft = (s: string) => <span className="text-ink-soft">{s}</span>;
+
+const TOUR: Array<{ id: string; label: string; tint: string; sub: string; visual: ReactNode }> = [
+  {
+    id: "find-people",
+    label: "Find people",
+    tint: "bg-tint-blue",
+    sub: "Find the people you want to sell to, filtered your way.",
+    visual: (
+      <Composition
+        window={
+          <TourWindow title="Find people" badge="Sample table">
+            <MiniTable
+              cols={["Name", "Title", "Company", "Location"]}
+              rows={[
+                [strong("Sarah Whitfield"), soft("HR Director"), soft("Northgate Engineering Ltd"), soft("Manchester, North West")],
+                [strong("James O'Connell"), soft("Hiring Manager"), soft("Pennine Construction Group"), soft("Leeds, Yorkshire")],
+                [strong("Priya Kaur"), soft("Head of People"), soft("Forge & Beam Structures"), soft("Sheffield, Yorkshire")],
+                [strong("Tom Ellery"), soft("Operations Director"), soft("Midland Precision Works"), soft("Birmingham, West Midlands")],
+              ]}
+            />
+          </TourWindow>
+        }
+        cards={[
+          <FloatCard key="a" title="Add filter">
+            <FilterRows rows={[["Seniority", "is any of", "Director, Head"], ["Industry", "is", "Engineering"], ["Location", "is", "North West"]]} />
+          </FloatCard>,
+          <FloatCard key="b">
+            <div className="text-[26px] font-semibold leading-none">312</div>
+            <p className="mt-1.5 text-[13px] leading-snug text-ink-soft">people match your filters</p>
+            <p className="mt-2 border-t border-line/70 pt-2 text-[12.5px] text-ink-soft">Add all to a table — <span className="font-semibold text-ink">31.2 credits</span> (0.1 per row)</p>
+          </FloatCard>,
+        ]}
+      />
+    ),
+  },
+  {
+    id: "find-companies",
+    label: "Find companies",
+    tint: "bg-tint-peach",
+    sub: "Find every account in your market in one place.",
+    visual: (
+      <Composition
+        window={
+          <TourWindow title="Find companies" badge="Sample table">
+            <MiniTable
+              cols={["Company", "Industry", "Employees", "Location"]}
+              rows={[
+                [strong("Northgate Engineering Ltd"), soft("Engineering"), soft("11–50"), soft("Manchester, North West")],
+                [strong("Pennine Construction Group"), soft("Construction"), soft("51–200"), soft("Leeds, Yorkshire")],
+                [strong("Forge & Beam Structures"), soft("Construction"), soft("11–50"), soft("Sheffield, Yorkshire")],
+                [strong("Atlas Civils Ltd"), soft("Construction"), soft("51–200"), soft("Liverpool, North West")],
+              ]}
+            />
+          </TourWindow>
+        }
+        cards={[
+          <FloatCard key="a" title="Add filter">
+            <FilterRows rows={[["Industry", "is", "Construction"], ["Employees", "is", "11–200"], ["Region", "is", "North West"]]} />
+          </FloatCard>,
+          <FloatCard key="b">
+            <div className="text-[26px] font-semibold leading-none">1,240</div>
+            <p className="mt-1.5 text-[13px] leading-snug text-ink-soft">companies in your market</p>
+            <p className="mt-2 border-t border-line/70 pt-2 text-[12.5px] text-ink-soft">You see the count before you spend a credit.</p>
+          </FloatCard>,
+        ]}
+      />
+    ),
+  },
+  {
+    id: "waterfall",
+    label: "Waterfall enrichment",
+    tint: "bg-tint-lime",
+    sub: "We check source after source until one has it.",
+    visual: (
+      <Composition
+        window={
+          <TourWindow title="Work emails" badge="Stop at the first hit">
+            <MiniTable
+              cols={["Name", "Work email", "Status"]}
+              rows={[
+                [strong("Sarah Whitfield"), soft("sarah.whitfield@northgateengineering.co.uk"), <span key="s" className="pill pill-green">Verified</span>],
+                [strong("James O'Connell"), soft("james.oconnell@pennineconstruction.co.uk"), <span key="s" className="pill pill-green">Verified</span>],
+                [strong("Priya Kaur"), soft("priya.kaur@forgeandbeam.co.uk"), <span key="s" className="pill pill-cache">Cached</span>],
+                [strong("Tom Ellery"), soft("Checking source after source…"), <span key="s" className="pill pill-yellow">Checking</span>],
+              ]}
+            />
+          </TourWindow>
+        }
+        cards={[
+          <FloatCard key="a" title="One column, many sources">
+            <div className="space-y-2 text-[12.5px]">
+              <div className="flex items-center justify-between gap-2"><span className="text-ink-soft">Source 1</span><span className="pill pill-grey">No result</span></div>
+              <div className="flex items-center justify-between gap-2"><span className="text-ink-soft">Source 2</span><span className="pill pill-grey">No result</span></div>
+              <div className="flex items-center justify-between gap-2"><span className="text-ink-soft">Source 3</span><span className="pill pill-green">Found · 1 credit</span></div>
+            </div>
+            <p className="mt-2.5 border-t border-line/70 pt-2 text-[12.5px] leading-snug text-ink-soft">Stops at the first hit. A check that finds nothing is never charged.</p>
+          </FloatCard>,
+          <FloatCard key="b" title="Checked before sending">
+            <p className="text-[13px] leading-snug text-ink-soft">Every address is verified before it lands in your table.</p>
+            <div className="mt-2.5 flex items-center justify-between gap-2 text-[12.5px]">
+              <span>Verify email — <span className="font-semibold text-ink">0.1 credits</span> each</span>
+              <span className="pill pill-green">Verified</span>
+            </div>
+          </FloatCard>,
+        ]}
+      />
+    ),
+  },
+  {
+    id: "booked-calls",
+    label: "Booked calls",
+    tint: "bg-tint-pink",
+    sub: "Turn a row into a booked discovery call.",
+    visual: (
+      <Composition
+        window={
+          <TourWindow title="Upgrade orders" badge="Tracked start to finish">
+            <MiniTable
+              cols={["Person", "Company", "Upgrade", "Status"]}
+              rows={[
+                [strong("Sarah Whitfield"), soft("Northgate Engineering Ltd"), soft("Discovery call"), <span key="s" className="pill pill-green">Booked</span>],
+                [strong("James O'Connell"), soft("Pennine Construction Group"), soft("Discovery call"), <span key="s" className="pill pill-green">Booked</span>],
+                [strong("Priya Kaur"), soft("Forge & Beam Structures"), soft("Discovery call"), <span key="s" className="pill pill-yellow">In progress</span>],
+                [strong("Tom Ellery"), soft("Midland Precision Works"), soft("Discovery call"), <span key="s" className="pill pill-yellow">In progress</span>],
+              ]}
+            />
+          </TourWindow>
+        }
+        cards={[
+          <FloatCard key="a" title="Discovery call">
+            <div className="text-[22px] font-semibold leading-none">2,250 <span className="text-[13px] font-medium text-ink-soft">credits</span></div>
+            <p className="mt-2 text-[13px] leading-snug text-ink-soft">One order per person, placed from the row in your table.</p>
+          </FloatCard>,
+          <FloatCard key="b" title="Tracked like an order">
+            <p className="text-[13px] leading-snug text-ink-soft">Status updates land in the order and on the person&rsquo;s row, so the list and the order never disagree.</p>
+          </FloatCard>,
+        ]}
+      />
+    ),
+  },
+  {
+    id: "held-meetings",
+    label: "Held meetings",
+    tint: "bg-tint-purple",
+    sub: "You pay in full only once the meeting is held.",
+    visual: (
+      <Composition
+        window={
+          <TourWindow title="Upgrade orders" badge="Charge is final only when held">
+            <MiniTable
+              cols={["Person", "Company", "Upgrade", "Status"]}
+              rows={[
+                [strong("Tom Ellery"), soft("Midland Precision Works"), soft("Held meeting"), <span key="s" className="pill pill-green">Held</span>],
+                [strong("Laura Baines"), soft("Atlas Civils Ltd"), soft("Held meeting"), <span key="s" className="pill pill-green">Held</span>],
+                [strong("Sarah Whitfield"), soft("Northgate Engineering Ltd"), soft("Held meeting"), <span key="s" className="pill pill-yellow">Call booked</span>],
+                [strong("James O'Connell"), soft("Pennine Construction Group"), soft("Held meeting"), <span key="s" className="pill pill-yellow">In progress</span>],
+              ]}
+            />
+          </TourWindow>
+        }
+        cards={[
+          <FloatCard key="a" title="Meeting held">
+            <div className="text-[22px] font-semibold leading-none">3,990 <span className="text-[13px] font-medium text-ink-soft">credits</span></div>
+            <p className="mt-2 text-[13px] leading-snug text-ink-soft">The charge is final only once the meeting is held — not when it is booked.</p>
+          </FloatCard>,
+          <FloatCard key="b" title="7-day dispute window">
+            <p className="text-[13px] leading-snug text-ink-soft">If the meeting was not qualified, dispute it from the order within 7 days.</p>
+          </FloatCard>,
+        ]}
+      />
+    ),
+  },
+  {
+    id: "api-cli",
+    label: "API and CLI",
+    tint: "bg-tint-blue",
+    sub: "Every action in the app, scripted from your terminal.",
+    visual: (
+      <Composition
+        window={
+          <TourWindow title="API and CLI" badge="Usage counted like the app">
+            <div className="rounded-[12px] bg-ink p-4 font-mono text-[12.5px] leading-[1.9] text-[#e9e7de]">
+              <div><span className="text-mist">$</span> quarry find people --industry Engineering --seniority Director</div>
+              <div className="text-white/55">312 people added to your table · 31.2 credits</div>
+              <div><span className="text-mist">$</span> quarry find-emails --table &quot;UK Engineering Employers&quot;</div>
+              <div className="text-white/55">212 emails found · 212 credits · 0 charged on a miss</div>
+            </div>
+          </TourWindow>
+        }
+        cards={[
+          <FloatCard key="a" title="Workspace key">
+            <div className="flex items-center justify-between gap-2">
+              <span className="font-mono text-[13px] tracking-wider">••••••••••••••••</span>
+              <span className="pill pill-green">Active</span>
+            </div>
+            <p className="mt-2 border-t border-line/70 pt-2 text-[12.5px] text-ink-soft">One key per workspace. Shown once, stored hashed.</p>
+          </FloatCard>,
+          <FloatCard key="b" title="Same balance">
+            <p className="text-[13px] leading-snug text-ink-soft">API and CLI calls are counted in the same credit balance, at the same prices as the app.</p>
+          </FloatCard>,
+        ]}
+      />
+    ),
+  },
+];
+
+const TOUR_AUTOPLAY_MS = 6000;
 
 function Showcase() {
-  const [tab, setTab] = useState<Tab>("Tables");
+  const [active, setActive] = useState(0);
   const [paused, setPaused] = useState(false);
-  const idx = useRef(0);
+  const chipRefs = useRef<Array<HTMLButtonElement | null>>([]);
+
+  /* Clay's tab component auto-rotates; ours matches, pausing on hover
+     and on keyboard focus, and never under reduced motion. The timer
+     restarts on every change, so a manual pick gets a full interval. */
   useEffect(() => {
     if (paused) return;
-    const t = setInterval(() => {
-      idx.current = (idx.current + 1) % TABS.length;
-      setTab(TABS[idx.current]);
-    }, 6000);
-    return () => clearInterval(t);
-  }, [paused]);
-  const mock = TAB_MOCK[tab];
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const t = setTimeout(() => setActive((a) => (a + 1) % TOUR.length), TOUR_AUTOPLAY_MS);
+    return () => clearTimeout(t);
+  }, [active, paused]);
+
+  const onChipsKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
+    e.preventDefault();
+    const next = (active + (e.key === "ArrowRight" ? 1 : -1) + TOUR.length) % TOUR.length;
+    setActive(next);
+    chipRefs.current[next]?.focus();
+  };
+
+  const current = TOUR[active];
   return (
-    <section className={`${WRAP} pt-24`} onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)}>
-      <Reveal>
+    <section
+      className={`${WRAP} pt-24`}
+      onMouseEnter={() => setPaused(true)}
+      onMouseLeave={() => setPaused(false)}
+      onFocus={() => setPaused(true)}
+      onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setPaused(false); }}
+    >
+      <Reveal animate>
         <h2 className="text-center text-[52px] font-semibold leading-[1.05] tracking-[-0.03em] md:text-[72px]">
           Sales teams
           <br />
           <span className="text-ink/45">build on Quarry</span>
         </h2>
-        <p className="mx-auto mt-5 min-h-[30px] max-w-[560px] text-center text-[20px] text-ink-soft">{TAB_SUB[tab]}</p>
-        <div className="mt-8 flex flex-wrap justify-center gap-2">
-          {TABS.map((t) => (
+        <div className="mx-auto mt-5 grid max-w-[620px] text-center">
+          {TOUR.map((t, i) => (
+            <p key={t.id} data-active={i === active} className="tour-layer [grid-area:1/1] text-[20px] text-ink-soft">{t.sub}</p>
+          ))}
+        </div>
+        <div className="mt-8 flex flex-wrap justify-center gap-2" role="group" aria-label="Product tour" onKeyDown={onChipsKeyDown}>
+          {TOUR.map((t, i) => (
             <button
-              key={t}
-              onClick={() => { idx.current = TABS.indexOf(t); setTab(t); }}
-              className={`rounded-full px-4 py-2 text-[15px] font-medium ring-1 ring-line transition duration-200 ${tab === t ? `${TAB_TINT[t]} font-semibold ring-transparent` : "bg-white hover:bg-cream-dark"}`}
+              key={t.id}
+              ref={(el) => { chipRefs.current[i] = el; }}
+              aria-pressed={i === active}
+              onClick={() => setActive(i)}
+              className={`relative overflow-hidden rounded-full px-4 py-2 text-[15px] font-medium ring-1 ring-line transition duration-200 ${i === active ? `${t.tint} font-semibold ring-transparent` : "bg-white hover:bg-cream-dark"}`}
             >
-              {t}
+              {t.label}
+              {i === active && (
+                <span
+                  aria-hidden
+                  className="tour-progress absolute bottom-0 left-0 h-[3px] bg-ink/25"
+                  style={{ animationPlayState: paused ? "paused" : "running" }}
+                />
+              )}
             </button>
           ))}
         </div>
-        <div key={tab} className={`tab-in relative mt-6 overflow-hidden rounded-[32px] p-5 transition-colors duration-500 md:p-10 ${TAB_TINT[tab]}`}>
-          <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_272px]">
-            <TableMock title={mock.title} badge={mock.badge} rows={mock.rows} />
-            <div className="flex flex-col gap-5">
-              <div className="rounded-[12px] bg-white p-5">
-                <div className="text-[15px] font-semibold">{mock.a[0]}</div>
-                <p className="mt-1 text-[13px] leading-snug text-ink-soft">{mock.a[1]}</p>
+        <div className={`relative mt-6 rounded-[36px] px-4 py-8 transition-colors duration-500 sm:px-8 md:px-10 md:py-12 ${current.tint}`}>
+          <div className="grid">
+            {TOUR.map((t, i) => (
+              <div key={t.id} data-active={i === active} aria-hidden={i !== active} className="tour-layer [grid-area:1/1]">
+                {t.visual}
               </div>
-              <div className="rounded-[12px] bg-white p-5">
-                <div className="text-[11px] font-semibold uppercase tracking-[0.12em] text-ink-soft">This run</div>
-                <dl className="mt-3 space-y-2.5">
-                  {mock.stats.map(([k, v]) => (
-                    <div key={k} className="flex items-baseline justify-between gap-3 text-[14px]">
-                      <dt className="text-ink-soft">{k}</dt>
-                      <dd className="font-semibold">{v}</dd>
-                    </div>
-                  ))}
-                </dl>
-              </div>
-            </div>
-          </div>
-          <div className="mt-5 flex flex-wrap items-center gap-3">
-            <span className="rounded-full bg-ink px-4 py-2 text-[13px] font-medium text-white">{mock.b}</span>
-            <div className="flex min-w-[240px] flex-1 items-center gap-3 rounded-full bg-white/70 py-2 pl-4 pr-3 ring-1 ring-black/5">
-              <span className="whitespace-nowrap text-[12.5px] font-medium text-ink-soft">Results write straight back into the table</span>
-              <span className="h-1.5 min-w-[60px] flex-1 overflow-hidden rounded-full bg-ink/10">
-                <span className="block h-full w-[86%] rounded-full bg-accent" />
-              </span>
-              <span className="text-[12.5px] font-semibold">86%</span>
-            </div>
+            ))}
           </div>
         </div>
       </Reveal>
@@ -449,8 +684,8 @@ const FEATURES: Array<{
 function FeatureCards() {
   return (
     <section className={`${WRAP} space-y-5 pt-24`}>
-      {FEATURES.map((f) => (
-        <Reveal key={f.eyebrow}>
+      {FEATURES.map((f, i) => (
+        <Reveal key={f.eyebrow} animate delay={Math.min(i, 3) * 80}>
           <article className={`grid items-center gap-8 rounded-[36px] p-7 transition duration-300 md:grid-cols-2 md:p-12 ${f.tint}`}>
             <div>
               <span className="inline-flex items-center rounded-full bg-white px-3.5 py-1.5 text-[11px] font-semibold uppercase tracking-[0.13em] text-ink">
@@ -500,7 +735,7 @@ const BLOCKS: Array<{ art: string; title: string; line: string; href: string }> 
 function Infrastructure() {
   return (
     <section className={`${WRAP} pt-24`}>
-      <Reveal>
+      <Reveal animate>
         <h2 className="text-center text-[40px] font-semibold tracking-[-0.02em] md:text-[48px]">
           Start with what{" "}<span className="text-ink/45">you need today</span>
         </h2>
@@ -551,7 +786,7 @@ function Testimonials() {
   }, [hover]);
   return (
     <section className={`${WRAP} pb-6 pt-28`} onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)}>
-      <Reveal>
+      <Reveal animate>
         <div className="flex items-end justify-between gap-6">
           <h2 className="text-[40px] font-semibold tracking-[-0.02em] md:text-[48px]">
             Hear it from{" "}<span className="text-ink/45">the teams using it</span>
@@ -612,7 +847,7 @@ function Learn() {
   const [featured, ...rest] = LEARN;
   return (
     <section className={`${WRAP} pt-24`}>
-      <Reveal>
+      <Reveal animate>
         <div className="flex items-end justify-between">
           <h2 className="text-[40px] font-semibold tracking-[-0.02em] md:text-[48px]">Learn</h2>
           <Link href="/blog" className="pb-1 text-[15.5px] font-semibold text-green hover:underline">View all articles</Link>
@@ -661,7 +896,7 @@ function Learn() {
 function FinalCta() {
   return (
     <section className={`${WRAP} pt-24`}>
-      <Reveal>
+      <Reveal animate>
         <div className="group relative overflow-hidden rounded-[40px]">
           <div className="relative h-[420px] md:h-[480px]">
             <Image src="/art/hero-cta.webp" alt="Terraced clay strata steps rising toward a warm horizon, with a small lime flag on the top terrace" fill className="object-cover" sizes="1280px" />
