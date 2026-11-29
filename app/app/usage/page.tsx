@@ -70,7 +70,7 @@ export default async function UsagePage() {
         </div>
       )}
 
-      {/* Top-up packs (pricing page packs, demo flow) */}
+      {/* Top-up packs - rendered from lib/pricing.ts TOPUP_PACKS */}
       <div className="mt-5 rounded-[24px] bg-white p-6 ring-1 ring-line">
         <div className="font-bold">Top up credits</div>
         <p className="mt-1 text-sm text-ink-soft">The same packs as the <Link href="/pricing" className="font-medium text-accent hover:underline">pricing page</Link>. Top-up credits do not expire.</p>

@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { getCurrentWorkspace } from "@/lib/auth";
-import { fmtCredits } from "@/lib/pricing";
+import { fmtCredits, UPGRADES } from "@/lib/pricing";
 import { isStale, statusLabel } from "@/lib/monitor";
 
 export const dynamic = "force-dynamic";
@@ -29,7 +29,37 @@ export default async function OrdersPage() {
       </p>
       <div className="mt-5 overflow-hidden rounded-[24px] bg-white ring-1 ring-line">
         {orders.length === 0 ? (
-          <div className="py-16 text-center text-sm text-ink-soft">No results - select people in a table and choose an upgrade to place your first order.</div>
+          <div className="px-6 py-10">
+            <div className="text-center">
+              <div className="font-bold">No orders yet</div>
+              <p className="mx-auto mt-1 max-w-md text-sm text-ink-soft">
+                Upgrade orders turn people in your tables into booked calls and held meetings. Here is how they work:
+              </p>
+            </div>
+            <div className="mx-auto mt-6 grid max-w-3xl gap-3 sm:grid-cols-3">
+              <div className="rounded-2xl bg-cream p-4 ring-1 ring-line">
+                <div className="text-xs font-bold uppercase tracking-wider text-ink-soft">Step 1</div>
+                <div className="mt-1 font-semibold">Pick people in a table</div>
+                <p className="mt-1 text-sm text-ink-soft">Open any table and tick the people you want to meet - your sample table is a good place to start.</p>
+              </div>
+              <div className="rounded-2xl bg-cream p-4 ring-1 ring-line">
+                <div className="text-xs font-bold uppercase tracking-wider text-ink-soft">Step 2</div>
+                <div className="mt-1 font-semibold">Book a call or a meeting</div>
+                <p className="mt-1 text-sm text-ink-soft">
+                  Choose {UPGRADES.call.label} ({fmtCredits(UPGRADES.call.credits)} credits per person) or{" "}
+                  {UPGRADES.meeting.label} ({fmtCredits(UPGRADES.meeting.credits)} credits per person) in the bar that appears.
+                </p>
+              </div>
+              <div className="rounded-2xl bg-cream p-4 ring-1 ring-line">
+                <div className="text-xs font-bold uppercase tracking-wider text-ink-soft">Step 3</div>
+                <div className="mt-1 font-semibold">Pay only when it happens</div>
+                <p className="mt-1 text-sm text-ink-soft">You pay in credits, and the charge is only final once a meeting is actually held - a call that never happens is never charged in full.</p>
+              </div>
+            </div>
+            <div className="mt-6 text-center">
+              <Link href="/app" className="inline-block rounded-full bg-ink px-5 py-2 text-sm font-semibold text-white">Open your tables</Link>
+            </div>
+          </div>
         ) : (
           <table className="w-full text-sm">
             <thead><tr className="border-b border-line text-left text-xs uppercase tracking-wide text-ink-soft">

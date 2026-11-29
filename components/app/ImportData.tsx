@@ -5,7 +5,7 @@ import { useToasts } from "./Toasts";
 
 interface TableOption { id: string; name: string; sourceType: string; _count: { rows: number } }
 
-export default function ImportData() {
+export default function ImportData({ initialTables }: { initialTables?: TableOption[] }) {
   const router = useRouter();
   const { push } = useToasts();
   const fileRef = useRef<HTMLInputElement>(null);
@@ -14,15 +14,17 @@ export default function ImportData() {
   const [csvFileName, setCsvFileName] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
-  const [tables, setTables] = useState<TableOption[]>([]);
-  const [sourceId, setSourceId] = useState("");
+  const [tables, setTables] = useState<TableOption[]>(initialTables ?? []);
+  const [tablesLoaded, setTablesLoaded] = useState(initialTables !== undefined);
+  const [sourceId, setSourceId] = useState(initialTables?.[0]?.id ?? "");
   const [copyName, setCopyName] = useState("");
 
   useEffect(() => {
     fetch("/api/tables").then((r) => r.json()).then((j) => {
       setTables(j.tables ?? []);
-      if (j.tables?.[0]) setSourceId(j.tables[0].id);
-    }).catch(() => {});
+      setTablesLoaded(true);
+      if (j.tables?.[0]) setSourceId((cur) => cur || j.tables[0].id);
+    }).catch(() => { setTablesLoaded(true); });
   }, []);
 
   async function onFile(e: React.ChangeEvent<HTMLInputElement>) {
@@ -95,7 +97,9 @@ export default function ImportData() {
       <div className="mt-4 rounded-[24px] bg-white p-6 ring-1 ring-line">
         <div className="font-bold">Quarry table</div>
         <p className="mt-1 text-sm text-ink-soft">Pull rows from an existing table as a one-time import - the copy becomes its own table you can enrich independently.</p>
-        {tables.length === 0 ? (
+        {!tablesLoaded ? (
+          <p className="mt-3 text-sm text-ink-soft">Loading your tables…</p>
+        ) : tables.length === 0 ? (
           <p className="mt-3 text-sm text-ink-soft">No tables yet - create one from Find companies / Find people first.</p>
         ) : (
           <>

@@ -3,7 +3,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { fmtCredits, LOW_BALANCE_THRESHOLD, UPGRADES } from "@/lib/pricing";
+import { fmtCredits, LOW_BALANCE_THRESHOLD, TOPUP_PACKS, UPGRADES } from "@/lib/pricing";
 import { GuideOverlay } from "./Guide";
 import { useToasts } from "./Toasts";
 import { usePopoverDismiss } from "./usePopoverDismiss";
@@ -215,13 +215,18 @@ export default function AppShell({ data, children }: { data: ShellData; children
       body: JSON.stringify({ amount }),
     });
     const j = await res.json().catch(() => ({}));
-    if (res.ok) {
+    if (res.ok && j.url) {
+      // Credits are granted by the Stripe webhook once payment completes.
+      window.location.href = j.url as string;
+      return;
+    }
+    if (res.ok && typeof j.balance === "number") {
       setBalance(j.balance);
       setPanel(null);
       push("Credits added", `+${fmtCredits(amount)} credits. New balance: ${fmtCredits(j.balance)}.`);
       router.refresh();
     } else {
-      push("Could not add credits", j.error || "");
+      push("Checkout not available", j.message || j.error || "Checkout is not available yet.");
     }
   }
 
@@ -412,17 +417,18 @@ export default function AppShell({ data, children }: { data: ShellData; children
         </div>
       )}
 
-      {/* Top-up modal (demo - no payment) */}
+      {/* Top-up modal - packs from lib/pricing.ts TOPUP_PACKS; payment goes
+          through Stripe Checkout and credits land via the webhook. */}
       {topupOpen && (
         <div className="fixed inset-0 z-[70] flex items-center justify-center p-4">
           <div className="absolute inset-0 bg-ink/40" onClick={() => setPanel(null)} />
           <div data-popover className="relative w-full max-w-sm rounded-[24px] bg-white p-6 shadow-2xl dark:bg-[#222221]">
             <div className="font-bold">Buy more credits</div>
-            <p className="mt-1 text-sm text-ink-soft dark:text-[#a3a29b]">Credits are added to your balance right away. 1 credit = $0.10.</p>
+            <p className="mt-1 text-sm text-ink-soft dark:text-[#a3a29b]">1 credit = $0.10. You pay through secure checkout and the credits are added as soon as the payment completes.</p>
             <div className="mt-4 grid grid-cols-3 gap-2">
-              {[1000, 5000, 10000].map((a) => (
-                <button key={a} onClick={() => topup(a)} className="rounded-2xl bg-cream px-3 py-3 text-sm font-semibold ring-1 ring-line hover:bg-cream-dark dark:bg-[#2c2c2b] dark:ring-[#3a3a38] dark:hover:bg-[#3a3a38]">
-                  +{fmtCredits(a)}
+              {TOPUP_PACKS.map((p) => (
+                <button key={p.credits} onClick={() => topup(p.credits)} className="rounded-2xl bg-cream px-3 py-3 text-sm font-semibold ring-1 ring-line hover:bg-cream-dark dark:bg-[#2c2c2b] dark:ring-[#3a3a38] dark:hover:bg-[#3a3a38]">
+                  +{fmtCredits(p.credits)}
                 </button>
               ))}
             </div>
