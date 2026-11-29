@@ -1,3 +1,4 @@
+import Image from "next/image";
 import Link from "next/link";
 import Nav from "@/components/site/Nav";
 import Footer from "@/components/site/Footer";
@@ -133,6 +134,111 @@ function SegmentBuilderMock() {
   );
 }
 
+/* ---------- Trusted mosaic (same tiles, treatment and placeholder
+   customer logos as the homepage band; stat tiles carry product facts,
+   never invented customer numbers). ---------- */
+function LogoTile({ name, wide = false }: { name: string; wide?: boolean }) {
+  return (
+    <div className={`flex h-[104px] shrink-0 items-center justify-center rounded-[22px] bg-white px-6 shadow-[0_2px_12px_rgba(22,21,15,0.05)] transition duration-300 hover:-translate-y-0.5 hover:shadow-[0_10px_24px_rgba(22,21,15,0.10)] ${wide ? "w-[300px]" : "w-[196px]"}`}>
+      <span className="whitespace-nowrap text-[21px] font-semibold tracking-[-0.01em] text-ink/55">{name}</span>
+    </div>
+  );
+}
+
+function StatTile({ big, label, wide = false }: { big: string; label: string; wide?: boolean }) {
+  return (
+    <div className={`flex h-[104px] shrink-0 flex-col items-start justify-center rounded-[22px] bg-white px-6 shadow-[0_2px_12px_rgba(22,21,15,0.05)] transition duration-300 hover:-translate-y-0.5 hover:shadow-[0_10px_24px_rgba(22,21,15,0.10)] ${wide ? "w-[300px]" : "w-[196px]"}`}>
+      <span className="text-[32px] font-semibold leading-none tracking-tight">{big}</span>
+      <span className="mt-1.5 text-[10px] font-semibold uppercase leading-tight tracking-[0.12em] text-ink-soft">{label}</span>
+    </div>
+  );
+}
+
+function TrustedMosaic() {
+  const rowA: React.ReactNode[] = [
+    <LogoTile key="a1" name="HubSpot" />,
+    <StatTile key="a2" big="0.1" label="Credits per row to create a table" />,
+    <LogoTile key="a3" name="Stripe" wide />,
+    <LogoTile key="a4" name="Notion" />,
+    <LogoTile key="a5" name="Figma" />,
+    <StatTile key="a6" big="0" label="Charged for contacts you already own" wide />,
+    <LogoTile key="a7" name="Intercom" />,
+    <LogoTile key="a8" name="Vanta" />,
+  ];
+  const rowB: React.ReactNode[] = [
+    <LogoTile key="b1" name="Canva" />,
+    <LogoTile key="b2" name="Datadog" wide />,
+    <StatTile key="b3" big="1" label="Table for every next step" />,
+    <LogoTile key="b4" name="Anthropic" wide />,
+    <LogoTile key="b5" name="Okta" />,
+    <StatTile key="b6" big="Free" label="CSV export, any time" wide />,
+    <LogoTile key="b7" name="Ramp" />,
+    <LogoTile key="b8" name="Google" />,
+  ];
+  return (
+    <section className={`${WRAP} mt-16 md:mt-20`}>
+      <Reveal>
+        <div className="marquee-paused overflow-hidden rounded-[40px] bg-[#f3efe3] px-0 py-10 shadow-[0_24px_56px_rgba(22,21,15,0.10)] ring-1 ring-black/5">
+          <p className="mx-auto max-w-[560px] px-6 text-center text-[24px] leading-snug text-ink/70 md:text-[26px]">
+            Trusted by teams who build their market once. Inspired by our <span className="font-semibold text-ink">customers</span>. Built with love.
+          </p>
+          <div className="relative mt-9 space-y-4 [mask-image:linear-gradient(90deg,transparent,#000_6%,#000_94%,transparent)]">
+            <div className="marquee-track flex w-max gap-4 pr-4">
+              {[...rowA, ...rowA]}
+            </div>
+            <div className="marquee-track marquee-rev marquee-track-fast flex w-max gap-4 pr-4">
+              {[...rowB, ...rowB]}
+            </div>
+          </div>
+        </div>
+      </Reveal>
+    </section>
+  );
+}
+
+/* ---------- Testimonials (homepage card language on the oat band;
+   same fictional placeholder people as the homepage set, with
+   audiences-specific placeholder quotes until real copy lands). ---------- */
+const TESTIMONIALS = [
+  { photo: "/art/portraits/women-44.jpg", quote: "We defined our North West market once and saved it. Every Monday the same table refreshes, and nobody rebuilds the list from scratch.", name: "Emma Clarke", role: "Director, Engineering Recruitment" },
+  { photo: "/art/portraits/women-68.jpg", quote: "The match count is the feature. We knew exactly how many hiring managers existed in our patch before we spent a single credit.", name: "Laura Bennett", role: "Founder, Construction Staffing" },
+  { photo: "/art/portraits/men-85.jpg", quote: "Our old lists lived in five spreadsheets and three inboxes. Now the whole market is one audience, and every row says what it cost.", name: "Jack Morrison", role: "Sales Director, Industrial Supplies" },
+];
+
+function TestimonialBand() {
+  return (
+    <section className="bg-[#F9F8F6] py-20 md:py-24">
+      <div className={WRAP}>
+        <Reveal>
+          <h2 className="text-[40px] font-semibold tracking-[-0.02em] md:text-[48px]">
+            Hear it from <span className="text-ink/45">the teams using it</span>
+          </h2>
+          <div className="mt-10 grid gap-5 md:grid-cols-3">
+            {TESTIMONIALS.map((t) => (
+              <article key={t.name} className="overflow-hidden rounded-[28px] bg-white shadow-[0_14px_36px_rgba(22,21,15,0.08)] ring-1 ring-black/5">
+                <div className="relative h-[300px]">
+                  <Image src={t.photo} alt="" fill className="photo-grade object-cover" sizes="400px" />
+                  <div className="photo-veil absolute inset-0" />
+                  <span className="absolute inset-0 flex items-center justify-center">
+                    <span className="flex h-14 w-14 items-center justify-center rounded-full bg-white/95 shadow-lg">
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden><path d="M8 5v14l11-7z" /></svg>
+                    </span>
+                  </span>
+                </div>
+                <div className="p-8">
+                  <p className="text-[18px] leading-relaxed">&ldquo;{t.quote}&rdquo;</p>
+                  <div className="mt-6 text-[15px] font-semibold">{t.name}</div>
+                  <div className="text-[13.5px] text-ink-soft">{t.role}</div>
+                </div>
+              </article>
+            ))}
+          </div>
+        </Reveal>
+      </div>
+    </section>
+  );
+}
+
 const STEPS: Array<[string, string, string]> = [
   ["1", "Define the segment", "Use the same simple forms as Find: job title and level for people; industry, size, revenue, founded year and location type for companies."],
   ["2", "Check the count first", "Quarry shows how many people or companies match before you create anything. Too broad or too narrow, you adjust the filters, not your budget."],
@@ -163,6 +269,9 @@ export default function AudiencesPage() {
             </div>
           </Reveal>
         </section>
+
+        {/* Trusted mosaic, directly under the hero as on Clay */}
+        <TrustedMosaic />
 
         {/* Segment builder */}
         <section className={`${WRAP} py-20 md:py-24`}>
@@ -255,8 +364,11 @@ export default function AudiencesPage() {
           </Reveal>
         </section>
 
+        {/* Testimonials */}
+        <TestimonialBand />
+
         {/* FAQ */}
-        <section className={`${WRAP} pb-24`}>
+        <section className={`${WRAP} pt-20 md:pt-24 pb-24`}>
           <SectionHead eyebrow="Questions" title="Audiences, answered" />
           <div className="mt-10">
             <Faq items={[
