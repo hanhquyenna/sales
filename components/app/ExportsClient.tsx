@@ -1,4 +1,5 @@
 "use client";
+import { useState } from "react";
 import { useToasts } from "./Toasts";
 
 export interface ExportTable {
@@ -8,6 +9,9 @@ export interface ExportTable {
 
 export default function ExportsClient({ tables }: { tables: ExportTable[] }) {
   const { push } = useToasts();
+  // "Verified emails only" is a real switch with a visible on/off state;
+  // the Export CSV button downloads with the switch's current setting.
+  const [verifiedOnly, setVerifiedOnly] = useState<Record<string, boolean>>({});
   function download(t: ExportTable, verifiedOnly: boolean) {
     const baseKeys = [...new Set(t.rows.flatMap((r) => Object.keys(r).filter((k) => !k.startsWith("col_"))))];
     const header = [...baseKeys, ...t.columns.map((c) => c.label)];
@@ -39,9 +43,21 @@ export default function ExportsClient({ tables }: { tables: ExportTable[] }) {
             <div className="font-semibold">{t.name}</div>
             <div className="text-xs text-ink-soft">{t.rows.length} rows · {t.columns.length} enrichment columns{t.sourceType === "demo" ? " · SAMPLE" : ""}</div>
           </div>
-          <span className="ml-auto flex gap-2">
-            <button onClick={() => download(t, false)} className="rounded-full bg-ink px-4 py-1.5 text-sm font-semibold text-white">Export CSV</button>
-            <button onClick={() => download(t, true)} className="rounded-full bg-white px-4 py-1.5 text-sm font-semibold ring-1 ring-line">Verified emails only</button>
+          <span className="ml-auto flex items-center gap-3">
+            <span className="flex items-center gap-2">
+              <button
+                type="button"
+                role="switch"
+                aria-checked={!!verifiedOnly[t.id]}
+                aria-label={`Verified emails only for ${t.name}`}
+                onClick={() => setVerifiedOnly((s) => ({ ...s, [t.id]: !s[t.id] }))}
+                className={`relative h-6 w-11 shrink-0 rounded-full transition-colors duration-150 ${verifiedOnly[t.id] ? "bg-accent" : "bg-cream-dark ring-1 ring-line"}`}
+              >
+                <span className={`absolute left-0.5 top-0.5 h-5 w-5 rounded-full bg-white shadow transition-transform duration-150 ${verifiedOnly[t.id] ? "translate-x-5" : "translate-x-0"}`} />
+              </button>
+              <span className="text-sm font-medium">Verified emails only</span>
+            </span>
+            <button onClick={() => download(t, !!verifiedOnly[t.id])} className="rounded-full bg-ink px-4 py-1.5 text-sm font-semibold text-white">Export CSV</button>
           </span>
         </div>
       ))}
