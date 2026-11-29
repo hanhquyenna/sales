@@ -1,27 +1,59 @@
 import { NextResponse } from "next/server";
-import { prisma } from "@/lib/prisma";
 import { getCurrentWorkspace } from "@/lib/auth";
-import { applyCredits } from "@/lib/credits";
-import { stripeConfigured } from "@/lib/stripe";
+import { topupPack } from "@/lib/pricing";
+import {
+  LOOKUP_KEYS,
+  ensureStripeCustomer,
+  findPriceIdByLookupKey,
+  getStripe,
+  stripeConfigured,
+} from "@/lib/stripe";
 
-// Legacy demo top-up (grants credits with no payment). It stays available
-// ONLY while Stripe is unconfigured, for local development; the moment
-// STRIPE_SECRET_KEY is set, paid credits come exclusively from the Stripe
-// webhook and this route refuses.
+// Legacy top-up endpoint. This route NEVER grants credits: while Stripe
+// is unconfigured it refuses outright, and once payments are configured
+// it only opens a Stripe Checkout session - the credits land exclusively
+// from the webhook on a verified payment, exactly like
+// /api/stripe/checkout/topup. (It previously minted free credits with no
+// payment whenever Stripe was unconfigured; that path is gone.)
 export async function POST(req: Request) {
-  if (stripeConfigured) {
+  if (!stripeConfigured) {
     return NextResponse.json(
-      { error: "demo_topup_disabled", message: "Top-ups go through Stripe checkout." },
-      { status: 410 },
+      { error: "payments_not_configured", message: "Payments are not configured yet." },
+      { status: 501 },
     );
   }
   const ctx = await getCurrentWorkspace();
   if (!ctx) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
-  const { amount } = await req.json().catch(() => ({}));
-  const n = Math.min(Math.max(parseInt(amount, 10) || 0, 0), 1_000_000);
-  if (n <= 0) return NextResponse.json({ error: "amount required" }, { status: 400 });
-  const balance = await prisma.$transaction(async (tx) =>
-    applyCredits(tx, ctx.workspace.id, n, "Top-up credits"),
-  );
-  return NextResponse.json({ balance });
+  const body = await req.json().catch(() => ({}));
+  const pack = topupPack(Number(body.amount ?? body.credits));
+  if (!pack) {
+    return NextResponse.json(
+      { error: "unknown_pack", message: "Choose one of the top-up packs." },
+      { status: 400 },
+    );
+  }
+  try {
+    const customer = await ensureStripeCustomer(ctx.workspace.id);
+    const price = await findPriceIdByLookupKey(LOOKUP_KEYS.topup(pack.credits));
+    const origin = req.headers.get("origin") ?? new URL(req.url).origin;
+    const session = await getStripe().checkout.sessions.create({
+      mode: "payment",
+      customer,
+      line_items: [{ price, quantity: 1 }],
+      metadata: {
+        workspaceId: ctx.workspace.id,
+        kind: "topup",
+        credits: String(pack.credits),
+      },
+      success_url: `${origin}/app/settings/billing?checkout=success`,
+      cancel_url: `${origin}/app/settings/billing?checkout=cancelled`,
+    });
+    return NextResponse.json({ url: session.url });
+  } catch (e) {
+    console.error("legacy topup checkout failed", e);
+    return NextResponse.json(
+      { error: "checkout_failed", message: e instanceof Error ? e.message : "Stripe error" },
+      { status: 502 },
+    );
+  }
 }
