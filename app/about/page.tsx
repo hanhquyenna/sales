@@ -10,13 +10,13 @@ const STEPS: Array<[string, string, string]> = [
   ["1", "Build a table", "Find people or companies with filters, or import a list from a CSV or your CRM. Every row lands in one table, and duplicates are removed on arrival, matched on email, company domain and LinkedIn URL."],
   ["2", "Add the columns you need", "Add a find work email column, a verify column or an enrich column. Each action runs across the sources behind Quarry, one after another, until one returns a result."],
   ["3", "Pay per result, not per attempt", "Results land in the table and are charged from your one credit balance at the price shown before you run. A lookup that returns nothing costs nothing. A repeat lookup served from cache costs less."],
-  ["4", "Upgrade a row into a meeting", "Select rows and place an upgrade order: a booked discovery call, or a held qualified meeting. You write the acceptance definition up front. The charge is final only when the meeting is held."],
+  ["4", "Upgrade a row into a meeting", "Select rows and place an upgrade order: a booked discovery call, or a held qualified meeting. You set the rules for what counts as booked or held up front. The charge is final only when the meeting is held."],
 ];
 
 const MODEL: Array<[string, string]> = [
   ["No data inventory", "Quarry does not buy contact data in bulk and keep it in stock. Nothing sits in a warehouse file going out of date. When you run an action, the data is pulled live, per request, from the sources that hold it."],
   ["One balance for everything", "Searches, email finds, verifications, enrichments, booked calls and held meetings all draw on a single credit balance, priced in credits before you run anything. One wallet, one bill, no second currency for outcomes."],
-  ["Outcomes carry a guarantee", "Upgrade orders are fulfilled against the definition you set. A status only changes when the result is confirmed with evidence, and a held meeting opens a 7-day dispute window before its charge becomes final."],
+  ["Outcomes carry a guarantee", "Upgrade orders are checked against the rules you set. A status only changes when the result is confirmed with evidence, and a held meeting opens a 7-day dispute window before its charge becomes final."],
   ["Dedup before spend", "Imports and results are deduplicated against your table on email, company domain and LinkedIn URL before any paid action runs, so you never pay twice for the same contact."],
 ];
 
@@ -70,10 +70,11 @@ export default function AboutPage() {
             balance.
           </p>
           <p className="mt-4 text-[16.5px] leading-relaxed text-ink-soft">
-            Behind each run, Quarry buys live from data suppliers at per-call prices and charges a marked-up price
-            per result. Behind each upgrade order, Quarry works with suppliers who are paid against the result they
-            deliver. You see one platform, one credit balance and one bill. The sourcing, the sequencing and the
-            guarantee checks happen behind the table, not in your spreadsheet.
+            Behind each run, Quarry checks the sources across the market live, one at a time, and you pay the
+            published credit price only for results that land in your table. Behind each upgrade order, a call or
+            meeting is marked booked or held only when the evidence matches the rules you set. You see one
+            platform, one credit balance and one bill — the checking happens behind the table, not in your
+            spreadsheet.
           </p>
         </div>
         <div className="mt-10 grid gap-4 md:grid-cols-3">
@@ -154,7 +155,7 @@ export default function AboutPage() {
           <div className="mt-3 grid gap-4 text-[15px] leading-relaxed text-ink-soft md:grid-cols-3">
             <p>Every price on this site is a real, decided price, shown in credits before anything runs. There are no placeholder numbers.</p>
             <p>Sample data is clearly marked as sample data, in the product and on this site. Simulated results are labelled as simulated wherever they appear.</p>
-            <p>A status only changes when a supplier confirms it. Booked is not held, connected means a key you saved, and a balance is a ledger you can read line by line.</p>
+            <p>A status only changes when the evidence confirms it. Booked is not held, connected means a key you saved, and every credit movement on your balance is listed with its reason, line by line.</p>
           </div>
         </div>
       </section>

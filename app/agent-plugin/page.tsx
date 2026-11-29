@@ -200,7 +200,7 @@ export default function AgentPluginPage() {
                 <div className="text-[11px] font-bold uppercase tracking-[0.16em] text-ink-soft">Use case 03 · Upgrades</div>
                 <h3 className="mt-4 text-4xl font-semibold leading-[1.1] tracking-[-0.02em]">From rows to booked calls, by API</h3>
                 <p className="mt-4 text-[16.5px] leading-relaxed text-ink-soft">
-                  Select rows in a table, or send them by API, and place an upgrade order: a booked discovery call, or a held qualified meeting against the acceptance definition you wrote. The charge is final only when the result is reported and inside the dispute window.
+                  Select rows in a table, or send them by API, and place an upgrade order: a booked discovery call, or a held qualified meeting against the rules you set when you place the order. The charge is final only when the result is reported and inside the dispute window.
                 </p>
                 <Link href="/pricing" className="mt-7 inline-flex rounded-full bg-white px-6 py-3 text-[15px] font-semibold ring-1 ring-line transition">
                   See upgrade pricing <span aria-hidden className="ml-1">→</span>

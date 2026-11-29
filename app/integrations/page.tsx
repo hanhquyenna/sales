@@ -75,7 +75,7 @@ export default function IntegrationsPage() {
           <SectionHead
             eyebrow="Bring your own account"
             title={<>Your keys, <span className="text-ink-soft">your accounts, your bills</span></>}
-            sub="Quarry never resells another provider's data as its own supply. When you connect a tool here, it is your account and your credits that run inside your tables."
+            sub="When you connect a tool here, it is your account and your credits that run inside your tables. Connections are always your own keys, under your own account."
           />
           <div className="mt-12 grid gap-4 md:grid-cols-3">
             {[

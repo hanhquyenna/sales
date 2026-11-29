@@ -92,7 +92,7 @@ const ENTRIES: Array<{ date: string; eyebrow: string; bullets: Array<[string, st
     eyebrow: "Product roundup · week of November 28, 2026",
     bullets: [
       ["A fairer start", "New workspaces begin with 150 free credits that last 30 days, and a sample table labelled SAMPLE, so the first run teaches the product without touching your wallet."],
-      ["Usage that reconciles", "The Usage page reads straight from the credit ledger: every grant, run and order is one line, and the balance always matches the sidebar."],
+      ["Usage that reconciles", "The Usage page lists every credit movement with its reason: every grant, run and order is one line, and the balance always matches the sidebar."],
       ["Statuses in words", "Found, Verified, Not found and CACHE are written next to every colour in the table, so anyone can read a run, not just the person who started it."],
     ],
     href: "/pricing",
@@ -102,7 +102,7 @@ const ENTRIES: Array<{ date: string; eyebrow: string; bullets: Array<[string, st
     eyebrow: "Product roundup · week of November 27, 2026",
     bullets: [
       ["Waterfall enrichment with a memory", "Columns check saved results first, then each source in order, stopping at the first hit. A result bought once is served again at half price, tagged CACHE."],
-      ["Upgrade orders", "Selected rows can become a booked discovery call or a held qualified meeting. You write the acceptance definition up front, and the charge is final only after the report and a 7-day dispute window."],
+      ["Upgrade orders", "Selected rows can become a booked discovery call or a held qualified meeting. You set the rules for what counts up front, and the charge is final only after the report and a 7-day dispute window."],
       ["No charge on a miss", "From this week, a step that finds nothing costs nothing, on every action, for every workspace."],
     ],
     href: "/waterfall-enrichment",

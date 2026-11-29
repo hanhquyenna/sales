@@ -28,7 +28,7 @@ export default function DocsPage() {
               <tbody className="[&_td]:px-4 [&_td]:py-2.5">
                 <tr className="border-b border-line/60"><td className="font-mono text-xs">GET /api/tables</td><td>List the workspace's tables.</td></tr>
                 <tr className="border-b border-line/60"><td className="font-mono text-xs">POST /api/find</td><td>Create a table from a Find companies / Find people search (0.1 credits per row).</td></tr>
-                <tr className="border-b border-line/60"><td className="font-mono text-xs">POST /api/tables/:id/run</td><td>Run one action column on one row - cache first, then the supplier waterfall. Credits are charged only on a billable result; cached rows cost the cached price.</td></tr>
+                <tr className="border-b border-line/60"><td className="font-mono text-xs">POST /api/tables/:id/run</td><td>Run one action column on one row - saved results first, then each source in turn. Credits are charged only on a billable result; saved rows cost the saved-result price.</td></tr>
                 <tr className="border-b border-line/60"><td className="font-mono text-xs">POST /api/tables/import</td><td>Import a CSV, or copy rows from an existing table, into a new table.</td></tr>
                 <tr className="border-b border-line/60"><td className="font-mono text-xs">POST /api/upgrades</td><td>Order a booked discovery call or held qualified meeting for selected rows (credits per the pricing page; charge is final only at Held).</td></tr>
                 <tr><td className="font-mono text-xs">GET /api/jobs</td><td>List jobs - every run enqueues a job; the Routine runs tab renders this list.</td></tr>
@@ -53,8 +53,8 @@ export default function DocsPage() {
         <section>
           <h2 className="text-lg font-bold">4 · Credits</h2>
           <p className="mt-1 text-sm leading-relaxed text-ink-soft">
-            One credit = $0.10. Every credit movement is written to the workspace ledger with a reason and the
-            resulting balance - the same ledger that powers the in-app wallet and notifications. Repeat lookups
+            One credit = $0.10. Every credit movement is listed in your workspace with a reason and the
+            resulting balance - the same list that powers the in-app wallet and notifications. Repeat lookups
             served from the cache are charged the cached price and tagged CACHE in the table.
           </p>
         </section>
