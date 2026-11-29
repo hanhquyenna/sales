@@ -89,11 +89,26 @@ const FAQS: Array<[string, string]> = [
   ["Can I use my own provider keys?", "Yes. In Settings, under Connections, you can add your own provider API key. Your runs then use your key, and the connection only shows as connected once a key is actually saved."],
 ];
 
+type CmpVal = boolean | string;
+const COMPARE_ROWS: Array<{ label: string; values: [CmpVal, CmpVal, CmpVal, CmpVal] }> = [
+  { label: "Credits included", values: ["150 on sign-up", "2,000 / month", "5,500 / month", "Custom volume"] },
+  { label: "Find companies and people", values: [true, true, true, true] },
+  { label: "Find and verify work emails", values: [true, true, true, true] },
+  { label: "Exports and audiences", values: [false, true, true, true] },
+  { label: "Upgrade orders: calls and meetings", values: [false, false, true, true] },
+  { label: "API and CLI access", values: [false, false, true, true] },
+  { label: "Priority run queue", values: [false, false, true, true] },
+  { label: "Custom dispute windows", values: [false, false, false, true] },
+  { label: "Dedicated support", values: [false, false, false, true] },
+  { label: "Invoicing by arrangement", values: [false, false, false, true] },
+];
+
 export default function PricingPage() {
   const [annual, setAnnual] = useState(false);
   const [openFaq, setOpenFaq] = useState(0);
+  const [compareOpen, setCompareOpen] = useState(false);
   return (
-    <div className="min-h-screen bg-cream">
+    <div className="site-page min-h-screen bg-white">
       <Nav />
       {/* Hero */}
       <section className={`${WRAP} pt-14 text-center md:pt-20`}>
@@ -146,7 +161,7 @@ export default function PricingPage() {
                     {p.cta}
                   </Link>
                   {(p.name === "Launch" || p.name === "Growth") && (
-                    <Link href="#packs" className="mt-2.5 text-center text-[13.5px] font-medium text-ink-soft underline-offset-2 hover:underline">
+                    <Link href="#packs" className="mt-2.5 text-center text-[13.5px] font-medium text-ink-soft underline underline-offset-2">
                       or buy now
                     </Link>
                   )}
@@ -164,10 +179,75 @@ export default function PricingPage() {
               </article>
             ))}
           </div>
-          <Link href="#compare" className="mt-6 flex items-center justify-center gap-2 rounded-full bg-white py-3.5 text-[15px] font-semibold shadow-[0_10px_28px_rgba(22,21,15,0.06)] ring-1 ring-black/5 transition duration-200 hover:bg-cream">
+          <button
+            onClick={() => setCompareOpen((v) => !v)}
+            aria-expanded={compareOpen}
+            aria-controls="plan-compare"
+            className="mt-6 flex w-full items-center justify-center gap-2 rounded-full bg-white py-3.5 text-[15px] font-semibold shadow-[0_10px_28px_rgba(22,21,15,0.06)] ring-1 ring-black/5 transition duration-200 hover:bg-cream"
+          >
             See full plan comparison
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" aria-hidden><path d="M12 5v14m-6-6 6 6 6-6" /></svg>
-          </Link>
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" aria-hidden className={`transition-transform duration-300 ${compareOpen ? "rotate-180" : ""}`}><path d="M12 5v14m-6-6 6 6 6-6" /></svg>
+          </button>
+          <div
+            id="plan-compare"
+            className={`grid transition-all duration-500 [transition-timing-function:cubic-bezier(0.22,0.9,0.28,1)] ${compareOpen ? "mt-6 grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"}`}
+          >
+            <div className="overflow-hidden">
+              <div className="overflow-x-auto rounded-[26px] bg-white shadow-[0_14px_36px_rgba(22,21,15,0.07)] ring-1 ring-black/5">
+                <table className="w-full min-w-[720px] text-left text-[15px]">
+                  <thead>
+                    <tr className="border-b border-line">
+                      <th className="px-6 py-5 text-[13px] font-semibold uppercase tracking-[0.1em] text-ink-soft">Compare plans</th>
+                      {PLANS.map((p) => (
+                        <th key={p.name} className="px-6 py-5">
+                          <span className="flex items-center gap-2 text-[16px] font-semibold normal-case tracking-normal text-ink">
+                            <span className={`h-3 w-3 rounded-full ${p.band}`} />
+                            {p.name}
+                          </span>
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr className="border-b border-line/70">
+                      <td className="px-6 py-4 font-medium">Price</td>
+                      {PLANS.map((p) => (
+                        <td key={p.name} className="px-6 py-4">
+                          {p.monthly === -1 ? (
+                            <span className="font-semibold">Custom</span>
+                          ) : (
+                            <>
+                              <span className="font-semibold">${annual ? p.annual : p.monthly}</span>
+                              <span className="text-ink-soft"> / month{annual && p.monthly > 0 ? ", billed annually" : ""}</span>
+                            </>
+                          )}
+                        </td>
+                      ))}
+                    </tr>
+                    {COMPARE_ROWS.map((row) => (
+                      <tr key={row.label} className="border-b border-line/70 transition-colors duration-150 last:border-0 hover:bg-cream/60">
+                        <td className="px-6 py-4 font-medium">{row.label}</td>
+                        {row.values.map((v, i) => (
+                          <td key={i} className="px-6 py-4">
+                            {v === true ? (
+                              <svg className="text-green" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" aria-label="Included"><path d="M4 12.5 9.5 18 20 6.5" /></svg>
+                            ) : v === false ? (
+                              <span className="text-ink/30" aria-label="Not included">—</span>
+                            ) : (
+                              <span>{v}</span>
+                            )}
+                          </td>
+                        ))}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <p className="mt-4 text-center text-[14.5px] text-ink-soft">
+                Subscription credits pay for data actions. Upgrade orders are paid from top-up credits.
+              </p>
+            </div>
+          </div>
         </Reveal>
       </section>
 
@@ -192,7 +272,7 @@ export default function PricingPage() {
       </section>
 
       {/* Per-action prices */}
-      <section id="compare" className={`${WRAP} pt-20`}>
+      <section className={`${WRAP} pt-20`}>
         <Reveal>
           <h2 className="text-center text-[34px] font-semibold tracking-[-0.02em] md:text-[42px]">
             What each action costs
@@ -296,10 +376,10 @@ export default function PricingPage() {
               Build your first table today. No card needed.
             </p>
             <div className="mt-8 flex flex-wrap justify-center gap-3">
-              <Link href="/signup" className="rounded-full bg-white px-6 py-3 text-[16px] font-semibold text-ink shadow-lg transition duration-200 hover:-translate-y-0.5">
+              <Link href="/signup" className="cta-cream rounded-full bg-white px-6 py-3 text-[16px] font-semibold text-ink shadow-lg">
                 Start free trial →
               </Link>
-              <Link href="/contact" className="rounded-full bg-lime px-6 py-3 text-[16px] font-semibold text-ink shadow-lg transition duration-200 hover:-translate-y-0.5">
+              <Link href="/contact" className="rounded-full bg-lime px-6 py-3 text-[16px] font-semibold text-ink shadow-lg transition-[background-color] duration-300 [transition-timing-function:cubic-bezier(0.075,0.82,0.165,1)] hover:bg-[#c2d63d]">
                 Get a demo →
               </Link>
             </div>

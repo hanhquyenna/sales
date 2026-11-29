@@ -146,7 +146,7 @@ export default function Nav() {
           <Link href="/login" className="hidden rounded-full px-3.5 py-2 text-[15px] font-medium transition-colors duration-150 hover:bg-cream-dark sm:block">
             Log in
           </Link>
-          <Link href="/contact" className="rounded-full bg-cream-dark px-4 py-2 text-[15px] font-medium transition-colors duration-150 hover:bg-line">
+          <Link href="/contact" className="cta-cream rounded-full bg-[#f3f2ed] px-4 py-2 text-[15px] font-medium">
             Get a demo
           </Link>
           <Link href="/signup" className="rounded-full bg-ink px-4 py-2 text-[15px] font-medium text-white transition-colors duration-150 hover:bg-black">

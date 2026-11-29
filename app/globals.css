@@ -15,8 +15,8 @@
   --color-panel: #fffefa;
   /* Marketing system (Clay-parity rebuild, Nov 2026): deep saturated green
      band, one saturated accent + pastel tint per section. */
-  --color-band: #065231;
-  --color-band-deep: #043d24;
+  --color-band: #035d44;
+  --color-band-deep: #02492a;
   --color-lime: #d7e94f;
   --color-mist: #a8d8bc;
   --color-tint-blue: #e3edfc;
@@ -95,10 +95,23 @@ html, body {
    (warm cream + deep green, moderate saturation, no cold blue cast) so every
    testimonial still receives the same treatment: warm sepia lift, gentle
    contrast, plus a cream multiply veil applied via .photo-veil overlay. */
-.photo-grade { filter: sepia(.22) saturate(1.08) contrast(.97) brightness(1.03) hue-rotate(-6deg); }
-.photo-veil { background: linear-gradient(180deg, rgba(247,244,236,.10), rgba(6,82,49,.14)); mix-blend-mode: multiply; }
+.photo-grade { filter: sepia(.30) saturate(.85) contrast(.98) brightness(1.02) hue-rotate(-4deg); }
+.photo-veil { background: linear-gradient(180deg, rgba(247,244,236,.12), rgba(3,93,68,.16)); mix-blend-mode: multiply; }
 
 /* Deep-green hero band: saturated at the top where it meets the scene,
    deepening downward, exactly the direction Clay's band grades. */
-.band-gradient { background: linear-gradient(180deg, #0b6b3d 0%, #065231 46%, #04402a 100%); }
+.band-gradient { background: linear-gradient(180deg, #04684a 0%, #035d44 46%, #02492a 100%); }
 .cta-gradient { background: linear-gradient(180deg, rgba(4,64,42,.18) 0%, rgba(4,64,42,.78) 62%, rgba(3,48,31,.94) 100%); }
+
+/* ---- Site interaction layer (WEBSITE DESIGN MAP, measured on Clay) ----
+   Scoped to marketing pages that opt in with .site-page (home + pricing):
+   focus is a 2px dashed outline (black, offset 2 in the nav; #038ff7,
+   offset 0 in content); footer links sit at #55534e and darken to black
+   in 0.1s ease-out with no underline change. Cream CTA pills use the
+   colour-only hover utility .cta-cream below. */
+.site-page :focus-visible { outline: 2px dashed #038ff7; outline-offset: 0; }
+.site-page nav :focus-visible { outline: 2px dashed #000; outline-offset: 2px; }
+.site-page footer ul a { color: #55534e; transition: color .1s ease-out; text-decoration: none; }
+.site-page footer ul a:hover { color: #000; text-decoration: none; }
+.cta-cream { transition: background-color .3s cubic-bezier(0.075, 0.82, 0.165, 1); }
+.cta-cream:hover { background-color: #dad4c8; }

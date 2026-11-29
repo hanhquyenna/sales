@@ -42,12 +42,12 @@ const WORDMARKS: Array<[string, string]> = [
   ["Siemens", "font-semibold"],
 ];
 
-function LogoTile({ name, cls, wide = false }: { name: string; cls: string; wide?: boolean }) {
+function LogoTile({ name, wide = false }: { name: string; cls?: string; wide?: boolean }) {
   return (
     <div
       className={`flex h-[104px] shrink-0 items-center justify-center rounded-[22px] bg-white px-6 shadow-[0_2px_12px_rgba(22,21,15,0.05)] transition duration-300 hover:-translate-y-0.5 hover:shadow-[0_10px_24px_rgba(22,21,15,0.10)] ${wide ? "w-[300px]" : "w-[196px]"}`}
     >
-      <span className={`whitespace-nowrap text-[21px] text-ink/60 ${cls}`}>{name}</span>
+      <span className="whitespace-nowrap text-[21px] font-semibold tracking-[-0.01em] text-ink/55">{name}</span>
     </div>
   );
 }
@@ -98,12 +98,12 @@ function TableMock({ title, badge, rows }: { title: string; badge: string; rows:
 
 export default function Home() {
   return (
-    <div className="min-h-screen bg-cream">
+    <div className="site-page min-h-screen bg-white">
       <Nav />
       <Hero />
       <Mosaic />
-      <PromptBlock />
       <Showcase />
+      <PromptBlock />
       <FeatureCards />
       <Infrastructure />
       <Testimonials />
@@ -124,25 +124,25 @@ function Hero() {
         <div className="kenburns absolute inset-0">
           <Image src="/art/hero-landscape.png" alt="A clay quarry of layered strata with a glowing table at its heart" fill priority className="object-cover object-[50%_42%]" sizes="100vw" />
         </div>
-        <div className="absolute inset-x-0 bottom-0 h-28 bg-gradient-to-b from-transparent to-[#0b6b3d]" />
+        <div className="absolute inset-x-0 bottom-0 h-28 bg-gradient-to-b from-transparent to-[#035d44]" />
       </div>
       {/* Deep-green band: headline left, paragraph + CTAs right (Clay's split). */}
       <div className="band-gradient relative">
         <div className={`${WRAP} grid gap-10 pb-44 pt-14 md:pt-16 lg:grid-cols-[1.2fr_1fr] lg:gap-16`}>
-          <h1 className="text-[56px] font-semibold leading-[1.02] tracking-[-0.03em] text-white md:text-[84px]">
+          <h1 className="text-[56px] font-semibold leading-[1.02] tracking-[-0.03em] text-[#fefdfb] md:text-[84px]">
             Every source.
             <br />
-            <span className="text-mist">One table.</span>
+            One table.
           </h1>
           <div className="max-w-[440px] lg:justify-self-end">
             <p className="text-[20px] leading-snug text-white/95 md:text-[22px]">
               Quarry finds the people you want to sell to, fills in their work emails, and can turn a row into a booked call or a held meeting.
             </p>
             <div className="mt-7 flex flex-wrap gap-3">
-              <Link href="/signup" className="rounded-full bg-white px-6 py-3 text-[16px] font-semibold text-ink transition duration-200 hover:-translate-y-0.5 hover:shadow-[0_12px_24px_rgba(0,0,0,0.25)]">
+              <Link href="/signup" className="cta-cream rounded-full bg-white px-6 py-3 text-[16px] font-semibold text-ink">
                 Start free trial <span aria-hidden>→</span>
               </Link>
-              <Link href="/contact" className="rounded-full bg-lime px-6 py-3 text-[16px] font-semibold text-ink transition duration-200 hover:-translate-y-0.5 hover:shadow-[0_12px_24px_rgba(0,0,0,0.25)]">
+              <Link href="/contact" className="rounded-full bg-lime px-6 py-3 text-[16px] font-semibold text-ink transition-[background-color] duration-300 [transition-timing-function:cubic-bezier(0.075,0.82,0.165,1)] hover:bg-[#c2d63d]">
                 Get a demo <span aria-hidden>→</span>
               </Link>
             </div>
@@ -244,7 +244,7 @@ function PromptBlock() {
           <textarea
             value={text}
             onChange={(e) => setText(e.target.value)}
-            rows={3}
+            rows={4}
             placeholder={phrase}
             className="w-full resize-none bg-transparent text-[19px] leading-relaxed outline-none placeholder:text-ink/35"
           />
@@ -326,7 +326,7 @@ function Showcase() {
           ))}
         </div>
         <div key={tab} className={`tab-in relative mt-6 overflow-hidden rounded-[32px] p-5 transition-colors duration-500 md:p-9 ${TAB_TINT[tab]}`}>
-          <div className="relative z-10 max-w-[760px]">
+          <div className="relative z-10 max-w-[920px]">
             <TableMock title={mock.title} badge={mock.badge} rows={mock.rows} />
           </div>
           <div className="absolute right-8 top-9 z-20 hidden w-[236px] rounded-[20px] bg-white p-4 shadow-[0_18px_40px_rgba(22,21,15,0.16)] lg:block">
@@ -373,6 +373,20 @@ const FEATURES: Array<{
     proof: "The charge is only final when the meeting is held.", marks: ["Okta", "Ramp", "Google"],
     art: "/art/icon-booked-meeting.webp", cta: ["See upgrade pricing", "/pricing"], alt: ["Talk to us", "/contact"],
   },
+  {
+    eyebrow: "Audiences", tint: "bg-tint-purple", accent: "text-pop-purple", dot: "bg-pop-purple",
+    h1: "Save the lists", h2: "that work",
+    body: "Keep the people and companies you have already found as a saved audience, then reuse them in any table. Nothing you already paid to find is ever charged for twice.",
+    proof: "A saved audience costs nothing to keep.", marks: ["Notion", "Canva", "Ramp"],
+    art: "/art/icon-find-people.webp", cta: ["See audiences", "/audiences"], alt: ["Find people", "/find-people"],
+  },
+  {
+    eyebrow: "API and CLI", tint: "bg-tint-blue", accent: "text-pop-blue", dot: "bg-pop-blue",
+    h1: "Your agents", h2: "can dig too",
+    body: "Every action in the app is available through the API and the CLI, with one key per workspace. Usage is counted exactly like the app, in the same credit balance.",
+    proof: "Docs cover every action, end to end.", marks: ["Stripe", "Vanta", "Okta"],
+    art: "/art/icon-trust-shield.webp", cta: ["See the agent plugin", "/agent-plugin"], alt: ["Read the docs", "/docs"],
+  },
 ];
 
 function FeatureCards() {
@@ -380,13 +394,13 @@ function FeatureCards() {
     <section className={`${WRAP} space-y-5 pt-24`}>
       {FEATURES.map((f) => (
         <Reveal key={f.eyebrow}>
-          <article className={`grid items-center gap-8 rounded-[36px] p-7 transition-shadow duration-300 hover:shadow-[0_24px_56px_rgba(22,21,15,0.10)] md:grid-cols-2 md:p-12 ${f.tint}`}>
+          <article className={`grid items-center gap-8 rounded-[36px] p-7 transition duration-300 hover:-translate-y-1 hover:shadow-[0_24px_56px_rgba(22,21,15,0.10)] md:grid-cols-2 md:p-12 ${f.tint}`}>
             <div>
               <span className="inline-flex items-center gap-2 rounded-full bg-white/80 py-1.5 pl-2.5 pr-3.5 text-[11px] font-semibold uppercase tracking-[0.13em] ring-1 ring-black/5">
                 <span className={`h-2 w-2 rounded-full ${f.dot}`} />
                 {f.eyebrow}
               </span>
-              <h3 className="mt-5 text-[36px] font-semibold leading-[1.06] tracking-[-0.025em] md:text-[44px]">
+              <h3 className="mt-5 text-[36px] font-semibold leading-[1.06] tracking-[-0.025em] md:text-[48px]">
                 {f.h1} <span className="text-ink/45">{f.h2}</span>
               </h3>
               <p className="mt-4 max-w-[480px] text-[17px] leading-relaxed text-ink/75">{f.body}</p>
@@ -431,7 +445,7 @@ function Infrastructure() {
   return (
     <section className={`${WRAP} pt-24`}>
       <Reveal>
-        <h2 className="text-center text-[40px] font-semibold tracking-[-0.02em] md:text-[52px]">
+        <h2 className="text-center text-[40px] font-semibold tracking-[-0.02em] md:text-[48px]">
           Start with what <span className="text-ink/45">you need today</span>
         </h2>
         <div className="group relative mt-10 h-[280px] overflow-hidden rounded-[36px] md:h-[380px]">
@@ -478,7 +492,7 @@ function Testimonials() {
     <section className={`${WRAP} pt-24`} onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)}>
       <Reveal>
         <div className="flex items-end justify-between gap-6">
-          <h2 className="text-[40px] font-semibold tracking-[-0.02em] md:text-[52px]">
+          <h2 className="text-[40px] font-semibold tracking-[-0.02em] md:text-[48px]">
             Hear it from <span className="text-ink/45">the teams using it</span>
           </h2>
           <div className="flex shrink-0 gap-2 pb-2">
@@ -524,38 +538,61 @@ function Testimonials() {
 
 /* ================================ LEARN =============================== */
 const LEARN = [
-  { img: "/art/spot.png", tag: "Compare", title: "Quarry vs Clay: one credit balance vs actions plus data credits", href: "/blog/quarry-vs-clay" },
-  { img: "/art/icon-find-people.webp", tag: "How it works", title: "How checking source after source works", href: "/blog/how-waterfall-enrichment-works" },
-  { img: "/art/icon-credits.webp", tag: "Pricing", title: "Pay per result, not per seat", href: "/blog/pay-per-result-not-per-seat" },
+  {
+    img: "/art/spot.png", tag: "Compare", title: "Quarry vs Clay: one credit balance vs actions plus data credits", href: "/blog/quarry-vs-clay",
+    excerpt: "Clay splits its bill into actions and data credits and charges per seat. Quarry runs everything, searches, emails, even held meetings, from a single credit balance, priced per result.",
+  },
+  {
+    img: "/art/icon-find-people.webp", tag: "How it works", title: "How checking source after source works", href: "/blog/how-waterfall-enrichment-works",
+    excerpt: "One column, many sources in sequence, stop at the first hit. Why source-by-source checks find more emails than any single provider, and why you should only pay for the hit.",
+  },
+  {
+    img: "/art/icon-credits.webp", tag: "Pricing", title: "Pay per result, not per seat", href: "/blog/pay-per-result-not-per-seat",
+    excerpt: "Seat pricing charges you for the people on your team. Result pricing charges you for the thing you actually wanted: a verified email, a booked call, a meeting that happened.",
+  },
 ];
 
 function Learn() {
+  const [featured, ...rest] = LEARN;
   return (
     <section className={`${WRAP} pt-24`}>
       <Reveal>
         <div className="flex items-end justify-between">
-          <h2 className="text-[40px] font-semibold tracking-[-0.02em] md:text-[52px]">Learn</h2>
+          <h2 className="text-[40px] font-semibold tracking-[-0.02em] md:text-[48px]">Learn</h2>
           <Link href="/blog" className="pb-1 text-[15.5px] font-semibold text-green hover:underline">View all articles</Link>
         </div>
-        <div className="mt-8 grid gap-5 md:grid-cols-2 lg:grid-cols-4">
-          {LEARN.map((l) => (
-            <Link key={l.href} href={l.href} className="group overflow-hidden rounded-[26px] bg-white shadow-[0_12px_32px_rgba(22,21,15,0.07)] ring-1 ring-black/5 transition duration-300 hover:-translate-y-1 hover:shadow-[0_20px_44px_rgba(22,21,15,0.12)]">
-              <div className="relative h-[150px] overflow-hidden bg-cream">
-                <Image src={l.img} alt="" fill className="object-cover transition-transform duration-500 group-hover:scale-[1.05]" sizes="300px" />
+        <Link href={featured.href} className="group mt-8 grid overflow-hidden rounded-[26px] bg-white shadow-[0_12px_32px_rgba(22,21,15,0.07)] ring-1 ring-black/5 transition duration-300 hover:-translate-y-1 hover:shadow-[0_20px_44px_rgba(22,21,15,0.12)] md:grid-cols-2">
+          <div className="relative h-[240px] overflow-hidden bg-cream md:h-[320px]">
+            <Image src={featured.img} alt="" fill className="object-cover transition-transform duration-500 group-hover:scale-[1.05]" sizes="(max-width: 768px) 100vw, 640px" />
+          </div>
+          <div className="flex flex-col justify-center p-7 md:p-10">
+            <span className="text-[11px] font-semibold uppercase tracking-[0.13em] text-green">{featured.tag}</span>
+            <h3 className="mt-3 text-[26px] font-semibold leading-snug tracking-[-0.01em] md:text-[30px]">{featured.title}</h3>
+            <p className="mt-3 text-[16px] leading-relaxed text-ink-soft">{featured.excerpt}</p>
+            <span className="mt-5 text-[15px] font-semibold text-green">Read the article →</span>
+          </div>
+        </Link>
+        <div className="mt-5 grid gap-5 md:grid-cols-3">
+          {rest.map((l) => (
+            <Link key={l.href} href={l.href} className="group flex flex-col overflow-hidden rounded-[26px] bg-white shadow-[0_12px_32px_rgba(22,21,15,0.07)] ring-1 ring-black/5 transition duration-300 hover:-translate-y-1 hover:shadow-[0_20px_44px_rgba(22,21,15,0.12)]">
+              <div className="relative h-[170px] overflow-hidden bg-cream">
+                <Image src={l.img} alt="" fill className="object-cover transition-transform duration-500 group-hover:scale-[1.05]" sizes="420px" />
               </div>
-              <div className="p-5">
+              <div className="flex flex-1 flex-col p-6">
                 <span className="text-[11px] font-semibold uppercase tracking-[0.13em] text-green">{l.tag}</span>
-                <h3 className="mt-2 text-[17px] font-semibold leading-snug">{l.title}</h3>
+                <h3 className="mt-2 text-[18px] font-semibold leading-snug">{l.title}</h3>
+                <p className="mt-2 text-[14.5px] leading-relaxed text-ink-soft">{l.excerpt}</p>
               </div>
             </Link>
           ))}
-          <Link href="/docs" className="group overflow-hidden rounded-[26px] bg-ink text-white shadow-[0_12px_32px_rgba(22,21,15,0.12)] transition duration-300 hover:-translate-y-1">
-            <div className="relative h-[150px] overflow-hidden bg-cream">
-              <Image src="/art/icon-trust-shield.webp" alt="" fill className="object-cover transition-transform duration-500 group-hover:scale-[1.05]" sizes="300px" />
+          <Link href="/docs" className="group flex flex-col overflow-hidden rounded-[26px] bg-white shadow-[0_12px_32px_rgba(22,21,15,0.07)] ring-1 ring-black/5 transition duration-300 hover:-translate-y-1 hover:shadow-[0_20px_44px_rgba(22,21,15,0.12)]">
+            <div className="relative h-[170px] overflow-hidden bg-cream">
+              <Image src="/art/icon-trust-shield.webp" alt="" fill className="object-cover transition-transform duration-500 group-hover:scale-[1.05]" sizes="420px" />
             </div>
-            <div className="p-5">
-              <span className="text-[11px] font-semibold uppercase tracking-[0.13em] text-lime">Docs</span>
-              <h3 className="mt-2 text-[17px] font-semibold leading-snug">Guides for every action, the API and the CLI</h3>
+            <div className="flex flex-1 flex-col p-6">
+              <span className="text-[11px] font-semibold uppercase tracking-[0.13em] text-green">Docs</span>
+              <h3 className="mt-2 text-[18px] font-semibold leading-snug">Guides for every action, the API and the CLI</h3>
+              <p className="mt-2 text-[14.5px] leading-relaxed text-ink-soft">Step-by-step guides for every action in the app, plus the full API and CLI reference, all in one place.</p>
             </div>
           </Link>
         </div>
@@ -578,10 +615,10 @@ function FinalCta() {
                 Turn your lead lists into meetings today
               </h2>
               <div className="mt-8 flex flex-wrap justify-center gap-3">
-                <Link href="/signup" className="rounded-full bg-white px-6 py-3 text-[16px] font-semibold text-ink shadow-lg transition duration-200 hover:-translate-y-0.5">
+                <Link href="/signup" className="cta-cream rounded-full bg-white px-6 py-3 text-[16px] font-semibold text-ink shadow-lg">
                   Start free trial →
                 </Link>
-                <Link href="/contact" className="rounded-full bg-lime px-6 py-3 text-[16px] font-semibold text-ink shadow-lg transition duration-200 hover:-translate-y-0.5">
+                <Link href="/contact" className="rounded-full bg-lime px-6 py-3 text-[16px] font-semibold text-ink shadow-lg transition-[background-color] duration-300 [transition-timing-function:cubic-bezier(0.075,0.82,0.165,1)] hover:bg-[#c2d63d]">
                   Get a demo →
                 </Link>
               </div>
