@@ -60,7 +60,7 @@ export default function Footer() {
               <ul className="space-y-2">
                 {items.map(([label, href]) => (
                   <li key={label}>
-                    <Link href={href} className="text-[13px] text-ink hover:underline">
+                    <Link href={href} className="text-[13px] text-ink">
                       {label}
                     </Link>
                   </li>
@@ -75,9 +75,9 @@ export default function Footer() {
           </span>
           <span className="text-xs text-ink-soft">© 2026 Quarry. Every source. One table.</span>
           <span className="ml-auto flex gap-4 text-xs text-ink-soft">
-            <Link href="/blog" className="hover:underline">Blog</Link>
-            <Link href="/about" className="hover:underline">About</Link>
-            <Link href="/contact" className="hover:underline">Contact</Link>
+            <Link href="/blog" className="transition-colors duration-100 hover:text-ink">Blog</Link>
+            <Link href="/about" className="transition-colors duration-100 hover:text-ink">About</Link>
+            <Link href="/contact" className="transition-colors duration-100 hover:text-ink">Contact</Link>
           </span>
         </div>
       </div>

@@ -175,7 +175,7 @@ export default function Nav() {
                         >
                           {i.icon && (
                             <span className="mt-0.5 block h-8 w-8 shrink-0 overflow-hidden rounded-[9px] ring-1 ring-black/5">
-                              <Image src={i.icon} alt="" width={64} height={64} className="h-full w-full object-cover" />
+                              <Image src={i.icon} alt="" width={64} height={64} className="h-full w-full object-contain p-[3px]" />
                             </span>
                           )}
                           <span>
@@ -190,7 +190,7 @@ export default function Nav() {
               ))}
               <Link href="/use-cases/booked-discovery-calls" onClick={() => setMenu(null)} className="group block overflow-hidden rounded-[22px] bg-cream ring-1 ring-black/5">
                 <span className="relative block h-[132px] overflow-hidden">
-                  <Image src="/art/hero-landscape.png" alt="" fill className="object-cover object-[50%_62%] transition-transform duration-500" sizes="320px" />
+                  <Image src="/art/hero-landscape.png" alt="" fill className="object-cover object-[50%_62%] transition-transform duration-300 [transition-timing-function:cubic-bezier(0.075,0.82,0.165,1)] group-hover:scale-[1.04]" sizes="320px" />
                 </span>
                 <span className="block p-4">
                   <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-ink-soft">New: Upgrade orders</span>
