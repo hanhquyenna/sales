@@ -46,7 +46,7 @@ export default function AboutPage() {
         <Reveal>
           <div className="group relative overflow-hidden rounded-[40px]">
             <div className="relative h-[380px] md:h-[460px]">
-              <Image src="/art/hero-landscape.png" alt="Layered clay strata terraces around a glowing table, the Quarry brand landscape" fill className="object-cover transition-transform duration-700 group-hover:scale-[1.03]" sizes="1328px" priority />
+              <Image src="/art/hero-landscape.png" alt="Layered clay strata terraces around a glowing table, the Quarry brand landscape" fill className="object-cover" sizes="1328px" priority />
               <div className="cta-gradient absolute inset-0" />
               <div className="absolute inset-x-0 bottom-0 p-8 text-white md:p-12">
                 <div className="max-w-xl text-[26px] font-semibold leading-snug tracking-[-0.02em] md:text-[32px]">
@@ -165,7 +165,7 @@ export default function AboutPage() {
         <Reveal>
           <div className="group relative overflow-hidden rounded-[40px]">
             <div className="relative h-[420px] md:h-[480px]">
-              <Image src="/art/hero-cta.webp" alt="Terraced clay strata steps rising toward a warm horizon, with a small lime flag on the top terrace" fill className="object-cover transition-transform duration-700 group-hover:scale-[1.03]" sizes="1328px" />
+              <Image src="/art/hero-cta.webp" alt="Terraced clay strata steps rising toward a warm horizon, with a small lime flag on the top terrace" fill className="object-cover" sizes="1328px" />
               <div className="cta-gradient absolute inset-0" />
               <div className="absolute inset-0 flex flex-col items-center justify-center px-6 text-center text-white">
                 <h2 className="max-w-[760px] text-[40px] font-semibold leading-[1.05] tracking-[-0.03em] md:text-[56px]">

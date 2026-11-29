@@ -186,7 +186,7 @@ export default function Nav() {
               ))}
               <Link href="/use-cases/booked-discovery-calls" onClick={() => setMenu(null)} className="group block overflow-hidden rounded-[22px] bg-cream ring-1 ring-black/5">
                 <span className="relative block h-[132px] overflow-hidden">
-                  <Image src="/art/hero-landscape.png" alt="" fill className="object-cover object-[50%_62%] transition-transform duration-500 group-hover:scale-[1.04]" sizes="320px" />
+                  <Image src="/art/hero-landscape.png" alt="" fill className="object-cover object-[50%_62%] transition-transform duration-500" sizes="320px" />
                 </span>
                 <span className="block p-4">
                   <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-ink-soft">New: Upgrade orders</span>

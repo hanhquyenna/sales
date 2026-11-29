@@ -338,11 +338,11 @@ function Showcase() {
           <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_272px]">
             <TableMock title={mock.title} badge={mock.badge} rows={mock.rows} />
             <div className="flex flex-col gap-5">
-              <div className="rounded-[20px] bg-white p-5">
+              <div className="rounded-[12px] bg-white p-5">
                 <div className="text-[15px] font-semibold">{mock.a[0]}</div>
                 <p className="mt-1 text-[13px] leading-snug text-ink-soft">{mock.a[1]}</p>
               </div>
-              <div className="rounded-[20px] bg-white p-5">
+              <div className="rounded-[12px] bg-white p-5">
                 <div className="text-[11px] font-semibold uppercase tracking-[0.12em] text-ink-soft">This run</div>
                 <dl className="mt-3 space-y-2.5">
                   {mock.stats.map(([k, v]) => (
@@ -427,8 +427,7 @@ function FeatureCards() {
         <Reveal key={f.eyebrow}>
           <article className={`grid items-center gap-8 rounded-[36px] p-7 transition duration-300 md:grid-cols-2 md:p-12 ${f.tint}`}>
             <div>
-              <span className="inline-flex items-center gap-2 rounded-full bg-white/80 py-1.5 pl-2.5 pr-3.5 text-[11px] font-semibold uppercase tracking-[0.13em] ring-1 ring-black/5">
-                <span className={`h-2 w-2 rounded-full ${f.dot}`} />
+              <span className="inline-flex items-center rounded-full bg-white px-3.5 py-1.5 text-[11px] font-semibold uppercase tracking-[0.13em] text-ink">
                 {f.eyebrow}
               </span>
               <h3 className="mt-5 text-[36px] font-semibold leading-[1.06] tracking-[-0.025em] md:text-[48px]">
@@ -451,7 +450,7 @@ function FeatureCards() {
               </div>
             </div>
             <div className="group relative h-[280px] overflow-hidden rounded-[28px] bg-cream md:h-[340px]">
-              <Image src={f.art} alt="" fill className="object-cover transition-transform duration-500 group-hover:scale-[1.04]" sizes="(max-width: 768px) 100vw, 560px" />
+              <Image src={f.art} alt="" fill className="object-cover" sizes="(max-width: 768px) 100vw, 560px" />
             </div>
           </article>
         </Reveal>
@@ -480,7 +479,7 @@ function Infrastructure() {
           Start with what <span className="text-ink/45">you need today</span>
         </h2>
         <div className="group relative mt-10 h-[280px] overflow-hidden rounded-[36px] md:h-[380px]">
-          <Image src="/art/hero-grid.webp" alt="A clay quarry of layered strata terraces arranged like the rows of a table, seen from above" fill className="object-cover transition-transform duration-700 group-hover:scale-[1.03]" sizes="1280px" />
+          <Image src="/art/hero-grid.webp" alt="A clay quarry of layered strata terraces arranged like the rows of a table, seen from above" fill className="object-cover" sizes="1280px" />
         </div>
         <div className="mt-5 grid grid-cols-2 gap-4 lg:grid-cols-4">
           {BLOCKS.map((b) => (
@@ -594,7 +593,7 @@ function Learn() {
         </div>
         <Link href={featured.href} className="group mt-8 grid overflow-hidden rounded-[26px] bg-white ring-1 ring-black/5 transition duration-300 md:grid-cols-2">
           <div className="relative h-[240px] overflow-hidden bg-cream md:h-[320px]">
-            <Image src={featured.img} alt="" fill className="object-cover transition-transform duration-500 group-hover:scale-[1.05]" sizes="(max-width: 768px) 100vw, 640px" />
+            <Image src={featured.img} alt="" fill className="object-cover" sizes="(max-width: 768px) 100vw, 640px" />
           </div>
           <div className="flex flex-col justify-center p-7 md:p-10">
             <span className="text-[11px] font-semibold uppercase tracking-[0.13em] text-green">{featured.tag}</span>
@@ -607,7 +606,7 @@ function Learn() {
           {rest.map((l) => (
             <Link key={l.href} href={l.href} className="group flex flex-col overflow-hidden rounded-[26px] bg-white ring-1 ring-black/5 transition duration-300">
               <div className="relative h-[170px] overflow-hidden bg-cream">
-                <Image src={l.img} alt="" fill className="object-cover transition-transform duration-500 group-hover:scale-[1.05]" sizes="420px" />
+                <Image src={l.img} alt="" fill className="object-cover" sizes="420px" />
               </div>
               <div className="flex flex-1 flex-col p-6">
                 <span className="text-[11px] font-semibold uppercase tracking-[0.13em] text-green">{l.tag}</span>
@@ -618,7 +617,7 @@ function Learn() {
           ))}
           <Link href="/docs" className="group flex flex-col overflow-hidden rounded-[26px] bg-white ring-1 ring-black/5 transition duration-300">
             <div className="relative h-[170px] overflow-hidden bg-cream">
-              <Image src="/art/icon-trust-shield.webp" alt="" fill className="object-cover transition-transform duration-500 group-hover:scale-[1.05]" sizes="420px" />
+              <Image src="/art/icon-trust-shield.webp" alt="" fill className="object-cover" sizes="420px" />
             </div>
             <div className="flex flex-1 flex-col p-6">
               <span className="text-[11px] font-semibold uppercase tracking-[0.13em] text-green">Docs</span>
@@ -639,7 +638,7 @@ function FinalCta() {
       <Reveal>
         <div className="group relative overflow-hidden rounded-[40px]">
           <div className="relative h-[420px] md:h-[480px]">
-            <Image src="/art/hero-cta.webp" alt="Terraced clay strata steps rising toward a warm horizon, with a small lime flag on the top terrace" fill className="object-cover transition-transform duration-700 group-hover:scale-[1.03]" sizes="1280px" />
+            <Image src="/art/hero-cta.webp" alt="Terraced clay strata steps rising toward a warm horizon, with a small lime flag on the top terrace" fill className="object-cover" sizes="1280px" />
             <div className="cta-gradient absolute inset-0" />
             <div className="absolute inset-0 flex flex-col items-center justify-center px-6 text-center text-white">
               <h2 className="max-w-[760px] text-[40px] font-semibold leading-[1.05] tracking-[-0.03em] md:text-[56px]">

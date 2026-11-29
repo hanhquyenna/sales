@@ -138,11 +138,11 @@ export default function PricingPage() {
           <p className="mx-auto mt-5 max-w-[620px] text-[19px] leading-relaxed text-ink-soft">
             Subscribe for monthly credits, top up when you need more, and pay per result. Every price is on this page, in credits, before you run anything.
           </p>
-          <div className="mt-8 inline-flex items-center rounded-full bg-white p-1.5 ring-1 ring-black/5">
-            <button onClick={() => setAnnual(false)} className={`rounded-full px-5 py-2 text-[15px] font-semibold transition duration-200 ${!annual ? "bg-ink text-white" : "text-ink-soft hover:text-ink"}`}>
+          <div className="mt-8 inline-flex items-center rounded-[6px] bg-white p-1 ring-1 ring-black/5">
+            <button onClick={() => setAnnual(false)} className={`rounded-[6px] px-4 py-1.5 text-[13.5px] font-semibold transition duration-200 ${!annual ? "bg-ink text-white" : "text-ink-soft hover:text-ink"}`}>
               Monthly
             </button>
-            <button onClick={() => setAnnual(true)} className={`rounded-full px-5 py-2 text-[15px] font-semibold transition duration-200 ${annual ? "bg-ink text-white" : "text-ink-soft hover:text-ink"}`}>
+            <button onClick={() => setAnnual(true)} className={`rounded-[6px] px-4 py-1.5 text-[13.5px] font-semibold transition duration-200 ${annual ? "bg-ink text-white" : "text-ink-soft hover:text-ink"}`}>
               Annual · Save 10%
             </button>
           </div>
@@ -314,7 +314,7 @@ export default function PricingPage() {
                     <td className="px-6 py-4">
                       {price}
                       {note === "NOT ON SALE YET" && (
-                        <span className="ml-2 rounded-full bg-tint-peach px-2.5 py-0.5 align-middle text-[11px] font-bold uppercase tracking-[0.06em] text-pop-peach">Not on sale yet</span>
+                        <span className="ml-2 rounded-full bg-tint-peach px-2.5 py-0.5 align-middle text-[11px] font-bold uppercase tracking-[0.06em] text-ink">Not on sale yet</span>
                       )}
                     </td>
                     <td className="hidden px-6 py-4 text-ink-soft md:table-cell">{note === "NOT ON SALE YET" ? "Listed so the full price list stays honest." : note}</td>
@@ -426,7 +426,7 @@ export default function PricingPage() {
           <h2 className="text-center text-[34px] font-semibold tracking-[-0.02em] md:text-[42px]">Frequently asked questions</h2>
           <div className="mx-auto mt-8 max-w-[820px] space-y-3">
             {FAQS.map(([q, a], i) => (
-              <div key={q} className="overflow-hidden rounded-[20px] bg-white ring-1 ring-black/5">
+              <div key={q} className="overflow-hidden rounded-[12px] bg-white ring-1 ring-black/5">
                 <button onClick={() => setOpenFaq(openFaq === i ? -1 : i)} className="flex w-full items-center justify-between gap-4 px-6 py-4 text-left text-[16.5px] font-semibold transition-colors duration-150 hover:bg-cream/60">
                   {q}
                   <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-cream text-[18px] transition-transform duration-300 ${openFaq === i ? "rotate-45" : ""}`}>+</span>
