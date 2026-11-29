@@ -1,0 +1,412 @@
+"use client";
+import { useMemo, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { PROVIDERS, providerMonogram, type ProviderDef } from "@/lib/connections";
+import { useToasts } from "./Toasts";
+
+export interface ConnectionView {
+  id: string;
+  provider: string;
+  name: string;
+  accountType: string;
+  secretMask: string;
+  isDefault: boolean;
+  addedBy: string;
+  createdAt: string;
+  status: "Connected";
+}
+
+const SPEND_PERIODS = ["Last 30 days", "Last 7 days", "Last 90 days"] as const;
+
+function Tile({ provider, size = 34 }: { provider: ProviderDef; size?: number }) {
+  return (
+    <span
+      className="inline-flex shrink-0 items-center justify-center rounded-lg font-bold text-white"
+      style={{ background: provider.hue, width: size, height: size, fontSize: size * 0.36 }}
+      aria-hidden
+    >
+      {providerMonogram(provider.name)}
+    </span>
+  );
+}
+
+function Chevron() {
+  return (
+    <svg width="12" height="12" viewBox="0 0 12 12" fill="none" className="text-ink-soft">
+      <path d="M3 4.5 6 7.5 9 4.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+export default function ConnectionsClient({ initial }: { initial: ConnectionView[] }) {
+  const router = useRouter();
+  const { push } = useToasts();
+  const [connections, setConnections] = useState<ConnectionView[]>(initial);
+  const [search, setSearch] = useState("");
+  const [providerFilter, setProviderFilter] = useState<string>("All");
+  const [accountFilter, setAccountFilter] = useState<string>("All");
+  const [spendPeriod, setSpendPeriod] = useState<string>("Last 30 days");
+  const [openMenu, setOpenMenu] = useState<string | null>(null);
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const [pickerSearch, setPickerSearch] = useState("");
+  const [selected, setSelected] = useState<ProviderDef | null>(null);
+  const [editing, setEditing] = useState<ConnectionView | null>(null);
+  const [formName, setFormName] = useState("");
+  const [formSecret, setFormSecret] = useState("");
+  const [saving, setSaving] = useState(false);
+  const menuRef = useRef<HTMLDivElement>(null);
+
+  const byProvider = useMemo(() => {
+    const map = new Map<string, ConnectionView[]>();
+    for (const c of connections) {
+      const arr = map.get(c.provider) ?? [];
+      arr.push(c);
+      map.set(c.provider, arr);
+    }
+    return map;
+  }, [connections]);
+
+  interface Row { provider: ProviderDef; connection: ConnectionView | null }
+  const rows: Row[] = useMemo(() => {
+    const out: Row[] = [];
+    const sorted = [...PROVIDERS].sort((a, b) => a.name.localeCompare(b.name));
+    for (const p of sorted) {
+      const saved = byProvider.get(p.key) ?? [];
+      if (saved.length === 0) out.push({ provider: p, connection: null });
+      else for (const c of saved) out.push({ provider: p, connection: c });
+    }
+    return out.filter(({ provider, connection }) => {
+      if (providerFilter !== "All" && provider.name !== providerFilter) return false;
+      if (accountFilter !== "All") {
+        const t = connection ? connection.accountType : "Personal account";
+        if (t !== accountFilter) return false;
+      }
+      if (search) {
+        const q = search.toLowerCase();
+        const hay = `${provider.name} ${connection?.name ?? ""}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  }, [byProvider, providerFilter, accountFilter, search]);
+
+  const pickerProviders = useMemo(() => {
+    const sorted = [...PROVIDERS].sort((a, b) => a.name.localeCompare(b.name));
+    if (!pickerSearch) return sorted;
+    const q = pickerSearch.toLowerCase();
+    return sorted.filter((p) => p.name.toLowerCase().includes(q));
+  }, [pickerSearch]);
+
+  function openConnect(p: ProviderDef) {
+    setSelected(p);
+    setEditing(null);
+    setFormName(`${p.name} account`);
+    setFormSecret("");
+  }
+
+  function openEdit(c: ConnectionView, p: ProviderDef) {
+    setSelected(p);
+    setEditing(c);
+    setFormName(c.name);
+    setFormSecret("");
+    setOpenMenu(null);
+  }
+
+  async function save() {
+    if (!selected) return;
+    setSaving(true);
+    try {
+      if (editing) {
+        const res = await fetch(`/api/settings/connections/${editing.id}`, {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ name: formName, secret: formSecret || undefined }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error ?? "Save failed");
+        setConnections((prev) => prev.map((c) => (c.id === editing.id ? data.connection : c)));
+        push("Connection updated", `${selected.name} connection saved.`);
+      } else {
+        const res = await fetch("/api/settings/connections", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ provider: selected.key, name: formName, secret: formSecret }),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error ?? "Save failed");
+        setConnections((prev) => [...prev, data.connection]);
+        push("Connected", `${selected.name} is now connected.`);
+      }
+      setSelected(null);
+      setPickerOpen(false);
+      router.refresh();
+    } catch (e) {
+      push("Could not save", e instanceof Error ? e.message : "");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function rowAction(c: ConnectionView, action: "default" | "disconnect") {
+    setOpenMenu(null);
+    if (action === "default") {
+      const res = await fetch(`/api/settings/connections/${c.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ setDefault: true }),
+      });
+      if (res.ok) {
+        setConnections((prev) => prev.map((x) => ({ ...x, isDefault: x.id === c.id })));
+        push("Default set", `${c.name} is now the default connection.`);
+        router.refresh();
+      }
+    } else {
+      const res = await fetch(`/api/settings/connections/${c.id}`, { method: "DELETE" });
+      if (res.ok) {
+        setConnections((prev) => prev.filter((x) => x.id !== c.id));
+        push("Disconnected", `${c.name} was disconnected and its key removed.`);
+        router.refresh();
+      }
+    }
+  }
+
+  const filterChip = (
+    label: string,
+    value: string,
+    options: string[],
+    set: (v: string) => void,
+    id: string,
+  ) => (
+    <div className="relative">
+      <button
+        onClick={() => setOpenMenu(openMenu === id ? null : id)}
+        className="flex items-center gap-2 rounded-lg border border-line bg-white px-3 py-1.5 text-[13px]"
+      >
+        <span className="text-ink-soft">{label}</span>
+        <span className="font-medium">{value}</span>
+        <Chevron />
+      </button>
+      {openMenu === id && (
+        <div className="animate-pop absolute left-0 top-full z-30 mt-1 max-h-64 w-52 overflow-auto rounded-xl bg-white p-1 shadow-lg ring-1 ring-line">
+          {options.map((o) => (
+            <button
+              key={o}
+              onClick={() => { set(o); setOpenMenu(null); }}
+              className={`flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-left text-[13px] hover:bg-cream ${o === value ? "font-semibold" : ""}`}
+            >
+              {o}
+              {o === value && <span aria-hidden>✓</span>}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+
+  return (
+    <div onClick={() => { /* menus close via their own toggles and selection */ }}>
+      <h1 className="text-[28px] font-semibold leading-tight">Connections</h1>
+      <p className="mt-1 text-sm text-ink-soft">
+        Manage integrations and connected services for your workspace.
+      </p>
+
+      <div className="mt-6 flex flex-wrap items-center gap-2">
+        {filterChip("Provider", providerFilter, ["All", ...PROVIDERS.map((p) => p.name).sort()], setProviderFilter, "provider")}
+        {filterChip("Account type", accountFilter, ["All", "Personal account"], setAccountFilter, "account")}
+        {filterChip("Spend period", spendPeriod, [...SPEND_PERIODS], setSpendPeriod, "spend")}
+        <span className="ml-1 text-sm text-ink-soft">{rows.length} connections</span>
+        <div className="ml-auto flex items-center gap-2">
+          <div className="relative">
+            <svg className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-soft" width="14" height="14" viewBox="0 0 24 24" fill="none"><circle cx="11" cy="11" r="7" stroke="currentColor" strokeWidth="2" /><path d="m20 20-3.5-3.5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg>
+            <input
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search"
+              className="w-56 rounded-lg border border-line bg-white py-2 pl-9 pr-3 text-sm outline-none placeholder:text-ink-soft/70"
+            />
+          </div>
+          <button
+            onClick={() => { setPickerOpen(true); setSelected(null); setPickerSearch(""); }}
+            className="rounded-lg bg-[#0b5fff] px-4 py-2 text-sm font-semibold text-white hover:bg-[#0a54e0]"
+          >
+            Create
+          </button>
+        </div>
+      </div>
+
+      <div className="mt-4 overflow-x-auto">
+        <table className="w-full min-w-[880px] border-collapse text-sm">
+          <thead>
+            <tr className="border-b border-line text-left text-[13px] text-ink-soft">
+              <th className="py-2 pr-3 font-medium">Provider ↑</th>
+              <th className="py-2 pr-3 font-medium">Connection name</th>
+              <th className="py-2 pr-3 font-medium">Account type</th>
+              <th className="py-2 pr-3 font-medium">Status</th>
+              <th className="py-2 pr-3 font-medium">Credit spend (30d)</th>
+              <th className="py-2 pr-3 font-medium">Resources</th>
+              <th className="py-2 pr-3 font-medium">Added by</th>
+              <th className="py-2 font-medium"><span className="sr-only">Actions</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map(({ provider, connection }) => (
+              <tr key={provider.key + (connection?.id ?? "-new")} className="border-b border-line/70 hover:bg-cream/60">
+                <td className="py-3 pr-3">
+                  <span className="flex items-center gap-2.5 font-semibold">
+                    <Tile provider={provider} />
+                    {provider.name}
+                  </span>
+                </td>
+                <td className="py-3 pr-3 text-ink-soft">
+                  {connection ? (
+                    <span className="flex items-center gap-2">
+                      <span className="text-ink">{connection.name}</span>
+                      {connection.isDefault && <span className="pill pill-grey">Default</span>}
+                    </span>
+                  ) : (
+                    <span>{provider.name} account</span>
+                  )}
+                </td>
+                <td className="py-3 pr-3">Personal account</td>
+                <td className="py-3 pr-3">
+                  {connection ? (
+                    <span className="pill pill-green">● Connected</span>
+                  ) : (
+                    <span className="pill pill-grey">● Disconnected</span>
+                  )}
+                </td>
+                <td className="py-3 pr-3 text-ink-soft">—</td>
+                <td className="py-3 pr-3 text-ink-soft">—</td>
+                <td className="py-3 pr-3 text-ink-soft">{connection ? connection.addedBy : "—"}</td>
+                <td className="py-3 text-right">
+                  {connection ? (
+                    <div className="relative inline-block" ref={menuRef}>
+                      <button
+                        onClick={() => setOpenMenu(openMenu === connection.id ? null : connection.id)}
+                        className="rounded-md px-2 py-1 text-ink-soft hover:bg-cream-dark"
+                        aria-label={`Actions for ${connection.name}`}
+                      >
+                        •••
+                      </button>
+                      {openMenu === connection.id && (
+                        <div className="animate-pop absolute right-0 top-full z-30 mt-1 w-44 rounded-xl bg-white p-1 text-left shadow-lg ring-1 ring-line">
+                          <button onClick={() => rowAction(connection, "default")} className="block w-full rounded-lg px-2.5 py-1.5 text-[13px] hover:bg-cream">Set as default</button>
+                          <button onClick={() => openEdit(connection, provider)} className="block w-full rounded-lg px-2.5 py-1.5 text-[13px] hover:bg-cream">Edit</button>
+                          <button onClick={() => rowAction(connection, "disconnect")} className="block w-full rounded-lg px-2.5 py-1.5 text-[13px] text-red-700 hover:bg-cream">Disconnect</button>
+                        </div>
+                      )}
+                    </div>
+                  ) : (
+                    <button
+                      onClick={() => { setPickerOpen(true); openConnect(provider); }}
+                      className="rounded-lg border border-line bg-white px-3 py-1.5 text-[13px] font-medium hover:bg-cream"
+                    >
+                      Connect
+                    </button>
+                  )}
+                </td>
+              </tr>
+            ))}
+            {rows.length === 0 && (
+              <tr>
+                <td colSpan={8} className="py-10 text-center text-ink-soft">
+                  No connections match your filters.
+                </td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+      </div>
+
+      {(pickerOpen || selected) && (
+        <div className="fixed inset-0 z-50 flex items-start justify-center bg-ink/40 pt-[12vh]" onClick={() => { setPickerOpen(false); setSelected(null); }}>
+          <div
+            className="animate-pop w-[min(520px,92vw)] rounded-2xl bg-white shadow-xl"
+            onClick={(e) => e.stopPropagation()}
+            role="dialog"
+            aria-modal="true"
+          >
+            {!selected ? (
+              <div className="p-5">
+                <div className="flex items-center justify-between">
+                  <h2 className="text-lg font-semibold">Connect an account</h2>
+                  <button onClick={() => setPickerOpen(false)} className="rounded-md px-2 py-1 text-ink-soft hover:bg-cream" aria-label="Close">✕</button>
+                </div>
+                <input
+                  autoFocus
+                  value={pickerSearch}
+                  onChange={(e) => setPickerSearch(e.target.value)}
+                  placeholder="Search"
+                  className="mt-4 w-full rounded-lg border border-line bg-cream px-3.5 py-2.5 text-sm outline-none"
+                />
+                <div className="mt-3 max-h-[46vh] overflow-auto">
+                  {pickerProviders.map((p) => (
+                    <button
+                      key={p.key}
+                      onClick={() => openConnect(p)}
+                      className="flex w-full items-center gap-3 rounded-lg px-2 py-2 text-left hover:bg-cream"
+                    >
+                      <Tile provider={p} size={28} />
+                      <span className="text-sm font-medium">{p.name}</span>
+                      <span className="ml-auto text-xs text-ink-soft">{p.category}</span>
+                    </button>
+                  ))}
+                  {pickerProviders.length === 0 && (
+                    <p className="py-6 text-center text-sm text-ink-soft">No providers match your search.</p>
+                  )}
+                </div>
+              </div>
+            ) : (
+              <div className="p-5">
+                <div className="flex items-center justify-between">
+                  <h2 className="text-lg font-semibold">Add {selected.name} account</h2>
+                  <button onClick={() => { setSelected(null); if (!editing) setPickerOpen(true); }} className="rounded-md px-2 py-1 text-ink-soft hover:bg-cream" aria-label="Close">✕</button>
+                </div>
+                <div className="mt-4 space-y-4">
+                  <label className="block">
+                    <span className="text-sm font-semibold">Connection name</span>
+                    <input
+                      value={formName}
+                      onChange={(e) => setFormName(e.target.value)}
+                      className="mt-1.5 w-full rounded-lg border border-line bg-cream px-3.5 py-2.5 text-sm outline-none"
+                    />
+                  </label>
+                  <label className="block">
+                    <span className="text-sm font-semibold">{selected.keyLabel}</span>
+                    <input
+                      type="password"
+                      autoComplete="off"
+                      value={formSecret}
+                      onChange={(e) => setFormSecret(e.target.value)}
+                      placeholder={editing ? `Current key: ${editing.secretMask}. Leave blank to keep it.` : `Paste your ${selected.name} ${selected.keyLabel.toLowerCase()}`}
+                      className="mt-1.5 w-full rounded-lg border border-line bg-cream px-3.5 py-2.5 text-sm outline-none"
+                    />
+                    <span className="mt-1.5 block text-[13px] text-ink-soft">{selected.hint}</span>
+                  </label>
+                  <p className="text-[13px] text-ink-soft">
+                    Your key is stored on the server and never shown in full after you save it.
+                  </p>
+                </div>
+                <div className="mt-6 flex justify-end gap-2">
+                  <button
+                    onClick={() => { setSelected(null); setEditing(null); }}
+                    className="rounded-lg border border-line bg-white px-4 py-2 text-sm font-medium hover:bg-cream"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    onClick={save}
+                    disabled={saving || (!editing && !formSecret.trim()) || Boolean(editing && !formName.trim())}
+                    className="rounded-lg bg-[#0b5fff] px-4 py-2 text-sm font-semibold text-white disabled:opacity-40"
+                  >
+                    {saving ? "Saving…" : "Save"}
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

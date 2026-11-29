@@ -152,22 +152,76 @@ export const SIGNUP_GRANT_TTL_DAYS = 30;
 // check matches it too so older workspaces expire on the same rule.
 export const LEGACY_SIGNUP_GRANT_REASON = "Demo grant on sign-up";
 
-// Subscription: no price is shown anywhere in the product until Ivy sets
-// one (decision pending - see credit-price-book.csv). The shape mirrors
-// Clay's pricing mechanics (actions + data credits) without inventing a price.
-export const SUBSCRIPTION = {
-  priceSet: false as boolean,
-  signupGrant: SIGNUP_GRANT,
-  competitorAnchor: "Clay Launch $185/mo = 2,500 data credits + 15,000 actions (in-dashboard, 29 Nov 2026)",
+// ---- Subscription plans (prices APPROVED by Ivy 29 Nov 2026) ----
+// Launch $149/mo and Growth $399/mo, annual billing saves 10%. Credits are
+// data-action credits only (the structural fence: subscription credits never
+// pay for call/meeting upgrades - those stay on the settled packages).
+// Action allowances mirror the tiers on Clay's captured plan selector
+// (Free 500/mo, Launch from 15,000/mo, Growth from 40,000/mo).
+export type PlanKey = "Free" | "Launch" | "Growth" | "Enterprise";
+
+export interface PlanDef {
+  key: PlanKey;
+  priceUsdPerMonth: number | null; // null = Custom (Enterprise)
+  monthlyCredits: number;
+  monthlyActions: number;
+  description: string;
+}
+
+export const PLANS: Record<PlanKey, PlanDef> = {
+  Free: {
+    key: "Free",
+    priceUsdPerMonth: 0,
+    monthlyCredits: SIGNUP_GRANT,
+    monthlyActions: 500,
+    description:
+      "Run your prospecting workflow - build lists, enrich, and sequence in one platform.",
+  },
+  Launch: {
+    key: "Launch",
+    priceUsdPerMonth: 149,
+    monthlyCredits: 2000,
+    monthlyActions: 15000,
+    description:
+      "Run your prospecting workflow - build lists, enrich, and sequence in one platform.",
+  },
+  Growth: {
+    key: "Growth",
+    priceUsdPerMonth: 399,
+    monthlyCredits: 5500,
+    monthlyActions: 40000,
+    description:
+      "Supercharge your CRM with up-to-date enrichments and run signal-driven campaigns at scale.",
+  },
+  Enterprise: {
+    key: "Enterprise",
+    priceUsdPerMonth: null,
+    monthlyCredits: 0,
+    monthlyActions: 0,
+    description:
+      "Orchestrate large databases and complex GTM with enterprise security, control, and dedicated support.",
+  },
 };
+
+export const PLAN_ORDER: PlanKey[] = ["Free", "Launch", "Growth", "Enterprise"];
+export const ANNUAL_DISCOUNT = 0.1; // "Annual · Save 10%"
+
+// Effective per-month price for a plan under a billing period.
+export function planMonthlyPrice(plan: PlanDef, period: "monthly" | "annual"): number | null {
+  if (plan.priceUsdPerMonth == null) return null;
+  if (period === "annual") return Math.round(plan.priceUsdPerMonth * (1 - ANNUAL_DISCOUNT) * 100) / 100;
+  return plan.priceUsdPerMonth;
+}
+
+export function fmtUsd(n: number): string {
+  return n.toLocaleString("en-US", { style: "currency", currency: "USD" });
+}
 
 // ---- Credit policy (settled - keep every mention in the product consistent
 // with this block and with the pricing-page FAQ):
 //  - ONE balance for everything (searches, enrichments, upgrades). We mirror
 //    Clay's mechanics quality, NOT its two-balance split.
-//  - Rollover: subscription credits roll over up to 1 month's worth. This
-//    activates when the subscription price is set (SUBSCRIPTION.priceSet) -
-//    no subscription price is shown anywhere in the product, so no rollover is applied yet.
+//  - Rollover: subscription credits roll over up to 1 month's worth.
 //  - Top-up credits do not expire. The sign-up grant (150 credits) is
 //    valid for 30 days; any unused part is then removed by a "Sign-up
 //    grant expired" ledger entry so the balance still explains itself.
