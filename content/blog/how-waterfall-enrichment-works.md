@@ -19,4 +19,4 @@ Two rules make source-by-source checks economical rather than wasteful:
 - **Stop at the first hit.** You never pay for attempts - the charge lands on the result, not on the tries.
 - **No result, no charge.** A row nobody can resolve costs nothing. That is what makes it safe to run a source-by-source check over a whole table instead of hand-picking rows.
 
-On Quarry the sequence is reviewed as sources improve, so coverage keeps getting better without you changing anything. You never see any of this: they add one column, press run, and watch each cell resolve to *found*, *verified*, *not found*, or *CACHE* - always as a colour plus words, never colour alone.
+On Quarry the sequence is reviewed as sources improve, so coverage keeps getting better without you changing anything. You never see any of this: you add one column, press run, and watch each cell resolve to *found*, *verified*, *not found*, or *CACHE* - always as a colour plus words, never colour alone.

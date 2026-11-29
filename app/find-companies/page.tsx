@@ -15,7 +15,7 @@ function FilterChips({ rows }: { rows: Array<[string, string]> }) {
     <div className="space-y-3">
       {rows.map(([label, value]) => (
         <div key={label} className="flex flex-wrap items-center gap-3">
-          <span className="w-[104px] shrink-0 text-[12.5px] font-semibold text-ink-soft">{label}</span>
+          <span className="w-[104px] shrink-0 text-[13.5px] font-semibold text-ink-soft">{label}</span>
           <span className="rounded-full bg-cream px-3.5 py-1.5 text-[13px] font-semibold ring-1 ring-line">{value}</span>
         </div>
       ))}
@@ -42,13 +42,13 @@ function HeroSearchMock() {
           </div>
           <div className="mt-5 border-t border-line pt-4">
             <span className="text-[13px] font-semibold text-accent">1,284 companies match</span>
-            <span className="block text-[12px] text-ink-soft">The count updates as you set the filters. Searching is free.</span>
+            <span className="block text-[13px] text-ink-soft">The count updates as you set the filters. Searching is free.</span>
           </div>
         </div>
         <div className="overflow-hidden rounded-[12px] bg-white">
           <div className="flex items-center gap-2 border-b border-line px-5 py-3.5">
             <span className="text-[13.5px] font-bold">Matching companies</span>
-            <span className="ml-auto rounded-full bg-ink px-4 py-1.5 text-[12px] font-semibold text-white">Create table · 0.1 credits / row</span>
+            <span className="ml-auto rounded-full bg-ink px-4 py-1.5 text-[13px] font-semibold text-white">Create table · 0.1 credits / row</span>
           </div>
           <table className="w-full text-left text-[13.5px]">
             <thead>
@@ -75,7 +75,7 @@ function HeroSearchMock() {
               ))}
             </tbody>
           </table>
-          <div className="border-t border-line px-5 py-3 text-[12px] text-ink-soft">Sample rows · save the search as a table when the list looks right</div>
+          <div className="border-t border-line px-5 py-3 text-[13px] text-ink-soft">Sample rows · save the search as a table when the list looks right</div>
         </div>
       </div>
     </div>
@@ -104,7 +104,7 @@ function RegisterMock() {
           </div>
         ))}
       </div>
-      <div className="border-t border-line px-5 py-3.5 text-[12.5px] text-ink-soft">Register facts land as columns on the row, ready to filter and write to.</div>
+      <div className="border-t border-line px-5 py-3.5 text-[13.5px] text-ink-soft">Register facts land as columns on the row, ready to filter and write to.</div>
     </div>
   );
 }
@@ -135,7 +135,7 @@ function PeopleNextMock() {
           ))}
         </tbody>
       </table>
-      <div className="border-t border-line px-5 py-3.5 text-[12.5px] text-ink-soft">Same table, one step further: companies in, people and emails out.</div>
+      <div className="border-t border-line px-5 py-3.5 text-[13.5px] text-ink-soft">Same table, one step further: companies in, people and emails out.</div>
     </div>
   );
 }
@@ -197,7 +197,7 @@ const PRICE_ROWS: Array<[string, string, string]> = [
 
 export default function FindCompaniesPage() {
   return (
-    <div className="min-h-screen bg-cream">
+    <div className="min-h-screen bg-white">
       <Nav />
       <main>
         {/* Hero */}
@@ -254,7 +254,7 @@ export default function FindCompaniesPage() {
                   </div>
                   <div className="mt-5 flex items-center gap-3 border-t border-line pt-4">
                     <span className="rounded-full bg-ink px-5 py-2.5 text-[13.5px] font-semibold text-white">Create table</span>
-                    <span className="text-[12.5px] text-ink-soft">638 matches · 63.8 credits to save them all</span>
+                    <span className="text-[13.5px] text-ink-soft">638 matches · 63.8 credits to save them all</span>
                   </div>
                 </div>
               </div>

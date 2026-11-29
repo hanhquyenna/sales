@@ -33,7 +33,7 @@ const LAYERS: Layer[] = [
     aspect: "aspect-[824/1203]",
     place: "left-[2%] bottom-[27%] w-[15%] md:left-[6%] md:bottom-[13%] md:w-[7.5%]",
     depth: 0.35,
-    sizes: "(min-width: 768px) 8vw, 15vw",
+    sizes: "(min-width: 768px) 16vw, 30vw",
   },
   {
     name: "funnel",
@@ -42,7 +42,7 @@ const LAYERS: Layer[] = [
     place: "left-[17%] bottom-[31%] w-[40%] md:left-[14.5%] md:bottom-[15%] md:w-[21.5%]",
     depth: 0.55,
     anim: "hero-anim-funnel",
-    sizes: "(min-width: 768px) 22vw, 40vw",
+    sizes: "(min-width: 768px) 44vw, 80vw",
   },
   {
     name: "envelope",
@@ -51,7 +51,7 @@ const LAYERS: Layer[] = [
     place: "left-[63%] bottom-[29%] w-[27%] md:left-[56.5%] md:bottom-[14.5%] md:w-[15%]",
     depth: 0.55,
     anim: "hero-anim-env",
-    sizes: "(min-width: 768px) 15vw, 27vw",
+    sizes: "(min-width: 768px) 30vw, 54vw",
   },
   {
     name: "magnifier",
@@ -60,7 +60,7 @@ const LAYERS: Layer[] = [
     place: "left-[46%] bottom-[5%] w-[18%] md:left-[46%] md:bottom-[5%] md:w-[9.5%]",
     depth: 0.85,
     anim: "hero-anim-mag",
-    sizes: "(min-width: 768px) 10vw, 18vw",
+    sizes: "(min-width: 768px) 20vw, 36vw",
   },
   {
     name: "table",
@@ -68,7 +68,7 @@ const LAYERS: Layer[] = [
     aspect: "aspect-[1547/902]",
     place: "left-[4%] bottom-[4%] w-[44%] md:left-[19%] md:bottom-[-7%] md:w-[21%]",
     depth: 1,
-    sizes: "(min-width: 768px) 25vw, 44vw",
+    sizes: "(min-width: 768px) 50vw, 88vw",
   },
   {
     name: "staircase",
@@ -76,7 +76,7 @@ const LAYERS: Layer[] = [
     aspect: "aspect-[1523/946]",
     place: "left-[62%] bottom-[4.5%] w-[36%] md:left-[72%] md:bottom-[5%] md:w-[19%]",
     depth: 1,
-    sizes: "(min-width: 768px) 18vw, 36vw",
+    sizes: "(min-width: 768px) 36vw, 72vw",
   },
 ];
 

@@ -30,10 +30,10 @@ function HeroTableMock() {
     <div aria-hidden className="overflow-hidden rounded-[32px] bg-[#f3eee0] p-4 md:p-8 pointer-events-none" style={{ backgroundImage: contourTexture("rgba(22,21,15,0.05)"), backgroundSize: "560px 560px" }}>
       <div className="overflow-hidden rounded-[12px] bg-white ring-1 ring-black/5">
         <div className="flex flex-wrap items-center gap-2 border-b border-line px-5 py-3.5">
-          <span className="rounded-full bg-cream px-3 py-1.5 text-[12.5px] font-semibold ring-1 ring-line">Manual view</span>
-          <span className="rounded-full bg-cream px-3 py-1.5 text-[12.5px] font-semibold ring-1 ring-line">9/9 columns</span>
-          <span className="rounded-full bg-cream px-3 py-1.5 text-[12.5px] font-semibold ring-1 ring-line">10/10 rows</span>
-          <span className="ml-auto rounded-full bg-accent px-4 py-1.5 text-[12.5px] font-semibold text-white">Tools</span>
+          <span className="rounded-full bg-cream px-3 py-1.5 text-[13.5px] font-semibold ring-1 ring-line">Manual view</span>
+          <span className="rounded-full bg-cream px-3 py-1.5 text-[13.5px] font-semibold ring-1 ring-line">9/9 columns</span>
+          <span className="rounded-full bg-cream px-3 py-1.5 text-[13.5px] font-semibold ring-1 ring-line">10/10 rows</span>
+          <span className="ml-auto rounded-full bg-accent px-4 py-1.5 text-[13.5px] font-semibold text-white">Tools</span>
         </div>
         <table className="w-full text-left text-[13.5px]">
           <thead>
@@ -56,8 +56,8 @@ function HeroTableMock() {
           </tbody>
         </table>
         <div className="flex flex-wrap items-center gap-3 border-t border-line px-5 py-3.5">
-          <span className="text-[12.5px] font-medium text-ink-soft">4 rows · every price shown before the run</span>
-          <span className="ml-auto rounded-full bg-ink px-4 py-2 text-[12.5px] font-semibold text-white">Run columns</span>
+          <span className="text-[13.5px] font-medium text-ink-soft">4 rows · every price shown before the run</span>
+          <span className="ml-auto rounded-full bg-ink px-4 py-2 text-[13.5px] font-semibold text-white">Run columns</span>
         </div>
       </div>
     </div>
@@ -84,13 +84,13 @@ function ToolsPanelMock() {
             <div key={name} className="flex items-center gap-3 rounded-[8px] bg-cream px-3.5 py-3 ring-1 ring-line/70">
               <span className="text-[13.5px] font-semibold">{name}</span>
               <span className="ml-auto text-right">
-                <span className="block text-[12.5px] font-bold">{price}</span>
+                <span className="block text-[13.5px] font-bold">{price}</span>
                 <span className="block text-[11px] text-ink-soft">{note}</span>
               </span>
             </div>
           ))}
         </div>
-        <p className="border-t border-line px-5 py-4 text-[12.5px] leading-relaxed text-ink-soft">
+        <p className="border-t border-line px-5 py-4 text-[13.5px] leading-relaxed text-ink-soft">
           Add any of these as a column. The price sits on the column before you run it, and a row that comes back empty is never charged.
         </p>
       </div>
@@ -118,7 +118,7 @@ function DedupMock() {
           </div>
         ))}
       </div>
-      <div className="border-t border-line px-5 py-3.5 text-[12.5px] text-ink-soft">Dedup runs before any paid action, on every import and every run.</div>
+      <div className="border-t border-line px-5 py-3.5 text-[13.5px] text-ink-soft">Dedup runs before any paid action, on every import and every run.</div>
     </div>
   );
 }
@@ -139,7 +139,7 @@ function SandboxMock() {
             <span className="rounded-full bg-white px-3 py-1.5 text-[12px] font-semibold ring-1 ring-line">Verify email · 0.1 credits</span>
           </div>
         </div>
-        <p className="mt-3.5 text-[12.5px] leading-relaxed text-ink-soft">Runs in the sandbox spend nothing. Publish the copy when the columns do what you wanted.</p>
+        <p className="mt-3.5 text-[13.5px] leading-relaxed text-ink-soft">Runs in the sandbox spend nothing. Publish the copy when the columns do what you wanted.</p>
       </div>
     </div>
   );
@@ -190,7 +190,7 @@ const PRICE_ROWS: Array<[string, string, string]> = [
 
 export default function TablesPage() {
   return (
-    <div className="min-h-screen bg-cream">
+    <div className="min-h-screen bg-white">
       <Nav />
       <main>
         {/* Hero */}

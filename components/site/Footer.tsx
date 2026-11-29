@@ -27,16 +27,13 @@ const COLS: Array<[string, Array<[string, string]>]> = [
     ["All posts", "/blog"],
   ]],
   ["Resources", [
-    ["FAQ", "/faq"],
     ["Docs", "/docs"],
-    ["Get started", "/signup"],
-    ["Credits explained", "/pricing#packs"],
-    ["Pricing", "/pricing"],
+    ["FAQ", "/faq"],
+    ["Changelog", "/changelog"],
   ]],
   ["Company", [
     ["About", "/about"],
     ["Contact us", "/contact"],
-    ["Blog", "/blog"],
   ]],
   ["Customers", [
     ["Recruitment agencies", "/use-cases/recruitment-agencies"],
@@ -71,7 +68,7 @@ export default function Footer() {
         </div>
         <div className="mt-10 flex flex-wrap items-center gap-4 border-t border-line pt-5">
           <span className="block h-7 w-7 overflow-hidden">
-            <Image src="/brand/quarry-mark.webp" alt="Quarry" width={56} height={56} className="h-7 w-7 scale-[1.12] object-contain" />
+            <Image src="/brand/quarry-mark.webp" alt="Quarry" width={128} height={128} className="h-7 w-7 scale-[1.12] object-contain" />
           </span>
           <span className="text-xs text-ink-soft">© 2026 Quarry. Every source. One table.</span>
           <span className="ml-auto flex gap-4 text-xs text-ink-soft">

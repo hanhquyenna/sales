@@ -21,7 +21,7 @@ function Card({ p }: { p: PostCard }) {
   return (
     <Link href={`/blog/${p.slug}`} className="group overflow-hidden rounded-[24px] bg-white ring-1 ring-line transition duration-300 [transition-timing-function:cubic-bezier(0.075,0.82,0.165,1)] hover:ring-accent">
       <div className="relative h-44 overflow-hidden">
-        <Image src={p.image} alt={p.title} fill className="object-cover transition-transform duration-300 [transition-timing-function:cubic-bezier(0.075,0.82,0.165,1)] group-hover:scale-[1.04]" sizes="(max-width: 768px) 100vw, 33vw" />
+        <Image src={p.image} alt={p.title} fill className="object-cover transition-transform duration-300 [transition-timing-function:cubic-bezier(0.075,0.82,0.165,1)] group-hover:scale-[1.04]" sizes="(max-width: 768px) 100vw, 826px" />
       </div>
       <div className="p-5">
         <div className="flex items-center gap-2 text-xs text-ink-soft">
@@ -29,7 +29,7 @@ function Card({ p }: { p: PostCard }) {
           <span>{fmtDate(p.date)}</span>
         </div>
         <div className="mt-2 text-lg font-bold leading-snug">{p.title}</div>
-        <p className="mt-2 text-sm leading-relaxed text-ink-soft">{p.excerpt}</p>
+        <p className="mt-2 line-clamp-3 text-sm leading-relaxed text-ink-soft">{p.excerpt}</p>
         <div className="mt-3 text-sm font-semibold text-accent">Read the article →</div>
       </div>
     </Link>
@@ -49,11 +49,11 @@ export default function BlogIndexClient({ posts, featuredSlug, featuredImage }: 
         <section className="mx-auto w-full max-w-[1328px] px-4 sm:px-6">
           <Link href={`/blog/${featured.slug}`} className="group grid overflow-hidden rounded-[32px] bg-white ring-1 ring-line transition duration-300 [transition-timing-function:cubic-bezier(0.075,0.82,0.165,1)] hover:ring-accent md:grid-cols-2">
             <div className="relative h-64 overflow-hidden md:h-auto md:min-h-[340px]">
-              <Image src={featuredImage ?? featured.image} alt={featured.title} fill className="object-cover transition-transform duration-300 [transition-timing-function:cubic-bezier(0.075,0.82,0.165,1)] group-hover:scale-[1.04]" sizes="(max-width: 768px) 100vw, 50vw" priority />
+              <Image src={featuredImage ?? featured.image} alt={featured.title} fill className="object-cover transition-transform duration-300 [transition-timing-function:cubic-bezier(0.075,0.82,0.165,1)] group-hover:scale-[1.04]" sizes="(max-width: 768px) 100vw, 1280px" priority />
             </div>
             <div className="flex flex-col justify-center p-8 md:p-10">
               <div className="flex items-center gap-2 text-xs text-ink-soft">
-                <span className="rounded-full bg-band px-2.5 py-0.5 font-semibold text-white">Featured</span>
+                <span className="rounded-full bg-cream px-2.5 py-0.5 font-semibold text-ink">Featured</span>
                 <span className="rounded-full bg-cream px-2.5 py-0.5 font-semibold text-ink">{featured.category}</span>
                 <span>{fmtDate(featured.date)}</span>
               </div>

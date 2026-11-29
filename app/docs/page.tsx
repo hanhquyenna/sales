@@ -31,7 +31,7 @@ export default function DocsPage() {
                 <tr className="border-b border-line/60"><td className="font-mono text-xs">POST /api/tables/:id/run</td><td>Run one action column on one row - saved results first, then each source in turn. Credits are charged only on a billable result; saved rows cost the saved-result price.</td></tr>
                 <tr className="border-b border-line/60"><td className="font-mono text-xs">POST /api/tables/import</td><td>Import a CSV, or copy rows from an existing table, into a new table.</td></tr>
                 <tr className="border-b border-line/60"><td className="font-mono text-xs">POST /api/upgrades</td><td>Order a booked discovery call or held qualified meeting for selected rows (credits per the pricing page; charge is final only at Held).</td></tr>
-                <tr><td className="font-mono text-xs">GET /api/jobs</td><td>List jobs - every run enqueues a job; the Routine runs tab renders this list.</td></tr>
+                <tr><td className="font-mono text-xs">GET /api/jobs</td><td>List your runs. Every run you start appears here, so you can check its progress and results.</td></tr>
               </tbody>
             </table>
           </div>
@@ -40,13 +40,13 @@ export default function DocsPage() {
         <section>
           <h2 className="text-lg font-bold">3 · Jobs are two-way</h2>
           <p className="mt-1 text-sm leading-relaxed text-ink-soft">
-            Dispatching a job is only half the contract. Operators and agents report results back with progress,
-            evidence and status changes; customer-facing statuses are derived from those verified reports, never
-            from the initial dispatch. Upgrade orders additionally enforce the guarantee state machine:
-            received → in progress → booked (evidence validated against the row and the rules set on the
-            order) → held (meeting time passed, attendance confirmed - the charge becomes final and the
-            7-day dispute window starts) - or no-show, which the customer resolves as a replacement booking or
-            a credit refund.
+            Starting a run is only the first step. You can follow each run in your workspace as its results
+            come in, and a result only counts once it has been checked against the row it belongs to.
+            Upgrade orders move through clear stages you can follow: first your order is received, then work
+            is in progress, then the call or meeting is booked once the booking is confirmed against the rules
+            you set, and finally it is held once the meeting time has passed and attendance is confirmed. The
+            charge becomes final at that point, and your 7-day window to raise a problem starts. If the other
+            side does not show up, you choose a replacement booking or your credits back.
           </p>
         </section>
 

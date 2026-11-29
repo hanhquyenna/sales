@@ -32,7 +32,7 @@ export default async function BlogIndex() {
   }));
 
   return (
-    <div className="min-h-screen bg-cream">
+    <div className="min-h-screen bg-white">
       <Nav />
 
       {/* Header */}
@@ -90,7 +90,7 @@ export default async function BlogIndex() {
         <Reveal>
           <div className="group relative overflow-hidden rounded-[40px]">
             <div className="relative h-[420px] md:h-[480px]">
-              <Image src="/art/hero-cta.webp" alt="Terraced clay strata steps rising toward a warm horizon, with a small lime flag on the top terrace" fill className="object-cover" sizes="1328px" />
+              <Image src="/art/hero-cta.webp" alt="Terraced clay strata steps rising toward a warm horizon, with a small lime flag on the top terrace" fill className="object-cover" sizes="2656px" />
               <div className="cta-gradient absolute inset-0" />
               <div className="absolute inset-0 flex flex-col items-center justify-center px-6 text-center text-white">
                 <h2 className="max-w-[760px] text-[40px] font-semibold leading-[1.05] tracking-[-0.03em] md:text-[56px]">

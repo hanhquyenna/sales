@@ -118,7 +118,7 @@ export function TestimonialBand({ items, heading }: { items: Testimonial[]; head
             {items.map((t) => (
               <article key={t.name} className="overflow-hidden rounded-[28px] bg-white ring-1 ring-black/5">
                 <div className="relative h-[300px]">
-                  <Image src={t.photo} alt="" fill className="photo-grade object-cover" sizes="400px" />
+                  <Image src={t.photo} alt="" fill className="photo-grade object-cover" sizes="826px" />
                   <div className="photo-veil absolute inset-0" />
                 </div>
                 <div className="p-8">

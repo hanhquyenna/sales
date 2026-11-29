@@ -1,3 +1,4 @@
+import Image from "next/image";
 import Link from "next/link";
 import Nav from "@/components/site/Nav";
 import Footer from "@/components/site/Footer";
@@ -38,14 +39,14 @@ function Terminal({ lines }: { lines: Array<[string, string]> }) {
         <span className="h-2.5 w-2.5 rounded-full bg-white/20" /><span className="h-2.5 w-2.5 rounded-full bg-white/20" /><span className="h-2.5 w-2.5 rounded-full bg-white/20" />
         <span className="ml-3 font-mono text-[11px] text-white/50">quarry · terminal</span>
       </div>
-      <div className="space-y-1.5 px-4 py-4 font-mono text-[12.5px] leading-relaxed">
+      <div className="space-y-1.5 px-4 py-4 font-mono text-[13.5px] leading-relaxed">
         {lines.map(([cmd, out], i) => (
           <div key={i}>
             <div><span className="text-lime">$</span> <span className="text-white">{cmd}</span></div>
             {out && <div className="pl-4 text-white/55">{out}</div>}
           </div>
         ))}
-        <div><span className="text-lime">$</span> <span className="inline-block h-4 w-2 translate-y-0.5 animate-pulse bg-white/70" /></div>
+        <div><span className="text-lime">$</span> <span className="inline-block h-4 w-2 translate-y-0.5 bg-white/70" /></div>
       </div>
     </div>
   );
@@ -70,7 +71,7 @@ const FOUNDATION: Array<[string, string, string]> = [
 
 export default function AgentPluginPage() {
   return (
-    <div className="min-h-screen bg-cream">
+    <div className="min-h-screen bg-white">
       <Nav />
       <main>
         {/* Hero */}
@@ -98,7 +99,7 @@ export default function AgentPluginPage() {
                 {FOUNDATION.map(([icon, title, body]) => (
                   <div key={title} className="rounded-[24px] bg-white p-7 ring-1 ring-line">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={icon} alt="" className="h-14 w-14 object-contain" />
+                    <Image src={icon} alt="" width={112} height={112} className="h-14 w-14 object-contain" />
                     <div className="mt-5 text-[22px] font-bold tracking-tight">{title}</div>
                     <p className="mt-2.5 text-[15px] leading-relaxed text-ink-soft">{body}</p>
                   </div>
@@ -218,7 +219,7 @@ export default function AgentPluginPage() {
                       </div>
                     ))}
                   </div>
-                  <p className="mt-4 text-[12.5px] leading-relaxed text-ink-soft">Sample order. Nothing is finally charged until the meeting is reported held and the dispute window passes.</p>
+                  <p className="mt-4 text-[13.5px] leading-relaxed text-ink-soft">Sample order. Nothing is finally charged until the meeting is reported held and the dispute window passes.</p>
                 </div>
               </div>
             </div>

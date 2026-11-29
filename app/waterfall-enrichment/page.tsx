@@ -41,10 +41,10 @@ function ToolsPanelMock() {
               </div>
             ))}
           </div>
-          <p className="mt-3.5 text-[12.5px] leading-relaxed text-ink-soft">The run stops at the first hit. A row with no hit anywhere is marked Not found and costs nothing.</p>
+          <p className="mt-3.5 text-[13.5px] leading-relaxed text-ink-soft">The run stops at the first hit. A row with no hit anywhere is marked Not found and costs nothing.</p>
         </div>
         <div className="flex items-center justify-between border-t border-line px-5 py-4">
-          <span className="text-[12.5px] font-medium text-ink-soft">250 rows selected</span>
+          <span className="text-[13.5px] font-medium text-ink-soft">250 rows selected</span>
           <span className="rounded-full bg-accent px-4 py-2 text-[13px] font-semibold text-white">Save and run</span>
         </div>
       </div>
@@ -104,7 +104,7 @@ const DATA_POINTS: Array<{ anchor: string; eyebrow: string; title: string; body:
     eyebrow: "Verification",
     title: "Checked separately, so labels mean one thing",
     body: "Found is not the same as safe to send. Verification is its own step at 0.1 credits, so every cell says exactly what happened: the address exists, it is risky, or it is dead. Run it on a whole table in one go.",
-    points: ["0.1 credits per address checked", "Valid, Risky and Invalid, always in words next to the colour", "Verify before you export or push to your sequencer"],
+    points: ["0.1 credits each", "Valid, Risky and Invalid, always in words next to the colour", "Verify before you export or push to your sequencer"],
     visual: <StatusTable title="Verify email" head={["Email", "Checked", "Result"]} rows={[
       ["amelia@northgate.co.uk", "Just now", "Valid"],
       ["j.berg@berglogistics.nl", "Just now", "Risky"],
@@ -138,14 +138,14 @@ const SOURCE_KINDS: Array<[string, string, string]> = [
 const PRICE_ROWS: Array<[string, string, string]> = [
   ["Find work email", "1 credit", "Per email found. No hit, no charge."],
   ["Saved result (CACHE)", "0.5 credits", "A result already in your workspace, served again."],
-  ["Verify email", "0.1 credits", "Per address checked: Valid, Risky or Invalid."],
+  ["Verify email", "0.1 credits", "0.1 credits each: Valid, Risky or Invalid."],
   ["Enrich company", "2.5 credits", "Size, industry, location and more per company."],
   ["Enrich person", "5 credits", "Role, seniority and profile facts per person."],
 ];
 
 export default function WaterfallPage() {
   return (
-    <div className="min-h-screen bg-cream">
+    <div className="min-h-screen bg-white">
       <Nav />
       <main>
         {/* Hero */}

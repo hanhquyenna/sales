@@ -22,7 +22,7 @@ const MODEL: Array<[string, string]> = [
 
 export default function AboutPage() {
   return (
-    <div className="min-h-screen bg-cream">
+    <div className="min-h-screen bg-white">
       <Nav />
 
       {/* Hero */}
@@ -48,7 +48,7 @@ export default function AboutPage() {
         <Reveal>
           <div className="group relative overflow-hidden rounded-[40px] bg-band-deep">
             <div className="relative h-[340px] md:h-[420px]">
-              <Image src="/art/hero-grid.webp" alt="Layered clay strata terraces in deep green, cream and ink, the Quarry brand landscape" fill className="object-cover" sizes="1328px" priority />
+              <Image src="/art/hero-grid.webp" alt="Layered clay strata terraces in deep green, cream and ink, the Quarry brand landscape" fill className="object-cover" sizes="2656px" priority />
             </div>
             <div className="px-8 py-7 text-white md:px-12 md:py-9">
               <div className="max-w-xl text-[24px] font-semibold leading-snug tracking-[-0.02em] md:text-[30px]">
@@ -74,8 +74,7 @@ export default function AboutPage() {
             Behind each run, Quarry checks the sources across the market live, one at a time, and you pay the
             published credit price only for results that land in your table. Behind each upgrade order, a call or
             meeting is marked booked or held only when the evidence matches the rules you set. You see one
-            platform, one credit balance and one bill — the checking happens behind the table, not in your
-            spreadsheet.
+            platform, one credit balance and one bill. The checking happens behind the table, not in your spreadsheet.
           </p>
         </div>
         <div className="mt-10 grid gap-4 md:grid-cols-3">
@@ -154,7 +153,7 @@ export default function AboutPage() {
         <div className="mt-10 rounded-[24px] bg-white p-7 ring-1 ring-line">
           <div className="text-lg font-bold">Honest by default</div>
           <div className="mt-3 grid gap-4 text-[15px] leading-relaxed text-ink-soft md:grid-cols-3">
-            <p>Every price on this site is a real, decided price, shown in credits before anything runs. There are no placeholder numbers.</p>
+            <p>Every price on this site is a real, decided price, shown in credits before anything runs. Every number on this page is a real, decided number.</p>
             <p>Sample data is clearly marked as sample data, in the product and on this site. Simulated results are labelled as simulated wherever they appear.</p>
             <p>A status only changes when the evidence confirms it. Booked is not held, connected means a key you saved, and every credit movement on your balance is listed with its reason, line by line.</p>
           </div>
@@ -166,7 +165,7 @@ export default function AboutPage() {
         <Reveal>
           <div className="group relative overflow-hidden rounded-[40px]">
             <div className="relative h-[420px] md:h-[480px]">
-              <Image src="/art/hero-cta.webp" alt="Terraced clay strata steps rising toward a warm horizon, with a small lime flag on the top terrace" fill className="object-cover" sizes="1328px" />
+              <Image src="/art/hero-cta.webp" alt="Terraced clay strata steps rising toward a warm horizon, with a small lime flag on the top terrace" fill className="object-cover" sizes="2656px" />
               <div className="cta-gradient absolute inset-0" />
               <div className="absolute inset-0 flex flex-col items-center justify-center px-6 text-center text-white">
                 <h2 className="max-w-[760px] text-[40px] font-semibold leading-[1.05] tracking-[-0.03em] md:text-[56px]">

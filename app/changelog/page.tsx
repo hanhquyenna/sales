@@ -19,11 +19,11 @@ function TerminalCover({ className = "min-h-[240px]", big = false }: { className
         <div><span className="text-lime">$</span> <span className="text-white">quarry tables list</span></div>
         <div className="pl-4 text-white/55">North West hiring managers · 1,284 rows</div>
         <div><span className="text-lime">$</span> <span className="text-white">quarry run find-email --stop-on-hit</span></div>
-        <div className="pl-4 text-white/55">312 found · 38 from cache · 486.8 credits</div>
+        <div className="pl-4 text-white/55">312 found · 38 from cache · 293 credits</div>
         <div><span className="text-lime">$</span> <span className="text-white">quarry run verify-email</span></div>
         <div className="pl-4 text-white/55">312 checked · 0.1 credits each · risky flagged</div>
       </div>
-      <div className="mt-auto pt-6 font-mono text-[11.5px] text-white/40">Welcome to Quarry. Use the API to build tables from any coding agent.</div>
+      <div className="mt-auto pt-6 font-mono text-[13px] text-white/40">Welcome to Quarry. Use the API to build tables from any coding agent.</div>
     </div>
   );
 }
@@ -111,7 +111,7 @@ const ENTRIES: Array<{ date: string; eyebrow: string; bullets: Array<[string, st
 
 export default function ChangelogPage() {
   return (
-    <div className="min-h-screen bg-cream">
+    <div className="min-h-screen bg-white">
       <Nav />
       <main>
         {/* Green hero band, then the highlighted-features card fully below
@@ -121,7 +121,7 @@ export default function ChangelogPage() {
           <div className={`${WRAP} pt-16 md:pt-20`}>
             <Reveal>
               <div className="text-[12px] font-bold uppercase tracking-[0.22em] text-white/85">Quarry changelog</div>
-              <h1 className="mt-4 text-[76px] font-semibold leading-[0.98] tracking-[-0.03em] text-white md:text-[180px]">New at Quarry</h1>
+              <h1 className="mt-4 text-[48px] font-semibold leading-[1.0] tracking-[-0.03em] text-white md:text-[64px]">New at Quarry</h1>
             </Reveal>
           </div>
         </section>

@@ -39,7 +39,7 @@
 }
 
 html, body {
-  background: var(--color-cream);
+  background: #ffffff;
   color: var(--color-ink);
   font-family: var(--font-sans);
 }
@@ -208,3 +208,15 @@ html:not(.dark) .q-app .bg-cream-dark { background-color: #efede8; }
 html:not(.dark) .q-app .hover\:bg-cream:hover { background-color: #f4f4f2; }
 html:not(.dark) .q-app .hover\:bg-cream-dark:hover { background-color: #efede8; }
 .q-app input::placeholder, .q-app textarea::placeholder { color: #76746c; opacity: 1; }
+
+/* AUD-023/024: with scripting disabled, animated/reveal content must stay fully opaque. */
+@media (scripting: none) {
+  *, *::before, *::after { animation: none !important; opacity: 1 !important; }
+}
+/* AUD-044: spec focus treatment for form fields. */
+.field-focus:focus { outline: 2px dashed #0a7a44; outline-offset: 2px; box-shadow: none !important; }
+
+/* AUD-006: never allow horizontal page scroll from decorative layers. */
+html, body { overflow-x: clip; }
+/* AUD-002: feather the cascade chunk edges into the plate so no rectangular seam reads. */
+.band-bob-cascade { -webkit-mask-image: radial-gradient(ellipse 72% 72% at 50% 50%, black 62%, transparent 98%); mask-image: radial-gradient(ellipse 72% 72% at 50% 50%, black 62%, transparent 98%); }
