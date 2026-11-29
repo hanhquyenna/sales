@@ -10,24 +10,27 @@ import { FinalCta, WRAP } from "@/components/site/product/shared";
    eyebrows and bold-lead bullets). Entries are Quarry's real build
    history, newest first. */
 
-function TerminalCover() {
+function TerminalCover({ className = "min-h-[240px]", big = false }: { className?: string; big?: boolean }) {
   return (
-    <div className="relative flex h-full min-h-[240px] flex-col overflow-hidden rounded-[20px] bg-[#171713] p-6">
+    <div className={`relative flex h-full flex-col overflow-hidden rounded-[20px] bg-[#171713] p-6 ${className}`}>
+      {big && <div className="mb-2 text-center text-[40px] font-extrabold tracking-tight text-white/90 md:text-[54px]">Agent Plugin</div>}
       <div className="text-center font-mono text-[13px] tracking-wide text-white/45">AGENT PLUGIN</div>
       <div className="mt-5 font-mono text-[12.5px] leading-relaxed">
         <div><span className="text-lime">$</span> <span className="text-white">quarry tables list</span></div>
         <div className="pl-4 text-white/55">North West hiring managers · 1,284 rows</div>
         <div><span className="text-lime">$</span> <span className="text-white">quarry run find-email --stop-on-hit</span></div>
         <div className="pl-4 text-white/55">312 found · 38 from cache · 486.8 credits</div>
+        <div><span className="text-lime">$</span> <span className="text-white">quarry run verify-email</span></div>
+        <div className="pl-4 text-white/55">312 checked · 0.1 credits each · risky flagged</div>
       </div>
       <div className="mt-auto pt-6 font-mono text-[11.5px] text-white/40">Welcome to Quarry. Use the API to build tables from any coding agent.</div>
     </div>
   );
 }
 
-function ConnectionsCover() {
+function ConnectionsCover({ className = "min-h-[240px]" }: { className?: string }) {
   return (
-    <div className="relative flex h-full min-h-[240px] flex-col overflow-hidden rounded-[20px] bg-band p-6">
+    <div className={`relative flex h-full flex-col overflow-hidden rounded-[20px] bg-[#065231] p-6 ${className}`}>
       <div className="font-mono text-[13px] tracking-wide text-white/60">SETTINGS · CONNECTIONS</div>
       <div className="mt-5 space-y-2">
         {[["Icypeas", "API key"], ["HubSpot", "Service key"], ["Reoon", "API key"]].map(([n, s]) => (
@@ -42,9 +45,9 @@ function ConnectionsCover() {
   );
 }
 
-function CreditsCover() {
+function CreditsCover({ className = "min-h-[240px]" }: { className?: string }) {
   return (
-    <div className="relative flex h-full min-h-[240px] flex-col overflow-hidden rounded-[20px] bg-pop-peach p-6">
+    <div className={`relative flex h-full flex-col overflow-hidden rounded-[20px] bg-pop-peach p-6 ${className}`}>
       <div className="font-mono text-[13px] tracking-wide text-white/70">CREDITS, SIMPLIFIED</div>
       <div className="mt-4 text-[44px] font-extrabold leading-none tracking-tight text-white">1 credit<br />= $0.10</div>
       <div className="mt-auto pt-5 text-[13px] leading-relaxed text-white/85">$100 now gives you 1,000 credits. Same prices, numbers that read like money.</div>
@@ -52,11 +55,25 @@ function CreditsCover() {
   );
 }
 
-const HIGHLIGHTS: Array<{ cover: React.ReactNode; title: string; body: string; href: string }> = [
-  { cover: <TerminalCover />, title: "Agent plugin (CLI and API)", body: "Build tables, run enrichments and place orders from any coding agent, with every run tracked as a job.", href: "/agent-plugin" },
-  { cover: <ConnectionsCover />, title: "Connections with your own keys", body: "Paste your own provider keys in Settings. Your accounts run inside your tables, honestly labelled.", href: "/integrations" },
-  { cover: <CreditsCover />, title: "Credits, simplified", body: "The credit unit changed so balances read like money: 150 on sign-up, 1,000 in a $100 top-up.", href: "/pricing" },
+const HIGHLIGHTS: Array<{ cover: (p: { className?: string; big?: boolean }) => React.ReactNode; title: string; body: string; href: string }> = [
+  { cover: (p) => <TerminalCover {...p} />, title: "Agent plugin (CLI and API)", body: "Build tables, run enrichments and place orders from any coding agent, with every run tracked as a job.", href: "/agent-plugin" },
+  { cover: (p) => <ConnectionsCover {...p} />, title: "Connections with your own keys", body: "Paste your own provider keys in Settings. Your accounts run inside your tables, honestly labelled.", href: "/integrations" },
+  { cover: (p) => <CreditsCover {...p} />, title: "Credits, simplified", body: "The credit unit changed so balances read like money: 150 on sign-up, 1,000 in a $100 top-up.", href: "/pricing" },
 ];
+
+function HighlightItem({ h, coverClass, big = false }: { h: (typeof HIGHLIGHTS)[number]; coverClass: string; big?: boolean }) {
+  const Cover = h.cover;
+  return (
+    <div className="flex flex-col">
+      <Cover className={coverClass} big={big} />
+      <div className="mt-5 text-[21px] font-bold tracking-tight">{h.title}</div>
+      <p className="mt-2 flex-1 text-[14.5px] leading-relaxed text-ink-soft">{h.body}</p>
+      <Link href={h.href} className="mt-4 inline-flex w-fit rounded-full bg-cream px-4 py-2 text-[13.5px] font-semibold ring-1 ring-line transition hover:-translate-y-0.5">
+        Learn more <span aria-hidden className="ml-1">→</span>
+      </Link>
+    </div>
+  );
+}
 
 const ENTRIES: Array<{ date: string; eyebrow: string; bullets: Array<[string, string]>; href: string }> = [
   {
@@ -98,11 +115,11 @@ export default function ChangelogPage() {
       <Nav />
       <main>
         {/* Green hero band + highlighted features overlapping it */}
-        <section className="band-gradient relative pb-40 md:pb-48">
+        <section className="relative pb-40 md:pb-48" style={{ backgroundColor: "#02492a" }}>
           <div className={`${WRAP} pt-16 md:pt-20`}>
             <Reveal>
               <div className="text-[12px] font-bold uppercase tracking-[0.22em] text-white/85">Quarry changelog</div>
-              <h1 className="mt-4 text-[76px] font-extrabold leading-[0.98] tracking-[-0.03em] text-white md:text-[150px]">New at Quarry</h1>
+              <h1 className="mt-4 text-[76px] font-extrabold leading-[0.98] tracking-[-0.03em] text-white md:text-[180px]">New at Quarry</h1>
             </Reveal>
           </div>
         </section>
@@ -110,17 +127,14 @@ export default function ChangelogPage() {
           <Reveal>
             <div className="rounded-[32px] bg-white p-6 shadow-[0_28px_64px_rgba(4,61,36,0.22)] ring-1 ring-black/5 md:p-10">
               <h2 className="text-3xl font-extrabold tracking-[-0.02em] md:text-4xl">Highlighted features</h2>
-              <div className="mt-8 grid gap-8 md:grid-cols-3">
-                {HIGHLIGHTS.map((h) => (
-                  <div key={h.title} className="flex flex-col">
-                    <div className="flex-1">{h.cover}</div>
-                    <div className="mt-5 text-[21px] font-bold tracking-tight">{h.title}</div>
-                    <p className="mt-2 flex-1 text-[14.5px] leading-relaxed text-ink-soft">{h.body}</p>
-                    <Link href={h.href} className="mt-4 inline-flex w-fit rounded-full bg-cream px-4 py-2 text-[13.5px] font-semibold ring-1 ring-line transition hover:-translate-y-0.5">
-                      Learn more <span aria-hidden className="ml-1">→</span>
-                    </Link>
-                  </div>
-                ))}
+              <div className="mt-8 grid gap-8 lg:grid-cols-3">
+                <div className="lg:col-span-2">
+                  <HighlightItem h={HIGHLIGHTS[0]} coverClass="min-h-[320px] md:min-h-[430px]" big />
+                </div>
+                <div className="flex flex-col gap-8">
+                  <HighlightItem h={HIGHLIGHTS[1]} coverClass="min-h-[190px]" />
+                  <HighlightItem h={HIGHLIGHTS[2]} coverClass="min-h-[190px]" />
+                </div>
               </div>
             </div>
           </Reveal>
@@ -129,12 +143,12 @@ export default function ChangelogPage() {
         {/* Timeline */}
         <section className={`${WRAP} py-20 md:py-24`}>
           <div className="relative mx-auto max-w-4xl">
-            <div className="absolute bottom-2 left-[118px] top-2 hidden w-px bg-[repeating-linear-gradient(180deg,#c9c2ae_0_3px,transparent_3px_9px)] md:block" aria-hidden />
+            <div className="absolute bottom-2 left-[121px] top-2 hidden w-px bg-[repeating-linear-gradient(180deg,#c9c2ae_0_3px,transparent_3px_9px)] md:block" aria-hidden />
             <div className="space-y-14">
               {ENTRIES.map((e) => (
                 <Reveal key={e.date}>
-                  <div className="relative grid gap-4 md:grid-cols-[92px_26px_1fr] md:gap-0">
-                    <div className="text-[12px] font-bold uppercase tracking-[0.14em] text-ink md:pt-8 md:text-right">{e.date}</div>
+                  <div className="relative grid gap-4 md:grid-cols-[108px_26px_1fr] md:gap-0">
+                    <div className="whitespace-nowrap text-[12px] font-bold uppercase tracking-[0.1em] text-ink md:pt-8 md:text-right">{e.date}</div>
                     <div className="relative hidden md:block">
                       <span className="absolute left-1/2 top-8 flex h-[26px] w-[26px] -translate-x-1/2 items-center justify-center rounded-full bg-cream">
                         <span className="h-3 w-3 rounded-full bg-pop-blue ring-4 ring-pop-blue/20" />

@@ -11,16 +11,24 @@ import Faq from "@/components/site/product/Faq";
 
 function InstallPill() {
   return (
-    <div className="mx-auto mt-9 flex w-fit max-w-full items-center gap-3 rounded-full bg-white py-2 pl-4 pr-2.5 shadow-[0_14px_34px_rgba(22,21,15,0.14)] ring-1 ring-line">
-      <span className="flex -space-x-1.5" aria-hidden>
-        <span className="flex h-6 w-6 items-center justify-center rounded-full bg-pop-peach text-[10px] font-extrabold text-white ring-2 ring-white">C</span>
-        <span className="flex h-6 w-6 items-center justify-center rounded-full bg-pop-blue text-[10px] font-extrabold text-white ring-2 ring-white">G</span>
-        <span className="flex h-6 w-6 items-center justify-center rounded-full bg-ink text-[10px] font-extrabold text-white ring-2 ring-white">X</span>
-      </span>
-      <span className="text-[14.5px] font-semibold">Install the Quarry plugin to start building</span>
-      <span className="flex h-8 w-8 items-center justify-center rounded-full bg-cream ring-1 ring-line" aria-hidden>
-        <svg viewBox="0 0 16 16" className="h-3.5 w-3.5" fill="none"><path d="M4 6l4 4 4-4" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
-      </span>
+    <div className="relative mx-auto mt-9 w-fit max-w-full">
+      {/* soft multi-colour glow behind the pill, like Clay's */}
+      <span className="absolute -inset-2.5 rounded-full bg-[linear-gradient(90deg,rgba(232,145,58,0.32),rgba(46,107,230,0.28),rgba(122,154,1,0.32))] blur-xl" aria-hidden />
+      <div className="relative flex items-center gap-3 rounded-full bg-white py-2 pl-4 pr-2.5 shadow-[0_14px_34px_rgba(22,21,15,0.14)] ring-1 ring-line">
+        <span className="flex -space-x-1.5" aria-hidden>
+          <span className="flex h-6 w-6 items-center justify-center rounded-full bg-pop-peach text-white ring-2 ring-white">
+            <svg viewBox="0 0 12 12" className="h-3.5 w-3.5" fill="currentColor"><path d="M6 1l1.2 3.2L10.5 5 7.2 6.2 6 9.5 4.8 6.2 1.5 5l3.3-.8L6 1z" transform="scale(1.09)" /></svg>
+          </span>
+          <span className="flex h-6 w-6 items-center justify-center rounded-full bg-pop-blue font-mono text-[9px] font-bold text-white ring-2 ring-white">&gt;_</span>
+          <span className="flex h-6 w-6 items-center justify-center rounded-full bg-accent text-white ring-2 ring-white">
+            <svg viewBox="0 0 12 12" className="h-3.5 w-3.5" fill="none"><path d="M6 1.5l4 2.2v4.6L6 10.5l-4-2.3V3.7l4-2.2zM2 3.7l4 2.3 4-2.3M6 6v4.5" stroke="currentColor" strokeWidth="1.1" strokeLinejoin="round" /></svg>
+          </span>
+        </span>
+        <span className="text-[14.5px] font-semibold">Install the Quarry plugin to start building</span>
+        <span className="flex h-8 w-8 items-center justify-center rounded-full bg-cream ring-1 ring-line" aria-hidden>
+          <svg viewBox="0 0 16 16" className="h-3.5 w-3.5" fill="none"><path d="M4 6l4 4 4-4" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
+        </span>
+      </div>
     </div>
   );
 }
@@ -71,17 +79,14 @@ export default function AgentPluginPage() {
         <section className={`${WRAP} pt-16 md:pt-20`}>
           <Reveal>
             <div className="text-center">
-              <Eyebrow>Agent plugin</Eyebrow>
-              <h1 className="mx-auto mt-6 max-w-4xl text-5xl font-extrabold leading-[1.04] tracking-[-0.025em] md:text-[68px]">
+              <Eyebrow beige>Agent plugin</Eyebrow>
+              <h1 className="mx-auto mt-6 max-w-5xl text-5xl font-extrabold leading-[1.04] tracking-[-0.025em] md:text-[76px]">
                 Build on Quarry with any <span className="text-ink-soft">coding agent</span>
               </h1>
               <p className="mx-auto mt-6 max-w-2xl text-[18px] leading-relaxed text-ink-soft">
                 Use Quarry's API to build data, workflows and tables directly into your system. Build in Quarry via a coding agent with the CLI, or call the API from your own code.
               </p>
               <InstallPill />
-              <p className="mt-5 text-[13.5px] text-ink-soft">
-                Already have a workspace? Open <Link href="/app/api-cli" className="font-semibold text-accent underline">API and CLI</Link> in the app to copy the agent prompt.
-              </p>
             </div>
           </Reveal>
         </section>

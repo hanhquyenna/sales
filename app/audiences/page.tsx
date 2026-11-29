@@ -2,7 +2,7 @@ import Link from "next/link";
 import Nav from "@/components/site/Nav";
 import Footer from "@/components/site/Footer";
 import Reveal from "@/components/site/Reveal";
-import { Eyebrow, HeroCtas, FinalCta, SectionHead, Check, WRAP } from "@/components/site/product/shared";
+import { Eyebrow, HeroCtas, FinalCta, SectionHead, Check, WRAP, contourTexture } from "@/components/site/product/shared";
 import Faq from "@/components/site/product/Faq";
 
 /* Audiences - Clay's structure translated to Quarry: hero, an
@@ -11,17 +11,24 @@ import Faq from "@/components/site/product/Faq";
 
 function ConnectorDiagram() {
   return (
-    <div className="relative overflow-hidden rounded-[32px] bg-band px-5 py-10 shadow-[0_24px_60px_rgba(4,61,36,0.3)] md:px-10 md:py-14" style={{ backgroundImage: "radial-gradient(rgba(255,255,255,0.07) 1px, transparent 1px)", backgroundSize: "24px 24px" }}>
+    <div className="relative rounded-[32px] bg-[#065231] px-5 py-10 shadow-[0_24px_60px_rgba(4,61,36,0.3)] md:px-10 lg:pb-14 lg:pt-24" style={{ backgroundImage: `${contourTexture("rgba(255,255,255,0.09)")}, radial-gradient(ellipse 70% 55% at 50% 0%, rgba(215,233,79,0.16), transparent 65%)`, backgroundSize: "560px 560px, 100% 100%" }}>
+      {/* floating tags on the connector paths */}
+      <span className="absolute left-[10%] top-[7%] z-20 hidden items-center gap-1.5 rounded-full bg-lime px-3 py-1.5 text-[11px] font-bold text-ink shadow-[0_8px_20px_rgba(0,0,0,0.25)] lg:inline-flex" aria-hidden>
+        Saved searches <span className="h-1.5 w-1.5 rounded-full bg-ink" />
+      </span>
+      <span className="absolute right-[6%] top-[7%] z-20 hidden items-center gap-1.5 rounded-full bg-lime px-3 py-1.5 text-[11px] font-bold text-ink shadow-[0_8px_20px_rgba(0,0,0,0.25)] lg:inline-flex" aria-hidden>
+        <span className="h-1.5 w-1.5 rounded-full bg-ink" /> Verified emails
+      </span>
       {/* dashed connector paths */}
       <svg className="pointer-events-none absolute inset-0 hidden h-full w-full lg:block" viewBox="0 0 1200 430" preserveAspectRatio="none" aria-hidden>
-        <path d="M300 215 C 420 215, 430 120, 560 120" fill="none" stroke="#d7e94f" strokeWidth="2" strokeDasharray="7 8" opacity="0.85" />
-        <path d="M300 215 C 420 215, 430 320, 560 320" fill="none" stroke="#d7e94f" strokeWidth="2" strokeDasharray="7 8" opacity="0.55" />
-        <path d="M640 120 C 770 120, 790 215, 905 215" fill="none" stroke="#d7e94f" strokeWidth="2" strokeDasharray="7 8" opacity="0.85" />
-        <path d="M640 320 C 770 320, 790 215, 905 215" fill="none" stroke="#d7e94f" strokeWidth="2" strokeDasharray="7 8" opacity="0.55" />
+        <path d="M300 215 C 420 215, 430 120, 560 120" fill="none" stroke="#d7e94f" strokeWidth="2.5" strokeDasharray="7 8" opacity="0.95" />
+        <path d="M300 215 C 420 215, 430 320, 560 320" fill="none" stroke="#d7e94f" strokeWidth="2.5" strokeDasharray="7 8" opacity="0.7" />
+        <path d="M640 120 C 770 120, 790 215, 905 215" fill="none" stroke="#d7e94f" strokeWidth="2.5" strokeDasharray="7 8" opacity="0.95" />
+        <path d="M640 320 C 770 320, 790 215, 905 215" fill="none" stroke="#d7e94f" strokeWidth="2.5" strokeDasharray="7 8" opacity="0.7" />
       </svg>
-      <div className="relative grid items-center gap-6 lg:grid-cols-[280px_1fr_280px]">
+      <div className="relative grid items-start gap-6 lg:grid-cols-[280px_1fr_280px]">
         {/* Input card */}
-        <div className="rounded-[20px] bg-white p-5 shadow-[0_18px_40px_rgba(0,0,0,0.22)]">
+        <div className="rounded-[20px] bg-white p-5 shadow-[0_18px_40px_rgba(0,0,0,0.22)] lg:mt-14">
           <div className="text-[11px] font-bold uppercase tracking-[0.14em] text-ink-soft">Input</div>
           <div className="mt-3.5 space-y-2.5">
             {[
@@ -37,8 +44,12 @@ function ConnectorDiagram() {
           </div>
           <span className="mt-4 inline-flex rounded-full bg-tint-peach px-3 py-1 text-[11.5px] font-bold text-pop-peach">Your market, defined once</span>
         </div>
-        {/* Table mock */}
-        <div className="overflow-hidden rounded-[20px] bg-white shadow-[0_18px_40px_rgba(0,0,0,0.22)]">
+        {/* Table mock - straddles the panel's top edge, hub badge on its rim */}
+        <div className="relative lg:-mt-36">
+          <span className="absolute -top-7 left-1/2 z-20 flex h-14 w-14 -translate-x-1/2 items-center justify-center rounded-full bg-white shadow-[0_12px_28px_rgba(0,0,0,0.28)] ring-1 ring-black/5" aria-hidden>
+            <span className="inline-block h-6 w-6 rounded-[6px] bg-[linear-gradient(180deg,#7a9a01_0_33%,#e8913a_33%_66%,#065231_66%)]" />
+          </span>
+          <div className="overflow-hidden rounded-[20px] bg-white shadow-[0_18px_40px_rgba(0,0,0,0.22)]">
           <div className="flex items-center gap-2 border-b border-line px-5 py-3.5">
             <span className="text-[13.5px] font-bold">North West hiring managers</span>
             <span className="ml-auto rounded-full bg-tint-lime px-2.5 py-1 text-[11px] font-bold text-pop-lime">Audience</span>
@@ -67,9 +78,10 @@ function ConnectorDiagram() {
             </tbody>
           </table>
           <div className="border-t border-line px-5 py-3 text-[12px] text-ink-soft">Sample rows · 1,284 people match this audience</div>
+          </div>
         </div>
         {/* Output card */}
-        <div className="rounded-[20px] bg-white p-5 shadow-[0_18px_40px_rgba(0,0,0,0.22)]">
+        <div className="rounded-[20px] bg-white p-5 shadow-[0_18px_40px_rgba(0,0,0,0.22)] lg:mt-14">
           <div className="text-[11px] font-bold uppercase tracking-[0.14em] text-ink-soft">Output</div>
           <div className="mt-3.5 space-y-2.5">
             {[
@@ -136,18 +148,17 @@ export default function AudiencesPage() {
         <section className={`${WRAP} pt-16 md:pt-20`}>
           <Reveal>
             <div className="text-center">
-              <Eyebrow>Audiences</Eyebrow>
-              <h1 className="mx-auto mt-6 max-w-4xl text-5xl font-extrabold leading-[1.04] tracking-[-0.025em] md:text-[64px]">
-                Your whole market, <span className="text-ink-soft">saved as one audience</span>
+              <h1 className="mx-auto max-w-5xl text-5xl font-extrabold leading-[1.03] tracking-[-0.025em] md:text-[80px]">
+                Your whole market, saved as one audience
               </h1>
               <p className="mx-auto mt-6 max-w-2xl text-[18px] leading-relaxed text-ink-soft">
                 Build a list once with the same simple forms as Find, keep it as a table, and fill in details or turn rows into calls and meetings whenever you need. No re-searching, no re-buying the same people.
               </p>
-              <HeroCtas />
+              <HeroCtas secondary={null} />
             </div>
           </Reveal>
           <Reveal delay={120}>
-            <div className="mt-14">
+            <div className="mt-20">
               <ConnectorDiagram />
             </div>
           </Reveal>

@@ -2,7 +2,7 @@ import Link from "next/link";
 import Nav from "@/components/site/Nav";
 import Footer from "@/components/site/Footer";
 import Reveal from "@/components/site/Reveal";
-import { Eyebrow, HeroCtas, FinalCta, SectionHead, Check, WRAP } from "@/components/site/product/shared";
+import { Eyebrow, HeroCtas, FinalCta, SectionHead, Check, WRAP, contourTexture } from "@/components/site/product/shared";
 import WaterfallDiagram from "@/components/site/product/WaterfallDiagram";
 import Faq from "@/components/site/product/Faq";
 
@@ -19,7 +19,7 @@ function ToolsPanelMock() {
     ["Then try", "Third finder", "1 credit"],
   ];
   return (
-    <div className="overflow-hidden rounded-[24px] bg-[#f1ecdf] p-4 md:p-6" style={{ backgroundImage: "radial-gradient(rgba(22,21,15,0.05) 1px, transparent 1px)", backgroundSize: "22px 22px" }}>
+    <div className="overflow-hidden rounded-[24px] bg-[#f3eee0] p-4 md:p-6" style={{ backgroundImage: contourTexture("rgba(22,21,15,0.05)"), backgroundSize: "560px 560px" }}>
       <div className="mx-auto max-w-[430px] rounded-[18px] bg-white shadow-[0_20px_44px_rgba(22,21,15,0.14)] ring-1 ring-black/5">
         <div className="flex items-center gap-2.5 border-b border-line px-5 py-4">
           <svg viewBox="0 0 24 24" className="h-5 w-5 text-ink" fill="none" aria-hidden><rect x="3" y="5.5" width="18" height="13" rx="2.5" stroke="currentColor" strokeWidth="1.7" /><path d="M4 7.5l8 6 8-6" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" /></svg>
@@ -149,14 +149,13 @@ export default function WaterfallPage() {
         <section className={`${WRAP} pt-16 md:pt-20`}>
           <Reveal>
             <div className="text-center">
-              <Eyebrow>Waterfall enrichment</Eyebrow>
-              <h1 className="mx-auto mt-6 max-w-4xl text-5xl font-extrabold leading-[1.04] tracking-[-0.025em] md:text-[64px]">
-                The best contact data, <span className="text-ink-soft">from every source in one table</span>
+              <h1 className="mx-auto max-w-5xl text-5xl font-extrabold leading-[1.04] tracking-[-0.025em] md:text-[76px]">
+                The best contact data, from every source in one table
               </h1>
               <p className="mx-auto mt-6 max-w-2xl text-[18px] leading-relaxed text-ink-soft">
                 A waterfall checks your saved results and then source after source until one has the answer. Every record comes from the first source that actually holds it, so coverage stacks instead of overlapping.
               </p>
-              <HeroCtas />
+              <HeroCtas secondary={null} />
             </div>
           </Reveal>
           <Reveal delay={120}>
@@ -239,7 +238,7 @@ export default function WaterfallPage() {
         {/* Pricing strip */}
         <section className={`${WRAP} pb-20 md:pb-24`}>
           <Reveal>
-            <div className="overflow-hidden rounded-[32px] bg-band text-white shadow-[0_24px_60px_rgba(4,61,36,0.3)]">
+            <div className="overflow-hidden rounded-[32px] bg-[#065231] text-white shadow-[0_24px_60px_rgba(4,61,36,0.3)]">
               <div className="grid gap-10 p-8 md:grid-cols-[1fr_1.2fr] md:p-12">
                 <div>
                   <div className="text-[11px] font-bold uppercase tracking-[0.14em] text-lime">Pay per result</div>

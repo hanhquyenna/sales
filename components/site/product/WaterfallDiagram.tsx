@@ -1,71 +1,135 @@
-import { Check, Cross } from "./shared";
+import { Check, Cross, contourTexture } from "./shared";
 
-/* Quarry's own waterfall diagram (flat vector, strata palette): saved
-   results and three finder sources checked in order, resolving into one
-   table column. Sample rows only - the panel is labelled as such. */
+/* Quarry's waterfall diagram, composed the way Clay composes theirs:
+   three saturated source columns on a textured sand panel, chunky cells,
+   and a thin arrow drawn from each winning cell across to the result
+   column, which sits on its own grey rail under a black logo tile.
+   Sources are generic (Source 1 / 2 / 3) and rows are labelled samples. */
 
-type Cell = { hit?: string };
-const ROWS: Array<{ name: string; cells: [Cell, Cell, Cell]; result: string }> = [
-  { name: "Amelia Hart", cells: [{ hit: "amelia@northgate.co.uk" }, {}, {}], result: "amelia@northgate.co.uk" },
-  { name: "Jonas Berg", cells: [{}, { hit: "j.berg@berglogistics.nl" }, {}], result: "j.berg@berglogistics.nl" },
-  { name: "Priya Nair", cells: [{ hit: "priya@nairandco.co.uk" }, {}, {}], result: "priya@nairandco.co.uk" },
-  { name: "Tom Ellery", cells: [{}, {}, { hit: "tom@ellerybuilds.co.uk" }], result: "tom@ellerybuilds.co.uk" },
-  { name: "Sofia Lind", cells: [{}, { hit: "sofia@lindpartners.se" }, {}], result: "sofia@lindpartners.se" },
+type Row = { name: string; win: 0 | 1 | 2; email: string };
+const ROWS: Row[] = [
+  { name: "Amelia Hart", win: 0, email: "amelia@northgate.co.uk" },
+  { name: "Jonas Berg", win: 1, email: "j.berg@berglogistics.nl" },
+  { name: "Priya Nair", win: 0, email: "priya@nairandco.co.uk" },
+  { name: "Tom Ellery", win: 2, email: "tom@ellerybuilds.co.uk" },
+  { name: "Sofia Lind", win: 2, email: "sofia@lindpartners.se" },
 ];
 
 const COLS = [
-  { label: "Saved results", head: "bg-accent text-white", hit: "bg-[#d9efb9] text-ink ring-[#b7d977]", miss: "bg-[#eef3df] ring-line" },
-  { label: "Source 1", head: "bg-pop-blue text-white", hit: "bg-[#cfe0fb] text-ink ring-[#9dbcf3]", miss: "bg-tint-blue ring-line" },
-  { label: "Source 2", head: "bg-pop-purple text-white", hit: "bg-[#ddd2fc] text-ink ring-[#bda8f5]", miss: "bg-tint-purple ring-line" },
+  {
+    label: "Source 1",
+    rail: "bg-[#0a7040]",
+    head: "bg-lime text-ink",
+    hit: "bg-lime text-ink",
+    miss: "bg-[#065231] text-lime/45",
+    result: "bg-lime",
+  },
+  {
+    label: "Source 2",
+    rail: "bg-[#ddd9f8]",
+    head: "bg-pop-purple text-white",
+    hit: "bg-[#c4bcf3] text-ink",
+    miss: "bg-[#efedfd] text-pop-purple/45 ring-1 ring-inset ring-[#b7abef]",
+    result: "bg-[#c4bcf3]",
+  },
+  {
+    label: "Source 3",
+    rail: "bg-[#f8e7d3]",
+    head: "bg-[#f5821f] text-white",
+    hit: "bg-[#f9a03f] text-ink",
+    miss: "bg-[#fdf3e7] text-[#e8913a]/70 ring-1 ring-inset ring-[#f0b27a]",
+    result: "bg-[#f9a03f]",
+  },
 ];
 
-export default function WaterfallDiagram() {
+const HEAD_H = "h-[52px]";
+const CELL_H = "min-h-[54px] md:min-h-[58px]";
+
+function ArrowLine({ head = false }: { head?: boolean }) {
+  /* One segment of the winner-to-result arrow: runs through the cell and
+     bleeds a few px into the gaps so the segments read as one line. */
   return (
-    <div className="relative overflow-hidden rounded-[28px] bg-[#f1ecdf] p-5 shadow-[inset_0_0_0_1px_rgba(22,21,15,0.05)] md:p-8" style={{ backgroundImage: "radial-gradient(rgba(22,21,15,0.055) 1px, transparent 1px)", backgroundSize: "22px 22px" }}>
-      <div className="grid grid-cols-[86px_repeat(3,1fr)_18px_1.15fr_24px] items-stretch gap-2 md:grid-cols-[130px_repeat(3,1fr)_26px_1.2fr_30px] md:gap-2.5">
-        {/* header row */}
-        <div />
-        {COLS.map((c) => (
-          <div key={c.label} className={`flex items-center justify-center rounded-[10px] px-2 py-3 text-center text-[12px] font-bold md:text-sm ${c.head}`}>{c.label}</div>
-        ))}
-        <div />
-        <div className="flex items-center justify-center gap-1.5 rounded-[10px] bg-ink px-2 py-3 text-center text-[12px] font-bold text-white md:text-sm">
-          <span className="inline-block h-3.5 w-3.5 rounded-[4px] bg-[linear-gradient(180deg,#7a9a01_0_33%,#e8913a_33%_66%,#065231_66%)]" aria-hidden />
-          Quarry table
-        </div>
-        <div />
-        {/* data rows */}
-        {ROWS.map((row) => (
-          <Row key={row.name} row={row} />
-        ))}
-      </div>
-      <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-1 text-[12px] text-ink-soft">
-        <span className="font-semibold text-ink">How to read it:</span>
-        <span>Each row stops at the first source that has the email.</span>
-        <span>Sources after a hit are never asked, and never charged.</span>
-        <span className="ml-auto italic">Sample rows</span>
-      </div>
-    </div>
+    <span className="pointer-events-none absolute left-[-5px] right-[-13px] top-1/2 z-0 h-[1.6px] -translate-y-1/2 bg-ink/60" aria-hidden>
+      {head && (
+        <span className="absolute right-0 top-1/2 h-[7px] w-[7px] -translate-y-1/2 rotate-45 border-r-[1.6px] border-t-[1.6px] border-ink/60" />
+      )}
+    </span>
   );
 }
 
-function Row({ row }: { row: (typeof ROWS)[number] }) {
-  const winIdx = row.cells.findIndex((c) => c.hit);
+export default function WaterfallDiagram() {
   return (
-    <>
-      <div className="flex items-center justify-end pr-1 text-right text-[12px] font-medium text-ink md:text-sm">{row.name}</div>
-      {row.cells.map((cell, i) => (
-        <div key={i} className={`flex min-h-[44px] items-center justify-center rounded-[10px] px-1.5 text-center ring-1 md:min-h-[52px] ${cell.hit ? `${COLS[i].hit} text-[10.5px] font-semibold md:text-[12.5px]` : `${COLS[i].miss} text-ink-soft/50`}`}>
-          {cell.hit ? <span className="break-all leading-tight">{cell.hit}</span> : <Cross />}
+    <div
+      className="relative overflow-hidden rounded-[28px] bg-[#f3eee0] p-4 shadow-[inset_0_0_0_1px_rgba(22,21,15,0.06)] md:p-7"
+      style={{ backgroundImage: contourTexture("rgba(22,21,15,0.055)"), backgroundSize: "560px 560px" }}
+    >
+      <div className="flex items-stretch gap-2 md:gap-2.5">
+        {/* Names */}
+        <div className="flex w-[74px] shrink-0 flex-col gap-2 py-1.5 md:w-[118px] md:py-2">
+          <div className={HEAD_H} />
+          {ROWS.map((r) => (
+            <div key={r.name} className={`flex ${CELL_H} items-center justify-end pr-1 text-right text-[11.5px] font-medium text-ink md:text-[14.5px]`}>
+              {r.name}
+            </div>
+          ))}
         </div>
-      ))}
-      <div className="flex items-center justify-center text-ink" aria-hidden>
-        <svg viewBox="0 0 24 10" className="h-2.5 w-5 md:w-6" fill="none"><path d="M1 5h20M17 1.5L21 5l-4 3.5" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
+
+        {/* Source rails */}
+        {COLS.map((col, ci) => (
+          <div key={col.label} className={`flex flex-1 flex-col gap-2 rounded-[14px] p-1.5 md:p-2 ${col.rail}`}>
+            <div className={`flex ${HEAD_H} items-center justify-center rounded-[9px] px-2 text-center text-[12.5px] font-bold md:text-[15px] ${col.head}`}>
+              {col.label}
+            </div>
+            {ROWS.map((r) => {
+              const isWin = r.win === ci;
+              const passed = ci > r.win;
+              return (
+                <div key={r.name} className={`relative flex ${CELL_H} items-center justify-center rounded-[9px] px-1.5 text-center ${isWin ? `${col.hit} text-[10.5px] font-bold md:text-[13px]` : `${col.miss} text-[10.5px] font-semibold`}`}>
+                  {passed && <ArrowLine />}
+                  {isWin && (
+                    <span className="pointer-events-none absolute left-1/2 right-[-13px] top-1/2 z-0 h-[1.6px] -translate-y-1/2 bg-ink/60" aria-hidden />
+                  )}
+                  {isWin ? <span className="relative z-10 break-all leading-tight">{r.email}</span> : <Cross className="relative z-10 text-current" />}
+                </div>
+              );
+            })}
+          </div>
+        ))}
+
+        {/* Arrow gap */}
+        <div className="flex w-[22px] shrink-0 flex-col gap-2 py-1.5 md:w-[30px] md:py-2">
+          <div className={HEAD_H} />
+          {ROWS.map((r) => (
+            <div key={r.name} className={`relative flex ${CELL_H} items-center`}>
+              <ArrowLine head />
+            </div>
+          ))}
+        </div>
+
+        {/* Result rail */}
+        <div className="flex flex-[1.18] flex-col gap-2 rounded-[14px] bg-[#dcd8cc] p-1.5 md:p-2">
+          <div className={`flex ${HEAD_H} items-center justify-center gap-2 rounded-[9px] bg-ink px-2 text-white`}>
+            <span className="inline-block h-4 w-4 rounded-[4px] bg-[linear-gradient(180deg,#7a9a01_0_33%,#e8913a_33%_66%,#065231_66%)]" aria-hidden />
+            <span className="text-[13px] font-extrabold tracking-tight md:text-[16px]">Quarry</span>
+          </div>
+          {ROWS.map((r) => (
+            <div key={r.name} className={`flex ${CELL_H} items-center justify-center rounded-[9px] px-1.5 text-center text-[10.5px] font-bold text-ink md:text-[13px] ${COLS[r.win].result}`}>
+              <span className="break-all leading-tight">{r.email}</span>
+            </div>
+          ))}
+        </div>
+
+        {/* Checks */}
+        <div className="flex w-[22px] shrink-0 flex-col gap-2 py-1.5 md:w-[28px] md:py-2">
+          <div className={HEAD_H} />
+          {ROWS.map((r) => (
+            <div key={r.name} className={`flex ${CELL_H} items-center justify-center`}>
+              <Check className="text-ink" />
+            </div>
+          ))}
+        </div>
       </div>
-      <div className={`flex min-h-[44px] items-center justify-center rounded-[10px] px-1.5 text-center ring-1 md:min-h-[52px] ${winIdx === 0 ? "bg-[#e6f2c8]" : "bg-white"} text-[10.5px] font-semibold ring-line md:text-[12.5px]`}>
-        <span className="break-all leading-tight">{row.result}</span>
-      </div>
-      <div className="flex items-center justify-center"><Check /></div>
-    </>
+      <div className="mt-4 text-right text-[12px] italic text-ink-soft">Sample rows</div>
+    </div>
   );
 }

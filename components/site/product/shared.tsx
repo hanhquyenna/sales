@@ -12,7 +12,22 @@ import Reveal from "../Reveal";
 
 export const WRAP = "mx-auto w-full max-w-[1280px] px-4 sm:px-6";
 
-export function Eyebrow({ children, tone = "text-accent" }: { children: ReactNode; tone?: string }) {
+/* Subtle topographic contour texture (Clay's sand/paper grain) as a tiled
+   inline SVG. `stroke` is a URL-encoded rgba colour. */
+export function contourTexture(stroke: string) {
+  const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='560' height='560' viewBox='0 0 560 560'><g fill='none' stroke='${stroke}' stroke-width='1.4'><path d='M-20 90 C 120 40, 240 150, 380 100 S 560 60, 600 110'/><path d='M-20 130 C 120 80, 250 190, 390 140 S 560 105, 600 150'/><path d='M-20 330 C 100 280, 260 390, 400 330 S 560 300, 600 350'/><path d='M-20 375 C 110 325, 250 430, 395 375 S 560 345, 600 395'/><path d='M60 560 C 90 420, 200 380, 300 440 S 470 520, 520 430'/><path d='M110 580 C 140 460, 230 420, 320 475 S 480 545, 520 480'/><circle cx='470' cy='180' r='52'/><circle cx='470' cy='180' r='86'/><circle cx='470' cy='180' r='120'/></g></svg>`;
+  const encoded = svg.replace(/</g, "%3C").replace(/>/g, "%3E").replace(/#/g, "%23");
+  return `url("data:image/svg+xml,${encoded}")`;
+}
+
+export function Eyebrow({ children, tone = "text-accent", beige = false }: { children: ReactNode; tone?: string; beige?: boolean }) {
+  if (beige) {
+    return (
+      <span className="inline-flex items-center rounded-full bg-[#ece7da] px-4 py-1.5 text-[11px] font-bold uppercase tracking-[0.18em] text-ink">
+        {children}
+      </span>
+    );
+  }
   return (
     <span className={`inline-flex items-center gap-2 rounded-full bg-white px-3.5 py-1.5 text-[11px] font-bold uppercase tracking-[0.14em] ring-1 ring-line ${tone}`}>
       <span className="h-1.5 w-1.5 rounded-full bg-current" />
@@ -21,15 +36,17 @@ export function Eyebrow({ children, tone = "text-accent" }: { children: ReactNod
   );
 }
 
-export function HeroCtas({ primary = "Start building for free", secondary = "See pricing" }: { primary?: string; secondary?: string }) {
+export function HeroCtas({ primary = "Start building for free", secondary = "See pricing" }: { primary?: string; secondary?: string | null }) {
   return (
     <div className="mt-8 flex flex-wrap justify-center gap-3">
       <Link href="/signup" className="rounded-full bg-ink px-6 py-3 text-[15px] font-semibold text-white transition hover:-translate-y-0.5 hover:shadow-[0_10px_24px_rgba(22,21,15,0.22)]">
         {primary} <span aria-hidden>→</span>
       </Link>
-      <Link href="/pricing" className="rounded-full bg-white px-6 py-3 text-[15px] font-semibold ring-1 ring-line transition hover:-translate-y-0.5 hover:shadow-[0_10px_24px_rgba(22,21,15,0.12)]">
-        {secondary}
-      </Link>
+      {secondary && (
+        <Link href="/pricing" className="rounded-full bg-white px-6 py-3 text-[15px] font-semibold ring-1 ring-line transition hover:-translate-y-0.5 hover:shadow-[0_10px_24px_rgba(22,21,15,0.12)]">
+          {secondary}
+        </Link>
+      )}
     </div>
   );
 }

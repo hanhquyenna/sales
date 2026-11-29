@@ -11,11 +11,26 @@ import Faq from "@/components/site/product/Faq";
    set). No entry claims a live connection: connecting happens per user,
    in Settings > Connections, with their own key. */
 
-const BLUEPRINT_TILES: Array<[number, number, string]> = [
-  // [col, row, tint] scattered icon tiles on the blueprint grid, Clay-style
-  [1, 1, "bg-tint-peach"], [5, 0, "bg-tint-blue"], [9, 1, "bg-tint-purple"],
-  [12, 0, "bg-tint-lime"], [3, 2, "bg-tint-pink"], [11, 2, "bg-tint-peach"],
+const BLUEPRINT_TILES: Array<[number, number, string, string]> = [
+  // [col, row, saturated tile colour, glyph] scattered on the blueprint
+  // grid, Clay-style: full-colour tiles carrying a bold white glyph, never
+  // empty boxes.
+  [1, 1, "bg-pop-peach text-white", "bolt"],
+  [5, 0, "bg-pop-blue text-white", "plug"],
+  [9, 1, "bg-pop-purple text-white", "layers"],
+  [12, 0, "bg-accent text-white", "db"],
+  [3, 2, "bg-pop-pink text-white", "link"],
+  [11, 2, "bg-lime text-ink", "chat"],
 ];
+
+const GLYPHS: Record<string, React.ReactNode> = {
+  plug: <path d="M7 3v4M13 3v4M4 7h12v2.5A6 6 0 0 1 10 15.5 6 6 0 0 1 4 9.5V7z" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" />,
+  bolt: <path d="M11 2L4.5 11H9l-1 7 6.5-9H10l1-7z" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" />,
+  layers: <path d="M10 3l8 4-8 4-8-4 8-4zM2.5 11.5L10 15l7.5-3.5M2.5 15L10 18.5 17.5 15" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" />,
+  db: <><ellipse cx="10" cy="5" rx="7" ry="2.6" stroke="currentColor" strokeWidth="1.7" /><path d="M3 5v10c0 1.4 3.1 2.6 7 2.6s7-1.2 7-2.6V5M3 10c0 1.4 3.1 2.6 7 2.6s7-1.2 7-2.6" stroke="currentColor" strokeWidth="1.7" /></>,
+  link: <path d="M9.2 10.8l1.6-1.6M6.8 8.6l2-2a3.4 3.4 0 0 1 4.8 4.8l-2 2M13.2 11.4l-2 2a3.4 3.4 0 0 1-4.8-4.8l2-2" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />,
+  chat: <path d="M3 4.5A1.5 1.5 0 0 1 4.5 3h11A1.5 1.5 0 0 1 17 4.5v7a1.5 1.5 0 0 1-1.5 1.5H10l-4 3.5V13H4.5A1.5 1.5 0 0 1 3 11.5v-7z" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" />,
+};
 
 export default function IntegrationsPage() {
   return (
@@ -23,20 +38,18 @@ export default function IntegrationsPage() {
       <Nav />
       <main>
         {/* Blueprint hero */}
-        <section className="relative overflow-hidden" style={{ backgroundColor: "#efe9db", backgroundImage: "linear-gradient(rgba(22,21,15,0.055) 1px, transparent 1px), linear-gradient(90deg, rgba(22,21,15,0.055) 1px, transparent 1px)", backgroundSize: "92px 92px" }}>
+        <section className="relative overflow-hidden" style={{ backgroundColor: "#efe9db", backgroundImage: "linear-gradient(rgba(22,21,15,0.085) 1px, transparent 1px), linear-gradient(90deg, rgba(22,21,15,0.085) 1px, transparent 1px)", backgroundSize: "92px 92px" }}>
           <div className="pointer-events-none absolute inset-0 hidden lg:block" aria-hidden>
-            {BLUEPRINT_TILES.map(([c, r, tint], i) => (
+            {BLUEPRINT_TILES.map(([c, r, tint, glyph], i) => (
               <span key={i} className={`absolute flex h-[92px] w-[92px] items-center justify-center ${tint}`} style={{ left: `calc(${c} * 92px + (100vw - 1280px) / 2 - 180px)`, top: r * 92 }}>
-                <span className="flex h-9 w-9 items-center justify-center rounded-[10px] bg-white/80 text-ink shadow-sm">
-                  <svg viewBox="0 0 20 20" className="h-4.5 w-4.5" fill="none"><path d="M7 3v4M13 3v4M4 7h12v2.5A6 6 0 0 1 10 15.5 6 6 0 0 1 4 9.5V7z" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" /></svg>
-                </span>
+                <svg viewBox="0 0 20 20" className="h-9 w-9" fill="none" aria-hidden>{GLYPHS[glyph]}</svg>
               </span>
             ))}
           </div>
           <div className={`${WRAP} relative py-16 md:py-20`}>
             <Reveal>
-              <div className="mx-auto max-w-3xl rounded-[28px] bg-white px-6 py-12 text-center shadow-[0_20px_48px_rgba(22,21,15,0.10)] md:px-12">
-                <h1 className="text-4xl font-extrabold leading-[1.06] tracking-[-0.025em] md:text-[56px]">
+              <div className="mx-auto max-w-[960px] rounded-[10px] bg-white px-6 py-14 text-center ring-1 ring-black/5 md:px-12">
+                <h1 className="text-4xl font-extrabold leading-[1.06] tracking-[-0.025em] md:text-[64px]">
                   Explore our growing library of integrations
                 </h1>
                 <p className="mx-auto mt-5 max-w-xl text-[17.5px] leading-relaxed text-ink-soft">
