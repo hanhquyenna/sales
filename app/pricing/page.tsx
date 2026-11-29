@@ -298,10 +298,10 @@ export default function PricingPage() {
           <h2 className="text-center text-[34px] font-semibold tracking-[-0.02em] md:text-[42px]">
             What each action costs
           </h2>
-          <div className="mx-auto mt-8 max-w-[920px] overflow-hidden rounded-[26px] bg-white ring-1 ring-black/5">
+          <div className="mx-auto mt-8 max-w-[920px] overflow-hidden rounded-[28px] bg-white ring-1 ring-black/5">
             <table className="w-full text-left text-[15px]">
               <thead>
-                <tr className="border-b border-line bg-cream/70 text-[12px] uppercase tracking-[0.1em] text-ink-soft">
+                <tr className="border-b border-line bg-[#F9F8F6] text-[12px] uppercase tracking-[0.1em] text-ink-soft">
                   <th className="px-6 py-4 font-semibold">Action</th>
                   <th className="px-6 py-4 font-semibold">Price</th>
                   <th className="hidden px-6 py-4 font-semibold md:table-cell">Good to know</th>
@@ -314,7 +314,7 @@ export default function PricingPage() {
                     <td className="px-6 py-4">
                       {price}
                       {note === "NOT ON SALE YET" && (
-                        <span className="ml-2 rounded-full bg-tint-peach px-2.5 py-0.5 align-middle text-[11px] font-bold uppercase tracking-[0.06em] text-ink">Not on sale yet</span>
+                        <span className="ml-2 rounded-[6px] bg-tint-peach px-2.5 py-0.5 align-middle text-[11px] font-bold uppercase tracking-[0.06em] text-ink">Not on sale yet</span>
                       )}
                     </td>
                     <td className="hidden px-6 py-4 text-ink-soft md:table-cell">{note === "NOT ON SALE YET" ? "Listed so the full price list stays honest." : note}</td>
@@ -336,16 +336,25 @@ export default function PricingPage() {
           <p className="mx-auto mt-3 max-w-[520px] text-center text-[17px] text-ink-soft">
             One-off credit packs for any workspace. Credits never expire.
           </p>
-          <div className="mx-auto mt-8 grid max-w-[920px] gap-4 md:grid-cols-3">
+          <div className="mx-auto mt-8 grid max-w-[920px] gap-5 md:grid-cols-3">
             {PACKS.map(([credits, price, line]) => (
-              <div key={credits} className="rounded-[24px] bg-white p-6 text-center ring-1 ring-black/5 transition duration-300">
-                <div className="text-[15px] font-semibold text-ink-soft">{credits}</div>
-                <div className="mt-1.5 text-[32px] font-semibold tracking-tight">{price}</div>
-                <p className="mt-2 text-[14px] leading-snug text-ink-soft">{line}</p>
-                <Link href="/signup" className="mt-5 block rounded-full bg-ink py-2.5 text-[15px] font-semibold text-white transition duration-200 hover:bg-black">
-                  Add credits
-                </Link>
-              </div>
+              <article key={credits} className="relative flex flex-col rounded-[28px] bg-white ring-1 ring-black/5 transition duration-300">
+                <div className="relative mx-3 mt-3 h-[164px] shrink-0 rounded-[22px] bg-[#035D44]">
+                  <div className="absolute inset-x-0 bottom-0 px-6 pb-5">
+                    <h3 className="text-[20px] font-semibold text-white">{credits}</h3>
+                    <p className="mt-1 text-[14px] leading-snug text-white/85">Credits never expire.</p>
+                  </div>
+                </div>
+                <div className="flex flex-1 flex-col px-6 pb-6 pt-6">
+                  <div className="flex items-baseline gap-1.5">
+                    <span className="text-[34px] font-semibold tracking-tight">{price}</span>
+                  </div>
+                  <p className="mt-2 text-[13.5px] leading-snug text-ink-soft">{line}</p>
+                  <Link href="/signup" className="mt-5 rounded-full bg-white py-3 text-center text-[15.5px] font-semibold ring-1 ring-black/15 transition duration-200 hover:bg-cream">
+                    Add credits
+                  </Link>
+                </div>
+              </article>
             ))}
           </div>
         </Reveal>
@@ -356,7 +365,7 @@ export default function PricingPage() {
         <Reveal>
           <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
             {TRUST.map(([title, line]) => (
-              <div key={title} className="rounded-[24px] bg-tint-blue/60 p-6 ring-1 ring-black/5 transition duration-300 [transition-timing-function:cubic-bezier(0.075,0.82,0.165,1)]">
+              <div key={title} className="rounded-[28px] bg-tint-blue/60 p-6 ring-1 ring-black/5 transition duration-300 [transition-timing-function:cubic-bezier(0.075,0.82,0.165,1)]">
                 <span className="relative block h-11 w-11 overflow-hidden rounded-[13px] bg-cream ring-1 ring-black/5">
                   <Image src="/art/icon-trust-shield.webp" alt="" fill className="object-contain p-1" sizes="44px" />
                 </span>
