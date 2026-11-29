@@ -1023,7 +1023,7 @@ function Testimonials() {
 
   useEffect(() => {
     if (story === null) return;
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setStory(null); };
+    const onKey = (e: globalThis.KeyboardEvent) => { if (e.key === "Escape") setStory(null); };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [story]);
