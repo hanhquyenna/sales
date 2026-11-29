@@ -66,11 +66,16 @@ function StatTile({ big, label, wide = false }: { big: string; label: string; wi
 /* ---------- Small product-table mock used inside the showcase ---------- */
 function TableMock({ title, badge, rows }: { title: string; badge: string; rows: Array<[string, string, string]> }) {
   return (
-    <div className="w-full rounded-[22px] bg-white p-5 text-left shadow-[0_24px_48px_rgba(22,21,15,0.14)]">
+    <div className="w-full rounded-[22px] bg-white p-5 text-left shadow-[0_24px_48px_rgba(22,21,15,0.14)] md:p-6">
       <div className="mb-3 flex items-center gap-2 text-xs text-ink-soft">
         <Image src="/brand/quarry-mark.webp" alt="" width={18} height={18} className="h-[18px] w-[18px]" />
         <span className="text-[13px] font-semibold text-ink">{title}</span>
         <span className="ml-auto rounded-full bg-cream-dark px-2.5 py-0.5 text-[11px] font-medium">{badge}</span>
+      </div>
+      <div className="mb-2 flex flex-wrap gap-1.5">
+        {["All rows", "Verified only", "Saved results", "+ Add column"].map((chip) => (
+          <span key={chip} className={`rounded-full px-2.5 py-1 text-[11.5px] font-medium ${chip.startsWith("+") ? "border border-dashed border-line text-green" : "bg-cream text-ink-soft ring-1 ring-line"}`}>{chip}</span>
+        ))}
       </div>
       <table className="w-full text-[13.5px]">
         <thead>
@@ -92,6 +97,10 @@ function TableMock({ title, badge, rows }: { title: string; badge: string; rows:
           ))}
         </tbody>
       </table>
+      <div className="mt-3 flex items-center gap-2 border-t border-line/70 pt-3 text-[12px] text-ink-soft">
+        <span className="h-1.5 w-1.5 rounded-full bg-accent" />
+        Every row shows where its data came from, and what it cost.
+      </div>
     </div>
   );
 }
@@ -282,14 +291,14 @@ const TAB_SUB: Record<Tab, string> = {
   API: "Build on Quarry with your own tools and agents.",
   Security: "Your data stays yours, and sample data is labelled.",
 };
-const TAB_MOCK: Record<Tab, { title: string; badge: string; rows: Array<[string, string, string]>; a: [string, string]; b: string }> = {
-  Tables: { title: "UK Engineering Employers - NW", badge: "Filling in details… 98%", rows: [["Sarah Whitfield", "sarah.whitfield@…", "Verified"], ["James O'Connell", "james.oconnell@…", "Cached"], ["Priya Kaur", "priya.kaur@…", "Checking"]], a: ["One table", "Same columns for every source"], b: "Statuses pair colour with words" },
-  Find: { title: "Find companies - Engineering, NW", badge: "1,240 companies match", rows: [["Northgate Engineering", "Manchester", "Verified"], ["Pennine Construction", "Leeds", "Verified"], ["Forge & Beam", "Sheffield", "Cached"]], a: ["See the count first", "Matches shown before you spend"], b: "Filter by industry, size and area" },
-  "Find emails": { title: "Work emails - checked everywhere", badge: "Stop at the first hit", rows: [["Sarah Whitfield", "sarah.whitfield@…", "Verified"], ["James O'Connell", "james.oconnell@…", "Verified"], ["Priya Kaur", "priya.kaur@…", "Cached"]], a: ["1 credit per email", "No charge when nobody has it"], b: "Saved results cost 0.5 credits" },
-  Credits: { title: "Credit movements", badge: "Every movement written down", rows: [["Find work email", "-1 credit", "Verified"], ["Verify email", "-0.1 credits", "Verified"], ["Saved result", "-0.5 credits", "Cached"]], a: ["One balance", "Searches, emails, calls, meetings"], b: "Your balance always explains itself" },
-  Upgrades: { title: "Upgrade orders", badge: "Charge is final only when held", rows: [["Discovery call", "2,250 credits", "Checking"], ["Held meeting", "3,990 credits", "Verified"], ["Discovery call", "2,250 credits", "Cached"]], a: ["Booked is not held", "You pay the full price at Held"], b: "7-day dispute window on meetings" },
-  API: { title: "API and CLI", badge: "Usage counted like the app", rows: [["Workspace key", "Shown once, stored hashed", "Verified"], ["CLI", "Same actions as the app", "Verified"], ["Webhooks", "Order updates as they happen", "Checking"]], a: ["One key per workspace", "Agents can build tables too"], b: "Docs cover every action" },
-  Security: { title: "Security basics", badge: "Sample data is labelled", rows: [["Passwords", "Hashed, never stored plain", "Verified"], ["Sessions", "httpOnly cookies", "Verified"], ["Sample results", "Marked as sample data", "Verified"]], a: ["Keys stay secret", "Provider keys never in the repo"], b: "Every credit movement recorded" },
+const TAB_MOCK: Record<Tab, { title: string; badge: string; rows: Array<[string, string, string]>; a: [string, string]; b: string; stats: Array<[string, string]> }> = {
+  Tables: { title: "UK Engineering Employers - NW", badge: "Filling in details… 98%", rows: [["Sarah Whitfield", "sarah.whitfield@…", "Verified"], ["James O'Connell", "james.oconnell@…", "Cached"], ["Priya Kaur", "priya.kaur@…", "Checking"], ["Tom Ellery", "tom.ellery@…", "Verified"], ["Amelia Hart", "amelia.hart@…", "Verified"]], a: ["One table", "Same columns for every source"], b: "Statuses pair colour with words", stats: [["Rows in table", "248"], ["Columns filled", "96%"], ["Credits used", "31.5"]] },
+  Find: { title: "Find companies - Engineering, NW", badge: "1,240 companies match", rows: [["Northgate Engineering", "Manchester", "Verified"], ["Pennine Construction", "Leeds", "Verified"], ["Forge & Beam", "Sheffield", "Cached"], ["Atlas Fabrications", "Bolton", "Verified"], ["Ribble Structures", "Preston", "Checking"]], a: ["See the count first", "Matches shown before you spend"], b: "Filter by industry, size and area", stats: [["Companies matched", "1,240"], ["After your filters", "312"], ["Cost to add all", "31.2 credits"]] },
+  "Find emails": { title: "Work emails - checked everywhere", badge: "Stop at the first hit", rows: [["Sarah Whitfield", "sarah.whitfield@…", "Verified"], ["James O'Connell", "james.oconnell@…", "Verified"], ["Priya Kaur", "priya.kaur@…", "Cached"], ["Tom Ellery", "tom.ellery@…", "Checking"], ["Amelia Hart", "amelia.hart@…", "Verified"]], a: ["1 credit per email", "No charge when nobody has it"], b: "Saved results cost 0.5 credits", stats: [["People checked", "248"], ["Emails found", "212"], ["Charged on a miss", "0"]] },
+  Credits: { title: "Credit movements", badge: "Every movement written down", rows: [["Find work email", "-1 credit", "Verified"], ["Verify email", "-0.1 credits", "Verified"], ["Saved result", "-0.5 credits", "Cached"], ["Find companies", "-0.1 credits", "Verified"], ["Top-up pack", "+1,000 credits", "Verified"]], a: ["One balance", "Searches, emails, calls, meetings"], b: "Your balance always explains itself", stats: [["Balance", "2,150"], ["Spent this week", "184.6"], ["Refunds recorded", "2"]] },
+  Upgrades: { title: "Upgrade orders", badge: "Charge is final only when held", rows: [["Discovery call", "2,250 credits", "Checking"], ["Held meeting", "3,990 credits", "Verified"], ["Discovery call", "2,250 credits", "Cached"], ["Held meeting", "3,990 credits", "Verified"], ["Discovery call", "2,250 credits", "Checking"]], a: ["Booked is not held", "You pay the full price at Held"], b: "7-day dispute window on meetings", stats: [["Orders open", "3"], ["Calls booked", "12"], ["Meetings held", "9"]] },
+  API: { title: "API and CLI", badge: "Usage counted like the app", rows: [["Workspace key", "Shown once, stored hashed", "Verified"], ["CLI", "Same actions as the app", "Verified"], ["Webhooks", "Order updates as they happen", "Checking"], ["Rate limits", "Shown in the response", "Verified"], ["Usage", "Counted in the same balance", "Verified"]], a: ["One key per workspace", "Agents can build tables too"], b: "Docs cover every action", stats: [["Calls this week", "1,842"], ["Keys active", "1"], ["Errors", "0"]] },
+  Security: { title: "Security basics", badge: "Sample data is labelled", rows: [["Passwords", "Hashed, never stored plain", "Verified"], ["Sessions", "httpOnly cookies", "Verified"], ["Sample results", "Marked as sample data", "Verified"], ["Provider keys", "Shown only as a mask", "Verified"], ["Card numbers", "Never stored", "Verified"]], a: ["Keys stay secret", "Provider keys never in the repo"], b: "Every credit movement recorded", stats: [["Keys stored", "Masked"], ["Passwords", "Hashed"], ["Sample rows", "Labelled"]] },
 };
 
 function Showcase() {
@@ -325,15 +334,37 @@ function Showcase() {
             </button>
           ))}
         </div>
-        <div key={tab} className={`tab-in relative mt-6 overflow-hidden rounded-[32px] p-5 transition-colors duration-500 md:p-9 ${TAB_TINT[tab]}`}>
-          <div className="relative z-10 max-w-[920px]">
+        <div key={tab} className={`tab-in relative mt-6 overflow-hidden rounded-[32px] p-5 transition-colors duration-500 md:p-10 ${TAB_TINT[tab]}`}>
+          <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_272px]">
             <TableMock title={mock.title} badge={mock.badge} rows={mock.rows} />
+            <div className="flex flex-col gap-5">
+              <div className="rounded-[20px] bg-white p-5 shadow-[0_18px_40px_rgba(22,21,15,0.14)]">
+                <div className="text-[15px] font-semibold">{mock.a[0]}</div>
+                <p className="mt-1 text-[13px] leading-snug text-ink-soft">{mock.a[1]}</p>
+              </div>
+              <div className="rounded-[20px] bg-white p-5 shadow-[0_18px_40px_rgba(22,21,15,0.14)]">
+                <div className="text-[11px] font-semibold uppercase tracking-[0.12em] text-ink-soft">This run</div>
+                <dl className="mt-3 space-y-2.5">
+                  {mock.stats.map(([k, v]) => (
+                    <div key={k} className="flex items-baseline justify-between gap-3 text-[14px]">
+                      <dt className="text-ink-soft">{k}</dt>
+                      <dd className="font-semibold">{v}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </div>
+            </div>
           </div>
-          <div className="absolute right-8 top-9 z-20 hidden w-[236px] rounded-[20px] bg-white p-4 shadow-[0_18px_40px_rgba(22,21,15,0.16)] lg:block">
-            <div className="text-[15px] font-semibold">{mock.a[0]}</div>
-            <p className="mt-1 text-[13px] leading-snug text-ink-soft">{mock.a[1]}</p>
+          <div className="mt-5 flex flex-wrap items-center gap-3">
+            <span className="rounded-full bg-ink px-4 py-2 text-[13px] font-medium text-white shadow-lg">{mock.b}</span>
+            <div className="flex min-w-[240px] flex-1 items-center gap-3 rounded-full bg-white/70 py-2 pl-4 pr-3 ring-1 ring-black/5">
+              <span className="whitespace-nowrap text-[12.5px] font-medium text-ink-soft">Results write straight back into the table</span>
+              <span className="h-1.5 min-w-[60px] flex-1 overflow-hidden rounded-full bg-ink/10">
+                <span className="block h-full w-[86%] rounded-full bg-accent" />
+              </span>
+              <span className="text-[12.5px] font-semibold">86%</span>
+            </div>
           </div>
-          <div className="absolute bottom-9 left-9 z-20 hidden rounded-full bg-ink px-4 py-2 text-[13px] font-medium text-white shadow-lg lg:block">{mock.b}</div>
         </div>
       </Reveal>
     </section>
@@ -357,7 +388,7 @@ const FEATURES: Array<{
     h1: "We keep checking", h2: "until one source has it",
     body: "One column, and we check many sources one by one. We stop at the first result, and a check that finds nothing is never charged.",
     proof: "Saved results are cheaper the second time, at 0.5 credits.", marks: ["Figma", "Cursor", "Notion"],
-    art: "/art/icon-verified-email.webp", cta: ["Find emails", "/waterfall-enrichment"], alt: ["See pricing", "/pricing"],
+    art: "/art/feature-email-scene.webp", cta: ["Find emails", "/waterfall-enrichment"], alt: ["See pricing", "/pricing"],
   },
   {
     eyebrow: "Credits", tint: "bg-tint-peach", accent: "text-pop-peach", dot: "bg-pop-peach",

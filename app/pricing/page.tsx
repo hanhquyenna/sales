@@ -17,25 +17,25 @@ const WRAP = "mx-auto w-full max-w-[1328px] px-4 sm:px-6";
 
 const PLANS = [
   {
-    name: "Free", band: "bg-[#2e6be6]", icon: "/art/icon-credits.webp",
+    name: "Free", band: "bg-[#3859F9]", icon: "/art/icon-credits.webp",
     monthly: 0, annual: 0, blurb: "Try every action on a real table.",
     features: ["150 credits on sign-up", "Every action available", "Sample data clearly marked", "1 workspace"],
     cta: "Start free", dark: false, recommended: false,
   },
   {
-    name: "Launch", band: "bg-[#0b6b3d]", icon: "/art/icon-find-companies.webp",
+    name: "Launch", band: "bg-[#02693E]", icon: "/art/icon-find-companies.webp",
     monthly: 149, annual: 134, blurb: "For a team building its first lists.",
     features: ["2,000 credits every month", "Everything in Free, plus:", "Find companies and people", "Find and verify work emails", "Exports and audiences"],
     cta: "Start free trial", dark: false, recommended: false,
   },
   {
-    name: "Growth", band: "bg-[#c2187a]", icon: "/art/icon-verified-email.webp",
+    name: "Growth", band: "bg-[#CC089E]", icon: "/art/icon-verified-email.webp",
     monthly: 399, annual: 359, blurb: "For teams filling tables every week.",
     features: ["5,500 credits every month", "Everything in Launch, plus:", "Upgrade orders: calls and meetings", "API and CLI access", "Priority run queue"],
     cta: "Start free trial", dark: true, recommended: true,
   },
   {
-    name: "Enterprise", band: "bg-[#5b3df0]", icon: "/art/icon-trust-shield.webp",
+    name: "Enterprise", band: "bg-[#6040D0]", icon: "/art/icon-trust-shield.webp",
     monthly: -1, annual: -1, blurb: "For high volume and custom terms.",
     features: ["Custom credit volume", "Everything in Growth, plus:", "Custom dispute windows", "Dedicated support", "Invoicing by arrangement"],
     cta: "Talk to us", dark: false, recommended: false,
@@ -79,6 +79,25 @@ const TRUST = [
   ["7-day dispute window", "Held meetings can be disputed for seven days."],
 ];
 
+/* PLACEHOLDER PEOPLE - same standing decision as the homepage carousel
+   (29 Nov 2026): stock photos and placeholder quotes fill the band until
+   Ivy writes the real customer copy. Portraits use the same uniform
+   .photo-grade treatment as the homepage set. */
+const CUSTOMERS = [
+  { photo: "/art/portraits/women-44.jpg", quote: "We built our client list for the whole North West in one afternoon. The price was on screen before we ran anything.", name: "Emma Clarke", role: "Director, Engineering Recruitment" },
+  { photo: "/art/portraits/men-32.jpg", quote: "One balance for data and meetings is the part I keep coming back to. No second bill, no second tool.", name: "Daniel Osei", role: "Head of Sales, B2B Software" },
+  { photo: "/art/portraits/women-68.jpg", quote: "The checks that find nothing cost nothing. That one rule changed how much we trust the numbers.", name: "Laura Bennett", role: "Founder, Construction Staffing" },
+];
+
+/* Security facts only: each line describes behaviour the product actually
+   implements today. No certifications or compliance claims. */
+const SECURITY = [
+  ["Keys are shown only as a mask", "Provider keys you add are stored on our servers. After saving, a key is only ever displayed masked, and a connection reads Connected only when a key is really saved."],
+  ["Card numbers never reach us", "Payments are handled by our payment provider at checkout. We keep only the card brand and the last four digits, never the full number."],
+  ["Passwords are hashed", "Account passwords are stored as hashes, never in plain text, and sign-in sessions use httpOnly cookies."],
+  ["Every credit is on the record", "Adds, spends and refunds are written to a ledger with their reason. Open Usage at any time and audit the full history yourself."],
+];
+
 const FAQS: Array<[string, string]> = [
   ["How do I get started?", "Start on the free workspace: it comes with 150 credits so you can run every action and see exactly what each one costs. When you need more, add a top-up pack or subscribe. Every price is on this page."],
   ["What are credits? How do they work?", "Credits are the single balance for everything on Quarry. A search costs 0.1 credits per row, finding a work email costs 1, verifying one costs 0.1, filling in details costs 2.5 to 5, and upgrades cost 2,250 for a booked call and 3,990 for a held meeting. 1 credit = $0.10."],
@@ -104,7 +123,7 @@ const COMPARE_ROWS: Array<{ label: string; values: [CmpVal, CmpVal, CmpVal, CmpV
 ];
 
 export default function PricingPage() {
-  const [annual, setAnnual] = useState(false);
+  const [annual, setAnnual] = useState(true);
   const [openFaq, setOpenFaq] = useState(0);
   const [compareOpen, setCompareOpen] = useState(false);
   return (
@@ -136,18 +155,20 @@ export default function PricingPage() {
           <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-4">
             {PLANS.map((p) => (
               <article key={p.name} className="relative flex flex-col rounded-[28px] bg-white shadow-[0_14px_36px_rgba(22,21,15,0.08)] ring-1 ring-black/5 transition duration-300 hover:-translate-y-1 hover:shadow-[0_22px_48px_rgba(22,21,15,0.13)]">
-                <div className={`relative h-[92px] rounded-t-[28px] ${p.band}`}>
-                  <span className="absolute -bottom-7 left-6 block h-14 w-14 overflow-hidden rounded-[16px] bg-cream shadow-md ring-1 ring-black/5">
+                <div className={`relative mx-3 mt-3 h-[164px] shrink-0 rounded-[22px] ${p.band}`}>
+                  <span className="absolute -top-7 left-6 block h-14 w-14 overflow-hidden rounded-[16px] bg-cream shadow-md ring-1 ring-black/5">
                     <Image src={p.icon} alt="" fill className="object-cover" sizes="56px" />
                   </span>
                   {p.recommended && (
-                    <span className="absolute right-5 top-5 rounded-full bg-white px-3 py-1 text-[11.5px] font-bold uppercase tracking-[0.08em] text-[#c2187a]">Recommended</span>
+                    <span className="absolute right-5 top-5 rounded-full bg-white px-3 py-1 text-[11.5px] font-bold uppercase tracking-[0.08em] text-[#CC089E]">Recommended</span>
                   )}
+                  <div className="absolute inset-x-0 bottom-0 px-6 pb-5">
+                    <h2 className="text-[20px] font-semibold text-white">{p.name}</h2>
+                    <p className="mt-1 text-[14px] leading-snug text-white/85">{p.blurb}</p>
+                  </div>
                 </div>
-                <div className="flex flex-1 flex-col px-6 pb-6 pt-11">
-                  <h2 className="text-[21px] font-semibold">{p.name}</h2>
-                  <p className="mt-1 text-[14.5px] text-ink-soft">{p.blurb}</p>
-                  <div className="mt-5 flex items-baseline gap-1.5">
+                <div className="flex flex-1 flex-col px-6 pb-6 pt-6">
+                  <div className="flex items-baseline gap-1.5">
                     {p.monthly === -1 ? (
                       <span className="text-[34px] font-semibold tracking-tight">Custom</span>
                     ) : (
@@ -336,6 +357,58 @@ export default function PricingPage() {
           <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
             {TRUST.map(([title, line]) => (
               <div key={title} className="rounded-[24px] bg-tint-blue/60 p-6 ring-1 ring-black/5 transition duration-300 hover:-translate-y-1">
+                <span className="relative block h-11 w-11 overflow-hidden rounded-[13px] bg-cream ring-1 ring-black/5">
+                  <Image src="/art/icon-trust-shield.webp" alt="" fill className="object-cover" sizes="44px" />
+                </span>
+                <h3 className="mt-4 text-[16.5px] font-semibold leading-snug">{title}</h3>
+                <p className="mt-1.5 text-[14px] leading-snug text-ink-soft">{line}</p>
+              </div>
+            ))}
+          </div>
+        </Reveal>
+      </section>
+
+      {/* Customers band (Clay's oat band between plans and FAQ) */}
+      <section className="mt-20 bg-[#F9F8F6] py-16 md:py-20">
+        <div className={WRAP}>
+          <Reveal>
+            <p className="text-center text-[12px] font-semibold uppercase tracking-[0.14em] text-accent">Customers</p>
+            <h2 className="mt-3 text-center text-[34px] font-semibold tracking-[-0.02em] md:text-[42px]">
+              Teams that fill tables <span className="text-ink/45">every week</span>
+            </h2>
+            <div className="mt-10 grid gap-5 md:grid-cols-3">
+              {CUSTOMERS.map((c) => (
+                <article key={c.name} className="overflow-hidden rounded-[26px] bg-white shadow-[0_12px_32px_rgba(22,21,15,0.07)] ring-1 ring-black/5 transition duration-300 hover:-translate-y-1 hover:shadow-[0_20px_44px_rgba(22,21,15,0.12)]">
+                  <div className="relative h-[190px]">
+                    <Image src={c.photo} alt="" fill className="photo-grade object-cover" sizes="(max-width: 768px) 100vw, 400px" />
+                    <div className="photo-veil absolute inset-0" />
+                  </div>
+                  <div className="p-6">
+                    <p className="text-[16.5px] leading-relaxed">&ldquo;{c.quote}&rdquo;</p>
+                    <div className="mt-5 text-[15px] font-semibold">{c.name}</div>
+                    <div className="text-[13.5px] text-ink-soft">{c.role}</div>
+                  </div>
+                </article>
+              ))}
+            </div>
+          </Reveal>
+        </div>
+      </section>
+
+      {/* Security band: plain, verifiable facts about how data and money
+          are handled. No badges, no invented certifications. */}
+      <section className={`${WRAP} pt-20`}>
+        <Reveal>
+          <p className="text-center text-[12px] font-semibold uppercase tracking-[0.14em] text-accent">Security</p>
+          <h2 className="mt-3 text-center text-[34px] font-semibold tracking-[-0.02em] md:text-[42px]">
+            Security, <span className="text-ink/45">in plain terms</span>
+          </h2>
+          <p className="mx-auto mt-3 max-w-[560px] text-center text-[17px] text-ink-soft">
+            No badges and no fine print. Just how your keys, your card and your credits are actually handled.
+          </p>
+          <div className="mt-10 grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+            {SECURITY.map(([title, line]) => (
+              <div key={title} className="rounded-[24px] bg-[#F9F8F6] p-6 ring-1 ring-black/5 transition duration-300 hover:-translate-y-1">
                 <span className="relative block h-11 w-11 overflow-hidden rounded-[13px] bg-cream ring-1 ring-black/5">
                   <Image src="/art/icon-trust-shield.webp" alt="" fill className="object-cover" sizes="44px" />
                 </span>
