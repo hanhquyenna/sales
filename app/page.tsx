@@ -465,15 +465,15 @@ function FeatureCards() {
 }
 
 /* =========================== INFRASTRUCTURE =========================== */
-const BLOCKS: Array<{ art: string; title: string; line: string }> = [
-  { art: "/art/card-tables.webp", title: "Tables", line: "Every source lands in one shared table." },
-  { art: "/art/card-find.webp", title: "Find", line: "Companies and people, filtered your way." },
-  { art: "/art/card-find-emails.webp", title: "Find emails", line: "Checked source after source until one has it." },
-  { art: "/art/card-check-emails.webp", title: "Check emails", line: "Every address checked before you send. 0.1 credits each." },
-  { art: "/art/card-fill-details.webp", title: "Fill in details", line: "Enrichment for companies and people, per row." },
-  { art: "/art/card-credits.webp", title: "Credits", line: "One balance for data, calls and meetings." },
-  { art: "/art/card-upgrades.webp", title: "Upgrades", line: "Rows become booked calls and held meetings." },
-  { art: "/art/card-api-cli.webp", title: "API and CLI", line: "Same actions, scripted from your terminal." },
+const BLOCKS: Array<{ art: string; title: string; line: string; href: string }> = [
+  { art: "/art/card-tables.webp", title: "Tables", line: "Every source lands in one shared table.", href: "/tables" },
+  { art: "/art/card-find.webp", title: "Find", line: "Companies and people, filtered your way.", href: "/find-people" },
+  { art: "/art/card-find-emails.webp", title: "Find emails", line: "Checked source after source until one has it.", href: "/waterfall-enrichment#find-emails" },
+  { art: "/art/card-check-emails.webp", title: "Check emails", line: "Every address checked before you send. 0.1 credits each.", href: "/waterfall-enrichment#check-emails" },
+  { art: "/art/card-fill-details.webp", title: "Fill in details", line: "Enrichment for companies and people, per row.", href: "/waterfall-enrichment#fill-in-details" },
+  { art: "/art/card-credits.webp", title: "Credits", line: "One balance for data, calls and meetings.", href: "/pricing#packs" },
+  { art: "/art/card-upgrades.webp", title: "Upgrades", line: "Rows become booked calls and held meetings.", href: "/use-cases/booked-discovery-calls" },
+  { art: "/art/card-api-cli.webp", title: "API and CLI", line: "Same actions, scripted from your terminal.", href: "/agent-plugin" },
 ];
 
 function Infrastructure() {
@@ -488,15 +488,18 @@ function Infrastructure() {
         </div>
         <div className="mt-5 grid grid-cols-2 gap-4 lg:grid-cols-4">
           {BLOCKS.map((b) => (
-            <div key={b.title} className="group overflow-hidden rounded-[24px] bg-white ring-1 ring-black/5 transition-[background-color] duration-300 [transition-timing-function:cubic-bezier(0.075,0.82,0.165,1)] hover:bg-[#faf7ee]">
+            <Link key={b.title} href={b.href} className="group block cursor-pointer overflow-hidden rounded-[24px] bg-white ring-1 ring-black/5 transition-[background-color] duration-300 [transition-timing-function:cubic-bezier(0.075,0.82,0.165,1)] hover:bg-[#faf7ee] focus-visible:bg-[#faf7ee] focus-visible:outline-2 focus-visible:outline-dashed focus-visible:outline-offset-[3px] focus-visible:outline-ink">
               <div className="relative aspect-[16/10] overflow-hidden">
-                <Image src={b.art} alt="" fill className="object-cover" sizes="(max-width: 768px) 50vw, 300px" />
+                <Image src={b.art} alt="" fill className="object-cover transition-transform duration-300 [transition-timing-function:cubic-bezier(0.075,0.82,0.165,1)] group-hover:scale-[1.04] group-focus-visible:scale-[1.04]" sizes="(max-width: 768px) 50vw, 300px" />
               </div>
               <div className="p-5">
-                <h3 className="text-[16.5px] font-semibold">{b.title}</h3>
+                <h3 className="flex items-center gap-1.5 text-[16.5px] font-semibold">
+                  {b.title}
+                  <span aria-hidden className="inline-block -translate-x-1 opacity-0 transition duration-300 [transition-timing-function:cubic-bezier(0.075,0.82,0.165,1)] group-hover:translate-x-0 group-hover:opacity-100 group-focus-visible:translate-x-0 group-focus-visible:opacity-100">→</span>
+                </h3>
                 <p className="mt-1 text-[14px] leading-snug text-ink-soft">{b.line}</p>
               </div>
-            </div>
+            </Link>
           ))}
         </div>
       </Reveal>
