@@ -21,7 +21,7 @@ function MeetingPanel() {
       style={{ backgroundImage: `${contourTexture("rgba(255,255,255,0.09)")}`, backgroundSize: "560px 560px" }}
     >
       <div className="mx-auto grid max-w-4xl gap-5 lg:grid-cols-[0.95fr_1.05fr]">
-        <div className="rounded-[20px] bg-white p-6">
+        <div className="rounded-[12px] bg-white p-6">
           <div className="text-[12px] font-bold uppercase tracking-[0.1em] text-ink-soft">Your qualification criteria</div>
           <div className="mt-4 space-y-3">
             {CRITERIA.map(([k, v]) => (
@@ -37,7 +37,7 @@ function MeetingPanel() {
           <p className="mt-4 text-[12.5px] leading-relaxed text-ink-soft">Set once, before anything is charged. The meeting is checked against exactly these lines.</p>
         </div>
         <div className="flex flex-col gap-5">
-          <div className="rounded-[20px] bg-white p-6">
+          <div className="rounded-[12px] bg-white p-6">
             <div className="flex items-center gap-2">
               <span className="text-[14px] font-bold">Discovery meeting</span>
               <span className="ml-auto rounded-full bg-tint-lime px-2.5 py-1 text-[11px] font-bold text-ink">Held</span>
@@ -49,7 +49,7 @@ function MeetingPanel() {
               <div className="flex justify-between gap-4"><span className="text-ink-soft">Dispute window</span><span className="font-semibold">7 days from the held time</span></div>
             </div>
           </div>
-          <div className="rounded-[20px] bg-ink p-6 text-white">
+          <div className="rounded-[12px] bg-ink p-6 text-white">
             <div className="text-[14px] font-bold">Not held, not qualified, not charged</div>
             <p className="mt-2 text-[13.5px] leading-relaxed text-white/75">
               The full price settles only when the meeting has taken place and the person who attended matches the criteria you set.
@@ -134,7 +134,7 @@ export default function HeldQualifiedMeetingsPage() {
                   ["Wrong person, no charge", "An attendee outside your criteria does not qualify, however good the conversation was."],
                   ["7 days to dispute", "The dispute window runs from the held time, with the criteria and the attendance on the same record."],
                 ].map(([t, d]) => (
-                  <li key={t} className="rounded-[16px] bg-white/5 px-5 py-4 ring-1 ring-white/10">
+                  <li key={t} className="rounded-[12px] bg-white/5 px-5 py-4 ring-1 ring-white/10">
                     <span className="text-[15.5px] font-bold">{t}</span>
                     <span className="mt-1 block text-[14px] leading-relaxed text-white/70">{d}</span>
                   </li>

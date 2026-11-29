@@ -20,7 +20,7 @@ function MarketPanel() {
       className="relative rounded-[32px] bg-[#065231] px-5 py-10 md:px-10 lg:py-14"
       style={{ backgroundImage: `${contourTexture("rgba(255,255,255,0.09)")}`, backgroundSize: "560px 560px" }}
     >
-      <div className="mx-auto max-w-3xl overflow-hidden rounded-[20px] bg-white">
+      <div className="mx-auto max-w-3xl overflow-hidden rounded-[12px] bg-white">
         <div className="flex flex-wrap items-center gap-2 border-b border-line px-5 py-3.5">
           <span className="text-[13.5px] font-bold">Your whole market, counted first</span>
           <span className="ml-auto rounded-full bg-tint-lime px-2.5 py-1 text-[11px] font-bold text-ink">3,683 matches</span>
@@ -126,7 +126,7 @@ export default function TamSourcingPage() {
                   ["Already owned costs less", "A result already in your workspace is served again at 0.5 credits and marked as saved, never charged at the full rate."],
                   ["Misses are free", "A find or check that returns nothing is never charged. Completeness does not mean paying for empty rows."],
                 ].map(([t, d]) => (
-                  <div key={t} className="rounded-[16px] bg-cream px-5 py-4 ring-1 ring-line/70">
+                  <div key={t} className="rounded-[12px] bg-cream px-5 py-4 ring-1 ring-line/70">
                     <div className="text-[14.5px] font-bold leading-snug">{t}</div>
                     <p className="mt-1.5 text-[13px] leading-relaxed text-ink-soft">{d}</p>
                   </div>

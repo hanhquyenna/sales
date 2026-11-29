@@ -21,7 +21,7 @@ function LeadsPanel() {
       className="relative rounded-[32px] bg-[#065231] px-5 py-10 md:px-10 lg:py-14"
       style={{ backgroundImage: `${contourTexture("rgba(255,255,255,0.09)")}`, backgroundSize: "560px 560px" }}
     >
-      <div className="mx-auto max-w-3xl overflow-hidden rounded-[20px] bg-white">
+      <div className="mx-auto max-w-3xl overflow-hidden rounded-[12px] bg-white">
         <div className="flex flex-wrap items-center gap-2 border-b border-line px-5 py-3.5">
           <span className="text-[13.5px] font-bold">Hiring managers · Engineering and construction</span>
           <span className="ml-auto rounded-full bg-tint-lime px-2.5 py-1 text-[11px] font-bold text-ink">Sample rows</span>
@@ -130,7 +130,7 @@ export default function RecruitmentAgenciesPage() {
                   ["Placement type", "Permanent roles"],
                   ["Agency size", "5 to 49 staff"],
                 ].map(([k, v]) => (
-                  <div key={k} className="rounded-[16px] bg-cream px-5 py-4 ring-1 ring-line/70">
+                  <div key={k} className="rounded-[12px] bg-cream px-5 py-4 ring-1 ring-line/70">
                     <div className="text-[11px] font-bold uppercase tracking-[0.14em] text-ink-soft">{k}</div>
                     <div className="mt-1.5 text-[14.5px] font-semibold leading-snug">{v}</div>
                   </div>

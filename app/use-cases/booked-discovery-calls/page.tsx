@@ -28,7 +28,7 @@ function OrderPanel() {
       style={{ backgroundImage: `${contourTexture("rgba(255,255,255,0.09)")}`, backgroundSize: "560px 560px" }}
     >
       <div className="mx-auto grid max-w-4xl gap-5 lg:grid-cols-[1.1fr_0.9fr]">
-        <div className="rounded-[20px] bg-white p-6">
+        <div className="rounded-[12px] bg-white p-6">
           <div className="flex items-center gap-2">
             <span className="text-[14px] font-bold">Book discovery calls</span>
             <span className="ml-auto rounded-full bg-tint-lime px-2.5 py-1 text-[11px] font-bold text-ink">2,250 credits each</span>
@@ -43,7 +43,7 @@ function OrderPanel() {
           </div>
         </div>
         <div className="flex flex-col gap-5">
-          <div className="rounded-[20px] bg-white p-6">
+          <div className="rounded-[12px] bg-white p-6">
             <div className="text-[12px] font-bold uppercase tracking-[0.1em] text-ink-soft">Order status</div>
             <div className="mt-4 space-y-3">
               {STATUSES.map(([s, d, done]) => (
@@ -57,7 +57,7 @@ function OrderPanel() {
               ))}
             </div>
           </div>
-          <div className="rounded-[20px] bg-ink p-6 text-white">
+          <div className="rounded-[12px] bg-ink p-6 text-white">
             <div className="text-[14px] font-bold">Booked is not held</div>
             <p className="mt-2 text-[13.5px] leading-relaxed text-white/75">
               If a booked call does not happen, you choose a free replacement booking or a full credit refund. The charge is only final when the call is held.
@@ -125,7 +125,7 @@ export default function BookedDiscoveryCallsPage() {
         <div className="mt-6 grid gap-4 md:grid-cols-5">
           {FORM_FIELDS.map(([k, v]) => (
             <Reveal key={k}>
-              <div className="h-full rounded-[20px] bg-white p-5 ring-1 ring-line">
+              <div className="h-full rounded-[12px] bg-white p-5 ring-1 ring-line">
                 <div className="text-[13.5px] font-bold leading-snug">{k}</div>
                 <p className="mt-2 text-[13px] leading-relaxed text-ink-soft">{v}</p>
               </div>

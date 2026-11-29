@@ -31,7 +31,7 @@ function ConnectorDiagram() {
       </svg>
       <div className="relative grid items-start gap-6 lg:grid-cols-[280px_1fr_280px]">
         {/* Input card */}
-        <div className="rounded-[20px] bg-white p-5 lg:mt-14">
+        <div className="rounded-[12px] bg-white p-5 lg:mt-14">
           <div className="text-[11px] font-bold uppercase tracking-[0.14em] text-ink-soft">Input</div>
           <div className="mt-3.5 space-y-2.5">
             {[
@@ -39,7 +39,7 @@ function ConnectorDiagram() {
               ["Your lists", "CSV imports, deduped on arrival"],
               ["Saved searches", "Find forms you run again"],
             ].map(([t, s]) => (
-              <div key={t} className="rounded-[12px] bg-cream px-3.5 py-3 ring-1 ring-line/70">
+              <div key={t} className="rounded-[8px] bg-cream px-3.5 py-3 ring-1 ring-line/70">
                 <div className="flex items-center gap-2 text-[13.5px] font-bold"><span className="h-2 w-2 rounded-full bg-pop-peach" aria-hidden />{t}</div>
                 <div className="mt-0.5 pl-4 text-[12px] text-ink-soft">{s}</div>
               </div>
@@ -52,7 +52,7 @@ function ConnectorDiagram() {
           <span className="absolute -top-7 left-1/2 z-20 flex h-14 w-14 -translate-x-1/2 items-center justify-center rounded-full bg-white ring-1 ring-black/5" aria-hidden>
             <span className="inline-block h-6 w-6 rounded-[6px] bg-[linear-gradient(180deg,#7a9a01_0_33%,#e8913a_33%_66%,#065231_66%)]" />
           </span>
-          <div className="overflow-hidden rounded-[20px] bg-white">
+          <div className="overflow-hidden rounded-[12px] bg-white">
           <div className="flex items-center gap-2 border-b border-line px-5 py-3.5">
             <span className="text-[13.5px] font-bold">North West hiring managers</span>
             <span className="ml-auto rounded-full bg-tint-lime px-2.5 py-1 text-[11px] font-bold text-ink">Audience</span>
@@ -84,7 +84,7 @@ function ConnectorDiagram() {
           </div>
         </div>
         {/* Output card */}
-        <div className="rounded-[20px] bg-white p-5 lg:mt-14">
+        <div className="rounded-[12px] bg-white p-5 lg:mt-14">
           <div className="text-[11px] font-bold uppercase tracking-[0.14em] text-ink-soft">Output</div>
           <div className="mt-3.5 space-y-2.5">
             {[
@@ -92,7 +92,7 @@ function ConnectorDiagram() {
               ["Export", "Clean CSV, ready for your sequencer"],
               ["Upgrade", "Rows become calls and meetings"],
             ].map(([t, s]) => (
-              <div key={t} className="rounded-[12px] bg-cream px-3.5 py-3 ring-1 ring-line/70">
+              <div key={t} className="rounded-[8px] bg-cream px-3.5 py-3 ring-1 ring-line/70">
                 <div className="flex items-center gap-2 text-[13.5px] font-bold"><span className="h-2 w-2 rounded-full bg-accent" aria-hidden />{t}</div>
                 <div className="mt-0.5 pl-4 text-[12px] text-ink-soft">{s}</div>
               </div>
@@ -114,7 +114,7 @@ function SegmentBuilderMock() {
     ["Region", "North West, West Midlands"],
   ];
   return (
-    <div className="overflow-hidden rounded-[24px] bg-white ring-1 ring-black/5">
+    <div className="overflow-hidden rounded-[12px] bg-white ring-1 ring-black/5">
       <div className="flex flex-wrap items-center gap-2 border-b border-line px-6 py-4">
         <span className="text-[15px] font-bold">Build a segment</span>
         <span className="pill pill-grey">People</span>
@@ -265,7 +265,7 @@ function HubMark({ className = "h-14 w-14" }: { className?: string }) {
 function OrangePanel({ children }: { children: React.ReactNode }) {
   return (
     <div
-      className="relative flex min-h-[540px] flex-col overflow-hidden rounded-[24px] p-5 md:p-6 lg:h-[584px]"
+      className="relative flex min-h-[540px] flex-col overflow-hidden rounded-[12px] p-5 md:p-6 lg:h-[584px]"
       style={{
         backgroundColor: AUD_ORANGE,
         backgroundImage: `${contourTexture("rgba(255,255,255,0.10)")}`,
@@ -295,7 +295,7 @@ function SourcesVisual() {
     <OrangePanel>
       <div className="grid gap-3 sm:grid-cols-3">
         {sources.map(([t, s]) => (
-          <div key={t} className="rounded-[14px] bg-white p-3.5">
+          <div key={t} className="rounded-[8px] bg-white p-3.5">
             <div className="flex items-start justify-between gap-2">
               <span className="text-[13.5px] font-bold leading-tight">{t}</span>
               <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-cream text-[13px] font-bold ring-1 ring-line" aria-hidden>+</span>
@@ -314,7 +314,7 @@ function SourcesVisual() {
           <HubMark />
         </span>
       </div>
-      <div className="relative z-10 mt-7 flex-1 overflow-hidden rounded-[16px] bg-white">
+      <div className="relative z-10 mt-7 flex-1 overflow-hidden rounded-[12px] bg-white">
         <div className="flex items-center gap-2 border-b border-line px-5 py-3">
           <span className="text-[13px] font-bold">People</span>
           <span className="rounded-full bg-tint-peach px-2.5 py-0.5 text-[11px] font-bold text-ink">One table</span>
@@ -377,7 +377,7 @@ function FiltersVisual() {
             Saved once. A refresh lands in this same table, never a new one.
           </p>
         </div>
-        <div className="flex flex-1 flex-col overflow-hidden rounded-[16px] bg-white">
+        <div className="flex flex-1 flex-col overflow-hidden rounded-[12px] bg-white">
           <div className="flex items-center gap-4 border-b border-line px-5 py-3 text-[12.5px] font-semibold">
             <span className="border-b-2 border-ink pb-0.5">Records</span>
             <span className="text-ink-soft">Sources</span>
@@ -445,7 +445,7 @@ function ActionsVisual() {
           ))}
         </div>
         <div className="flex min-w-0 flex-1 flex-col">
-          <div className="overflow-hidden rounded-[18px] bg-white">
+          <div className="overflow-hidden rounded-[12px] bg-white">
             <div className="flex items-center justify-between border-b border-line px-5 py-3.5">
               <span className="text-[13.5px] font-bold">Actions</span>
               <span className="text-[12px] font-semibold text-ink-soft">1 row selected</span>
@@ -462,7 +462,7 @@ function ActionsVisual() {
               <span className="flex items-center justify-center rounded-full bg-ink py-2.5 text-[13.5px] font-semibold text-white">Run action</span>
             </div>
           </div>
-          <div className="mt-auto overflow-hidden rounded-[16px] bg-white">
+          <div className="mt-auto overflow-hidden rounded-[12px] bg-white">
             <table className="w-full text-left text-[13px]">
               <tbody>
                 <tr className="border-b border-line/60">

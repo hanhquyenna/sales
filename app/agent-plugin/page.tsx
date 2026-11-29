@@ -12,8 +12,6 @@ import Faq from "@/components/site/product/Faq";
 function InstallPill() {
   return (
     <div className="relative mx-auto mt-9 w-fit max-w-full">
-      {/* soft multi-colour glow behind the pill, like Clay's */}
-      <span className="absolute -inset-2.5 rounded-full bg-[linear-gradient(90deg,rgba(232,145,58,0.32),rgba(46,107,230,0.28),rgba(122,154,1,0.32))] blur-xl" aria-hidden />
       <div className="relative flex items-center gap-3 rounded-full bg-white py-2 pl-4 pr-2.5 ring-1 ring-line">
         <span className="flex -space-x-1.5" aria-hidden>
           <span className="flex h-6 w-6 items-center justify-center rounded-full bg-pop-peach text-white ring-2 ring-white">
@@ -35,7 +33,7 @@ function InstallPill() {
 
 function Terminal({ lines }: { lines: Array<[string, string]> }) {
   return (
-    <div className="overflow-hidden rounded-[16px] bg-[#171713]">
+    <div className="overflow-hidden rounded-[12px] bg-[#171713]">
       <div className="flex items-center gap-1.5 border-b border-white/10 px-4 py-3">
         <span className="h-2.5 w-2.5 rounded-full bg-white/20" /><span className="h-2.5 w-2.5 rounded-full bg-white/20" /><span className="h-2.5 w-2.5 rounded-full bg-white/20" />
         <span className="ml-3 font-mono text-[11px] text-white/50">quarry · terminal</span>
@@ -55,7 +53,7 @@ function Terminal({ lines }: { lines: Array<[string, string]> }) {
 
 function Chip({ children, strong }: { children: React.ReactNode; strong?: boolean }) {
   return (
-    <span className={`inline-flex items-center gap-2 rounded-full px-4 py-2.5 text-[13.5px] ${strong ? "bg-white font-bold" : "bg-white/85 font-medium"}`}>
+    <span className={`inline-flex items-center gap-2 rounded-full px-4 py-2.5 text-[13.5px] ring-1 ring-line ${strong ? "bg-cream font-bold" : "bg-cream/70 font-medium"}`}>
       <span className="flex h-5 w-5 items-center justify-center rounded-full bg-accent text-white">
         <svg viewBox="0 0 12 12" className="h-3 w-3" fill="none" aria-hidden><path d="M2.5 6.5l2.2 2.2L9.5 4" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
       </span>
@@ -94,13 +92,13 @@ export default function AgentPluginPage() {
         {/* Foundation */}
         <section className={`${WRAP} py-20 md:py-24`}>
           <Reveal>
-            <div className="rounded-[32px] bg-white p-7 ring-1 ring-black/5 md:p-12">
+            <div>
               <h2 className="text-center text-4xl font-semibold leading-[1.08] tracking-[-0.02em] md:text-[44px]">Build on a strong foundation</h2>
               <div className="mt-10 grid gap-4 md:grid-cols-3">
                 {FOUNDATION.map(([icon, title, body]) => (
-                  <div key={title} className="rounded-[24px] bg-cream p-7 ring-1 ring-line/70">
+                  <div key={title} className="rounded-[24px] bg-white p-7 ring-1 ring-line">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={icon} alt="" className="h-14 w-14 rounded-[16px] object-cover" />
+                    <img src={icon} alt="" className="h-14 w-14 rounded-[12px] object-cover" />
                     <div className="mt-5 text-[22px] font-bold tracking-tight">{title}</div>
                     <p className="mt-2.5 text-[15px] leading-relaxed text-ink-soft">{body}</p>
                   </div>
@@ -129,15 +127,15 @@ export default function AgentPluginPage() {
                   Get started <span aria-hidden className="ml-1">→</span>
                 </Link>
               </div>
-              <div className="relative overflow-hidden rounded-[24px] bg-pop-blue p-5 md:p-7">
+              <div>
                 <div className="flex flex-col items-center gap-3">
                   <Chip strong>Intent signal <span className="font-medium text-ink-soft">High · hiring</span></Chip>
                   <Chip>New account list</Chip>
                   <Chip strong>Source company data <span className="font-medium text-ink-soft">every source</span></Chip>
                   <div className="flex flex-wrap justify-center gap-2">
-                    <span className="rounded-full bg-white/70 px-3 py-1.5 text-[12px] font-semibold">Firmographic</span>
-                    <span className="rounded-full bg-white/70 px-3 py-1.5 text-[12px] font-semibold">Technographic</span>
-                    <span className="rounded-full bg-white/70 px-3 py-1.5 text-[12px] font-semibold">Funding</span>
+                    <span className="rounded-full bg-cream px-3 py-1.5 text-[12px] font-semibold ring-1 ring-line">Firmographic</span>
+                    <span className="rounded-full bg-cream px-3 py-1.5 text-[12px] font-semibold ring-1 ring-line">Technographic</span>
+                    <span className="rounded-full bg-cream px-3 py-1.5 text-[12px] font-semibold ring-1 ring-line">Funding</span>
                   </div>
                   <Chip>Work email <span className="rounded-full bg-[#d9efb9] px-2 py-0.5 text-[11px] font-bold text-accent-dark">verified</span></Chip>
                   <Chip>Employee count <span className="font-medium text-ink-soft">51-200</span></Chip>
@@ -157,8 +155,8 @@ export default function AgentPluginPage() {
         <section className={`${WRAP} py-6`}>
           <Reveal>
             <div className="grid items-center gap-10 rounded-[32px] bg-white p-7 ring-1 ring-black/5 md:grid-cols-2 md:p-12">
-              <div className="rounded-[24px] bg-tint-lime p-5 md:p-7">
-                <div className="overflow-hidden rounded-[18px] bg-white">
+              <div>
+                <div className="overflow-hidden rounded-[12px] bg-white ring-1 ring-black/5">
                   <div className="border-b border-line px-5 py-3.5 text-[13px] font-bold">Enrichment run · job 412</div>
                   <ul className="divide-y divide-line/60 px-5 text-[14px]">
                     {[
@@ -206,15 +204,15 @@ export default function AgentPluginPage() {
                   See upgrade pricing <span aria-hidden className="ml-1">→</span>
                 </Link>
               </div>
-              <div className="rounded-[24px] bg-tint-pink p-5 md:p-7">
-                <div className="mx-auto max-w-[420px] rounded-[18px] bg-white p-6">
+              <div>
+                <div className="mx-auto max-w-[420px] rounded-[12px] bg-white p-6 ring-1 ring-black/5">
                   <div className="flex items-center justify-between">
                     <span className="text-[15px] font-bold">Book held meeting</span>
                     <span className="pill pill-yellow">In progress</span>
                   </div>
                   <div className="mt-4 space-y-2.5 text-[13.5px]">
                     {[["Person", "Amelia Hart · Northgate Engineering"], ["Counts as held when", "Decision maker attends 20+ minutes"], ["Credits", "3,990 per held meeting"], ["Dispute window", "7 days after the report"]].map(([k, v]) => (
-                      <div key={k} className="flex gap-3 rounded-[12px] bg-cream px-3.5 py-2.5 ring-1 ring-line/70">
+                      <div key={k} className="flex gap-3 rounded-[8px] bg-cream px-3.5 py-2.5 ring-1 ring-line/70">
                         <span className="w-[130px] shrink-0 font-semibold text-ink-soft">{k}</span>
                         <span className="font-medium">{v}</span>
                       </div>
