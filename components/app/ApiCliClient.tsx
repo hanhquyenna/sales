@@ -24,7 +24,7 @@ const TYPE_LABELS: Record<string, string> = {
 const PROGRESS: Record<string, number> = { done: 100, running: 50, queued: 0, failed: 0 };
 const PAGE_SIZE = 10;
 
-const AGENT_PROMPT = `Install the Quarry agent plugin and use my workspace API key to search and enrich leads from my tables. Always check the LookupCache-backed endpoints first - cached results cost fewer credits.`;
+const AGENT_PROMPT = `Install the Quarry agent plugin and use my workspace API key to search and enrich leads from my tables. Always check for cached results first - they cost fewer credits.`;
 
 export default function ApiCliClient({ apiKeyPrefix, searchUsed, jobs }: {
   workspaceName: string; apiKeyPrefix: string | null; searchUsed: number; jobs: JobRow[];

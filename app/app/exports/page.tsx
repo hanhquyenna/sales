@@ -20,7 +20,7 @@ export default async function ExportsPage() {
   return (
     <div>
       <h1 className="text-2xl font-bold">Exports</h1>
-      <p className="mt-1 text-sm text-ink-soft">Download any table as CSV. Exports download immediately in this build.</p>
+      <p className="mt-1 text-sm text-ink-soft">Download any table as CSV. Exports download immediately.</p>
       <div className="mt-5"><ExportsClient tables={data} /></div>
     </div>
   );

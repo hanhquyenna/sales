@@ -1,7 +1,6 @@
-import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { getCurrentWorkspace } from "@/lib/auth";
-import AudiencesNav from "@/components/app/AudiencesNav";
+import AudiencesShell from "@/components/app/AudiencesShell";
 import SegmentsList, { type SegmentRow } from "@/components/app/SegmentsList";
 
 export const dynamic = "force-dynamic";
@@ -19,16 +18,12 @@ export default async function SegmentsPage() {
     rows: t._count.rows, updatedISO: t.updatedAt.toISOString(),
   }));
   return (
-    <div>
-      <AudiencesNav />
-      <div className="flex items-center gap-3">
-        <h1 className="text-2xl font-bold">Segments</h1>
-        <Link href="/app/find/companies" className="ml-auto rounded-full bg-accent px-4 py-1.5 text-sm font-semibold text-white">Create segment</Link>
-      </div>
+    <AudiencesShell section="companies" active="segments" segments={rows}>
+      <h1 className="text-2xl font-bold">Segments</h1>
       <p className="mt-1 text-sm text-ink-soft">Group and enrich people or companies - every table is a segment you can run columns on.</p>
       <div className="mt-5">
         <SegmentsList tables={rows} grouped />
       </div>
-    </div>
+    </AudiencesShell>
   );
 }

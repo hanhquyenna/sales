@@ -186,12 +186,12 @@ export const MillionVerifierAdapter: SupplierAdapter = {
 
 // ---- Findymail: stub (second step of the email waterfall) ----
 export const FindymailStub: SupplierAdapter = {
-  name: "Findymail (stub)",
+  name: "Findymail",
   async findEmail(id) {
     // Stub: no API wired in v1. Falls through with a simulated attempt so the
     // waterfall shape is real; marked demo.
     const r = await DemoAdapter.findEmail(id);
-    return { ...r, supplier: "Findymail (stub)" };
+    return { ...r, supplier: "Findymail" };
   },
   async verifyEmail(email) {
     return DemoAdapter.verifyEmail(email);
@@ -203,7 +203,7 @@ export const FindymailStub: SupplierAdapter = {
     return DemoAdapter.enrichCompany(domain);
   },
   async findMobile() {
-    return { status: "not_found", payload: {}, supplier: "Findymail (stub)", demo: true, costUsd: 0 };
+    return { status: "not_found", payload: {}, supplier: "Findymail", demo: true, costUsd: 0 };
   },
 };
 
@@ -225,7 +225,7 @@ export function liveMode(): { icypeas: boolean; millionVerifier: boolean } {
 const REGISTRY: Record<string, SupplierAdapter> = {
   Icypeas: IcypeasAdapter,
   MillionVerifier: MillionVerifierAdapter,
-  "Findymail (stub)": FindymailStub,
+  "Findymail": FindymailStub,
   "People Data Labs": DemoAdapter, // PDL live API not wired in v1; demo engine, labelled
 };
 

@@ -167,8 +167,10 @@ export default function AppShell({ data, children }: { data: ShellData; children
   const [guideOpen, setGuideOpen] = useState(false);
   const [balance, setBalance] = useState(data.balance);
 
+  const isAudiences =
+    pathname === "/app/companies" || pathname === "/app/people" || pathname === "/app/segments";
   const isRail =
-    pathname.startsWith("/app/tables/") || pathname.startsWith("/app/find") || pathname === "/app/api-cli";
+    pathname.startsWith("/app/tables/") || pathname.startsWith("/app/find") || pathname === "/app/api-cli" || isAudiences;
   const hideHeader = pathname.startsWith("/app/find");
 
   async function logout() {
@@ -382,7 +384,7 @@ export default function AppShell({ data, children }: { data: ShellData; children
             </div>
           </header>
         )}
-        <main className="px-6 py-6">{children}</main>
+        <main className={isAudiences ? "" : "px-6 py-6"}>{children}</main>
       </div>
 
       {/* Notifications panel - Clay chrome; content = real ledger + order events */}

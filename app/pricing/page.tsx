@@ -126,7 +126,7 @@ export default function Pricing() {
           {PACKS.map(([credits, price]) => (
             <div key={credits} className="rounded-[24px] bg-white p-5 ring-1 ring-line">
               <div className="text-lg font-bold">{fmtCredits(credits)} credits</div>
-              <div className="text-sm text-ink-soft">Top-up pack - {price} at 1 credit = $0.01 · top-up credits do not expire in v1</div>
+              <div className="text-sm text-ink-soft">Top-up pack - {price} at 1 credit = $0.01 · top-up credits do not expire</div>
               <Link href="/app/usage" className="mt-3 block rounded-full bg-ink py-2 text-center text-sm font-semibold text-white">Top up in the app</Link>
             </div>
           ))}

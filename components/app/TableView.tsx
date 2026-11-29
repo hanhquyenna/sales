@@ -820,7 +820,7 @@ export default function TableView({
       {toolsOpen && (
         <div className="fixed inset-0 z-[70]">
           <div className="absolute inset-0 bg-transparent" onClick={() => setToolsOpen(false)} />
-          <div className="animate-slide-in absolute right-0 top-0 flex h-full w-[420px] flex-col bg-white shadow-2xl">
+          <div className="animate-slide-in absolute right-0 top-0 flex h-full w-[35vw] min-w-[400px] max-w-[600px] flex-col bg-white shadow-2xl">
             <div className="flex items-center justify-between border-b border-line px-5 py-4">
               <div className="font-bold">Tools</div>
               <button onClick={() => setToolsOpen(false)} className="rounded-full bg-cream-dark px-3 py-1 text-sm">Close</button>
@@ -845,8 +845,16 @@ export default function TableView({
               {toolsTab === "For you" && (
                 <>
                   <div className="grid grid-cols-2 gap-2">
-                    {["New in Quarry", "Build with AI", "CRM connections", "Waterfalls", "Use cases", "Templates"].map((t) => (
-                      <button key={t} onClick={() => setToolsTab("Enrich")} className="rounded-2xl bg-cream px-4 py-3.5 text-left text-sm font-semibold ring-1 ring-line hover:bg-cream-dark">
+                    {([
+                      ["New in Quarry", "M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3z"],
+                      ["Build with AI", "M15 4V2m0 20v-2m7-13h2M2 7h2m14.5-3.5L20 2M4 20l1.5-1.5M19 15l-1.2 4.2L14 12l4.2-1.2L19 15zM7 10l.9 2.6L10.5 13.5 7.9 14.4 7 17l-.9-2.6L3.5 13.5l2.6-.9L7 10z"],
+                      ["CRM connections", "M9 15l6-6M11 5l1.5-1.5a4.24 4.24 0 0 1 6 6L17 11M13 19l-1.5 1.5a4.24 4.24 0 0 1-6-6L7 13"],
+                      ["Waterfalls", "M12 3l9 5-9 5-9-5 9-5zM3 13l9 5 9-5"],
+                      ["Use cases", "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"],
+                      ["Templates", "M4 4h16v16H4zM4 9h16M9 9v11"],
+                    ] as Array<[string, string]>).map(([t, d]) => (
+                      <button key={t} onClick={() => setToolsTab("Enrich")} className="flex items-center gap-2.5 rounded-2xl bg-cream px-4 py-3.5 text-left text-sm font-semibold ring-1 ring-line hover:bg-cream-dark">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round" className="h-5 w-5 shrink-0 text-accent" aria-hidden="true"><path d={d} /></svg>
                         {t}
                       </button>
                     ))}
@@ -948,7 +956,7 @@ export default function TableView({
                     <div key={s} className="flex items-center gap-2 rounded-2xl px-3 py-2.5 opacity-70">
                       <span className="flex-1 text-sm font-semibold">{s}</span>
                       <span className="tag-upgrade">Upgrade</span>
-                      <span>🔒</span>
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" className="h-3.5 w-3.5" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></svg>
                     </div>
                   ))}
                   <p className="px-3 pt-2 text-xs text-ink-soft">Signals are gated on paid plans - see Pricing.</p>
@@ -962,7 +970,7 @@ export default function TableView({
                   <button onClick={() => exportCsv(true)} className="block w-full rounded-2xl bg-cream px-4 py-3 text-left text-sm font-semibold ring-1 ring-line hover:bg-cream-dark">
                     Export verified emails only
                   </button>
-                  <p className="px-1 pt-1 text-xs text-ink-soft">Exports download immediately in this build (Clay emails large exports when they are ready).</p>
+                  <p className="px-1 pt-1 text-xs text-ink-soft">Your export downloads as a CSV file, ready to open in a spreadsheet.</p>
                 </div>
               )}
             </div>
@@ -975,11 +983,11 @@ export default function TableView({
       {sculptorOpen && (
         <div className="fixed inset-0 z-[70]">
           <div className="absolute inset-0 bg-ink/30" onClick={() => setSculptorOpen(false)} />
-          <div className="absolute right-0 top-0 flex h-full w-[420px] flex-col bg-white shadow-2xl">
+          <div className="absolute right-0 top-0 flex h-full w-[35vw] min-w-[400px] max-w-[600px] flex-col bg-white shadow-2xl">
             <div className="flex items-center justify-between border-b border-line px-5 py-4">
               <div>
                 <div className="font-bold">Sculptor</div>
-                <div className="text-xs text-ink-soft">AI column suggestions - rule-based in v1</div>
+                <div className="text-xs text-ink-soft">AI column suggestions for this table</div>
               </div>
               <button onClick={() => setSculptorOpen(false)} className="rounded-full bg-cream-dark px-3 py-1 text-sm">Close</button>
             </div>

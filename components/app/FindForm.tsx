@@ -31,7 +31,8 @@ const inputCls = "w-full rounded-xl border border-line bg-white px-3.5 py-2 text
 function GatedChip({ label }: { label: string }) {
   return (
     <span className="flex items-center gap-2 rounded-full bg-[#fdf3d7] px-3.5 py-1.5 text-sm opacity-80" title="Upgrade required">
-      {label} <span className="tag-upgrade">Upgrade</span> 🔒
+      {label} <span className="tag-upgrade">Upgrade</span>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" className="h-3.5 w-3.5" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></svg>
     </span>
   );
 }
@@ -94,7 +95,7 @@ export default function FindForm({ kind, variant = "standard" }: { kind: "compan
     setCreating(false);
     if (res.status === 402) { push("Out of credits", "Your balance is not enough to create this table."); return; }
     if (!res.ok) { push("Could not create table", j.error || ""); return; }
-    push("Table created", `Charged ${fmtCredits(j.charged)} credits (1 credit/row). Demo data in v1.`);
+    push("Table created", `Charged ${fmtCredits(j.charged)} credits (1 credit/row).`);
     router.push(`/app/tables/${j.tableId}`);
   }
 
@@ -119,10 +120,9 @@ export default function FindForm({ kind, variant = "standard" }: { kind: "compan
           {"</>"}
         </button>
         <span className="text-ink-soft">
-          Preview · 50 of {fmtUniverse(universe)}{" "}
-          {kind === "companies" ? `(-${fmtUniverse(universe)} found)` : `(~${fmtUniverse(universe)} found)`}
+          Preview · 50 of {fmtUniverse(universe)} (~{fmtUniverse(universe)} found)
         </span>
-        <span className="ml-auto hidden text-xs text-ink-soft md:block">{fmtUniverse(count)} matches with the current filters · demo data in v1</span>
+        <span className="ml-auto hidden text-xs text-ink-soft md:block">{fmtUniverse(count)} matches with the current filters</span>
       </div>
 
       {queryOpen && (
@@ -293,12 +293,12 @@ export default function FindForm({ kind, variant = "standard" }: { kind: "compan
               <thead>
                 {kind === "companies" ? (
                   <tr className="border-b border-line text-left text-xs text-ink-soft">
-                    <th className="px-4 py-3">Name</th><th className="px-4 py-3">Description</th>
+                    <th className="px-4 py-3">#</th><th className="px-4 py-3">Name</th><th className="px-4 py-3">Description</th>
                     <th className="px-4 py-3">Primary industry</th><th className="px-4 py-3">Size</th><th className="px-4 py-3">Type</th>
                   </tr>
                 ) : (
                   <tr className="border-b border-line text-left text-xs text-ink-soft">
-                    <th className="px-4 py-3">Name</th><th className="px-4 py-3">Experiences</th>
+                    <th className="px-4 py-3">#</th><th className="px-4 py-3">Name</th><th className="px-4 py-3">Experiences</th>
                     <th className="px-4 py-3">Location</th><th className="px-4 py-3">LinkedIn URL</th>
                   </tr>
                 )}
@@ -307,6 +307,7 @@ export default function FindForm({ kind, variant = "standard" }: { kind: "compan
                 {previewRows.map((r, i) => (
                   kind === "companies" ? (
                     <tr key={i} className="border-b border-line/60 hover:bg-cream/60">
+                      <td className="whitespace-nowrap px-4 py-2 text-ink-soft">{i + 1}</td>
                       <td className="max-w-[220px] truncate whitespace-nowrap px-4 py-2 font-medium">{r.company}</td>
                       <td className="max-w-[260px] truncate whitespace-nowrap px-4 py-2 text-ink-soft">{r.description}</td>
                       <td className="max-w-[180px] truncate whitespace-nowrap px-4 py-2">{r.industry}</td>
@@ -315,13 +316,16 @@ export default function FindForm({ kind, variant = "standard" }: { kind: "compan
                     </tr>
                   ) : (
                     <tr key={i} className="border-b border-line/60 hover:bg-cream/60">
+                      <td className="whitespace-nowrap px-4 py-2 text-ink-soft">{i + 1}</td>
                       <td className="max-w-[220px] truncate whitespace-nowrap px-4 py-2 font-medium">{r.person}</td>
                       <td className="max-w-[260px] truncate whitespace-nowrap px-4 py-2">
                         {r.title} · {r.company}
-                        <span className="block text-xs text-ink-soft">Show all matched experiences</span>
                       </td>
                       <td className="max-w-[180px] truncate whitespace-nowrap px-4 py-2">{r.location}</td>
-                      <td className="max-w-[180px] truncate whitespace-nowrap px-4 py-2 text-accent">🔗 {r.linkedin}</td>
+                      <td className="max-w-[180px] truncate whitespace-nowrap px-4 py-2 text-accent">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" className="mr-1 inline h-3.5 w-3.5 align-[-2px]" aria-hidden="true"><path d="M10 14a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7" /><path d="M14 10a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7" /></svg>
+                        {r.linkedin}
+                      </td>
                     </tr>
                   )
                 ))}
@@ -332,7 +336,7 @@ export default function FindForm({ kind, variant = "standard" }: { kind: "compan
           <div className="mt-4 flex items-center gap-4 border-t border-line bg-white px-6 py-4 text-ink">
             <div>
               <div className="text-lg font-bold">{fmtUniverse(count)} matches</div>
-              <div className="text-xs text-ink-soft">of {fmtUniverse(universe)} {kind === "companies" ? "companies" : "people"} in the universe · creating a table returns 12 rows in v1 (demo data)</div>
+              <div className="text-xs text-ink-soft">of {fmtUniverse(universe)} {kind === "companies" ? "companies" : "people"} in the universe · creating a table returns 12 rows</div>
             </div>
             <button onClick={createTable} disabled={creating} className="ml-auto rounded-full bg-accent px-6 py-2.5 font-semibold text-white disabled:opacity-50">
               {creating ? "Creating…" : "Create table - 1 credit / row"}

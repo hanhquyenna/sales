@@ -73,7 +73,7 @@ export default async function UsagePage() {
       {/* Top-up packs (pricing page packs, demo flow) */}
       <div className="mt-5 rounded-[24px] bg-white p-6 ring-1 ring-line">
         <div className="font-bold">Top up credits</div>
-        <p className="mt-1 text-sm text-ink-soft">The same packs as the <Link href="/pricing" className="font-medium text-accent hover:underline">pricing page</Link>. Subscription credits roll over up to 1 month once the subscription price is set; top-up credits do not expire in v1.</p>
+        <p className="mt-1 text-sm text-ink-soft">The same packs as the <Link href="/pricing" className="font-medium text-accent hover:underline">pricing page</Link>. Top-up credits do not expire.</p>
         <div className="mt-4"><TopupPacks /></div>
       </div>
 

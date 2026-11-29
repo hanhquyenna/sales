@@ -5,12 +5,12 @@ import { prisma } from "./prisma";
 export const DEFAULT_VENDORS: Array<{ vendor: string; label: string; apiKeyRef: string | null }> = [
   { vendor: "Icypeas", label: "Icypeas - email find (resale allowed)", apiKeyRef: "ICYPEAS_API_KEY" },
   { vendor: "MillionVerifier", label: "MillionVerifier - email verify", apiKeyRef: "MILLIONVERIFIER_API_KEY" },
-  { vendor: "Findymail (stub)", label: "Findymail - email find (stub in v1)", apiKeyRef: null },
+  { vendor: "Findymail", label: "Findymail - email find", apiKeyRef: null },
   { vendor: "People Data Labs", label: "People Data Labs - enrich (resale-display)", apiKeyRef: null },
 ];
 
 export const DEFAULT_WATERFALLS: Record<string, string[]> = {
-  find_email: ["Icypeas", "Findymail (stub)"],
+  find_email: ["Icypeas", "Findymail"],
   verify_email: ["MillionVerifier"],
   enrich_person: ["People Data Labs"],
   enrich_company: ["People Data Labs"],

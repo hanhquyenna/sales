@@ -38,7 +38,7 @@ export default function TopupPacks() {
         {PACKS.map(([credits, price]) => (
           <div key={credits} className="rounded-2xl bg-cream p-4 ring-1 ring-line">
             <div className="font-bold">{fmtCredits(credits)} credits</div>
-            <div className="mt-0.5 text-xs text-ink-soft">Top-up pack - {price} at 1 credit = $0.01 · top-up credits do not expire in v1</div>
+            <div className="mt-0.5 text-xs text-ink-soft">Top-up pack - {price} at 1 credit = $0.01 · top-up credits do not expire</div>
             <button
               onClick={() => topup(credits)}
               disabled={busy !== null}

@@ -35,6 +35,78 @@ const PEOPLE: Array<[string, string, string]> = [
 
 const SIZES = ["11-50", "51-200", "11-50", "51-200", "201-500"];
 
+// Extra fictional records used only by the Find previews, so a 12-row
+// preview never repeats a company or person (checker round 1, fix 9).
+const PREVIEW_EXTRA: Array<[string, string, string, string, string, string, string]> = [
+  // company, domain, industry, location, person, title, seniority
+  ["Calder & Wray Engineering", "calder-wray-demo.co.uk", "Engineering", "Halifax, Yorkshire", "Nina Calder", "HR Business Partner", "Manager"],
+  ["Severn Bridge Civils", "severn-bridge-demo.co.uk", "Construction", "Gloucester, South West", "Owen Pritchard", "Resourcing Lead", "Head"],
+  ["Kelvin Fabrications Ltd", "kelvin-fab-demo.co.uk", "Engineering", "Glasgow, Scotland", "Fiona McAllister", "People Director", "Director"],
+  ["Trent Valley Plant Ltd", "trent-valley-demo.co.uk", "Construction", "Nottingham, East Midlands", "George Adeyemi", "Talent Manager", "Manager"],
+  ["Solent Marine Works", "solent-marine-demo.co.uk", "Engineering", "Southampton, South East", "Harriet Lowe", "Head of HR", "Head"],
+  ["Pennine Rail Services", "pennine-rail-demo.co.uk", "Construction", "York, Yorkshire", "Callum Briggs", "Recruitment Manager", "Manager"],
+];
+
+function previewBase(): DemoRow[] {
+  const base = demoEmployerRows();
+  const extra = PREVIEW_EXTRA.map((c, i) => ({
+    company: c[0],
+    domain: c[1],
+    industry: c[2],
+    size: SIZES[(i + 2) % SIZES.length],
+    location: c[3],
+    person: c[4],
+    title: c[5],
+    seniority: c[6],
+    linkedin: "https://linkedin.com/in/demo-x" + (i + 1),
+  }));
+  return [...base, ...extra];
+}
+
+function seedHash(seedText: string): number {
+  let h = 0;
+  for (let i = 0; i < seedText.length; i++) h = (h * 31 + seedText.charCodeAt(i)) | 0;
+  return Math.abs(h);
+}
+
+export function demoCompanyRows(seedText: string, n = 12): DemoRow[] {
+  const base = previewBase();
+  const start = seedHash(seedText) % base.length;
+  const out: DemoRow[] = [];
+  for (let i = 0; i < n; i++) {
+    const r = base[(start + i) % base.length];
+    out.push({
+      company: r.company,
+      domain: r.domain,
+      industry: r.industry,
+      size: r.size,
+      location: r.location,
+      type: i % 3 === 0 ? "Private company" : "Private limited company",
+      description: `Demo company - ${r.industry.toLowerCase()} sector, ${r.location}.`,
+    });
+  }
+  return out;
+}
+
+export function demoPeopleRows(seedText: string, n = 12): DemoRow[] {
+  const base = previewBase();
+  const start = (seedHash(seedText) * 7 + 3) % base.length;
+  const out: DemoRow[] = [];
+  for (let i = 0; i < n; i++) {
+    const r = base[(start + i) % base.length];
+    out.push({
+      person: r.person,
+      title: r.title,
+      seniority: r.seniority,
+      company: r.company,
+      domain: r.domain,
+      location: r.location,
+      linkedin: r.linkedin,
+    });
+  }
+  return out;
+}
+
 export function demoEmployerRows(): DemoRow[] {
   return UK_COMPANIES.map((c, i) => {
     const p = PEOPLE[i % PEOPLE.length];
@@ -50,42 +122,6 @@ export function demoEmployerRows(): DemoRow[] {
       linkedin: "https://linkedin.com/in/demo-" + (i + 1),
     };
   });
-}
-
-export function demoCompanyRows(seedText: string, n = 12): DemoRow[] {
-  const base = demoEmployerRows();
-  const out: DemoRow[] = [];
-  for (let i = 0; i < n; i++) {
-    const r = base[(i + seedText.length) % base.length];
-    out.push({
-      company: r.company,
-      domain: r.domain,
-      industry: r.industry,
-      size: r.size,
-      location: r.location,
-      type: i % 3 === 0 ? "Private company" : "Private limited company",
-      description: `${r.company} - fictional demo company in ${r.industry.toLowerCase()} (demo data).`,
-    });
-  }
-  return out;
-}
-
-export function demoPeopleRows(seedText: string, n = 12): DemoRow[] {
-  const base = demoEmployerRows();
-  const out: DemoRow[] = [];
-  for (let i = 0; i < n; i++) {
-    const r = base[(i * 3 + seedText.length) % base.length];
-    out.push({
-      person: r.person,
-      title: r.title,
-      seniority: r.seniority,
-      company: r.company,
-      domain: r.domain,
-      location: r.location,
-      linkedin: r.linkedin,
-    });
-  }
-  return out;
 }
 
 // Deterministic pseudo count for find previews, in Clay's display shape.
