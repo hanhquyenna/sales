@@ -15,29 +15,39 @@ import Reveal from "@/components/site/Reveal";
 
 const WRAP = "mx-auto w-full max-w-[1328px] px-4 sm:px-6";
 
+/* Plan icons are an escalating collection in Quarry's strata/credits
+   language (owner addition 29 Nov 2026, mirroring Clay's escalating
+   shapes): Free = one strata block, Launch = block + disc stack,
+   Growth = blocks + sphere, Enterprise = full cluster + star.
+   Tile tints are sampled from Clay's pricing cards (pale blue / pale
+   green / pale pink / pale lavender). */
 const PLANS = [
   {
-    name: "Free", band: "bg-[#3859F9]", icon: "/art/icon-credits.webp",
+    name: "Free", band: "bg-[#3859F9]", tile: "bg-[#C4DEFA]", icon: "/art/icon-plan-free.webp",
     monthly: 0, annual: 0, blurb: "Try every action on a real table.",
-    features: ["150 credits on sign-up", "Every action available", "Sample data clearly marked", "1 workspace"],
+    creditsLine: "Includes 150 credits", box: "150 credits on sign-up", plus: null,
+    features: ["Every action available", "Sample data clearly marked", "1 workspace"],
     cta: "Start free", dark: false, recommended: false,
   },
   {
-    name: "Launch", band: "bg-[#02693E]", icon: "/art/icon-find-companies.webp",
+    name: "Launch", band: "bg-[#02693E]", tile: "bg-[#9CE5AA]", icon: "/art/icon-plan-launch.webp",
     monthly: 149, annual: 134, blurb: "For a team building its first lists.",
-    features: ["2,000 credits every month", "Everything in Free, plus:", "Find companies and people", "Find and verify work emails", "Exports and audiences"],
+    creditsLine: "2,000 credits every month", box: "2,000 credits a month", plus: "Everything in Free, plus:",
+    features: ["Find companies and people", "Find and verify work emails", "Exports and audiences"],
     cta: "Start free trial", dark: false, recommended: false,
   },
   {
-    name: "Growth", band: "bg-[#CC089E]", icon: "/art/icon-verified-email.webp",
+    name: "Growth", band: "bg-[#CC089E]", tile: "bg-[#F3BCE0]", icon: "/art/icon-plan-growth.webp",
     monthly: 399, annual: 359, blurb: "For teams filling tables every week.",
-    features: ["5,500 credits every month", "Everything in Launch, plus:", "Upgrade orders: calls and meetings", "API and CLI access", "Priority run queue"],
+    creditsLine: "5,500 credits every month", box: "5,500 credits a month", plus: "Everything in Launch, plus:",
+    features: ["Upgrade orders: calls and meetings", "API and CLI access", "Priority run queue"],
     cta: "Start free trial", dark: true, recommended: true,
   },
   {
-    name: "Enterprise", band: "bg-[#6040D0]", icon: "/art/icon-trust-shield.webp",
+    name: "Enterprise", band: "bg-[#6040D0]", tile: "bg-[#D8D0FF]", icon: "/art/icon-plan-enterprise.webp",
     monthly: -1, annual: -1, blurb: "For high volume and custom terms.",
-    features: ["Custom credit volume", "Everything in Growth, plus:", "Custom dispute windows", "Dedicated support", "Invoicing by arrangement"],
+    creditsLine: "Custom credit volume", box: "Custom volume", plus: "Everything in Growth, plus:",
+    features: ["Custom dispute windows", "Dedicated support", "Invoicing by arrangement"],
     cta: "Talk to us", dark: false, recommended: false,
   },
 ];
@@ -66,10 +76,12 @@ const ACTIONS: Array<[string, string, string]> = [
   ["Held meeting", "3,990 credits", "You pay the full price only when it happens."],
 ];
 
-const PACKS: Array<[string, string, string]> = [
-  ["1,000 credits", "$100", "For a first paid run over a real list."],
-  ["5,000 credits", "$500", "For weekly table building across a team."],
-  ["10,000 credits", "$1,000", "For high-volume searches and upgrades."],
+/* Pack icons are a related but distinct trio in the same family:
+   short coin stack, taller stack, tallest stack with strata ingots. */
+const PACKS: Array<[string, string, string, string]> = [
+  ["1,000 credits", "$100", "For a first paid run over a real list.", "/art/icon-pack-1000.webp"],
+  ["5,000 credits", "$500", "For weekly table building across a team.", "/art/icon-pack-5000.webp"],
+  ["10,000 credits", "$1,000", "For high-volume searches and upgrades.", "/art/icon-pack-10000.webp"],
 ];
 
 /* Same three facts for every pack, all stated elsewhere on this page:
@@ -132,6 +144,18 @@ const COMPARE_ROWS: Array<{ label: string; values: [CmpVal, CmpVal, CmpVal, CmpV
   { label: "Invoicing by arrangement", values: [false, false, false, true] },
 ];
 
+/* Coins glyph in Clay's info-box manner: a small green line icon of a
+   coin stack, drawn inline so it stays crisp at box size. */
+function CoinsIcon() {
+  return (
+    <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="#0A7A44" strokeWidth="1.7" aria-hidden className="shrink-0">
+      <ellipse cx="12" cy="5.6" rx="7" ry="2.9" />
+      <path d="M5 5.6v6.2c0 1.6 3.1 2.9 7 2.9s7-1.3 7-2.9V5.6" />
+      <path d="M5 11.8v6.2c0 1.6 3.1 2.9 7 2.9s7-1.3 7-2.9v-6.2" />
+    </svg>
+  );
+}
+
 export default function PricingPage() {
   const [annual, setAnnual] = useState(true);
   const [openFaq, setOpenFaq] = useState(0);
@@ -164,48 +188,53 @@ export default function PricingPage() {
         <Reveal>
           <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-4">
             {PLANS.map((p) => (
-              <article key={p.name} className="relative flex flex-col rounded-[28px] bg-white ring-1 ring-black/5 transition duration-300 [transition-timing-function:cubic-bezier(0.075,0.82,0.165,1)]">
-                <div className={`relative mx-3 mt-3 h-[164px] shrink-0 rounded-[22px] ${p.band}`}>
-                  <span className="absolute -top-7 left-6 block h-14 w-14 overflow-hidden rounded-[16px] bg-cream ring-1 ring-black/5">
-                    <Image src={p.icon} alt="" fill className="object-contain p-1.5" sizes="56px" />
+              <article key={p.name} className="relative flex flex-col rounded-[24px] bg-[#F9F8F6] transition duration-300 [transition-timing-function:cubic-bezier(0.075,0.82,0.165,1)]">
+                <div className={`relative h-[136px] shrink-0 rounded-[24px] ${p.band}`}>
+                  <span className={`absolute -top-4 left-4 block h-14 w-14 overflow-hidden rounded-[14px] ${p.tile} shadow-[0_10px_20px_-6px_rgba(0,0,0,0.28)]`}>
+                    <Image src={p.icon} alt="" fill className="object-contain p-1" sizes="56px" />
                   </span>
                   {p.recommended && (
-                    <span className="absolute right-5 top-5 rounded-full bg-white px-3 py-1 text-[11.5px] font-bold uppercase tracking-[0.08em] text-[#CC089E]">Recommended</span>
+                    <span className="absolute right-4 top-4 rounded-full bg-white px-3.5 py-1.5 text-[14.5px] font-medium leading-none text-black">Recommended</span>
                   )}
-                  <div className="absolute inset-x-0 bottom-0 px-6 pb-5">
-                    <h2 className="text-[20px] font-semibold text-white">{p.name}</h2>
-                    <p className="mt-1 text-[14px] leading-snug text-white/85">{p.blurb}</p>
+                  <div className="absolute inset-x-0 bottom-0 px-4 pb-4">
+                    <h2 className="text-[27px] font-semibold leading-none text-white">{p.name}</h2>
+                    <p className="mt-2 text-[16.5px] leading-snug text-white/90">{p.blurb}</p>
                   </div>
                 </div>
-                <div className="flex flex-1 flex-col px-6 pb-6 pt-6">
-                  <div className="flex items-baseline gap-1.5">
+                <div className="flex flex-1 flex-col px-4 pb-5 pt-5">
+                  <div className="flex items-baseline">
                     {p.monthly === -1 ? (
-                      <span className="text-[34px] font-semibold tracking-tight">Custom</span>
+                      <span className="text-[52px] font-semibold leading-none tracking-[-0.02em]">Custom</span>
+                    ) : p.monthly === 0 ? (
+                      <span className="text-[52px] font-semibold leading-none tracking-[-0.02em]">Free</span>
                     ) : (
-                      <>
-                        <span className="text-[34px] font-semibold tracking-tight">${annual ? p.annual : p.monthly}</span>
-                        <span className="text-[14.5px] text-ink-soft">/ month{annual && p.monthly > 0 ? ", billed annually" : ""}</span>
-                      </>
+                      <span className="text-[52px] font-semibold leading-none tracking-[-0.02em]">
+                        ${annual ? p.annual : p.monthly}
+                        <span className="font-normal">/mo</span>
+                      </span>
                     )}
                   </div>
-                  <Link href={p.name === "Enterprise" ? "/contact" : "/signup"} className={`mt-5 rounded-full py-3 text-center text-[15.5px] font-semibold transition duration-300 [transition-timing-function:cubic-bezier(0.075,0.82,0.165,1)] ${p.dark ? "bg-ink text-white hover:bg-black" : "bg-white ring-1 ring-black/15 hover:bg-cream"}`}>
-                    {p.cta}
-                  </Link>
-                  {(p.name === "Launch" || p.name === "Growth") && (
-                    <Link href="#packs" className="mt-2.5 text-center text-[13.5px] font-medium text-ink-soft underline underline-offset-2">
-                      or buy now
+                  <p className="mt-2.5 text-[16.5px] text-ink-soft">{p.creditsLine}</p>
+                  <div className="mt-5 flex h-[42px] items-center gap-2.5 rounded-[12px] border border-black/10 bg-[#F8F7F5] px-4">
+                    <CoinsIcon />
+                    <span className="text-[18px] font-medium">{p.box}</span>
+                  </div>
+                  <div className="mt-6">
+                    {p.plus && <p className="mb-2.5 text-[15px] italic text-ink-soft">{p.plus}</p>}
+                    <ul className="space-y-2">
+                      {p.features.map((f) => (
+                        <li key={f} className="flex gap-2.5 text-[15px] leading-snug">
+                          <span className="mt-[7px] h-[5px] w-[5px] shrink-0 rounded-full bg-ink/35" />
+                          <span>{f}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                  <div className="mt-auto pt-7">
+                    <Link href={p.name === "Enterprise" ? "/contact" : "/signup"} className={`flex h-[44px] items-center justify-center rounded-[14px] text-[16px] font-medium transition duration-300 [transition-timing-function:cubic-bezier(0.075,0.82,0.165,1)] ${p.dark ? "bg-ink text-white hover:bg-black" : "border border-black/15 bg-white hover:bg-[#EFEEE9]"}`}>
+                      {p.cta}
                     </Link>
-                  )}
-                  <ul className="mt-6 space-y-2.5 border-t border-line pt-5">
-                    {p.features.map((f) => (
-                      <li key={f} className={`flex gap-2.5 text-[14.5px] leading-snug ${f.endsWith("plus:") ? "font-medium italic text-ink-soft" : ""}`}>
-                        {!f.endsWith("plus:") && (
-                          <svg className="mt-0.5 shrink-0 text-green" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" aria-hidden><path d="M4 12.5 9.5 18 20 6.5" /></svg>
-                        )}
-                        <span>{f}</span>
-                      </li>
-                    ))}
-                  </ul>
+                  </div>
                 </div>
               </article>
             ))}
@@ -347,33 +376,36 @@ export default function PricingPage() {
             One-off credit packs for any workspace. Credits never expire.
           </p>
           <div className="mx-auto mt-8 grid max-w-[920px] gap-5 md:grid-cols-3">
-            {PACKS.map(([credits, price, line]) => (
-              <article key={credits} className="relative flex flex-col rounded-[28px] bg-white ring-1 ring-black/5 transition duration-300 [transition-timing-function:cubic-bezier(0.075,0.82,0.165,1)]">
-                <div className="relative mx-3 mt-3 h-[164px] shrink-0 rounded-[22px] bg-[#035D44]">
-                  <span className="absolute -top-7 left-6 block h-14 w-14 overflow-hidden rounded-[16px] bg-cream ring-1 ring-black/5">
-                    <Image src="/art/icon-credits.webp" alt="" fill className="object-contain p-1.5" sizes="56px" />
+            {PACKS.map(([credits, price, line, icon]) => (
+              <article key={credits} className="relative flex flex-col rounded-[24px] bg-[#F9F8F6] transition duration-300 [transition-timing-function:cubic-bezier(0.075,0.82,0.165,1)]">
+                <div className="relative h-[136px] shrink-0 rounded-[24px] bg-[#035D44]">
+                  <span className="absolute -top-4 left-4 block h-14 w-14 overflow-hidden rounded-[14px] bg-[#9CE5AA] shadow-[0_10px_20px_-6px_rgba(0,0,0,0.28)]">
+                    <Image src={icon} alt="" fill className="object-contain p-1" sizes="56px" />
                   </span>
-                  <div className="absolute inset-x-0 bottom-0 px-6 pb-5">
-                    <h3 className="text-[20px] font-semibold text-white">{credits}</h3>
-                    <p className="mt-1 text-[14px] leading-snug text-white/85">Credits never expire.</p>
+                  <div className="absolute inset-x-0 bottom-0 px-4 pb-4">
+                    <h3 className="text-[27px] font-semibold leading-none text-white">{credits}</h3>
                   </div>
                 </div>
-                <div className="flex flex-1 flex-col px-6 pb-6 pt-6">
-                  <div className="flex items-baseline gap-1.5">
-                    <span className="text-[34px] font-semibold tracking-tight">{price}</span>
+                <div className="flex flex-1 flex-col px-4 pb-5 pt-5">
+                  <span className="text-[52px] font-semibold leading-none tracking-[-0.02em]">{price}</span>
+                  <p className="mt-2.5 min-h-[43px] text-[16.5px] leading-snug text-ink-soft">{line}</p>
+                  <div className="mt-5 flex h-[42px] items-center gap-2.5 rounded-[12px] border border-black/10 bg-[#F8F7F5] px-4">
+                    <CoinsIcon />
+                    <span className="text-[18px] font-medium">1 credit = $0.10</span>
                   </div>
-                  <p className="mt-2 text-[13.5px] leading-snug text-ink-soft">{line}</p>
-                  <Link href="/signup" className="mt-5 rounded-full bg-white py-3 text-center text-[15.5px] font-semibold ring-1 ring-black/15 transition duration-300 [transition-timing-function:cubic-bezier(0.075,0.82,0.165,1)] hover:bg-cream">
-                    Add credits
-                  </Link>
-                  <ul className="mt-6 space-y-2.5 border-t border-line pt-5">
+                  <ul className="mt-6 space-y-2">
                     {PACK_FEATURES.map((f) => (
-                      <li key={f} className="flex gap-2.5 text-[14.5px] leading-snug">
-                        <svg className="mt-0.5 shrink-0 text-green" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" aria-hidden><path d="M4 12.5 9.5 18 20 6.5" /></svg>
+                      <li key={f} className="flex gap-2.5 text-[15px] leading-snug">
+                        <span className="mt-[7px] h-[5px] w-[5px] shrink-0 rounded-full bg-ink/35" />
                         <span>{f}</span>
                       </li>
                     ))}
                   </ul>
+                  <div className="mt-auto pt-7">
+                    <Link href="/signup" className="flex h-[44px] items-center justify-center rounded-[14px] border border-black/15 bg-white text-[16px] font-medium transition duration-300 [transition-timing-function:cubic-bezier(0.075,0.82,0.165,1)] hover:bg-[#EFEEE9]">
+                      Add credits
+                    </Link>
+                  </div>
                 </div>
               </article>
             ))}
