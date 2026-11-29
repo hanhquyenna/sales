@@ -6,7 +6,7 @@ import { SIGNUP_GRANT, SIGNUP_GRANT_REASON } from "@/lib/pricing";
 import { demoEmployerRows } from "@/lib/demo";
 
 export async function POST(req: Request) {
-  const { email, password, name } = await req.json().catch(() => ({}));
+  const { email, password, name, ref } = await req.json().catch(() => ({}));
   if (!email || !password || !name) {
     return NextResponse.json({ error: "Name, email and password are required." }, { status: 400 });
   }
@@ -25,6 +25,16 @@ export async function POST(req: Request) {
       passwordHash: await hashPassword(String(password)),
     },
   });
+  // Referral capture (Settings > Referrals): keep the code only when it
+  // belongs to a real workspace, so a typed or stale code records nothing.
+  let referredByCode: string | null = null;
+  if (ref && typeof ref === "string") {
+    const referrer = await prisma.workspace.findUnique({
+      where: { referralCode: ref.trim() },
+      select: { id: true },
+    });
+    if (referrer) referredByCode = ref.trim();
+  }
   const key = generateApiKey();
   const workspace = await prisma.workspace.create({
     data: {
@@ -32,6 +42,7 @@ export async function POST(req: Request) {
       ownerId: user.id,
       apiKeyHash: key.hash,
       apiKeyPrefix: key.prefix,
+      referredByCode,
     },
   });
   await prisma.subscription.create({

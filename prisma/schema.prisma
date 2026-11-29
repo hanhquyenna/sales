@@ -38,6 +38,8 @@ model Workspace {
   aiWebsite      String?
   aiContext      String?
   betaEnrolled   Boolean        @default(false)
+  referralCode   String?        @unique // this workspace's own shareable code (Settings > Referrals); generated on first view
+  referredByCode String? // the referral code this workspace signed up through, if any
   createdAt      DateTime       @default(now())
   tables         DataTable[]
   ledger         CreditLedger[]

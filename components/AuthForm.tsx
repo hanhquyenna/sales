@@ -20,7 +20,11 @@ export default function AuthForm({ mode }: { mode: "login" | "signup" }) {
     const res = await fetch(`/api/auth/${mode}`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(mode === "signup" ? { name, email, password } : { email, password }),
+      body: JSON.stringify(
+        mode === "signup"
+          ? { name, email, password, ref: new URLSearchParams(window.location.search).get("ref") ?? undefined }
+          : { email, password },
+      ),
     });
     const json = await res.json().catch(() => ({}));
     setBusy(false);
