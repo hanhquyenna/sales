@@ -15,7 +15,10 @@ model User {
   role         String      @default("user") // user | admin | operator
   name         String
   passwordHash String
+  avatarData   String? // data URL of the profile picture, if uploaded
+  theme        String      @default("standard") // standard | system | dark
   createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
   sessions     Session[]
   workspaces   Workspace[]
 }
@@ -28,12 +31,38 @@ model Workspace {
   apiKeyHash     String?
   apiKeyPrefix   String?
   searchUsed     Int            @default(0)
+  billingEmail   String?
+  avatarData     String?
+  stripeCustomerId String? // Stripe customer id, created lazily on first checkout (lib/stripe.ts)
+  aiWebsite      String?
+  aiContext      String?
+  betaEnrolled   Boolean        @default(false)
   createdAt      DateTime       @default(now())
   tables         DataTable[]
   ledger         CreditLedger[]
   subscription   Subscription?
   orders         UpgradeOrder[]
   cache          LookupCache[]
+  members        Member[]
+  connections    Connection[]
+  billingProfile BillingProfile?
+}
+
+// Workspace team membership. The workspace owner is always an Admin member
+// implicitly; this table holds invited members (Pending until they join)
+// and any additional members with their role.
+model Member {
+  id          String    @id @default(cuid())
+  workspaceId String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  email       String
+  name        String?
+  role        String    @default("Admin") // Admin | Editor | Sales Rep
+  status      String    @default("Pending") // Active | Pending
+  userId      String?
+  createdAt   DateTime  @default(now())
+
+  @@unique([workspaceId, email])
 }
 
 model Session {
@@ -52,7 +81,15 @@ model Subscription {
   planName         String    @default("Free")
   monthlyGrant     Float     @default(150)
   priceUsdPerMonth Float?
+  billingPeriod    String    @default("monthly") // monthly | annual
+  planStartedAt    DateTime  @default(now())
   createdAt        DateTime  @default(now())
+  // Stripe subscription state, kept in sync by the webhook
+  // (lib/stripe-events.ts). Null until the workspace pays via Stripe.
+  stripeSubscriptionId String?
+  stripeStatus         String? // active | trialing | past_due | canceled | ...
+  currentPeriodEnd     DateTime?
+  cancelAtPeriodEnd    Boolean   @default(false)
 }
 
 model CreditLedger {
@@ -145,6 +182,48 @@ model UpgradeOrder {
   updatedAt   DateTime @updatedAt
 }
 
+// ---- Settings > Connections: bring-your-own-key provider accounts. ----
+// The secret is stored server-side only; API responses expose just the
+// masked form (lib/connections.ts). Status is derived: a row exists in this
+// table only while a key is saved, so a listed connection is "Connected"
+// by construction and deleting the row is the disconnect.
+model Connection {
+  id          String    @id @default(cuid())
+  workspaceId String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id])
+  provider    String // catalog key from lib/connections.ts, e.g. "hubspot"
+  name        String // connection name, e.g. "HubSpot account"
+  accountType String    @default("Personal account")
+  secret      String // the pasted API key / token / webhook URL - never sent to the client
+  secretMask  String // display form, e.g. "sk-••••1234"
+  isDefault   Boolean   @default(false)
+  addedBy     String // name of the user who saved the key
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  @@index([workspaceId, provider])
+}
+
+// ---- Settings > Plan & billing: billing address + saved payment method. ----
+// The payment method stores brand + last four + expiry ONLY. No card number
+// or CVC is ever stored, and no charge is taken anywhere in the product yet.
+model BillingProfile {
+  id          String    @id @default(cuid())
+  workspaceId String    @unique
+  workspace   Workspace @relation(fields: [workspaceId], references: [id])
+  fullName    String    @default("")
+  country     String    @default("")
+  address1    String    @default("")
+  address2    String    @default("")
+  city        String    @default("")
+  state       String    @default("")
+  zip         String    @default("")
+  cardBrand   String?
+  cardLast4   String?
+  cardExp     String? // "MM/YY" display form
+  updatedAt   DateTime  @updatedAt
+}
+
 model ContactMessage {
   id        String   @id @default(cuid())
   name      String
@@ -196,4 +275,18 @@ model WaterfallConfig {
   vendors   String // JSON array of vendor names, in priority order
 
   @@index([actionKey])
+}
+
+// ---- Stripe webhook idempotency. ----
+// One row per processed Stripe event, written in the SAME transaction as
+// the event's effects (credit grant / plan change), so a redelivered event
+// can never apply twice: the event id is the primary key and `ref` (the
+// checkout session id for top-ups, the invoice id for subscription grants)
+// is unique across event types pointing at the same paid object.
+model StripeEvent {
+  id          String   @id // Stripe event id (evt_...)
+  type        String
+  ref         String?  @unique // cs_... session id or in_... invoice id
+  workspaceId String?
+  createdAt   DateTime @default(now())
 }
