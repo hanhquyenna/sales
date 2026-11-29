@@ -54,7 +54,7 @@ export const ACTIONS: Record<ActionKey, ActionDef> = {
     cachedCredits: 5,
     providers: "+3",
     sellable: true,
-    description: "Waterfall: cache → Icypeas → Findymail. Charged only when an email is found; cached rows cost 5 credits.",
+    description: "We check saved results first, then Icypeas, then Findymail. Charged only when an email is found; saved results cost 5 credits.",
   },
   verify_email: {
     key: "verify_email",
@@ -92,7 +92,7 @@ export const ACTIONS: Record<ActionKey, ActionDef> = {
     credits: 150,
     providers: "+2",
     sellable: false,
-    lockedNote: "CHƯA MỞ BÁN",
+    lockedNote: "NOT ON SALE YET",
     description: "Not sellable yet: no resale-clean route with a confirmed price (see credit-price-book.csv).",
   },
   cached_lookup: {
@@ -140,13 +140,13 @@ export type UpgradeKey = keyof typeof UPGRADES;
 // but no price is invented.
 export const SUBSCRIPTION = {
   priceSet: false as boolean,
-  placeholder: "chưa chốt",
+  placeholder: "Not set yet",
   monthlyGrantDemo: 50000,
   competitorAnchor: "Clay Launch $185/mo = 2,500 data credits + 15,000 actions (in-dashboard, 29 Nov 2026)",
 };
 
 export const DEMO_GRANT = 50000;
-export const DEMO_GRANT_REASON = "Demo grant — subscription tháng này (demo)";
+export const DEMO_GRANT_REASON = "Demo grant — this month's subscription (demo)";
 
 // ---- Credit policy (settled — keep every mention in the product consistent
 // with this block and with the pricing-page FAQ):
@@ -154,7 +154,7 @@ export const DEMO_GRANT_REASON = "Demo grant — subscription tháng này (demo)
 //    Clay's mechanics quality, NOT its two-balance split.
 //  - Rollover: subscription credits roll over up to 1 month's worth. This
 //    activates when the subscription price is set (SUBSCRIPTION.priceSet) —
-//    today the price is chưa chốt, so no rollover is applied yet.
+//    today the price is not set yet, so no rollover is applied yet.
 //  - Top-up credits do not expire in v1.
 //  - No charge when a lookup/enrichment returns no result; cached repeats
 //    are charged the action's cached price and tagged CACHE.

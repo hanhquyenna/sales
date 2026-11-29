@@ -54,9 +54,9 @@ export default function HomeFiles({ firstName, files }: { firstName: string; fil
     const res = await fetch(`/api/tables/${f.id}`, { method: "DELETE" });
     if (res.ok) {
       setLocalFiles((fs) => fs.filter((x) => x.id !== f.id));
-      push("Đã xoá bảng", `“${f.name}” đã bị xoá.`);
+      push("Table deleted", `“${f.name}” has been deleted.`);
       router.refresh();
-    } else push("Xoá thất bại", "");
+    } else push("Delete failed", "");
   }
 
   return (
@@ -75,14 +75,14 @@ export default function HomeFiles({ firstName, files }: { firstName: string; fil
             <span>🌈</span>
             <input
               disabled
-              placeholder="Ask me anything about Quarry or describe what you'd like to do… (AI bar — placeholder in v1)"
+              placeholder="Ask me anything about Quarry or describe what you'd like to do…"
               className="flex-1 bg-transparent text-sm outline-none"
             />
             <span className="flex h-7 w-7 items-center justify-center rounded-full bg-cream-dark text-sm">↑</span>
           </div>
           <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             {CARDS.map(([icon, title, body, href]) => (
-              <Link key={title} href={href} className="rounded-[24px] bg-white p-5 ring-1 ring-line hover:ring-accent">
+              <Link key={title} href={href} className="rounded-[24px] bg-[#f7f7f4] p-5 ring-1 ring-line transition hover:shadow-md hover:ring-accent">
                 <div className="text-2xl">{icon}</div>
                 <div className="mt-2 font-bold">{title}</div>
                 <p className="mt-1 text-sm text-ink-soft">{body}</p>
@@ -106,13 +106,16 @@ export default function HomeFiles({ firstName, files }: { firstName: string; fil
           </Link>
         </div>
       </div>
-      <div className="relative mt-3 flex items-center gap-2">
-        {(["all", "recent", "favorites"] as const).map((t) => (
-          <button key={t} onClick={() => setTab(t)}
-            className={`rounded-full px-3.5 py-1.5 text-sm font-medium ${tab === t ? "bg-ink text-white" : "bg-white ring-1 ring-line"}`}>
-            {t === "all" ? "All files" : t === "recent" ? "Recent" : "Favorites"}
-          </button>
-        ))}
+      <div className="relative mt-3">
+        <div className="inline-flex gap-1 rounded-full bg-[#f0f0ea] p-0.5">
+          {(["all", "recent", "favorites"] as const).map((t) => (
+            <button key={t} onClick={() => setTab(t)}
+              className={`rounded-full px-3.5 py-1.5 text-sm font-medium ${tab === t ? "bg-white text-ink shadow-sm" : "text-ink-soft"}`}>
+              {t === "all" ? "All files" : t === "recent" ? "Recent" : "Favorites"}
+            </button>
+          ))}
+        </div>
+        <div className="relative mt-2 flex items-center gap-2">
         <select value={ownerFilter} onChange={(e) => setOwnerFilter(e.target.value as "all" | "me")}
           className="rounded-full bg-white px-3 py-1.5 text-sm ring-1 ring-line outline-none">
           <option value="all">Owner · All</option>
@@ -137,42 +140,43 @@ export default function HomeFiles({ firstName, files }: { firstName: string; fil
               className="mt-3 text-sm font-medium text-accent">Clear all filters</button>
           </div>
         )}
+        </div>
       </div>
 
-      <div className="mt-3 overflow-hidden rounded-[24px] bg-white ring-1 ring-line">
+      <div className="mt-3 overflow-hidden border-t border-line bg-white">
         {visible.length === 0 ? (
           <div className="py-16 text-center text-sm text-ink-soft">No results</div>
         ) : (
           <table className="w-full text-sm">
             <thead>
-              <tr className="border-b border-line text-left text-xs uppercase tracking-wide text-ink-soft">
-                <th className="px-5 py-3">Name</th><th className="px-5 py-3">Favorite</th><th className="px-5 py-3">Tags</th>
-                <th className="px-5 py-3">Created</th><th className="px-5 py-3">Last opened by me</th>
-                <th className="px-5 py-3">Owner</th><th className="px-5 py-3">Access</th><th className="px-5 py-3"></th>
+              <tr className="border-b border-line text-left text-xs text-ink-soft">
+                <th className="px-5 py-2">Name</th><th className="px-5 py-2">Favorite</th><th className="px-5 py-2">Tags</th>
+                <th className="px-5 py-2">Created</th><th className="px-5 py-2">Last opened by me</th>
+                <th className="px-5 py-2">Owner</th><th className="px-5 py-2">Access</th><th className="px-5 py-2"></th>
               </tr>
             </thead>
             <tbody>
               {visible.map((t) => (
                 <tr key={t.id} className="border-b border-line/60 hover:bg-cream/60">
-                  <td className="px-5 py-3">
+                  <td className="px-5 py-2">
                     <Link href={`/app/tables/${t.id}`} className="font-medium hover:underline">🗂 {t.name}</Link>
                     {t.sourceType === "demo" && <span className="tag-beta ml-2">DEMO</span>}
                     <span className="ml-2 text-xs text-ink-soft">{t.rows} rows</span>
                   </td>
-                  <td className="px-5 py-3">
+                  <td className="px-5 py-2">
                     <button onClick={() => toggleFavorite(t)} title={t.favorite ? "Remove from favorites" : "Add to favorites"} className="text-base">
                       {t.favorite ? "★" : "☆"}
                     </button>
                   </td>
-                  <td className="px-5 py-3 text-ink-soft">—</td>
-                  <td className="px-5 py-3">{t.created}</td>
-                  <td className="px-5 py-3">{t.updated}</td>
-                  <td className="px-5 py-3">
+                  <td className="px-5 py-2 text-ink-soft">—</td>
+                  <td className="px-5 py-2">{t.created}</td>
+                  <td className="px-5 py-2">{t.updated}</td>
+                  <td className="px-5 py-2">
                     <span className="mr-1.5 inline-flex h-5 w-5 items-center justify-center rounded-full bg-accent text-[10px] font-bold text-white">{t.ownerName.charAt(0)}</span>
                     {t.ownerName}
                   </td>
-                  <td className="px-5 py-3">Edit</td>
-                  <td className="relative px-5 py-3">
+                  <td className="px-5 py-2">Edit</td>
+                  <td className="relative px-5 py-2">
                     <button onClick={() => setMenuId(menuId === t.id ? null : t.id)} className="text-ink-soft">•••</button>
                     {menuId === t.id && (
                       <div className="absolute right-4 top-9 z-40 w-44 rounded-2xl bg-white p-1.5 shadow-2xl ring-1 ring-line">

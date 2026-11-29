@@ -27,14 +27,14 @@ const PROVIDER_GROUPS: Array<[string, ActionKey[]]> = [
 ];
 
 function StatusPill({ result, running, progress }: { result?: any; running?: boolean; progress?: number }) {
-  if (running) return <span className="pill pill-yellow">Đang chạy · {progress ?? 0}%</span>;
-  if (!result) return <span className="pill pill-grey">Chưa chạy</span>;
+  if (running) return <span className="pill pill-yellow">Running · {progress ?? 0}%</span>;
+  if (!result) return <span className="pill pill-grey">Not run</span>;
   let pill: React.ReactNode = null;
-  if (result.status === "found") pill = <span className="pill pill-green">✓ Tìm thấy</span>;
-  else if (result.status === "verified") pill = <span className="pill pill-green">✓ Hợp lệ</span>;
-  else if (result.status === "done") pill = <span className="pill pill-green">✓ Đã bổ sung</span>;
-  else if (result.status === "invalid") pill = <span className="pill pill-red">Email chết</span>;
-  else pill = <span className="pill pill-red">Không tìm thấy</span>;
+  if (result.status === "found") pill = <span className="pill pill-green">✓ Found</span>;
+  else if (result.status === "verified") pill = <span className="pill pill-green">✓ Verified</span>;
+  else if (result.status === "done") pill = <span className="pill pill-green">✓ Enriched</span>;
+  else if (result.status === "invalid") pill = <span className="pill pill-red">Invalid</span>;
+  else pill = <span className="pill pill-red">Not found</span>;
   return (
     <span className="flex flex-col items-start gap-1">
       <span className="flex items-center gap-1.5">
@@ -156,8 +156,8 @@ export default function TableView({
       method: "PATCH", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ name }),
     });
-    if (res.ok) { push("Đã đổi tên bảng", name); router.refresh(); }
-    else push("Đổi tên thất bại", "");
+    if (res.ok) { push("Table renamed", name); router.refresh(); }
+    else push("Rename failed", "");
   }
 
   async function toggleTableFavorite() {
@@ -169,15 +169,15 @@ export default function TableView({
       body: JSON.stringify({ favorite: next }),
     });
     setTablesList((ts) => ts.map((t) => (t.id === table.id ? { ...t, favorite: next } : t)));
-    push(next ? "Đã thêm vào Favorites" : "Đã bỏ khỏi Favorites", table.name);
+    push(next ? "Added to Favorites" : "Removed from Favorites", table.name);
   }
 
   async function deleteTable() {
     setGearOpen(false); setNameMenuOpen(false);
     if (!confirm(`Delete “${table.name}”? The table and its rows will be deleted.`)) return;
     const res = await fetch(`/api/tables/${table.id}`, { method: "DELETE" });
-    if (res.ok) { push("Đã xoá bảng", table.name); router.push("/app"); router.refresh(); }
-    else push("Xoá thất bại", "");
+    if (res.ok) { push("Table deleted", table.name); router.push("/app"); router.refresh(); }
+    else push("Delete failed", "");
   }
 
   async function addTable() {
@@ -187,7 +187,7 @@ export default function TableView({
     });
     const j = await res.json().catch(() => ({}));
     if (res.ok && j.table?.id) router.push(`/app/tables/${j.table.id}`);
-    else push("Tạo bảng thất bại", j.error || "");
+    else push("Create table failed", j.error || "");
   }
 
   const baseKeys = useMemo(() => {
@@ -236,15 +236,15 @@ export default function TableView({
 
   async function addColumn(actionKey: ActionKey) {
     const def = ACTIONS[actionKey];
-    if (!def.sellable) { push(def.label, "Action này chưa mở bán — xem ghi chú trong bảng giá."); return; }
+    if (!def.sellable) { push(def.label, "This action isn't on sale yet — see the note in the price table."); return; }
     const res = await fetch(`/api/tables/${table.id}/columns`, {
       method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ actionKey }),
     });
     const j = await res.json().catch(() => ({}));
-    if (!res.ok) { push("Thêm cột thất bại", j.error || ""); return; }
+    if (!res.ok) { push("Add column failed", j.error || ""); return; }
     setColumns((c) => [...c, { id: j.column.id, actionKey, label: def.label }]);
-    push(`Đã thêm cột “${def.label}”`, `Giá ${fmtCredits(def.credits)} credits/dòng. Bấm ▶ trên đầu cột để chạy.`);
+    push(`Added column “${def.label}”`, `${fmtCredits(def.credits)} credits/row. Press ▶ at the top of the column to run it.`);
   }
 
   // Cost preview first (F11): per-row price + estimated total for the rows
@@ -253,7 +253,7 @@ export default function TableView({
     if (runningCol) return;
     const pending = rows.filter((r) => !r.data[`col_${col.id}`]).length;
     if (pending === 0) {
-      push("Cột đã hoàn thành", "Mọi dòng đã có kết quả — không còn gì để chạy.");
+      push("Column already complete", "Every row already has a result — nothing left to run.");
       return;
     }
     const def = ACTIONS[col.actionKey as ActionKey];
@@ -279,10 +279,10 @@ export default function TableView({
       });
       const j = await res.json().catch(() => ({}));
       if (res.status === 402) {
-        push("Hết credits — đã dừng an toàn", "Chỉ những dòng đã chạy xong mới bị trừ credits; số dư không bao giờ âm. Nạp thêm credits ở ví cột trái hoặc trang Usage rồi chạy tiếp.");
+        push("Out of credits — stopped safely", "Only completed rows were charged; your balance never goes negative. Top up credits from the wallet in the left sidebar or the Usage page, then run again.");
         break;
       }
-      if (!res.ok) { push("Chạy thất bại", j.error || ""); break; }
+      if (!res.ok) { push("Run failed", j.error || ""); break; }
       charged += j.charged ?? 0;
       if (j.result?.cached) cachedCount++;
       done++;
@@ -292,10 +292,10 @@ export default function TableView({
     setRunningCol(null);
     refreshBalance();
     push(
-      `Hoàn thành cột “${col.label}”`,
+      `Completed column “${col.label}”`,
       sandbox
-        ? `${done}/${rows.length} dòng · SANDBOX — không trừ credits, không dùng cache.`
-        : `${done}/${rows.length} dòng · trừ ${fmtCredits(charged)} credits${cachedCount ? ` · ${cachedCount} dòng từ CACHE` : ""}.`,
+        ? `${done}/${rows.length} rows · SANDBOX — no credits charged, cache not used.`
+        : `${done}/${rows.length} rows · charged ${fmtCredits(charged)} credits${cachedCount ? ` · ${cachedCount} rows from CACHE` : ""}.`,
     );
     router.refresh();
   }
@@ -351,16 +351,16 @@ export default function TableView({
       body: JSON.stringify({ tableId: table.id, rowIds: [...selected], type: upgradeType, definition }),
     });
     const j = await res.json().catch(() => ({}));
-    if (res.status === 402) { push("Hết credits", `Cần ${fmtCredits(def.credits * selected.size)} credits cho ${selected.size} người.`); return; }
+    if (res.status === 402) { push("Out of credits", `Need ${fmtCredits(def.credits * selected.size)} credits for ${selected.size} people.`); return; }
     if (!res.ok && !j.orders) {
       setRejections(j.rejected ?? []);
-      push("Đặt upgrade thất bại", j.error || "");
+      push("Upgrade order failed", j.error || "");
       return;
     }
     const made = j.orders?.length ?? 0;
     push(
-      `Đã đặt ${def.label} × ${made}`,
-      `Trừ ${fmtCredits(j.charged ?? 0)} credits — charge chỉ chốt khi meeting Held.${(j.rejected?.length ?? 0) > 0 ? ` ${j.rejected.length} contact bị chặn bởi guarantee guards.` : ""}`,
+      `Placed ${def.label} × ${made}`,
+      `Charged ${fmtCredits(j.charged ?? 0)} credits — the charge is only finalised when the meeting is Held.${(j.rejected?.length ?? 0) > 0 ? ` ${j.rejected.length} contacts were blocked by guarantee guards.` : ""}`,
     );
     setRejections(j.rejected ?? []);
     if (made > 0) { setSelected(new Set()); setUpgradeType(null); router.refresh(); }
@@ -390,7 +390,7 @@ export default function TableView({
     a.download = `${table.name.replace(/\s+/g, "-")}.csv`;
     a.click();
     URL.revokeObjectURL(a.href);
-    push("Đã xuất CSV", verifiedOnly ? "Chỉ gồm dòng có email đã kiểm tra hợp lệ." : `${rows.length} dòng.`);
+    push("CSV exported", verifiedOnly ? "Only rows with a verified email are included." : `${rows.length} rows.`);
   }
 
   return (
@@ -493,28 +493,19 @@ export default function TableView({
         </div>
       )}
 
-      {/* Legend — every status colour explained, always visible */}
-      <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 rounded-2xl bg-white px-4 py-2.5 text-xs ring-1 ring-line">
-        <span className="font-bold">Chú thích:</span>
-        <span className="flex items-center gap-1.5"><span className="pill pill-green">✓ Tìm thấy / Hợp lệ</span> đã có kết quả tốt</span>
-        <span className="flex items-center gap-1.5"><span className="pill pill-yellow">Đang chạy</span> đang xử lý</span>
-        <span className="flex items-center gap-1.5"><span className="pill pill-cache">CACHE</span> lấy từ bộ nhớ đệm — rẻ hơn</span>
-        <span className="flex items-center gap-1.5"><span className="pill pill-red">Không tìm thấy / Email chết</span> không có kết quả</span>
-        <span className="flex items-center gap-1.5"><span className="pill pill-grey">Chưa chạy</span> chưa chạy action này</span>
-      </div>
 
       {/* Selection / upgrade bar */}
       {selected.size > 0 && (
         <div className="mt-3 flex flex-wrap items-center gap-2 rounded-2xl bg-ink px-4 py-3 text-white">
-          <span className="text-sm font-semibold">Đã chọn {selected.size} người</span>
-          <span className="text-xs text-white/70">Upgrade — trừ credits, supplier xử lý phía sau:</span>
+          <span className="text-sm font-semibold">{selected.size} people selected</span>
+          <span className="text-xs text-white/70">Upgrade — charged in credits, handled by the supplier behind the scenes:</span>
           <button onClick={() => openUpgrade("call")} className="rounded-full bg-white px-4 py-1.5 text-sm font-semibold text-ink">
-            Book discovery call — {fmtCredits(UPGRADES.call.credits)} credits/người
+            Book discovery call — {fmtCredits(UPGRADES.call.credits)} credits/person
           </button>
           <button onClick={() => openUpgrade("meeting")} className="rounded-full bg-accent px-4 py-1.5 text-sm font-semibold text-white">
-            Book held meeting — {fmtCredits(UPGRADES.meeting.credits)} credits/người
+            Book held meeting — {fmtCredits(UPGRADES.meeting.credits)} credits/person
           </button>
-          <button onClick={() => setSelected(new Set())} className="text-sm text-white/70 underline">Bỏ chọn</button>
+          <button onClick={() => setSelected(new Set())} className="text-sm text-white/70 underline">Clear selection</button>
         </div>
       )}
 
@@ -541,18 +532,18 @@ export default function TableView({
           <button onClick={() => setBottomTab("table")} className="mt-4 rounded-full bg-ink px-5 py-2 text-sm font-semibold text-white">Back to table</button>
         </div>
       ) : (
-      <div className="mt-3 overflow-x-auto rounded-[24px] bg-white ring-1 ring-line">
-        <table className="w-full min-w-[900px] text-sm">
+      <div className="mt-3 overflow-x-auto border-y border-line bg-white">
+        <table className="w-full min-w-[900px] text-[13px]">
           <thead>
             <tr className="border-b border-line text-left">
-              <th className="w-10 px-3 py-2.5 text-xs text-ink-soft">%</th>
-              <th className="w-10 px-2 py-2.5"></th>
+              <th className="w-10 px-3 py-2 text-xs text-ink-soft">%</th>
+              <th className="w-10 px-2 py-2"></th>
               {baseKeys.map((k) => (
-                <th key={k} className="px-3 py-2.5 text-xs font-semibold uppercase tracking-wide text-ink-soft">{BASE_LABELS[k] ?? k}</th>
+                <th key={k} className="px-3 py-2 text-[13px] font-medium text-ink-soft">{BASE_LABELS[k] ?? k}</th>
               ))}
               {columns.map((c) => (
-                <th key={c.id} className="px-3 py-2.5">
-                  <span className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-ink-soft">
+                <th key={c.id} className="px-3 py-2">
+                  <span className="flex items-center gap-2 text-[13px] font-medium text-ink-soft">
                     {c.label} · {fmtCredits(ACTIONS[c.actionKey as ActionKey]?.credits ?? 0)} credits
                     <button
                       onClick={() => requestRun(c)}
@@ -563,7 +554,7 @@ export default function TableView({
                   </span>
                 </th>
               ))}
-              <th className="w-12 px-2 py-2.5">
+              <th className="w-12 px-2 py-2">
                 <button
                   onClick={() => { setToolsOpen(true); setToolsTab("Enrich"); }}
                   title="Add column"
@@ -594,8 +585,8 @@ export default function TableView({
                 onDragOver={(e) => e.preventDefault()}
                 onDrop={() => reorderRows(r.id)}
                 className="group border-b border-line/60 hover:bg-cream/60">
-                <td className="px-3 py-2.5 text-xs text-ink-soft">{r.position + 1}</td>
-                <td className="px-2 py-2.5">
+                <td className="px-3 py-1.5 text-xs text-ink-soft">{r.position + 1}</td>
+                <td className="px-2 py-1.5">
                   <span className="flex items-center gap-1">
                     <span title="Drag to reorder" className="cursor-grab text-ink-soft">⠿</span>
                     <input type="checkbox" checked={selected.has(r.id)} onChange={() => toggleRow(r.id)} className="accent-[#0a7a44]" />
@@ -603,10 +594,10 @@ export default function TableView({
                   </span>
                 </td>
                 {baseKeys.map((k) => (
-                  <td key={k} className="max-w-[220px] truncate px-3 py-2.5">{String(r.data[k] ?? "—")}</td>
+                  <td key={k} className="max-w-[220px] truncate px-3 py-1.5">{String(r.data[k] ?? "—")}</td>
                 ))}
                 {columns.map((c) => (
-                  <td key={c.id} className="px-3 py-2.5">
+                  <td key={c.id} className="px-3 py-1.5">
                     <StatusPill
                       result={r.data[`col_${c.id}`]}
                       running={runningCell?.col === c.id && runningCell?.row === r.id}
@@ -623,7 +614,7 @@ export default function TableView({
       )}
 
       {/* Bottom bar — Clay shot 02: table tabs left · % completed · Stop · History · gear right */}
-      <div className="mt-3 flex flex-wrap items-center gap-2 text-sm">
+      <div className="sticky bottom-0 z-10 mt-3 flex flex-wrap items-center gap-2 border-t border-line bg-white py-2 text-sm">
         <span className="flex items-center gap-1">
           <button onClick={() => setBottomTab("overview")}
             className={`rounded-full px-3.5 py-1.5 font-medium ${bottomTab === "overview" ? "bg-ink text-white" : "bg-white ring-1 ring-line"}`}>
@@ -653,7 +644,7 @@ export default function TableView({
             <span className="block h-full bg-accent" style={{ width: `${pct}%` }} />
           </span>
           <button
-            onClick={() => { stopRef.current = true; push("Đã dừng", "Việc chạy cột sẽ dừng sau dòng hiện tại."); }}
+            onClick={() => { stopRef.current = true; push("Stopped", "The column run will stop after the current row."); }}
             disabled={!runningCol}
             className="rounded-full bg-white px-4 py-1.5 font-medium ring-1 ring-line disabled:opacity-50"
           >Stop</button>
@@ -734,13 +725,13 @@ export default function TableView({
         <div className="fixed inset-0 z-[80] flex items-center justify-center p-4">
           <div className="absolute inset-0 bg-ink/40" onClick={() => setUpgradeType(null)} />
           <div className="relative max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-[24px] bg-white p-6 shadow-2xl">
-            <div className="text-lg font-bold">{UPGRADES[upgradeType].label} — định nghĩa chấp nhận</div>
+            <div className="text-lg font-bold">{UPGRADES[upgradeType].label} — acceptance definition</div>
             <p className="mt-1 text-sm text-ink-soft">
-              {selected.size} người · {fmtCredits(UPGRADES[upgradeType].credits)} credits/người. Bằng chứng supplier nộp về sẽ bị kiểm tra đúng theo định nghĩa này — sai là không được tính “booked/held”. Charge chỉ chốt khi meeting Held; no-show được chọn đặt lại hoặc hoàn credits.
+              {selected.size} people · {fmtCredits(UPGRADES[upgradeType].credits)} credits/person. The evidence the supplier submits will be checked against this definition — if it does not match, it does not count as “booked/held”. The charge is only finalised when the meeting is Held; for a no-show you can choose to reschedule or refund the credits.
             </p>
             <div className="mt-4 space-y-3 text-sm">
               <label className="block">
-                <span className="font-semibold">Target titles (cách nhau bằng dấu phẩy)</span>
+                <span className="font-semibold">Target titles (comma-separated)</span>
                 <input value={defForm.titles} onChange={(e) => setDefForm({ ...defForm, titles: e.target.value })} className="mt-1 w-full rounded-xl border border-line bg-cream px-3 py-2 outline-none" />
               </label>
               <div>
@@ -770,17 +761,17 @@ export default function TableView({
                 <input value={defForm.geography} onChange={(e) => setDefForm({ ...defForm, geography: e.target.value })} className="mt-1 w-full rounded-xl border border-line bg-cream px-3 py-2 outline-none" />
               </label>
               <label className="block">
-                <span className="font-semibold">Exclusion list (mỗi dòng một tên / công ty / domain — bị chặn ngay khi đặt)</span>
+                <span className="font-semibold">Exclusion list (one name / company / domain per line — blocked as soon as you place the order)</span>
                 <textarea value={defForm.exclusions} onChange={(e) => setDefForm({ ...defForm, exclusions: e.target.value })} rows={3} className="mt-1 w-full rounded-xl border border-line bg-cream px-3 py-2 outline-none" />
               </label>
               <label className="block">
-                <span className="font-semibold">Calendar link (link đặt lịch của bạn)</span>
+                <span className="font-semibold">Calendar link (your booking link)</span>
                 <input value={defForm.calendarLink} onChange={(e) => setDefForm({ ...defForm, calendarLink: e.target.value })} placeholder="https://cal.com/…" className="mt-1 w-full rounded-xl border border-line bg-cream px-3 py-2 outline-none" />
               </label>
             </div>
             {rejections.length > 0 && (
               <div className="mt-4 rounded-2xl bg-red-50 p-3.5 text-sm ring-1 ring-red-200">
-                <div className="font-bold text-red-800">Bị chặn bởi guarantee guards:</div>
+                <div className="font-bold text-red-800">Blocked by guarantee guards:</div>
                 <ul className="mt-1 list-disc pl-5 text-red-800">
                   {rejections.map((r, i) => <li key={i}><b>{r.person}</b> — {r.reason}</li>)}
                 </ul>
@@ -788,9 +779,9 @@ export default function TableView({
             )}
             <div className="mt-5 flex gap-2">
               <button onClick={submitUpgrade} className="flex-1 rounded-full bg-accent px-5 py-2.5 font-semibold text-white">
-                Đặt {UPGRADES[upgradeType].label} — {fmtCredits(UPGRADES[upgradeType].credits * selected.size)} credits
+                Place {UPGRADES[upgradeType].label} — {fmtCredits(UPGRADES[upgradeType].credits * selected.size)} credits
               </button>
-              <button onClick={() => setUpgradeType(null)} className="rounded-full bg-cream-dark px-5 py-2.5 font-medium">Huỷ</button>
+              <button onClick={() => setUpgradeType(null)} className="rounded-full bg-cream-dark px-5 py-2.5 font-medium">Cancel</button>
             </div>
           </div>
         </div>
@@ -831,8 +822,8 @@ export default function TableView({
       {/* Tools panel — Clay add-column panel */}
       {toolsOpen && (
         <div className="fixed inset-0 z-[70]">
-          <div className="absolute inset-0 bg-ink/30" onClick={() => setToolsOpen(false)} />
-          <div className="absolute right-0 top-0 flex h-full w-[420px] flex-col bg-white shadow-2xl">
+          <div className="absolute inset-0 bg-transparent" onClick={() => setToolsOpen(false)} />
+          <div className="animate-slide-in absolute right-0 top-0 flex h-full w-[420px] flex-col bg-white shadow-2xl">
             <div className="flex items-center justify-between border-b border-line px-5 py-4">
               <div className="font-bold">Tools</div>
               <button onClick={() => setToolsOpen(false)} className="rounded-full bg-cream-dark px-3 py-1 text-sm">Close</button>
@@ -842,12 +833,12 @@ export default function TableView({
                 value={toolsQuery}
                 onChange={(e) => setToolsQuery(e.target.value)}
                 placeholder="Search providers, enrichments, owners…"
-                className="w-full rounded-xl border border-line bg-cream px-3.5 py-2 text-sm outline-none focus:ring-2 focus:ring-accent/40"
+                className="w-full rounded-xl border border-line bg-white px-3.5 py-2 text-sm outline-none focus:ring-2 focus:ring-accent/40"
               />
-              <div className="mt-3 flex gap-1">
+              <div className="mt-3 flex gap-4 overflow-x-auto">
                 {TOOLS_TABS.map((t) => (
                   <button key={t} onClick={() => setToolsTab(t)}
-                    className={`rounded-full px-3.5 py-1.5 text-sm font-medium ${toolsTab === t ? "bg-ink text-white" : "hover:bg-cream-dark"}`}>
+                    className={`whitespace-nowrap border-b-2 px-1 py-1.5 text-sm ${toolsTab === t ? "border-accent font-semibold text-ink" : "border-transparent font-medium text-ink-soft hover:text-ink"}`}>
                     {t}
                   </button>
                 ))}
@@ -863,10 +854,10 @@ export default function TableView({
                       </button>
                     ))}
                   </div>
-                  <div className="mt-5 flex gap-1 text-sm">
+                  <div className="mt-5 inline-flex gap-1 rounded-full bg-[#f0f0ea] p-0.5 text-sm">
                     {(["Suggested", "Favorites", "Created by you"] as const).map((t) => (
                       <button key={t} onClick={() => setToolsSubTab(t)}
-                        className={`rounded-full px-3 py-1 font-medium ${toolsSubTab === t ? "bg-ink text-white" : "text-ink-soft hover:bg-cream-dark"}`}>
+                        className={`rounded-full px-3 py-1 font-medium ${toolsSubTab === t ? "bg-white text-ink shadow-sm" : "text-ink-soft"}`}>
                         {t}
                       </button>
                     ))}
@@ -963,7 +954,7 @@ export default function TableView({
                       <span>🔒</span>
                     </div>
                   ))}
-                  <p className="px-3 pt-2 text-xs text-ink-soft">Signals are gated on paid plans. Plan pricing is chưa chốt — see View plan options.</p>
+                  <p className="px-3 pt-2 text-xs text-ink-soft">Signals are gated on paid plans. Plan pricing is not set yet — see View plan options.</p>
                 </div>
               )}
               {toolsTab === "Exports" && (

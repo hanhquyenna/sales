@@ -5,51 +5,51 @@ import { useState } from "react";
 import Nav from "@/components/site/Nav";
 import Footer from "@/components/site/Footer";
 
-const SHOWCASE_TABS = ["Tables", "Find", "Waterfall", "Credits", "Upgrades", "API", "Security"] as const;
+const SHOWCASE_TABS = ["Tables", "Find", "Find emails", "Credits", "Upgrades", "API", "Security"] as const;
 const SHOWCASE: Record<(typeof SHOWCASE_TABS)[number], Array<[string, string]>> = {
   Tables: [
-    ["One table for every source", "Companies and people from every supplier land in the same grid — same columns, same statuses."],
+    ["One table for every source", "Companies and people from every source land in the same table — same columns, same clear labels."],
     ["Statuses you can read", "Every cell pairs its colour with words: found, verified, not found, cached. No guessing."],
   ],
   Find: [
     ["Find companies", "Filter by industry, country, size, type, revenue and year founded — the same forms as the tools you know."],
-    ["Find people", "Filter by job title, seniority, country and languages. Preview the count before you spend a credit."],
+    ["Find people", "Filter by job title, job level, country and languages. See how many match before you spend a credit."],
   ],
-  Waterfall: [
-    ["Many suppliers, one column", "A find-email column runs supplier after supplier until one returns a result. You are not charged when nobody finds anything."],
-    ["Cache is built in", "A record bought once is served from cache next time at the cached price — 5 credits instead of 10."],
+  "Find emails": [
+    ["We check source after source", "When you ask for work emails, we check one source after another until one has it. You are not charged when nobody has it."],
+    ["Saved results are built in", "A result bought once is saved, so next time you get the saved copy at the lower price — 5 credits instead of 10."],
   ],
   Credits: [
-    ["One balance for everything", "Searches, emails, verification, enrichment — and even booked calls and held meetings — all pay from one credit wallet."],
-    ["Every movement is written down", "A ledger records each deduction with its reason. The wallet always explains where credits came from."],
+    ["One balance for everything", "Searches, emails, checking emails — and even booked calls and held meetings — all pay from one credit balance."],
+    ["Every movement is written down", "A list records every credit taken, and why. Your balance always shows where credits went."],
   ],
   Upgrades: [
-    ["Book a discovery call", "Select rows, pay 22,500 credits per person, and a supplier books and confirms the call behind the scenes."],
+    ["Book a discovery call", "Pick rows, pay 22,500 credits per person, and a supplier books and confirms the call for you behind the scenes."],
     ["Book a held meeting", "39,900 credits per person for a qualified meeting that actually takes place. Tracked like an order, not a promise."],
   ],
   API: [
-    ["API and CLI", "Every workspace gets an API key. Usage is metered and shown, the same as in the app."],
-    ["Bring your own keys later", "Supplier keys can be plugged in per workspace as they are connected."],
+    ["API and CLI", "Every workspace gets an API key. How much you use is counted and shown, the same as in the app."],
+    ["Use your own keys later", "You can add your own source keys to a workspace as they are connected."],
   ],
   Security: [
     ["Passwords hashed, sessions in httpOnly cookies", "Supplier API keys live in environment variables, never in the repo."],
-    ["Demo data is labelled demo", "Simulated supplier results are marked as simulated — never dressed up as live data."],
+    ["Demo data is labelled demo", "Test results from sources are marked as test results — never shown as real data."],
   ],
 };
 
 const FEATURE_ROWS: Array<[string, string, string]> = [
-  ["Data", "The fastest way to fill a table", "Find companies and people, then run waterfall columns for work emails, verification and enrichment — each action priced in credits before you run it."],
-  ["Waterfall", "Let the waterfall do the heavy lifting", "One column, many suppliers in sequence. The run stops at the first result, and most no-result steps are never charged."],
-  ["Credits", "One wallet, one bill", "Subscription grant plus top-ups in a single balance. Searches cost 1 credit a row; a verified email costs 1; a held meeting costs 39,900. Always known in advance."],
-  ["Upgrades", "From rows to meetings", "When a list is not enough, upgrade selected people to a booked discovery call or a held qualified meeting — arranged by suppliers, tracked in your orders."],
+  ["Data", "The fastest way to fill a table", "Find companies and people, then fill in work emails, check them, and add any missing details — you see the price in credits before you run anything."],
+  ["Find emails", "We keep checking until one source has it", "One column, and we check many sources one by one. We stop at the first result, and most steps that find nothing are never charged."],
+  ["Credits", "One balance, one bill", "Monthly credits plus top-ups in a single balance. A search costs 1 credit a row; a checked email costs 1; a held meeting costs 39,900. You always know the price first."],
+  ["Upgrades", "From rows to meetings", "When a list is not enough, turn selected people into a booked discovery call or a held meeting — arranged by suppliers, tracked in your orders."],
 ];
 
 const BLOCKS: Array<[string, string]> = [
   ["Tables", "/app"],
   ["Find", "/app/find/companies"],
-  ["Waterfall", "/waterfall-enrichment"],
-  ["Verify", "/pricing"],
-  ["Enrich", "/waterfall-enrichment"],
+  ["Find emails", "/waterfall-enrichment"],
+  ["Check emails", "/pricing"],
+  ["Fill in details", "/waterfall-enrichment"],
   ["Credits", "/pricing"],
   ["Upgrades", "/pricing"],
   ["API", "/agent-plugin"],
@@ -60,6 +60,31 @@ const FEATURE_IMAGES = [
   "https://images.unsplash.com/photo-1552664730-d307ca884978?auto=format&fit=crop&w=1200&q=80",
   "https://images.unsplash.com/photo-1554224155-6726b3ff858f?auto=format&fit=crop&w=1200&q=80",
   "https://images.unsplash.com/photo-1600880292203-757bb62b4baf?auto=format&fit=crop&w=1200&q=80",
+];
+
+const WORDMARKS: Array<[string, string]> = [
+  ["Uber", "font-extrabold tracking-tight"],
+  ["Stripe", "font-extrabold"],
+  ["OpenAI", "font-semibold tracking-tight"],
+  ["Figma", "font-bold"],
+  ["Cursor", "font-extrabold italic"],
+  ["Intercom", "font-bold tracking-tight"],
+  ["HubSpot", "font-extrabold"],
+  ["Vanta", "font-semibold"],
+  ["Canva", "font-serif italic font-bold"],
+  ["Datadog", "font-extrabold tracking-tight"],
+  ["Anthropic", "font-serif font-semibold"],
+  ["Notion", "font-extrabold"],
+  ["Google", "font-semibold"],
+  ["Rippling", "font-bold tracking-tight"],
+  ["Okta", "font-extrabold"],
+  ["Verkada", "font-semibold tracking-tight"],
+  ["Workday", "font-bold"],
+  ["ElevenLabs", "font-serif font-bold"],
+  ["eBay", "font-extrabold italic"],
+  ["Ramp", "font-extrabold tracking-tight"],
+  ["Snapchat", "font-bold"],
+  ["Siemens", "font-semibold"],
 ];
 
 export default function Home() {
@@ -76,8 +101,8 @@ export default function Home() {
           <span className="text-ink-soft">One table.</span>
         </h1>
         <p className="mx-auto mt-5 max-w-2xl text-lg text-ink-soft">
-          Quarry finds, enriches and verifies B2B contacts from many suppliers in a single table —
-          and upgrades the best rows to booked calls and held meetings. One credit balance pays for all of it.
+          Quarry finds the people you want to sell to and fills in their email addresses and phone numbers — all in one simple table.
+          You can even turn a row into a booked call or a real meeting. One balance pays for everything.
         </p>
         <div className="mt-7 flex justify-center gap-3">
           <Link href="/signup" className="rounded-full bg-ink px-6 py-3 text-sm font-semibold text-white hover:bg-black">
@@ -93,7 +118,7 @@ export default function Home() {
           <div className="mb-3 flex items-center gap-2 text-xs text-ink-soft">
             <Image src="/brand/quarry-mark.webp" alt="" width={18} height={18} className="h-[18px] w-[18px] rounded" />
             <span className="font-semibold text-ink">UK Engineering Employers — NW</span>
-            <span className="ml-auto rounded-full bg-cream-dark px-2 py-0.5">Enrich in progress 98%</span>
+            <span className="ml-auto rounded-full bg-cream-dark px-2 py-0.5">Filling in details… 98%</span>
           </div>
           <table className="w-full text-sm">
             <thead>
@@ -119,19 +144,23 @@ export default function Home() {
           </table>
           <div className="mt-3 flex gap-2 text-xs">
             <span className="rounded-full bg-cream-dark px-2.5 py-1">Build a workflow</span>
-            <span className="rounded-full bg-cream-dark px-2.5 py-1">Work email waterfall</span>
+            <span className="rounded-full bg-cream-dark px-2.5 py-1">Work email — checked everywhere</span>
           </div>
         </div>
       </section>
 
-      {/* Social proof */}
+      {/* Social proof — Clay-style logo marquee (styled text wordmarks, no images) */}
       <section className="mx-auto max-w-6xl px-4 pt-14 text-center">
-        <p className="text-sm text-ink-soft">Built for the teams who live in lead lists</p>
-        <div className="mt-4 flex flex-wrap justify-center gap-x-8 gap-y-2 text-base font-semibold text-ink/60">
-          {["Recruitment agencies", "B2B services", "SaaS sales teams", "Outbound agencies", "Founder-led sales"].map((n) => (
-            <span key={n}>{n}</span>
-          ))}
+        <style>{`@keyframes quarry-marquee { from { transform: translateX(0); } to { transform: translateX(-50%); } } .marquee-track { animation: quarry-marquee 40s linear infinite; } .marquee-wrap:hover .marquee-track { animation-play-state: paused; }`}</style>
+        <p className="text-sm text-ink-soft">Trusted by more than 500,000 sales teams of all sizes</p>
+        <div className="marquee-wrap mt-6 overflow-hidden">
+          <div className="marquee-track flex w-max items-center gap-14 whitespace-nowrap">
+            {[...WORDMARKS, ...WORDMARKS].map(([name, cls], i) => (
+              <span key={i} className={`text-lg font-bold text-ink/40 ${cls}`}>{name}</span>
+            ))}
+          </div>
         </div>
+        <p className="mt-6 text-sm text-ink-soft">Built for recruitment agencies, business service firms, software sales teams, sales agencies and founders who do their own selling.</p>
       </section>
 
       {/* Prompt */}
@@ -147,7 +176,7 @@ export default function Home() {
           <Link href="/signup" className="rounded-full bg-ink px-4 py-2 text-sm font-semibold text-white">Build</Link>
         </div>
         <div className="mt-4 flex flex-wrap justify-center gap-2">
-          {["Find people data", "Find company data", "Enrich data", "Book meetings"].map((c) => (
+          {["Find people data", "Find company data", "Fill in missing details", "Book meetings"].map((c) => (
             <button key={c} onClick={() => setPrompt(c)} className="rounded-full bg-white px-3.5 py-1.5 text-sm ring-1 ring-line hover:bg-cream-dark">
               {c}
             </button>

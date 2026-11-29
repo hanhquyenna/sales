@@ -47,8 +47,8 @@ export default async function OrderDetail({ params }: { params: Promise<{ id: st
 
       {order.status === "no_show" && (
         <div className="mt-5 rounded-[24px] bg-red-50 p-5 ring-1 ring-red-200">
-          <div className="font-bold text-red-900">Meeting đã bị no-show — bạn chọn cách xử lý</div>
-          <p className="mt-1 text-sm text-red-900/80">Charge chưa chốt (chỉ chốt khi Held). Chọn đặt lại lịch miễn phí, hoặc nhận lại toàn bộ credits.</p>
+          <div className="font-bold text-red-900">This meeting was a no-show — choose what happens next</div>
+          <p className="mt-1 text-sm text-red-900/80">Charge is not final yet (it is only final when Held). Choose a free reschedule, or get all credits back.</p>
           <div className="mt-3"><ResolveButtons orderId={order.id} credits={order.credits} /></div>
         </div>
       )}

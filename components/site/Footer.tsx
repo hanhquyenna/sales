@@ -5,15 +5,15 @@ import Link from "next/link";
 // (no-dead-buttons rule — audited before commit).
 const COLS: Array<[string, Array<[string, string]>]> = [
   ["Use cases", [
-    ["TAM sourcing", "/use-cases/tam-sourcing"],
+    ["Finding your whole market", "/use-cases/tam-sourcing"],
     ["Recruitment agencies", "/use-cases/tam-sourcing"],
     ["Booked discovery calls", "/pricing"],
     ["Held qualified meetings", "/pricing"],
   ]],
   ["Product", [
-    ["Tables", "/app"],
-    ["Find companies", "/app/find/companies"],
-    ["Find people", "/app/find/people"],
+    ["Tables", "/tables"],
+    ["Find companies", "/find-companies"],
+    ["Find people", "/find-people"],
     ["Waterfall enrichment", "/waterfall-enrichment"],
     ["Audiences", "/audiences"],
     ["Agent plugin & API", "/agent-plugin"],
@@ -28,6 +28,7 @@ const COLS: Array<[string, Array<[string, string]>]> = [
   ]],
   ["Resources", [
     ["FAQ", "/faq"],
+    ["Docs", "/docs"],
     ["Get started", "/signup"],
     ["Credits explained", "/faq"],
     ["Pricing", "/pricing"],
@@ -39,7 +40,7 @@ const COLS: Array<[string, Array<[string, string]>]> = [
   ]],
   ["Customers", [
     ["Recruitment agencies", "/use-cases/tam-sourcing"],
-    ["B2B services", "/audiences"],
+    ["Business services", "/audiences"],
     ["SaaS teams", "/audiences"],
   ]],
   ["Legal", [

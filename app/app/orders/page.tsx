@@ -44,7 +44,7 @@ export default async function OrdersPage() {
                   <td className="px-5 py-3">{fmtCredits(o.credits)}</td>
                   <td className="px-5 py-3">
                     <span className={`pill ${PILL[o.status] ?? "pill-grey"}`}>{statusLabel(o.status)}</span>
-                    {isStale(o.lastUpdateAt, o.status, o.slaDueAt) && <span className="pill pill-red ml-1.5">Quá hạn chưa báo cáo</span>}
+                    {isStale(o.lastUpdateAt, o.status, o.slaDueAt) && <span className="pill pill-red ml-1.5">Overdue — no report</span>}
                   </td>
                   <td className="px-5 py-3 text-ink-soft">{o.table.name}</td>
                   <td className="px-5 py-3">{o.createdAt.toLocaleDateString("en-GB", { day: "numeric", month: "short" })}</td>

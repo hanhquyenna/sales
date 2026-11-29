@@ -16,20 +16,20 @@ export default function ResolveButtons({ orderId, credits }: { orderId: string; 
     });
     const j = await res.json().catch(() => ({}));
     setBusy(false);
-    if (!res.ok) { push("Không xử lý được", j.error || ""); return; }
+    if (!res.ok) { push("Could not process that", j.error || ""); return; }
     push(
-      choice === "replace" ? "Đã yêu cầu đặt lại" : "Đã hoàn credits",
-      choice === "replace" ? "Supplier sẽ đặt lại lịch — đơn quay về trạng thái đang xử lý." : `${credits.toLocaleString("en-US")} credits đã quay lại ví của bạn.`,
+      choice === "replace" ? "Replacement requested" : "Credits refunded",
+      choice === "replace" ? "The supplier will rebook — the order goes back to in progress." : `${credits.toLocaleString("en-US")} credits are back in your wallet.`,
     );
     router.refresh();
   }
   return (
     <div className="flex flex-wrap gap-2">
       <button onClick={() => choose("replace")} disabled={busy} className="rounded-full bg-accent px-5 py-2 text-sm font-semibold text-white disabled:opacity-50">
-        Đặt lại lịch (replacement)
+        Book a replacement
       </button>
       <button onClick={() => choose("refund")} disabled={busy} className="rounded-full bg-white px-5 py-2 text-sm font-semibold ring-1 ring-line disabled:opacity-50">
-        Hoàn {credits.toLocaleString("en-US")} credits
+        Refund {credits.toLocaleString("en-US")} credits
       </button>
     </div>
   );

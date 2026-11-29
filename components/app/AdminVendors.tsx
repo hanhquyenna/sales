@@ -16,13 +16,13 @@ export default function AdminVendors({ vendors }: { vendors: VendorRow[] }) {
       method: "PATCH", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ vendor, ...body }),
     });
-    if (res.ok) { push("Đã cập nhật vendor", okMsg); router.refresh(); }
-    else push("Cập nhật thất bại", "");
+    if (res.ok) { push("Vendor updated", okMsg); router.refresh(); }
+    else push("Update failed", "");
   }
   return (
     <div className="overflow-hidden rounded-[24px] bg-white ring-1 ring-line">
       <table className="w-full text-sm">
-        <thead><tr className="border-b border-line text-left text-xs uppercase tracking-wide text-ink-soft">
+        <thead><tr className="border-b border-line text-left text-xs font-medium text-ink-soft">
           <th className="px-5 py-3">Vendor</th><th className="px-5 py-3">Label</th><th className="px-5 py-3">API key (env ref)</th>
           <th className="px-5 py-3">Monthly balance</th><th className="px-5 py-3">Enabled</th>
         </tr></thead>

@@ -26,11 +26,11 @@ function Field({ id, label, children }: { id: string; label: string; children: R
     </label>
   );
 }
-const inputCls = "w-full rounded-xl border border-line bg-white px-3.5 py-2.5 text-sm outline-none focus:ring-2 focus:ring-accent/40";
+const inputCls = "w-full rounded-xl border border-line bg-white px-3.5 py-2 text-sm outline-none focus:ring-2 focus:ring-accent/40";
 
 function GatedChip({ label }: { label: string }) {
   return (
-    <span className="flex items-center gap-2 rounded-full bg-cream-dark px-3.5 py-1.5 text-sm opacity-80" title="Upgrade required">
+    <span className="flex items-center gap-2 rounded-full bg-[#fdf3d7] px-3.5 py-1.5 text-sm opacity-80" title="Upgrade required">
       {label} <span className="tag-upgrade">Upgrade</span> 🔒
     </span>
   );
@@ -45,7 +45,7 @@ function QuickChip({ label, target }: { label: string; target: string }) {
     input?.focus();
   }
   return (
-    <button type="button" onClick={go} className="rounded-full bg-white px-3.5 py-1.5 text-sm ring-1 ring-line hover:bg-cream-dark">
+    <button type="button" onClick={go} className="rounded-full bg-[#e9effc] px-3.5 py-1.5 text-sm text-[#31579f] hover:bg-[#dbe6fb]">
       {label}
     </button>
   );
@@ -86,9 +86,9 @@ export default function FindForm({ kind, variant = "standard" }: { kind: "compan
     });
     const j = await res.json().catch(() => ({}));
     setCreating(false);
-    if (res.status === 402) { push("Hết credits", "Số dư không đủ để tạo bảng này."); return; }
-    if (!res.ok) { push("Tạo bảng thất bại", j.error || ""); return; }
-    push("Đã tạo bảng", `Trừ ${fmtCredits(j.charged)} credits (1 credit/dòng). Dữ liệu demo trong v1.`);
+    if (res.status === 402) { push("Out of credits", "Your balance is not enough to create this table."); return; }
+    if (!res.ok) { push("Could not create table", j.error || ""); return; }
+    push("Table created", `Charged ${fmtCredits(j.charged)} credits (1 credit/row). Demo data in v1.`);
     router.push(`/app/tables/${j.tableId}`);
   }
 
@@ -96,7 +96,7 @@ export default function FindForm({ kind, variant = "standard" }: { kind: "compan
     <div>
       {/* Header — Clay shots 07/08 */}
       <div className="flex items-center gap-3">
-        <h1 className="text-2xl font-bold">{title}</h1>
+        <h1 className="text-xl font-bold">{title}</h1>
         <span className="ml-auto flex gap-2">
           <Link href="/pricing" className="rounded-full bg-accent px-4 py-2 text-sm font-semibold text-white hover:bg-accent-dark">Upgrade your plan</Link>
           <Link href="/contact" className="rounded-full bg-white px-4 py-2 text-sm font-semibold ring-1 ring-line hover:bg-cream-dark">Chat</Link>
@@ -126,7 +126,7 @@ export default function FindForm({ kind, variant = "standard" }: { kind: "compan
       <div className="mt-4 flex items-start gap-4">
         {/* Criteria panel — left */}
         {criteriaOpen && (
-          <div className="w-[340px] shrink-0 rounded-[24px] bg-white p-5 ring-1 ring-line">
+          <div className="w-[360px] shrink-0 border-r border-line pr-5">
             <div className="text-sm font-bold">Criteria</div>
             <input
               value={criteriaQuery}
@@ -138,7 +138,7 @@ export default function FindForm({ kind, variant = "standard" }: { kind: "compan
             {kind === "companies" && variant === "standard" && (
               <>
                 <div className="mt-4 flex items-center justify-between">
-                  <span className="text-xs font-bold uppercase tracking-wider text-ink-soft">Suggested filters</span>
+                  <span className="text-xs font-bold text-ink-soft">Suggested filters</span>
                 </div>
                 <div className="mt-2 flex flex-wrap gap-1.5">
                   <QuickChip label="Industry" target="industry" />
@@ -154,7 +154,7 @@ export default function FindForm({ kind, variant = "standard" }: { kind: "compan
             )}
             {kind === "people" && (
               <>
-                <div className="mt-4 text-xs font-bold uppercase tracking-wider text-ink-soft">Quick filters</div>
+                <div className="mt-4 text-xs font-bold text-ink-soft">Quick filters</div>
                 <div className="mt-2 flex flex-wrap gap-1.5">
                   <QuickChip label="Job title" target="title" />
                   <QuickChip label="Seniority" target="seniority" />
@@ -193,7 +193,7 @@ export default function FindForm({ kind, variant = "standard" }: { kind: "compan
                   {showField("Location") && (
                     <Field id="location" label="Location">
                       <div className="flex gap-2">
-                        <select value={f.locationType ?? "City"} onChange={set("locationType")} className="w-36 rounded-xl border border-line bg-white px-2.5 py-2.5 text-sm outline-none">
+                        <select value={f.locationType ?? "City"} onChange={set("locationType")} className="w-36 rounded-xl border border-line bg-white px-2.5 py-2 text-sm outline-none">
                           {LOCATION_TYPES.map((t) => <option key={t}>{t}</option>)}
                         </select>
                         <input value={f.location ?? ""} onChange={set("location")} placeholder="e.g. Manchester" className={inputCls} />
@@ -221,7 +221,7 @@ export default function FindForm({ kind, variant = "standard" }: { kind: "compan
 
               {kind === "companies" && variant === "local" && (
                 <>
-                  {showField("Business category") && <Field id="industry" label="Business category"><input value={f.industry ?? ""} onChange={set("industry")} placeholder="e.g. Café, Dental clinic" className={inputCls} /></Field>}
+                  {showField("Business category") && <Field id="industry" label="Business category"><input value={f.industry ?? ""} onChange={set("industry")} placeholder="e.g. Cafe, Dental clinic" className={inputCls} /></Field>}
                   {showField("Location") && <Field id="location" label="Location"><input value={f.location ?? ""} onChange={set("location")} placeholder="e.g. Amsterdam" className={inputCls} /></Field>}
                   {showField("Radius") && (
                     <Field id="radius" label="Radius">
@@ -282,16 +282,16 @@ export default function FindForm({ kind, variant = "standard" }: { kind: "compan
 
         {/* Preview grid — right */}
         <div className="min-w-0 flex-1">
-          <div className="overflow-hidden rounded-[24px] bg-white ring-1 ring-line">
+          <div className="overflow-hidden border border-line bg-white">
             <table className="w-full text-sm">
               <thead>
                 {kind === "companies" ? (
-                  <tr className="border-b border-line text-left text-xs uppercase tracking-wide text-ink-soft">
+                  <tr className="border-b border-line text-left text-xs text-ink-soft">
                     <th className="px-4 py-3">Name</th><th className="px-4 py-3">Description</th>
                     <th className="px-4 py-3">Primary industry</th><th className="px-4 py-3">Size</th><th className="px-4 py-3">Type</th>
                   </tr>
                 ) : (
-                  <tr className="border-b border-line text-left text-xs uppercase tracking-wide text-ink-soft">
+                  <tr className="border-b border-line text-left text-xs text-ink-soft">
                     <th className="px-4 py-3">Name</th><th className="px-4 py-3">Experiences</th>
                     <th className="px-4 py-3">Location</th><th className="px-4 py-3">LinkedIn URL</th>
                   </tr>
@@ -301,21 +301,21 @@ export default function FindForm({ kind, variant = "standard" }: { kind: "compan
                 {previewRows.map((r, i) => (
                   kind === "companies" ? (
                     <tr key={i} className="border-b border-line/60 hover:bg-cream/60">
-                      <td className="px-4 py-2.5 font-medium">{r.company}</td>
-                      <td className="max-w-[260px] truncate px-4 py-2.5 text-ink-soft">{r.description}</td>
-                      <td className="px-4 py-2.5">{r.industry}</td>
-                      <td className="px-4 py-2.5">{r.size} employees</td>
-                      <td className="px-4 py-2.5">{r.type}</td>
+                      <td className="max-w-[220px] truncate whitespace-nowrap px-4 py-2 font-medium">{r.company}</td>
+                      <td className="max-w-[260px] truncate whitespace-nowrap px-4 py-2 text-ink-soft">{r.description}</td>
+                      <td className="max-w-[180px] truncate whitespace-nowrap px-4 py-2">{r.industry}</td>
+                      <td className="max-w-[120px] truncate whitespace-nowrap px-4 py-2">{r.size} employees</td>
+                      <td className="max-w-[160px] truncate whitespace-nowrap px-4 py-2">{r.type}</td>
                     </tr>
                   ) : (
                     <tr key={i} className="border-b border-line/60 hover:bg-cream/60">
-                      <td className="px-4 py-2.5 font-medium">{r.person}</td>
-                      <td className="px-4 py-2.5">
+                      <td className="max-w-[220px] truncate whitespace-nowrap px-4 py-2 font-medium">{r.person}</td>
+                      <td className="max-w-[260px] truncate whitespace-nowrap px-4 py-2">
                         {r.title} · {r.company}
                         <span className="block text-xs text-ink-soft">Show all matched experiences</span>
                       </td>
-                      <td className="px-4 py-2.5">{r.location}</td>
-                      <td className="max-w-[180px] truncate px-4 py-2.5 text-accent">🔗 {r.linkedin}</td>
+                      <td className="max-w-[180px] truncate whitespace-nowrap px-4 py-2">{r.location}</td>
+                      <td className="max-w-[180px] truncate whitespace-nowrap px-4 py-2 text-accent">🔗 {r.linkedin}</td>
                     </tr>
                   )
                 ))}
@@ -323,10 +323,10 @@ export default function FindForm({ kind, variant = "standard" }: { kind: "compan
             </table>
           </div>
 
-          <div className="mt-4 flex items-center gap-4 rounded-[24px] bg-ink px-6 py-4 text-white">
+          <div className="mt-4 flex items-center gap-4 border-t border-line bg-white px-6 py-4 text-ink">
             <div>
               <div className="text-lg font-bold">{fmtUniverse(count)} matches</div>
-              <div className="text-xs text-white/70">of {fmtUniverse(universe)} {kind === "companies" ? "companies" : "people"} in the universe · creating a table returns 12 rows in v1 (demo data)</div>
+              <div className="text-xs text-ink-soft">of {fmtUniverse(universe)} {kind === "companies" ? "companies" : "people"} in the universe · creating a table returns 12 rows in v1 (demo data)</div>
             </div>
             <button onClick={createTable} disabled={creating} className="ml-auto rounded-full bg-accent px-6 py-2.5 font-semibold text-white disabled:opacity-50">
               {creating ? "Creating…" : "Create table — 1 credit / row"}

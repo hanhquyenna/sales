@@ -27,8 +27,8 @@ export default function TopupPacks() {
     });
     const j = await res.json().catch(() => ({}));
     setBusy(null);
-    if (!res.ok) { push("Nạp credits thất bại", j.error || ""); return; }
-    push("Đã nạp credits (demo)", `+${fmtCredits(amount)} credits — không trừ tiền thật. Số dư mới: ${fmtCredits(j.balance)}.`);
+    if (!res.ok) { push("Top-up failed", j.error || ""); return; }
+    push("Credits added (demo)", `+${fmtCredits(amount)} credits — no real money charged. New balance: ${fmtCredits(j.balance)}.`);
     router.refresh();
   }
 

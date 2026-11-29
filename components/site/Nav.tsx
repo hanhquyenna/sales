@@ -4,19 +4,20 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 
 const PRODUCT_MENU: Array<[string, string, string]> = [
-  ["Tables", "One grid for every source", "/app"],
-  ["Find companies", "Filter the company universe", "/app/find/companies"],
-  ["Find people", "Filter the people universe", "/app/find/people"],
-  ["Waterfall enrichment", "Many suppliers, one column", "/waterfall-enrichment"],
-  ["Audiences", "Saved people & company segments", "/audiences"],
+  ["Tables", "Every list in one simple table", "/tables"],
+  ["Find companies", "Search every company by the filters you pick", "/find-companies"],
+  ["Find people", "Search every person by the filters you pick", "/find-people"],
+  ["Waterfall enrichment", "We check source after source for you", "/waterfall-enrichment"],
+  ["Audiences", "Your saved lists of people and companies", "/audiences"],
   ["Agent plugin & API", "Let your agent use Quarry", "/agent-plugin"],
-  ["Integrations", "The suppliers behind the table", "/integrations"],
-  ["Pricing", "One credit balance for everything", "/pricing"],
+  ["Integrations", "The sources behind the table", "/integrations"],
+  ["Pricing", "One balance pays for everything", "/pricing"],
 ];
 
 const RESOURCES_MENU: Array<[string, string, string]> = [
-  ["Blog", "Notes on data, waterfalls and outcomes", "/blog"],
-  ["FAQ", "Credits, upgrades and guarantees", "/faq"],
+  ["Blog", "Notes on finding customers and booking meetings", "/blog"],
+  ["Docs", "Guides and API docs", "/docs"],
+  ["FAQ", "How credits and guarantees work", "/faq"],
   ["About", "Why Quarry exists", "/about"],
   ["Contact", "Talk to us", "/contact"],
 ];

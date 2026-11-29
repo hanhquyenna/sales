@@ -26,11 +26,11 @@ const PAGE_SIZE = 10;
 
 const AGENT_PROMPT = `Install the Quarry agent plugin and use my workspace API key to search and enrich leads from my tables. Always check the LookupCache-backed endpoints first — cached results cost fewer credits.`;
 
-export default function ApiCliClient({ workspaceName, apiKeyPrefix, searchUsed, jobs }: {
+export default function ApiCliClient({ apiKeyPrefix, searchUsed, jobs }: {
   workspaceName: string; apiKeyPrefix: string | null; searchUsed: number; jobs: JobRow[];
 }) {
   const { push } = useToasts();
-  const [tab, setTab] = useState<(typeof TABS)[number]>("API keys");
+  const [tab, setTab] = useState<(typeof TABS)[number]>("Routine runs");
   const [rawKey, setRawKey] = useState<string | null>(null);
   const [prefix, setPrefix] = useState(apiKeyPrefix);
   const [statusFilter, setStatusFilter] = useState<string>("all");
@@ -46,37 +46,42 @@ export default function ApiCliClient({ workspaceName, apiKeyPrefix, searchUsed, 
   const pageJobs = filteredJobs.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
 
   async function copy(text: string, label: string) {
-    try { await navigator.clipboard.writeText(text); push("Đã copy", label); }
-    catch { push("Copy thất bại", "Trình duyệt chặn clipboard."); }
+    try { await navigator.clipboard.writeText(text); push("Copied", label); }
+    catch { push("Copy failed", "Your browser blocked clipboard access."); }
   }
 
   async function regenerate() {
     const res = await fetch("/api/workspace/key", { method: "POST" });
     const j = await res.json().catch(() => ({}));
-    if (!res.ok) { push("Tạo key thất bại", j.error || ""); return; }
+    if (!res.ok) { push("Could not create key", j.error || ""); return; }
     setRawKey(j.apiKey);
     setPrefix(j.prefix);
-    push("Đã tạo API key mới", "Key cũ đã bị thu hồi. Copy key mới ngay — nó chỉ hiện một lần.");
+    push("New API key created", "The old key has been revoked. Copy the new key now — it is shown only once.");
   }
 
   return (
     <div>
-      <h1 className="text-2xl font-bold">{workspaceName}</h1>
-      <p className="mt-1 text-sm text-ink-soft">API and CLI · <Link href="/docs" className="font-medium text-accent hover:underline">Developer docs</Link></p>
+      <div className="flex items-center justify-between">
+        <h1 className="text-xl font-bold">API and CLI</h1>
+        <Link href="/docs" className="font-medium text-accent hover:underline">Developer docs</Link>
+      </div>
 
-      {/* Agent plugin card — inventory 09 */}
-      <div className="mt-5 rounded-[24px] bg-white p-6 ring-1 ring-line">
-        <div className="font-bold">Let your agent use Quarry</div>
-        <p className="mt-1 max-w-2xl text-sm text-ink-soft">
-          Give your AI agent (Claude Code, Cursor, Codex…) this prompt — it installs the Quarry plugin and connects with your workspace API key.
-        </p>
-        <div className="mt-3 flex items-start gap-2">
-          <code className="min-w-0 flex-1 rounded-2xl bg-cream p-4 text-xs leading-relaxed ring-1 ring-line">{AGENT_PROMPT}</code>
-          <button onClick={() => copy(AGENT_PROMPT, "Agent prompt")} className="rounded-full bg-ink px-4 py-2 text-sm font-semibold text-white">Copy prompt</button>
+      {/* Agent plugin + usage — two cards in a 3fr / 2fr grid */}
+      <div className="mt-5 grid grid-cols-5 gap-4">
+        <div className="col-span-3 rounded-[24px] bg-white p-6 ring-1 ring-line">
+          <div className="font-bold">Let your agent use Quarry</div>
+          <p className="mt-1 max-w-2xl text-sm text-ink-soft">
+            Give your AI agent (Claude Code, Cursor, Codex…) this prompt — it installs the Quarry plugin and connects with your workspace API key.
+          </p>
+          <div className="mt-3 flex items-start gap-2">
+            <code className="min-w-0 flex-1 rounded-2xl bg-cream p-4 text-xs leading-relaxed ring-1 ring-line">{AGENT_PROMPT}</code>
+            <button onClick={() => copy(AGENT_PROMPT, "Agent prompt")} className="rounded-full bg-white px-3 py-1.5 text-sm ring-1 ring-line">Copy prompt</button>
+          </div>
         </div>
-        <div className="mt-4">
-          <div className="flex items-center justify-between text-sm">
-            <span className="font-semibold">Search usage</span>
+        <div className="col-span-2 rounded-[24px] bg-white p-6 ring-1 ring-line">
+          <div className="font-bold">Search usage</div>
+          <div className="mt-3 flex items-center justify-between text-sm">
+            <span className="font-semibold">Results used</span>
             <span className="text-ink-soft">{searchUsed} of 100 results · last 30 days</span>
           </div>
           <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-cream-dark">
@@ -88,7 +93,7 @@ export default function ApiCliClient({ workspaceName, apiKeyPrefix, searchUsed, 
       <div className="mt-6 flex gap-1">
         {TABS.map((t) => (
           <button key={t} onClick={() => setTab(t)}
-            className={`rounded-full px-4 py-1.5 text-sm font-medium ${tab === t ? "bg-ink text-white" : "hover:bg-cream-dark"}`}>
+            className={`border-b-2 px-4 py-1.5 text-sm font-medium ${tab === t ? "border-accent text-ink" : "border-transparent text-ink-soft hover:text-ink"}`}>
             {t}
           </button>
         ))}
@@ -127,7 +132,7 @@ export default function ApiCliClient({ workspaceName, apiKeyPrefix, searchUsed, 
                 <div className="mt-4 overflow-x-auto">
                   <table className="w-full min-w-[820px] text-sm">
                     <thead>
-                      <tr className="border-b border-line text-left text-xs uppercase tracking-wide text-ink-soft">
+                      <tr className="border-b border-line text-left text-xs text-ink-soft">
                         <th className="px-3 py-2.5">Run ID</th><th className="px-3 py-2.5">Type</th><th className="px-3 py-2.5">Mode</th>
                         <th className="px-3 py-2.5">Status</th><th className="px-3 py-2.5">Progress</th><th className="px-3 py-2.5">Name</th>
                         <th className="px-3 py-2.5">Created</th><th className="px-3 py-2.5">Actions</th>

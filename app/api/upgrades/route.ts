@@ -61,11 +61,11 @@ export async function POST(req: Request) {
     });
     const openDup = existing.find((o) => o.type === def.key && OPEN_STATUSES.includes(o.status));
     if (openDup) {
-      rejected.push({ rowId: row.id, person, reason: `Đã có đơn ${def.key === "call" ? "discovery call" : "held meeting"} đang mở cho contact này (status: ${openDup.status}) — không đặt trùng được.` });
+      rejected.push({ rowId: row.id, person, reason: `An open ${def.key === "call" ? "discovery call" : "held meeting"} order already exists for this contact (status: ${openDup.status}) — duplicates are not allowed.` });
       continue;
     }
     if (def.key === "meeting" && existing.some((o) => o.type === "meeting" && o.status === "held")) {
-      rejected.push({ rowId: row.id, person, reason: "Contact này đã được giao held meeting cho workspace của bạn — không bán lại được." });
+      rejected.push({ rowId: row.id, person, reason: "This contact has already been delivered as a held meeting to your workspace — it cannot be sold again." });
       continue;
     }
     accepted.push(row);

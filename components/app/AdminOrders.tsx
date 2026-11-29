@@ -69,7 +69,7 @@ export default function AdminOrders({ orders }: { orders: OrderRow[] }) {
     });
     const j = await res.json().catch(() => ({}));
     if (!res.ok) { setError(j.error || "Report failed"); return; }
-    push("Đã ghi báo cáo", j.refunded ? `Đơn failed — đã hoàn ${j.refunded.toLocaleString("en-US")} credits.` : "Status history + heartbeat đã cập nhật.");
+    push("Report saved", j.refunded ? `Order failed — refunded ${j.refunded.toLocaleString("en-US")} credits.` : "Status history + heartbeat updated.");
     setReportId(null); setNote("");
     router.refresh();
   }
@@ -96,7 +96,7 @@ export default function AdminOrders({ orders }: { orders: OrderRow[] }) {
           <div className="py-16 text-center text-sm text-ink-soft">No results</div>
         ) : (
           <table className="w-full text-sm">
-            <thead><tr className="border-b border-line text-left text-xs uppercase tracking-wide text-ink-soft">
+            <thead><tr className="border-b border-line text-left text-xs tracking-wide text-ink-soft">
               <th className="px-5 py-3">Person</th><th className="px-5 py-3">Workspace</th><th className="px-5 py-3">Type</th>
               <th className="px-5 py-3">Status</th><th className="px-5 py-3">Assigned</th><th className="px-5 py-3">Last report</th><th className="px-5 py-3"></th>
             </tr></thead>
@@ -108,7 +108,7 @@ export default function AdminOrders({ orders }: { orders: OrderRow[] }) {
                   <td className="px-5 py-3">{o.type === "call" ? "Call" : "Meeting"}</td>
                   <td className="px-5 py-3">
                     <span className={`pill ${PILL[o.status] ?? "pill-grey"}`}>{o.status}</span>
-                    {o.stale && <span className="pill pill-red ml-1.5">Quá hạn chưa báo cáo</span>}
+                    {o.stale && <span className="pill pill-red ml-1.5">Overdue — no report</span>}
                   </td>
                   <td className="px-5 py-3">{o.assignedTo ?? "—"}</td>
                   <td className="px-5 py-3">{new Date(o.lastUpdateAt).toLocaleString("en-GB")}</td>

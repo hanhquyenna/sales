@@ -5,7 +5,7 @@ excerpt: Seat pricing charges you for the people on your team. Result pricing ch
 image: https://images.unsplash.com/photo-1556761175-b413da4baf72?auto=format&fit=crop&w=1600&q=80
 ---
 
-Most B2B software is priced per seat because seats are easy to count. But nobody ever wanted a seat. They wanted the list finished, the email verified, the meeting in the calendar.
+Most business software is priced per seat — per person on your team — because seats are easy to count. But nobody ever wanted a seat. They wanted the list finished, the email checked, the meeting in the calendar.
 
 Per-seat pricing has three quiet costs:
 

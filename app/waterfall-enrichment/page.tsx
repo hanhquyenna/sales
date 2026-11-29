@@ -5,16 +5,16 @@ export default function WaterfallPage() {
     <PageShell
       eyebrow="Product"
       title="Waterfall enrichment"
-      intro="One column, every supplier in sequence. The waterfall stops at the first result, charges only for what it finds, and serves repeats from cache at the cached price."
+      intro="One column, and we check several sources one by one until one has it. We stop at the first result, charge only for what we find, and give you saved results again at the lower price."
       image="https://images.unsplash.com/photo-1551434678-e076c223a692?auto=format&fit=crop&w=1600&q=80"
     >
       <FeatureCards cards={[
-        ["Cache first", "A lookup bought once is served from cache next time for 5 credits instead of 10 — and tagged CACHE in the table so you can see it."],
-        ["Stop at the first hit", "Find-email runs cache → Icypeas → Findymail. Providers after a hit are never called, so you never pay twice for the same row."],
-        ["No result, no charge", "If every supplier misses, the row is marked Not found and your balance does not move. Running a whole table is safe."],
-        ["Order is configurable", "The waterfall order lives in admin configuration, not code. When a better or cheaper supplier appears, the order changes the same day."],
-        ["Verified separately", "Found is not the same as safe to send. Verification is its own 1-credit step, so each status in the grid means exactly one thing."],
-        ["Statuses in words", "Every cell pairs its colour with text — Found, Verified, Not found, CACHE — so a table can be read by anyone, not just the person who ran it."],
+        ["Saved results first", "A result bought once is saved, so next time you get the saved copy for 5 credits instead of 10 — and it is tagged CACHE in the table so you can see it."],
+        ["Stop at the first hit", "To find an email we check saved results first, then Icypeas, then Findymail. Sources after a hit are never asked, so you never pay twice for the same row."],
+        ["No result, no charge", "If no source has it, the row is marked Not found and your balance does not move. Running a whole table is safe."],
+        ["We can change the order", "The order we check sources in is a setting, not fixed in code. When a better or cheaper source appears, the order can change the same day."],
+        ["Checked separately", "Found is not the same as safe to send. Checking an email is its own 1-credit step, so each label in the table means exactly one thing."],
+        ["Statuses in words", "Every cell pairs its colour with text — Found, Verified, Not found, CACHE — so anyone can read a table, not just the person who ran it."],
       ]} />
     </PageShell>
   );

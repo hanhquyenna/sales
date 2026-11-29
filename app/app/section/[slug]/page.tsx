@@ -26,7 +26,7 @@ export default async function SectionPage({ params }: { params: Promise<{ slug: 
       <p className="mx-auto mt-2 max-w-md text-sm text-ink-soft">{s.body}</p>
       {s.tag === "Upgrade" ? (
         <p className="mt-4 text-sm text-ink-soft">
-          Plan pricing is chưa chốt — <Link href="/pricing" className="font-semibold text-accent underline">View plan options</Link>
+          Plan pricing is not set yet — <Link href="/pricing" className="font-semibold text-accent underline">View plan options</Link>
         </p>
       ) : (
         <Link href="/app" className="mt-5 inline-block rounded-full bg-ink px-5 py-2 text-sm font-semibold text-white">Back to Home</Link>

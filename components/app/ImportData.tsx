@@ -35,7 +35,7 @@ export default function ImportData() {
   }
 
   async function submitCsv() {
-    if (!csvText.trim()) { push("Chưa có dữ liệu CSV", "Chọn một file .csv hoặc dán nội dung CSV vào ô bên dưới."); return; }
+    if (!csvText.trim()) { push("No CSV data yet", "Choose a .csv file or paste CSV content into the box below."); return; }
     setBusy(true);
     const res = await fetch("/api/tables/import", {
       method: "POST", headers: { "Content-Type": "application/json" },
@@ -43,13 +43,13 @@ export default function ImportData() {
     });
     const j = await res.json().catch(() => ({}));
     setBusy(false);
-    if (!res.ok) { push("Import thất bại", j.error || ""); return; }
-    push("Đã import CSV", `Tạo bảng “${csvName}” với ${j.rows} dòng — không tốn credits.`);
+    if (!res.ok) { push("Import failed", j.error || ""); return; }
+    push("CSV imported", `Created table "${csvName}" with ${j.rows} rows — no credits charged.`);
     router.push(`/app/tables/${j.tableId}`);
   }
 
   async function submitCopy() {
-    if (!sourceId) { push("Chưa chọn bảng nguồn", "Workspace chưa có bảng nào để sao chép."); return; }
+    if (!sourceId) { push("No source table selected", "This workspace has no tables to copy from yet."); return; }
     setBusy(true);
     const res = await fetch("/api/tables/import", {
       method: "POST", headers: { "Content-Type": "application/json" },
@@ -57,8 +57,8 @@ export default function ImportData() {
     });
     const j = await res.json().catch(() => ({}));
     setBusy(false);
-    if (!res.ok) { push("Sao chép thất bại", j.error || ""); return; }
-    push("Đã sao chép bảng", `${j.rows} dòng đã được đưa vào bảng mới.`);
+    if (!res.ok) { push("Copy failed", j.error || ""); return; }
+    push("Table copied", `${j.rows} rows were added to the new table.`);
     router.push(`/app/tables/${j.tableId}`);
   }
 

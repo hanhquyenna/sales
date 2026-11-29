@@ -5,13 +5,13 @@ export default function AudiencesPage() {
     <PageShell
       eyebrow="Product"
       title="Audiences"
-      intro="Saved segments of people and companies. Build them once with the same filter forms as Find, keep them as tables, and enrich or upgrade them whenever you need."
+      intro="Your saved lists of people and companies. Build a list once with the same simple forms as Find, keep it as a table, and fill in details or turn rows into calls and meetings whenever you need."
       image="https://images.unsplash.com/photo-1522071820081-009f0129c71c?auto=format&fit=crop&w=1600&q=80"
     >
       <FeatureCards cards={[
-        ["People segments", "Filter by job title, seniority (Board member → Manager), country and languages. Preview the match count before a single credit moves."],
-        ["Company segments", "Filter by industry, country, company size, company type, annual revenue, year founded and location type — the full company form."],
-        ["Always a table", "A segment is a table: add waterfall columns, verify emails, export CSV, or upgrade selected people to calls and meetings."],
+        ["Saved lists of people", "Filter by job title, job level (Board member → Manager), country and languages. See how many people match before you spend a credit."],
+        ["Saved lists of companies", "Filter by industry, country, company size, company type, yearly revenue, year founded and location type — the full company form."],
+        ["Always a table", "A saved list is a table: add columns that fill in emails, check emails, download a CSV file, or turn selected people into calls and meetings."],
       ]} />
     </PageShell>
   );

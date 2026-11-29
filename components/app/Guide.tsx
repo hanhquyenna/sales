@@ -2,10 +2,10 @@
 import { useEffect, useState } from "react";
 
 const STEPS: Array<[string, string]> = [
-  ["Đây là bảng của anh", "Mỗi dòng trong bảng là một công ty hoặc một người. Các cột bên phải là dữ liệu anh mua thêm bằng credits."],
-  ["Credits là tiền trong platform", "Số dư credits nằm ở cột trái. Credits đến từ gói subscription hàng tháng và từ nút Mua thêm credits. Mỗi action đều ghi rõ giá trước khi chạy — không có trừ ngầm."],
-  ["Bấm \"+ Add column\" để thêm dữ liệu", "Chọn action như Find work email hay Verify email, kết quả sẽ chảy vào bảng theo từng dòng và credits trừ theo đúng số dòng chạy được. Dòng lấy từ bộ nhớ đệm (CACHE) rẻ hơn."],
-  ["Màu sắc luôn đi kèm chữ", "Trên đầu bảng có thanh chú thích: xanh lá = tìm thấy / hợp lệ, vàng = đang chạy, đỏ = không tìm thấy / email chết, xám = chưa chạy. Không cần đoán qua màu."],
+  ["This is your table", "Each row is a company or a person. The columns on the right are data you buy with credits."],
+  ["Credits are the platform's currency", "Your credit balance sits in the left sidebar. Credits come from your monthly subscription and from Buy more credits. Every action shows its price before it runs — there are no hidden charges."],
+  ["Click \"+ Add column\" to add data", "Pick an action such as Find work email or Verify email. Results flow into the table row by row and credits are charged only for rows that run. Rows served from cache cost less."],
+  ["Status is always labelled", "Each cell shows its result as text: green = found / valid, yellow = running, red = not found / dead email, grey = not run yet."],
 ];
 
 export function GuideOverlay({ forceOpen, onClose }: { forceOpen: boolean; onClose: () => void }) {
@@ -27,19 +27,19 @@ export function GuideOverlay({ forceOpen, onClose }: { forceOpen: boolean; onClo
   return (
     <div className="fixed inset-0 z-[80] flex items-center justify-center bg-ink/50 p-4">
       <div className="w-full max-w-md rounded-[24px] bg-white p-7 shadow-2xl">
-        <div className="text-xs font-bold uppercase tracking-wider text-ink-soft">Hướng dẫn · {step + 1}/{STEPS.length}</div>
+        <div className="text-xs font-bold uppercase tracking-wider text-ink-soft">Guide · {step + 1}/{STEPS.length}</div>
         <h2 className="mt-2 text-xl font-bold">{STEPS[step][0]}</h2>
         <p className="mt-2 text-sm leading-relaxed text-ink-soft">{STEPS[step][1]}</p>
         <div className="mt-6 flex items-center gap-2">
-          <button onClick={close} className="text-sm font-medium text-ink-soft hover:underline">Bỏ qua</button>
+          <button onClick={close} className="text-sm font-medium text-ink-soft hover:underline">Skip</button>
           <div className="ml-auto flex gap-2">
             {step > 0 && (
-              <button onClick={() => setStep(step - 1)} className="rounded-full bg-cream-dark px-4 py-2 text-sm font-semibold">← Trước</button>
+              <button onClick={() => setStep(step - 1)} className="rounded-full bg-cream-dark px-4 py-2 text-sm font-semibold">← Back</button>
             )}
             {last ? (
-              <button onClick={close} className="rounded-full bg-ink px-5 py-2 text-sm font-semibold text-white">Bắt đầu dùng</button>
+              <button onClick={close} className="rounded-full bg-ink px-5 py-2 text-sm font-semibold text-white">Get started</button>
             ) : (
-              <button onClick={() => setStep(step + 1)} className="rounded-full bg-ink px-5 py-2 text-sm font-semibold text-white">Tiếp →</button>
+              <button onClick={() => setStep(step + 1)} className="rounded-full bg-ink px-5 py-2 text-sm font-semibold text-white">Next →</button>
             )}
           </div>
         </div>

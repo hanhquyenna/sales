@@ -30,7 +30,7 @@ export default async function AdminOverview() {
         {cards.map(([label, n, alert]) => (
           <div key={label} className={`rounded-[24px] p-5 ring-1 ${alert ? "bg-red-50 ring-red-300" : "bg-white ring-line"}`}>
             <div className={`text-3xl font-extrabold ${alert ? "text-[#b3261e]" : ""}`}>{n}</div>
-            <div className="mt-1 text-sm text-ink-soft">{label}{alert ? " — cần xử lý" : ""}</div>
+            <div className="mt-1 text-sm text-ink-soft">{label}{alert ? " — needs attention" : ""}</div>
           </div>
         ))}
       </div>

@@ -61,15 +61,15 @@ export function isStale(lastUpdateAt: Date | string, status: string, slaDueAt?: 
 
 export function statusLabel(status: string): string {
   switch (status) {
-    case "received": return "Đã nhận đơn";
+    case "received": return "Order received";
     case "queued": return "Queued";
     case "running": return "Running";
-    case "in_progress": return "Supplier đang xử lý";
-    case "booked": return "Đã đặt lịch — chờ họp";
-    case "held": return "Đã họp (held)";
-    case "no_show": return "No-show — chờ chọn thay thế / hoàn credits";
-    case "refunded": return "Đã hoàn credits";
-    case "delivered": return "Đã giao";
+    case "in_progress": return "Supplier working on it";
+    case "booked": return "Booked — waiting for the meeting";
+    case "held": return "Held";
+    case "no_show": return "No-show — choose a replacement or a refund";
+    case "refunded": return "Credits refunded";
+    case "delivered": return "Delivered";
     case "done": return "Done";
     case "failed": return "Failed";
     default: return status;

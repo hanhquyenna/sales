@@ -17,8 +17,8 @@ export default function AdminWaterfalls({ configs, allVendors }: {
       method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ actionKey, vendors }),
     });
-    if (res.ok) { push("Đã lưu waterfall", `${actionKey}: ${vendors.join(" → ") || "(trống)"}`); router.refresh(); }
-    else push("Lưu thất bại", "");
+    if (res.ok) { push("Waterfall saved", `${actionKey}: ${vendors.join(" → ") || "(empty)"}`); router.refresh(); }
+    else push("Save failed", "");
   }
   function move(actionKey: string, i: number, dir: -1 | 1) {
     const arr = [...(state[actionKey] ?? [])];
