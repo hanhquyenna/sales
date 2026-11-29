@@ -7,7 +7,7 @@
 @theme {
   --color-cream: #f7f4ec;
   --color-cream-dark: #efe9db;
-  --color-ink: #16150f;
+  --color-ink: #1a1a1a;
   --color-ink-soft: #55534e;
   --color-accent: #0a7a44;
   --color-accent-dark: #075c33;
@@ -193,6 +193,8 @@ html, body {
    unlayered on purpose: they must win over Tailwind's layered utilities.
    Marketing pages live outside .q-app and keep the website scale. */
 .q-app { line-height: 1.4; letter-spacing: -0.006em; }
+/* G-19 (AUD-111): spec focus treatment inside the app — 2px dashed outline. */
+.q-app :focus-visible { outline: 2px dashed #1a1a1a; outline-offset: 1px; }
 .q-app .text-sm { font-size: 13px; line-height: 1.4; }
 .q-app .text-base { font-size: 14px; line-height: 1.45; }
 .q-app .text-lg { font-size: 16px; line-height: 1.35; }

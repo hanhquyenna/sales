@@ -910,7 +910,7 @@ export default function TableView({
             </span>
           )}
         </span>
-        {table.sourceType === "demo" && <span className="tag-beta">SAMPLE DATA</span>}
+        {table.sourceType === "demo" && <span className="tag-beta">Sample data</span>}
         {isSandboxCopy && <span className="tag-beta">SANDBOX</span>}
         <span className="ml-auto flex gap-2">
           {isSandboxCopy ? (
@@ -1128,7 +1128,7 @@ export default function TableView({
                   onClick={() => { setToolsOpen(true); setToolsTab("Enrich"); }}
                   title="Add column"
                   aria-label="Add column"
-                  className="flex h-7 w-7 items-center justify-center rounded-md bg-ink text-base font-bold text-white"
+                  className="flex h-7 w-7 items-center justify-center rounded-md bg-accent text-base font-bold text-white"
                 >+</button>
               </th>
             </tr>
@@ -1764,7 +1764,7 @@ export default function TableView({
                                 <button
                                   onClick={() => { if (a.sellable) { addColumn(k); setSculptorOpen(false); setToolsOpen(true); setToolsTab("Enrich"); } }}
                                   disabled={!a.sellable}
-                                  className="shrink-0 rounded-full bg-ink px-3 py-1 text-xs font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"
+                                  className="shrink-0 rounded-full bg-accent px-3 py-1 text-xs font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"
                                 >
                                   Add column
                                 </button>

@@ -187,6 +187,7 @@ export default function AppShell({ data, children }: { data: ShellData; children
   }
   const [guideOpen, setGuideOpen] = useState(false);
   const [balance, setBalance] = useState(data.balance);
+  useEffect(() => { setBalance(data.balance); }, [data.balance]);
   // Notifications carry persisted per-workspace read state (server-derived
   // list + NotificationRead rows); the panel filter and mark-as-read act on
   // this local copy and persist through /api/notifications/read.

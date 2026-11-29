@@ -60,7 +60,7 @@ function RailItem({ item, active }: { item: Item; active: boolean }) {
       href={item.href}
       className={`flex items-center gap-2.5 rounded-md px-2.5 py-[7px] text-sm ${
         active
-          ? "bg-[#e9edf3] font-medium text-[#16150f] dark:bg-[#2c2c2b] dark:text-white"
+          ? "bg-[#e9edf3] font-medium text-[#1a1a1a] dark:bg-[#2c2c2b] dark:text-white"
           : "text-[#3c3b36] hover:bg-[#eef1f6] dark:text-[#c9c8c2] dark:hover:bg-[#232322]"
       }`}
     >
@@ -130,7 +130,7 @@ export default function SettingsShell({
 
   return (
     <div>
-      <div className="flex min-h-screen bg-white text-[#16150f] dark:bg-[#141413] dark:text-[#f2f1ec]">
+      <div className="flex min-h-screen bg-white text-[#1a1a1a] dark:bg-[#141413] dark:text-[#f2f1ec]">
         {/* Left rail */}
         <aside className="sticky top-0 flex h-screen w-[224px] shrink-0 flex-col overflow-y-auto border-r border-[#e7e7e4] bg-[#f7f9fc] px-3 py-3 dark:border-[#2c2c2b] dark:bg-[#191918]">
           <div ref={wsRef} className="relative">
@@ -247,7 +247,7 @@ export default function SettingsShell({
                           </span>
                         )}
                       </span>
-                      <button type="button" onClick={markAllRead} disabled={unreadCount === 0} className="ml-auto text-[13px] font-medium text-[#73726c] hover:text-[#16150f] disabled:cursor-default disabled:opacity-40 dark:text-[#a3a29b] dark:hover:text-white">
+                      <button type="button" onClick={markAllRead} disabled={unreadCount === 0} className="ml-auto text-[13px] font-medium text-[#73726c] hover:text-[#1a1a1a] disabled:cursor-default disabled:opacity-40 dark:text-[#a3a29b] dark:hover:text-white">
                         Mark all as read
                       </button>
                     </div>
