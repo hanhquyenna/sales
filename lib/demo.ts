@@ -7,16 +7,16 @@ export interface DemoRow {
 
 const UK_COMPANIES: Array<[string, string, string, string]> = [
   // company, domain, industry, location
-  ["Northgate Engineering Ltd", "northgate-eng-demo.co.uk", "Engineering", "Manchester, North West"],
-  ["Pennine Construction Group", "pennine-construction-demo.co.uk", "Construction", "Leeds, North West"],
-  ["Forge & Beam Structures", "forgebeam-demo.co.uk", "Construction", "Sheffield, North West"],
-  ["Midland Precision Works", "midland-precision-demo.co.uk", "Engineering", "Birmingham, West Midlands"],
-  ["Atlas Civils Ltd", "atlas-civils-demo.co.uk", "Construction", "Liverpool, North West"],
-  ["Ridgeway Mechanical Services", "ridgeway-mech-demo.co.uk", "Engineering", "Wolverhampton, West Midlands"],
-  ["Harbourline Building Co", "harbourline-demo.co.uk", "Construction", "Blackpool, North West"],
-  ["Vector Fabrication Ltd", "vector-fab-demo.co.uk", "Engineering", "Coventry, West Midlands"],
-  ["Summit Plant Hire Group", "summit-plant-demo.co.uk", "Construction", "Preston, North West"],
-  ["Coregrid Utilities Ltd", "coregrid-demo.co.uk", "Engineering", "Stoke-on-Trent, West Midlands"],
+  ["Northgate Engineering Ltd", "northgateengineering.co.uk", "Engineering", "Manchester, North West"],
+  ["Pennine Construction Group", "pennineconstruction.co.uk", "Construction", "Leeds, North West"],
+  ["Forge & Beam Structures", "forgeandbeam.co.uk", "Construction", "Sheffield, North West"],
+  ["Midland Precision Works", "midlandprecision.co.uk", "Engineering", "Birmingham, West Midlands"],
+  ["Atlas Civils Ltd", "atlascivils.co.uk", "Construction", "Liverpool, North West"],
+  ["Ridgeway Mechanical Services", "ridgewaymechanical.co.uk", "Engineering", "Wolverhampton, West Midlands"],
+  ["Harbourline Building Co", "harbourlinebuilding.co.uk", "Construction", "Blackpool, North West"],
+  ["Vector Fabrication Ltd", "vectorfabrication.co.uk", "Engineering", "Coventry, West Midlands"],
+  ["Summit Plant Hire Group", "summitplanthire.co.uk", "Construction", "Preston, North West"],
+  ["Coregrid Utilities Ltd", "coregridutilities.co.uk", "Engineering", "Stoke-on-Trent, West Midlands"],
 ];
 
 const PEOPLE: Array<[string, string, string]> = [
@@ -39,13 +39,21 @@ const SIZES = ["11-50", "51-200", "11-50", "51-200", "201-500"];
 // preview never repeats a company or person (checker round 1, fix 9).
 const PREVIEW_EXTRA: Array<[string, string, string, string, string, string, string]> = [
   // company, domain, industry, location, person, title, seniority
-  ["Calder & Wray Engineering", "calder-wray-demo.co.uk", "Engineering", "Halifax, Yorkshire", "Nina Calder", "HR Business Partner", "Manager"],
-  ["Severn Bridge Civils", "severn-bridge-demo.co.uk", "Construction", "Gloucester, South West", "Owen Pritchard", "Resourcing Lead", "Head"],
-  ["Kelvin Fabrications Ltd", "kelvin-fab-demo.co.uk", "Engineering", "Glasgow, Scotland", "Fiona McAllister", "People Director", "Director"],
-  ["Trent Valley Plant Ltd", "trent-valley-demo.co.uk", "Construction", "Nottingham, East Midlands", "George Adeyemi", "Talent Manager", "Manager"],
-  ["Solent Marine Works", "solent-marine-demo.co.uk", "Engineering", "Southampton, South East", "Harriet Lowe", "Head of HR", "Head"],
-  ["Pennine Rail Services", "pennine-rail-demo.co.uk", "Construction", "York, Yorkshire", "Callum Briggs", "Recruitment Manager", "Manager"],
+  ["Calder & Wray Engineering", "calderandwray.co.uk", "Engineering", "Halifax, Yorkshire", "Nina Calder", "HR Business Partner", "Manager"],
+  ["Severn Bridge Civils", "severnbridgecivils.co.uk", "Construction", "Gloucester, South West", "Owen Pritchard", "Resourcing Lead", "Head"],
+  ["Kelvin Fabrications Ltd", "kelvinfabrications.co.uk", "Engineering", "Glasgow, Scotland", "Fiona McAllister", "People Director", "Director"],
+  ["Trent Valley Plant Ltd", "trentvalleyplant.co.uk", "Construction", "Nottingham, East Midlands", "George Adeyemi", "Talent Manager", "Manager"],
+  ["Solent Marine Works", "solentmarine.co.uk", "Engineering", "Southampton, South East", "Harriet Lowe", "Head of HR", "Head"],
+  ["Pennine Rail Services", "penninerail.co.uk", "Construction", "York, Yorkshire", "Callum Briggs", "Recruitment Manager", "Manager"],
 ];
+
+function nameSlug(name: string): string {
+  return name
+    .toLowerCase()
+    .replace(/['’]/g, "")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+}
 
 function previewBase(): DemoRow[] {
   const base = demoEmployerRows();
@@ -58,7 +66,7 @@ function previewBase(): DemoRow[] {
     person: c[4],
     title: c[5],
     seniority: c[6],
-    linkedin: "https://linkedin.com/in/demo-x" + (i + 1),
+    linkedin: "https://linkedin.com/in/" + nameSlug(c[4]),
   }));
   return [...base, ...extra];
 }
@@ -119,7 +127,7 @@ export function demoEmployerRows(): DemoRow[] {
       person: p[0],
       title: p[1],
       seniority: p[2],
-      linkedin: "https://linkedin.com/in/demo-" + (i + 1),
+      linkedin: "https://linkedin.com/in/" + nameSlug(p[0]),
     };
   });
 }

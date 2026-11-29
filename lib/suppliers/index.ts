@@ -48,7 +48,7 @@ export const DemoAdapter: SupplierAdapter = {
   name: "Demo",
   async findEmail(id) {
     const first = slug(id.firstName || (id.fullName || "alex").split(" ")[0]);
-    const last = slug(id.lastName || (id.fullName || " demo").split(" ").slice(-1)[0]);
+    const last = slug(id.lastName || (id.fullName || " smith").split(" ").slice(-1)[0]);
     const domain = id.domain || "example.co.uk";
     const found = hashCode(first + last + domain) % 10 < 8; // ~80% found, deterministic
     if (!found) {
