@@ -64,7 +64,7 @@ export function statusLabel(status: string): string {
     case "received": return "Order received";
     case "queued": return "Queued";
     case "running": return "Running";
-    case "in_progress": return "Supplier working on it";
+    case "in_progress": return "In progress";
     case "booked": return "Booked - waiting for the meeting";
     case "held": return "Held";
     case "no_show": return "No-show - choose a replacement or a refund";

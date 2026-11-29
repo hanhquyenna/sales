@@ -42,7 +42,7 @@ export default async function OrderDetail({ params }: { params: Promise<{ id: st
       <p className="mt-1 text-sm text-ink-soft">
         {order.companyName} · {fmtCredits(order.credits)} credits · from table{" "}
         <Link href={`/app/tables/${order.table.id}`} className="underline">{order.table.name}</Link>
-        {order.assignedTo ? ` · Supplier/operator: ${order.assignedTo}` : ""}
+        {order.assignedTo ? ` · Handled by: ${order.assignedTo}` : ""}
       </p>
 
       {order.status === "no_show" && (

@@ -35,7 +35,7 @@ export async function POST(req: Request) {
           status: choice === "replace" ? "in_progress" : "refunded",
           at: now.toISOString(),
           note: choice === "replace"
-            ? "Customer chose REPLACEMENT booking after no-show - supplier to re-book."
+            ? "Customer chose REPLACEMENT booking after no-show - we will re-book."
             : "Customer chose REFUND after no-show - credits returned to wallet.",
           actor: ctx.user.name,
         }),
