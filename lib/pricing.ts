@@ -154,7 +154,7 @@ export const DEMO_GRANT_REASON = "Demo grant on sign-up";
 //  - Rollover: subscription credits roll over up to 1 month's worth. This
 //    activates when the subscription price is set (SUBSCRIPTION.priceSet) -
 //    no subscription price is shown anywhere in the product, so no rollover is applied yet.
-//  - Top-up credits do not expire in v1.
+//  - Top-up credits do not expire.
 //  - No charge when a lookup/enrichment returns no result; cached repeats
 //    are charged the action's cached price and tagged CACHE.
 //  - The balance can never go negative: charges are pre-checked per row and

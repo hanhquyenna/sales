@@ -6,7 +6,7 @@ type Tx = Prisma.TransactionClient;
 // Credit ledger - the single source of truth for the ONE credit balance.
 // Policy (see lib/pricing.ts CREDIT POLICY block + pricing-page FAQ):
 // subscription credits roll over up to 1 month once the subscription price
-// is set; top-up credits do not expire in v1; the balance NEVER goes
+// is set; top-up credits do not expire; the balance NEVER goes
 // negative - applyCredits throws rather than writing a negative balance,
 // which rolls back the caller's transaction.
 

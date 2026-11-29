@@ -136,7 +136,7 @@ export const IcypeasAdapter: SupplierAdapter = {
     return MillionVerifierAdapter.verifyEmail(email);
   },
   async enrichPerson(id) {
-    return DemoAdapter.enrichPerson(id); // live enrich route not wired in v1
+    return DemoAdapter.enrichPerson(id); // live enrich route not wired
   },
   async enrichCompany(domain) {
     return DemoAdapter.enrichCompany(domain);
@@ -188,7 +188,7 @@ export const MillionVerifierAdapter: SupplierAdapter = {
 export const FindymailStub: SupplierAdapter = {
   name: "Findymail",
   async findEmail(id) {
-    // Stub: no API wired in v1. Falls through with a simulated attempt so the
+    // Stub: no API wired. Falls through with a simulated attempt so the
     // waterfall shape is real; marked demo.
     const r = await DemoAdapter.findEmail(id);
     return { ...r, supplier: "Findymail" };
@@ -226,7 +226,7 @@ const REGISTRY: Record<string, SupplierAdapter> = {
   Icypeas: IcypeasAdapter,
   MillionVerifier: MillionVerifierAdapter,
   "Findymail": FindymailStub,
-  "People Data Labs": DemoAdapter, // PDL live API not wired in v1; demo engine, labelled
+  "People Data Labs": DemoAdapter, // PDL live API not wired; demo engine, labelled
 };
 
 export function adapterFor(vendor: string): SupplierAdapter {

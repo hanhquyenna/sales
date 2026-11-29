@@ -3,7 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { getCurrentWorkspace } from "@/lib/auth";
 import { applyCredits } from "@/lib/credits";
 
-// Demo top-up (no real payment in v1 - Stripe is on the roadmap).
+// Demo top-up (no real payment is taken).
 export async function POST(req: Request) {
   const ctx = await getCurrentWorkspace();
   if (!ctx) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
