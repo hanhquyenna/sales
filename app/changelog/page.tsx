@@ -5,7 +5,7 @@ import Reveal from "@/components/site/Reveal";
 import { FinalCta, WRAP } from "@/components/site/product/shared";
 
 /* Changelog - Clay's chrome in Quarry's furniture: deep-green hero with an
-   oversized headline, a highlighted-features card overlapping the band,
+   oversized headline, a highlighted-features card below the band,
    then a dated timeline (date rail, dotted line, entry cards with caps
    eyebrows and bold-lead bullets). Entries are Quarry's real build
    history, newest first. */
@@ -114,8 +114,10 @@ export default function ChangelogPage() {
     <div className="min-h-screen bg-cream">
       <Nav />
       <main>
-        {/* Green hero band + highlighted features overlapping it */}
-        <section className="relative pb-40 md:pb-48" style={{ backgroundColor: "#02492a" }}>
+        {/* Green hero band, then the highlighted-features card fully below
+            it (the band's straight bottom edge used to slice through the
+            card when it overlapped). */}
+        <section className="relative pb-24 md:pb-28" style={{ backgroundColor: "#02492a" }}>
           <div className={`${WRAP} pt-16 md:pt-20`}>
             <Reveal>
               <div className="text-[12px] font-bold uppercase tracking-[0.22em] text-white/85">Quarry changelog</div>
@@ -123,7 +125,7 @@ export default function ChangelogPage() {
             </Reveal>
           </div>
         </section>
-        <section className={`${WRAP} relative z-10 -mt-32 md:-mt-40`}>
+        <section className={`${WRAP} relative z-10 mt-10 md:mt-14`}>
           <Reveal>
             <div className="rounded-[32px] bg-white p-6 ring-1 ring-black/5 md:p-10">
               <h2 className="text-3xl font-semibold tracking-[-0.02em] md:text-4xl">Highlighted features</h2>

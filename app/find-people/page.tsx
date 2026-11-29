@@ -13,7 +13,7 @@ import Faq from "@/components/site/product/Faq";
 
 function HeroSearchMock() {
   return (
-    <div className="relative rounded-[32px] bg-[#065231] px-5 py-10 md:px-10" style={{ backgroundImage: `${contourTexture("rgba(255,255,255,0.09)")}`, backgroundSize: "560px 560px" }}>
+    <div aria-hidden className="relative rounded-[32px] bg-[#065231] px-5 py-10 md:px-10 pointer-events-none" style={{ backgroundImage: `${contourTexture("rgba(255,255,255,0.09)")}`, backgroundSize: "560px 560px" }}>
       <div className="relative grid items-start gap-6 lg:grid-cols-[340px_1fr]">
         <div className="rounded-[12px] bg-white p-5">
           <div className="flex items-center gap-2">
@@ -85,7 +85,7 @@ function SeniorityMock() {
     ["Individual", "Individual contributors", false],
   ];
   return (
-    <div className="overflow-hidden rounded-[12px] bg-white ring-1 ring-black/5">
+    <div aria-hidden className="overflow-hidden rounded-[12px] bg-white ring-1 ring-black/5 pointer-events-none">
       <div className="border-b border-line px-5 py-3.5 text-[13px] font-bold">Seniority</div>
       <div className="grid grid-cols-2 gap-2.5 px-5 py-4">
         {levels.map(([name, note, on]) => (
@@ -105,7 +105,7 @@ function SeniorityMock() {
 
 function DedupMock() {
   return (
-    <div className="overflow-hidden rounded-[12px] bg-white ring-1 ring-black/5">
+    <div aria-hidden className="overflow-hidden rounded-[12px] bg-white ring-1 ring-black/5 pointer-events-none">
       <div className="border-b border-line px-5 py-3.5 text-[13px] font-bold">Before the run: 250 rows selected</div>
       <div className="space-y-2.5 px-5 py-4">
         {[
@@ -136,7 +136,7 @@ function ActionsMock() {
     ["Held qualified meeting", "3,990 credits per meeting"],
   ];
   return (
-    <div className="overflow-hidden rounded-[12px] bg-white ring-1 ring-black/5">
+    <div aria-hidden className="overflow-hidden rounded-[12px] bg-white ring-1 ring-black/5 pointer-events-none">
       <div className="flex items-center gap-2.5 border-b border-line px-5 py-3.5">
         <span className="text-[13px] font-bold">Actions for this row</span>
         <span className="ml-auto rounded-full bg-tint-lime px-2.5 py-1 text-[11px] font-bold text-ink">One balance</span>
@@ -276,7 +276,7 @@ export default function FindPeoplePage() {
         <section className={`${WRAP} py-20 md:py-24`}>
           <SectionHead
             eyebrow="Why start with people"
-            title={<>The right names, <span className="text-ink-soft">not the most names</span></>}
+            title={<>The right names,{" "}<span className="text-ink-soft">not the most names</span></>}
             sub="A shorter list of the people who actually decide beats a long list of everyone. Filters, dedup and pay-per-find keep the list honest."
           />
           <div className="mt-12 grid gap-4 md:grid-cols-2 lg:grid-cols-3">

@@ -16,8 +16,8 @@ const ROWS: Array<[string, string, string]> = [
 
 function ServicesPanel() {
   return (
-    <div
-      className="relative rounded-[32px] bg-[#065231] px-5 py-10 md:px-10 lg:py-14"
+    <div aria-hidden
+      className="relative rounded-[32px] bg-[#065231] px-5 py-10 md:px-10 lg:py-14 pointer-events-none"
       style={{ backgroundImage: `${contourTexture("rgba(255,255,255,0.09)")}`, backgroundSize: "560px 560px" }}
     >
       <div className="mx-auto max-w-3xl overflow-hidden rounded-[12px] bg-white">
@@ -54,7 +54,7 @@ export default function BusinessServicesPage() {
     <UseCaseShell>
       <HeroBlock
         eyebrow="Use case · Business services"
-        title={<>Win clients the way <span className="text-ink-soft">you sell to them</span></>}
+        title={<>Win clients the way{" "}<span className="text-ink-soft">you sell to them</span></>}
         sub="For consultancies, agencies, accountants and professional services firms: build the list of companies you want as clients, put the decision-maker with a verified work email on every row, and pay for conversations, not for attempts."
       >
         <ServicesPanel />
@@ -63,7 +63,7 @@ export default function BusinessServicesPage() {
       <section className={`${WRAP} py-20 md:py-24`}>
         <SectionHead
           eyebrow="How it works"
-          title={<>From target accounts <span className="text-ink-soft">to held meetings</span></>}
+          title={<>From target accounts{" "}<span className="text-ink-soft">to held meetings</span></>}
           sub="Services are sold in conversations with named people. Quarry is built backwards from that meeting: the list, the person and the email are one table, and the meeting is an order away."
         />
         <StepsGrid steps={[
@@ -94,7 +94,7 @@ export default function BusinessServicesPage() {
 
       <PricingStrip
         eyebrow="Packages"
-        title={<>Settled prices, <span className="text-ink-soft">both markets</span></>}
+        title={<>Settled prices,{" "}<span className="text-ink-soft">both markets</span></>}
         sub="Lead packs in pounds and dollars, upgrades in credits. The full price list, including per-action data prices, is on the pricing page."
         cards={[
           { label: "UK leads, 25 verified", price: "£99", per: "per pack", desc: "25 named decision-makers at target accounts, each with a work email found and verified." },

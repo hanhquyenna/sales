@@ -17,8 +17,8 @@ const LEAD_ROWS: Array<[string, string, string, string]> = [
 
 function LeadsPanel() {
   return (
-    <div
-      className="relative rounded-[32px] bg-[#065231] px-5 py-10 md:px-10 lg:py-14"
+    <div aria-hidden
+      className="relative rounded-[32px] bg-[#065231] px-5 py-10 md:px-10 lg:py-14 pointer-events-none"
       style={{ backgroundImage: `${contourTexture("rgba(255,255,255,0.09)")}`, backgroundSize: "560px 560px" }}
     >
       <div className="mx-auto max-w-3xl overflow-hidden rounded-[12px] bg-white">
@@ -57,7 +57,7 @@ export default function RecruitmentAgenciesPage() {
     <UseCaseShell>
       <HeroBlock
         eyebrow="Use case · Recruitment agencies"
-        title={<>Hiring managers, <span className="text-ink-soft">not job boards</span></>}
+        title={<>Hiring managers,{" "}<span className="text-ink-soft">not job boards</span></>}
         sub="For UK permanent-placement agencies of 5 to 49 staff: build the full list of engineering and construction employers in your patch, put a named hiring manager with a verified work email on every row, and turn the best rows into booked calls and held meetings."
       >
         <LeadsPanel />
@@ -96,7 +96,7 @@ export default function RecruitmentAgenciesPage() {
       <section className={`${WRAP} pb-20 md:pb-24`}>
         <SectionHead
           eyebrow="How it works"
-          title={<>From a patch to a pipeline <span className="text-ink-soft">in three steps</span></>}
+          title={<>From a patch to a pipeline{" "}<span className="text-ink-soft">in three steps</span></>}
         />
         <StepsGrid steps={[
           ["1", "Build the employer table", "Search companies by industry, size and place: engineering and construction employers across the North West and West Midlands. Creating the table costs 0.1 credits per row, and you see the match count before you spend."],
@@ -111,7 +111,7 @@ export default function RecruitmentAgenciesPage() {
           <div className="grid gap-10 lg:grid-cols-[0.9fr_1.1fr]">
             <Reveal>
               <div>
-                <h2 className="text-4xl font-semibold leading-[1.08] tracking-[-0.02em] md:text-[44px]">Built for the patch <span className="text-ink-soft">you actually place in</span></h2>
+                <h2 className="text-4xl font-semibold leading-[1.08] tracking-[-0.02em] md:text-[44px]">Built for the patch{" "}<span className="text-ink-soft">you actually place in</span></h2>
                 <p className="mt-5 text-[17px] leading-relaxed text-ink-soft">
                   The first shelf is deliberately narrow: permanent placement, engineering and construction, two regions. Narrow means the filters, the titles and the qualification criteria are all tuned to the employers your consultants already know by name.
                 </p>
@@ -143,7 +143,7 @@ export default function RecruitmentAgenciesPage() {
 
       <PricingStrip
         eyebrow="Packages for agencies"
-        title={<>Fixed prices, <span className="text-ink-soft">in pounds</span></>}
+        title={<>Fixed prices,{" "}<span className="text-ink-soft">in pounds</span></>}
         sub="Start with a pack of leads, or skip straight to conversations. Every price is fixed before you order, and the same work is available in credits inside the app."
         cards={[
           { label: "25 verified leads", price: "£99", per: "per pack", desc: "25 named hiring managers at employers in your patch, each with a work email found and verified." },
@@ -180,7 +180,7 @@ function SectionHeadAlign() {
       <span className="block text-[11px] font-semibold uppercase tracking-[0.14em] text-ink">
         The problem
       </span>
-      <h2 className="mt-5 text-4xl font-semibold leading-[1.08] tracking-[-0.02em] md:text-[44px]">Client acquisition runs on <span className="text-ink-soft">who you know</span></h2>
+      <h2 className="mt-5 text-4xl font-semibold leading-[1.08] tracking-[-0.02em] md:text-[44px]">Client acquisition runs on{" "}<span className="text-ink-soft">who you know</span></h2>
     </div>
   );
 }

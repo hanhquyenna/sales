@@ -11,7 +11,7 @@ import Faq from "@/components/site/product/Faq";
 
 function InstallPill() {
   return (
-    <div className="relative mx-auto mt-9 w-fit max-w-full">
+    <div aria-hidden className="relative mx-auto mt-9 w-fit max-w-full pointer-events-none">
       <div className="relative flex items-center gap-3 rounded-full bg-white py-2 pl-4 pr-2.5 ring-1 ring-line">
         <span className="flex -space-x-1.5" aria-hidden>
           <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[#7a9a01] text-white ring-2 ring-white">
@@ -33,7 +33,7 @@ function InstallPill() {
 
 function Terminal({ lines }: { lines: Array<[string, string]> }) {
   return (
-    <div className="overflow-hidden rounded-[12px] bg-[#171713]">
+    <div aria-hidden className="overflow-hidden rounded-[12px] bg-[#171713] pointer-events-none">
       <div className="flex items-center gap-1.5 border-b border-white/10 px-4 py-3">
         <span className="h-2.5 w-2.5 rounded-full bg-white/20" /><span className="h-2.5 w-2.5 rounded-full bg-white/20" /><span className="h-2.5 w-2.5 rounded-full bg-white/20" />
         <span className="ml-3 font-mono text-[11px] text-white/50">quarry · terminal</span>
@@ -79,7 +79,7 @@ export default function AgentPluginPage() {
             <div className="text-center">
               <Eyebrow beige>Agent plugin</Eyebrow>
               <h1 className="mx-auto mt-6 max-w-5xl text-5xl font-semibold leading-none tracking-[-0.025em] md:text-[76px]">
-                Build on Quarry with any <span className="text-ink-soft">coding agent</span>
+                Build on Quarry with any{" "}<span className="text-ink-soft">coding agent</span>
               </h1>
               <p className="mx-auto mt-6 max-w-2xl text-[18px] leading-relaxed text-ink-soft">
                 Use Quarry's API to build data, workflows and tables directly into your system. Build in Quarry via a coding agent with the CLI, or call the API from your own code.
@@ -229,7 +229,7 @@ export default function AgentPluginPage() {
         <section className={`${WRAP} py-20 md:py-24`}>
           <SectionHead
             eyebrow="Getting started"
-            title={<>Connected in <span className="text-ink-soft">three steps</span></>}
+            title={<>Connected in{" "}<span className="text-ink-soft">three steps</span></>}
           />
           <div className="mt-12 grid gap-4 md:grid-cols-3">
             {[

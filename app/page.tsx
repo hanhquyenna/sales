@@ -67,7 +67,7 @@ function StatTile({ big, label, wide = false }: { big: string; label: string; wi
 /* ---------- Small product-table mock used inside the showcase ---------- */
 function TableMock({ title, badge, rows }: { title: string; badge: string; rows: Array<[string, string, string]> }) {
   return (
-    <div className="w-full rounded-[22px] bg-white p-5 text-left md:p-6">
+    <div aria-hidden className="w-full rounded-[22px] bg-white p-5 text-left md:p-6 pointer-events-none">
       <div className="mb-3 flex items-center gap-2 text-xs text-ink-soft">
         <Image src="/brand/quarry-mark.webp" alt="" width={18} height={18} className="h-[18px] w-[18px]" />
         <span className="text-[13px] font-semibold text-ink">{title}</span>
@@ -172,40 +172,61 @@ function Hero() {
 }
 
 /* =============================== MOSAIC =============================== */
+type MosaicTile =
+  | { kind: "logo"; name: string; wide?: boolean }
+  | { kind: "stat"; big: string; label: string; wide?: boolean };
+
+const ROW_A: MosaicTile[] = [
+  { kind: "logo", name: "Vanta" },
+  { kind: "stat", big: "0.1", label: "Credits per search row" },
+  { kind: "logo", name: "Datadog", wide: true },
+  { kind: "logo", name: "Notion" },
+  { kind: "logo", name: "Google" },
+  { kind: "stat", big: "£99", label: "25 verified leads, UK pack", wide: true },
+  { kind: "logo", name: "Uber" },
+  { kind: "logo", name: "Stripe" },
+];
+const ROW_B: MosaicTile[] = [
+  { kind: "logo", name: "Cursor" },
+  { kind: "logo", name: "HubSpot" },
+  { kind: "stat", big: "0", label: "Charged when nothing is found", wide: true },
+  { kind: "logo", name: "Intercom", wide: true },
+  { kind: "logo", name: "Canva" },
+  { kind: "logo", name: "Anthropic", wide: true },
+  { kind: "stat", big: "1", label: "Balance for everything" },
+  { kind: "logo", name: "Okta" },
+];
+
+function MosaicRow({ tiles, prefix }: { tiles: MosaicTile[]; prefix: string }) {
+  return (
+    <>
+      {tiles.map((t, i) =>
+        t.kind === "logo"
+          ? <LogoTile key={`${prefix}-${i}`} name={t.name} wide={t.wide} />
+          : <StatTile key={`${prefix}-${i}`} big={t.big} label={t.label} wide={t.wide} />
+      )}
+    </>
+  );
+}
+
 function Mosaic() {
-  const rowA: React.ReactNode[] = [
-    <LogoTile key="a1" name="Vanta" />,
-    <StatTile key="a2" big="0.1" label="Credits per search row" />,
-    <LogoTile key="a3" name="Datadog" wide />,
-    <LogoTile key="a4" name="Notion" />,
-    <LogoTile key="a5" name="Google" />,
-    <StatTile key="a6" big="£99" label="25 verified leads, UK pack" wide />,
-    <LogoTile key="a7" name="Uber" />,
-    <LogoTile key="a8" name="Stripe" />,
-  ];
-  const rowB: React.ReactNode[] = [
-    <LogoTile key="b1" name="Cursor" />,
-    <LogoTile key="b2" name="HubSpot" />,
-    <StatTile key="b3" big="0" label="Charged when nothing is found" wide />,
-    <LogoTile key="b4" name="Intercom" wide />,
-    <LogoTile key="b5" name="Canva" />,
-    <LogoTile key="b6" name="Anthropic" wide />,
-    <StatTile key="b7" big="1" label="Balance for everything" />,
-    <LogoTile key="b8" name="Okta" />,
-  ];
   return (
     <section className={`${WRAP} relative z-10 -mt-32`}>
       <Reveal>
         <div className="marquee-paused overflow-hidden rounded-[40px] bg-[#f3efe3] px-0 py-10 ring-1 ring-black/5">
           <p className="mx-auto max-w-[560px] px-6 text-center text-[24px] leading-snug text-ink/70 md:text-[26px]">
-            Trusted by sales teams of all sizes. Inspired by our <span className="font-semibold text-ink">customers</span>. Built with love.
+            Trusted by sales teams of all sizes. Inspired by our{" "}<span className="font-semibold text-ink">customers</span>. Built with love.
           </p>
           <div className="relative mt-9 space-y-4 [mask-image:linear-gradient(90deg,transparent,#000_6%,#000_94%,transparent)]">
+            {/* Each track holds exactly two copies of its row (unique keys
+                per copy) so the translateX(-50%) loop is seamless. */}
             <div className="marquee-track flex w-max gap-4 pr-4">
-              {[...rowA, ...rowA]}
+              <MosaicRow tiles={ROW_A} prefix="a1" />
+              <MosaicRow tiles={ROW_A} prefix="a2" />
             </div>
             <div className="marquee-track marquee-rev marquee-track-fast flex w-max gap-4 pr-4">
-              {[...rowB, ...rowB]}
+              <MosaicRow tiles={ROW_B} prefix="b1" />
+              <MosaicRow tiles={ROW_B} prefix="b2" />
             </div>
           </div>
         </div>
@@ -432,7 +453,7 @@ function FeatureCards() {
                 {f.eyebrow}
               </span>
               <h3 className="mt-5 text-[36px] font-semibold leading-[1.06] tracking-[-0.025em] md:text-[48px]">
-                {f.h1} <span className="text-ink/45">{f.h2}</span>
+                {f.h1}{" "}<span className="text-ink/45">{f.h2}</span>
               </h3>
               <p className="mt-4 max-w-[480px] text-[17px] leading-relaxed text-ink/75">{f.body}</p>
               <div className="mt-6 flex flex-wrap items-center gap-2">
@@ -477,7 +498,7 @@ function Infrastructure() {
     <section className={`${WRAP} pt-24`}>
       <Reveal>
         <h2 className="text-center text-[40px] font-semibold tracking-[-0.02em] md:text-[48px]">
-          Start with what <span className="text-ink/45">you need today</span>
+          Start with what{" "}<span className="text-ink/45">you need today</span>
         </h2>
         <div className="group relative mt-10 h-[280px] overflow-hidden rounded-[36px] md:h-[380px]">
           <Image src="/art/hero-grid.webp" alt="A clay quarry of layered strata terraces arranged like the rows of a table, seen from above" fill className="object-cover" sizes="1280px" />
@@ -524,7 +545,7 @@ function Testimonials() {
       <Reveal>
         <div className="flex items-end justify-between gap-6">
           <h2 className="text-[40px] font-semibold tracking-[-0.02em] md:text-[48px]">
-            Hear it from <span className="text-ink/45">the teams using it</span>
+            Hear it from{" "}<span className="text-ink/45">the teams using it</span>
           </h2>
           <div className="flex shrink-0 gap-2 pb-2">
             <button aria-label="Previous" onClick={() => setIndex((index - 1 + TESTIMONIALS.length) % TESTIMONIALS.length)} className="flex h-11 w-11 items-center justify-center rounded-full bg-white ring-1 ring-line transition duration-200 hover:bg-cream-dark">
@@ -542,11 +563,6 @@ function Testimonials() {
                 <div className="relative h-[300px]">
                   <Image src={t.photo} alt="" fill className="photo-grade object-cover" sizes="400px" />
                   <div className="photo-veil absolute inset-0" />
-                  <span className="absolute inset-0 flex items-center justify-center">
-                    <span className="flex h-14 w-14 items-center justify-center rounded-full bg-white/95 transition duration-200">
-                      <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden><path d="M8 5v14l11-7z" /></svg>
-                    </span>
-                  </span>
                 </div>
                 <div className="p-8">
                   <p className="text-[18px] leading-relaxed">&ldquo;{t.quote}&rdquo;</p>

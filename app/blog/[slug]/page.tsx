@@ -17,7 +17,7 @@ export default async function BlogPost({ params }: { params: Promise<{ slug: str
       <article className="mx-auto max-w-3xl px-4 pt-12">
         <Link href="/blog" className="text-sm font-medium text-ink-soft hover:underline">← Blog</Link>
         <h1 className="mt-3 text-4xl font-semibold leading-tight tracking-tight">{post.title}</h1>
-        <div className="mt-2 text-sm text-ink-soft">{new Date(post.date).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })} · Quarry</div>
+        <div className="mt-2 text-sm text-ink-soft">{`${new Date(post.date).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })} · Quarry`}</div>
         <div className="relative mt-6 h-72 overflow-hidden rounded-[24px]">
           <Image src={post.image} alt={post.title} fill className="object-cover" sizes="(max-width: 768px) 100vw, 768px" priority />
         </div>

@@ -42,15 +42,16 @@ const PRODUCT_GROUPS: Group[] = [
 const SOLUTIONS_MENU: Item[] = [
   { label: "Finding your whole market", desc: "Build the full list of companies you could sell to", href: "/use-cases/tam-sourcing" },
   { label: "Recruitment agencies", desc: "Leads and meetings with hiring managers", href: "/use-cases/recruitment-agencies" },
-  { label: "Booked meetings", desc: "Pay per held meeting, not per seat", href: "/use-cases/booked-discovery-calls" },
+  { label: "Booked discovery calls", desc: "Pay per booked call, not per seat", href: "/use-cases/booked-discovery-calls" },
+  { label: "Held qualified meetings", desc: "Pay the full price only when the meeting happens", href: "/use-cases/held-qualified-meetings" },
+  { label: "Business services", desc: "Lead packs and meetings for service firms", href: "/use-cases/business-services" },
+  { label: "SaaS teams", desc: "Pipeline priced per result, not per seat", href: "/use-cases/saas-teams" },
 ];
 
 const RESOURCES_MENU: Item[] = [
-  { label: "Blog", desc: "Notes on finding customers and booking meetings", href: "/blog" },
   { label: "Docs", desc: "Guides and API docs", href: "/docs" },
   { label: "FAQ", desc: "How credits and guarantees work", href: "/faq" },
-  { label: "About", desc: "Why Quarry exists", href: "/about" },
-  { label: "Contact", desc: "Talk to us", href: "/contact" },
+  { label: "Changelog", desc: "What changed, week by week", href: "/changelog" },
 ];
 
 const COMPANY_MENU: Item[] = [
@@ -62,6 +63,9 @@ const COMPANY_MENU: Item[] = [
 const PALETTE: Array<[string, string]> = [
   ...PRODUCT_GROUPS.flatMap((g) => g.items.map((i) => [i.label, i.href] as [string, string])),
   ...RESOURCES_MENU.map((i) => [i.label, i.href] as [string, string]),
+  ["Blog", "/blog"],
+  ["About", "/about"],
+  ["Contact", "/contact"],
   ["Pricing", "/pricing"],
   ["Log in", "/login"],
   ["Start free trial", "/signup"],

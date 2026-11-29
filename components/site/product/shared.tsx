@@ -86,7 +86,7 @@ export function FinalCta() {
           <div className="cta-gradient absolute inset-0" />
           <div className="relative px-6 py-16 text-center md:py-20">
             <h2 className="mx-auto max-w-2xl text-4xl font-semibold leading-[1.1] tracking-[-0.02em] text-white md:text-5xl">
-              Every source. <span className="text-lime">One table.</span>
+              Every source.{" "}<span className="text-lime">One table.</span>
             </h2>
             <p className="mx-auto mt-4 max-w-xl text-[17px] leading-relaxed text-white/85">
               Start with 150 free credits. Find your first companies and people, fill in the emails, and pay only for what lands.

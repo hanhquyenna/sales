@@ -30,7 +30,7 @@ const COLS: Array<[string, Array<[string, string]>]> = [
     ["FAQ", "/faq"],
     ["Docs", "/docs"],
     ["Get started", "/signup"],
-    ["Credits explained", "/faq"],
+    ["Credits explained", "/pricing#packs"],
     ["Pricing", "/pricing"],
   ]],
   ["Company", [

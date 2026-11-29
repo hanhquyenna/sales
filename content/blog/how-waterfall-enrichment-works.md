@@ -2,7 +2,7 @@
 title: How checking source after source works
 date: 2026-11-29
 excerpt: One column, many sources in sequence, stop at the first hit. Why source-by-source checks find more emails than any single provider - and why you should only pay for the hit.
-image: https://images.unsplash.com/photo-1551434678-e076c223a692?auto=format&fit=crop&w=1600&q=80
+image: /art/blog/waterfall.webp
 ---
 
 Ask one source for a person's work email and you will get an answer maybe half the time. Ask three sources, one after another, and the picture changes: where the first source finds nothing is often exactly where the second and third are strong - they hold different records, and each covers different countries and company sizes.

@@ -19,7 +19,7 @@ function ToolsPanelMock() {
     ["Then try", "Third finder", "1 credit"],
   ];
   return (
-    <div className="overflow-hidden rounded-[24px] bg-[#f3eee0] p-4 md:p-6" style={{ backgroundImage: contourTexture("rgba(22,21,15,0.05)"), backgroundSize: "560px 560px" }}>
+    <div aria-hidden className="overflow-hidden rounded-[24px] bg-[#f3eee0] p-4 md:p-6 pointer-events-none" style={{ backgroundImage: contourTexture("rgba(22,21,15,0.05)"), backgroundSize: "560px 560px" }}>
       <div className="mx-auto max-w-[430px] rounded-[12px] bg-white ring-1 ring-black/5">
         <div className="flex items-center gap-2.5 border-b border-line px-5 py-4">
           <svg viewBox="0 0 24 24" className="h-5 w-5 text-ink" fill="none" aria-hidden><rect x="3" y="5.5" width="18" height="13" rx="2.5" stroke="currentColor" strokeWidth="1.7" /><path d="M4 7.5l8 6 8-6" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" /></svg>
@@ -54,7 +54,7 @@ function ToolsPanelMock() {
 
 function StatusTable({ title, head, rows }: { title: string; head: string[]; rows: Array<string[]> }) {
   return (
-    <div className="overflow-hidden rounded-[12px] bg-white ring-1 ring-black/5">
+    <div aria-hidden className="overflow-hidden rounded-[12px] bg-white ring-1 ring-black/5 pointer-events-none">
       <div className="border-b border-line px-5 py-3.5 text-[13px] font-bold">{title}</div>
       <table className="w-full text-left text-[13px]">
         <thead>
@@ -219,7 +219,7 @@ export default function WaterfallPage() {
         <section className={`${WRAP} py-20 md:py-24`}>
           <SectionHead
             eyebrow="Behind the waterfall"
-            title={<>Many kinds of sources, <span className="text-ink-soft">one run</span></>}
+            title={<>Many kinds of sources,{" "}<span className="text-ink-soft">one run</span></>}
             sub="Quarry is an aggregator. A single column run can draw on all of these, in the order you set, and you see one price and one bill."
           />
           <div className="mt-12 grid gap-4 md:grid-cols-2 lg:grid-cols-3">

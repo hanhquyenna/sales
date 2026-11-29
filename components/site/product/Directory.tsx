@@ -1,5 +1,6 @@
 "use client";
 import { useMemo, useState } from "react";
+import Link from "next/link";
 
 /* Integrations directory: the providers a user can connect with their own
    account (bring-your-own-key), from the 29 Nov connect research
@@ -69,6 +70,23 @@ export const ENTRIES: Entry[] = [
 ];
 
 const METHODS = ["All methods", ...Array.from(new Set(ENTRIES.map((e) => e.method)))];
+
+// Card click-through target: the in-app connect flow, keyed by the
+// provider keys in lib/connections.ts. Most keys are the slugified name;
+// the exceptions live here. Marketo has no in-app provider (client ID +
+// secret onboarding), so its card links to the Connections index instead
+// of a connect deep link that would resolve to nothing.
+const SLUG_EXCEPTIONS: Record<string, string | null> = {
+  "Google Gemini": "gemini",
+  Marketo: null,
+};
+
+function connectHref(name: string) {
+  const slug = name in SLUG_EXCEPTIONS
+    ? SLUG_EXCEPTIONS[name]
+    : name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+  return slug ? `/app/settings/connections?connect=${slug}` : "/app/settings/connections";
+}
 
 function initials(name: string) {
   const words = name.replace(/[^a-zA-Z0-9 ]/g, "").split(" ").filter(Boolean);
@@ -204,9 +222,9 @@ export default function Directory() {
         </div>
         <div className="mb-4 text-[13.5px] text-ink-soft">
           <span className="font-bold text-ink">{shown.length}</span> {shown.length === 1 ? "integration" : "integrations"}
-          {cat !== "All" && <> in <span className="font-semibold text-ink">{cat}</span></>}
-          {method !== "All methods" && <> via <span className="font-semibold text-ink">{method}</span></>}
-          {query && <> matching <span className="font-semibold text-ink">“{query}”</span></>}
+          {cat !== "All" && <> in{" "}<span className="font-semibold text-ink">{cat}</span></>}
+          {method !== "All methods" && <> via{" "}<span className="font-semibold text-ink">{method}</span></>}
+          {query && <> matching{" "}<span className="font-semibold text-ink">“{query}”</span></>}
         </div>
         {shown.length === 0 ? (
           <div className="rounded-[12px] bg-white px-6 py-16 text-center ring-1 ring-line">
@@ -217,9 +235,9 @@ export default function Directory() {
             <button type="button" onClick={clearAll} className="mt-5 rounded-full bg-ink px-5 py-2.5 text-[13.5px] font-semibold text-white">Clear search and filters</button>
           </div>
         ) : (
-          <div className="grid gap-px overflow-hidden rounded-[12px] bg-line ring-1 ring-line sm:grid-cols-2 xl:grid-cols-3">
+          <div className={`grid gap-px overflow-hidden rounded-[12px] bg-line ring-1 ring-line ${shown.length === 1 ? "grid-cols-1" : shown.length === 2 ? "sm:grid-cols-2" : "sm:grid-cols-2 xl:grid-cols-3"}`}>
             {shown.map((e) => (
-              <article key={e.name} className="group flex flex-col bg-white p-6 transition hover:bg-panel">
+              <Link key={e.name} href={connectHref(e.name)} className="group flex flex-col bg-white p-6 transition hover:bg-panel">
                 <div className="flex items-start justify-between">
                   {e.logo ? (
                     <span className="flex h-11 w-11 items-center justify-center overflow-hidden rounded-[8px] bg-white ring-1 ring-line">
@@ -236,10 +254,16 @@ export default function Directory() {
                 </div>
                 <h3 className="mt-4 text-[19px] font-bold tracking-tight">{e.name}</h3>
                 <p className="mt-1.5 flex-1 text-[13.5px] leading-relaxed text-ink-soft">{e.body}</p>
-                <div className="mt-5">
+                <div className="mt-5 flex items-center justify-between gap-3">
                   <span className="inline-block rounded-[8px] bg-cream px-2.5 py-1 text-[12px] font-semibold ring-1 ring-line">{e.category}</span>
+                  <span className="text-[13px] font-bold text-accent group-hover:underline">Connect →</span>
                 </div>
-              </article>
+              </Link>
+            ))}
+            {/* White filler cells complete the last row so a filtered grid
+                never shows a large empty grey (bg-line) panel. */}
+            {shown.length >= 3 && Array.from({ length: (6 - (shown.length % 6)) % 6 }).map((_, i) => (
+              <div key={`filler-${i}`} className="hidden bg-white sm:block" aria-hidden />
             ))}
           </div>
         )}

@@ -14,7 +14,7 @@ import Faq from "@/components/site/product/Faq";
 
 function ConnectorDiagram() {
   return (
-    <div className="relative rounded-[32px] bg-[#065231] px-5 py-10 md:px-10 lg:pb-14 lg:pt-24" style={{ backgroundImage: `${contourTexture("rgba(255,255,255,0.09)")}`, backgroundSize: "560px 560px" }}>
+    <div aria-hidden className="relative rounded-[32px] bg-[#065231] px-5 py-10 md:px-10 lg:pb-14 lg:pt-24 pointer-events-none" style={{ backgroundImage: `${contourTexture("rgba(255,255,255,0.09)")}`, backgroundSize: "560px 560px" }}>
       {/* floating tags on the connector paths */}
       <span className="absolute left-[10%] top-[7%] z-20 hidden items-center gap-1.5 rounded-full bg-lime px-3 py-1.5 text-[11px] font-bold text-ink lg:inline-flex" aria-hidden>
         Saved searches <span className="h-1.5 w-1.5 rounded-full bg-ink" />
@@ -114,7 +114,7 @@ function SegmentBuilderMock() {
     ["Region", "North West, West Midlands"],
   ];
   return (
-    <div className="overflow-hidden rounded-[12px] bg-white ring-1 ring-black/5">
+    <div aria-hidden className="overflow-hidden rounded-[12px] bg-white ring-1 ring-black/5 pointer-events-none">
       <div className="flex flex-wrap items-center gap-2 border-b border-line px-6 py-4">
         <span className="text-[15px] font-bold">Build a segment</span>
         <span className="pill pill-grey">People</span>
@@ -156,40 +156,61 @@ function StatTile({ big, label, wide = false }: { big: string; label: string; wi
   );
 }
 
+type TrustedTile =
+  | { kind: "logo"; name: string; wide?: boolean }
+  | { kind: "stat"; big: string; label: string; wide?: boolean };
+
+const TRUSTED_ROW_A: TrustedTile[] = [
+  { kind: "logo", name: "HubSpot" },
+  { kind: "stat", big: "0.1", label: "Credits per row to create a table" },
+  { kind: "logo", name: "Stripe", wide: true },
+  { kind: "logo", name: "Notion" },
+  { kind: "logo", name: "Figma" },
+  { kind: "stat", big: "0", label: "Charged for contacts you already own", wide: true },
+  { kind: "logo", name: "Intercom" },
+  { kind: "logo", name: "Vanta" },
+];
+const TRUSTED_ROW_B: TrustedTile[] = [
+  { kind: "logo", name: "Canva" },
+  { kind: "logo", name: "Datadog", wide: true },
+  { kind: "stat", big: "1", label: "Table for every next step" },
+  { kind: "logo", name: "Anthropic", wide: true },
+  { kind: "logo", name: "Okta" },
+  { kind: "stat", big: "Free", label: "CSV export, any time", wide: true },
+  { kind: "logo", name: "Ramp" },
+  { kind: "logo", name: "Google" },
+];
+
+function TrustedRow({ tiles, prefix }: { tiles: TrustedTile[]; prefix: string }) {
+  return (
+    <>
+      {tiles.map((t, i) =>
+        t.kind === "logo"
+          ? <LogoTile key={`${prefix}-${i}`} name={t.name} wide={t.wide} />
+          : <StatTile key={`${prefix}-${i}`} big={t.big} label={t.label} wide={t.wide} />
+      )}
+    </>
+  );
+}
+
 function TrustedMosaic() {
-  const rowA: React.ReactNode[] = [
-    <LogoTile key="a1" name="HubSpot" />,
-    <StatTile key="a2" big="0.1" label="Credits per row to create a table" />,
-    <LogoTile key="a3" name="Stripe" wide />,
-    <LogoTile key="a4" name="Notion" />,
-    <LogoTile key="a5" name="Figma" />,
-    <StatTile key="a6" big="0" label="Charged for contacts you already own" wide />,
-    <LogoTile key="a7" name="Intercom" />,
-    <LogoTile key="a8" name="Vanta" />,
-  ];
-  const rowB: React.ReactNode[] = [
-    <LogoTile key="b1" name="Canva" />,
-    <LogoTile key="b2" name="Datadog" wide />,
-    <StatTile key="b3" big="1" label="Table for every next step" />,
-    <LogoTile key="b4" name="Anthropic" wide />,
-    <LogoTile key="b5" name="Okta" />,
-    <StatTile key="b6" big="Free" label="CSV export, any time" wide />,
-    <LogoTile key="b7" name="Ramp" />,
-    <LogoTile key="b8" name="Google" />,
-  ];
   return (
     <section className={`${WRAP} mt-16 md:mt-20`}>
       <Reveal>
         <div className="marquee-paused overflow-hidden rounded-[40px] bg-[#f3efe3] px-0 py-10 ring-1 ring-black/5">
           <p className="mx-auto max-w-[560px] px-6 text-center text-[24px] leading-snug text-ink/70 md:text-[26px]">
-            Trusted by teams who build their market once. Inspired by our <span className="font-semibold text-ink">customers</span>. Built with love.
+            Trusted by teams who build their market once. Inspired by our{" "}<span className="font-semibold text-ink">customers</span>. Built with love.
           </p>
           <div className="relative mt-9 space-y-4 [mask-image:linear-gradient(90deg,transparent,#000_6%,#000_94%,transparent)]">
+            {/* Two copies per track with unique keys per copy so the
+                translateX(-50%) loop is seamless. */}
             <div className="marquee-track flex w-max gap-4 pr-4">
-              {[...rowA, ...rowA]}
+              <TrustedRow tiles={TRUSTED_ROW_A} prefix="a1" />
+              <TrustedRow tiles={TRUSTED_ROW_A} prefix="a2" />
             </div>
             <div className="marquee-track marquee-rev marquee-track-fast flex w-max gap-4 pr-4">
-              {[...rowB, ...rowB]}
+              <TrustedRow tiles={TRUSTED_ROW_B} prefix="b1" />
+              <TrustedRow tiles={TRUSTED_ROW_B} prefix="b2" />
             </div>
           </div>
         </div>
@@ -213,7 +234,7 @@ function TestimonialBand() {
       <div className={WRAP}>
         <Reveal>
           <h2 className="text-[40px] font-semibold tracking-[-0.02em] md:text-[48px]">
-            Hear it from <span className="text-ink/45">the teams using it</span>
+            Hear it from{" "}<span className="text-ink/45">the teams using it</span>
           </h2>
           <div className="mt-10 grid gap-5 md:grid-cols-3">
             {TESTIMONIALS.map((t) => (
@@ -221,11 +242,6 @@ function TestimonialBand() {
                 <div className="relative h-[300px]">
                   <Image src={t.photo} alt="" fill className="photo-grade object-cover" sizes="400px" />
                   <div className="photo-veil absolute inset-0" />
-                  <span className="absolute inset-0 flex items-center justify-center">
-                    <span className="flex h-14 w-14 items-center justify-center rounded-full bg-white/95">
-                      <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden><path d="M8 5v14l11-7z" /></svg>
-                    </span>
-                  </span>
                 </div>
                 <div className="p-8">
                   <p className="text-[18px] leading-relaxed">&ldquo;{t.quote}&rdquo;</p>
@@ -540,7 +556,7 @@ export default function AudiencesPage() {
             <Reveal>
               <div>
                 <Eyebrow>Segments</Eyebrow>
-                <h2 className="mt-5 text-4xl font-semibold leading-[1.08] tracking-[-0.02em] md:text-[44px]">Filters in, <span className="text-ink-soft">a working list out</span></h2>
+                <h2 className="mt-5 text-4xl font-semibold leading-[1.08] tracking-[-0.02em] md:text-[44px]">Filters in,{" "}<span className="text-ink-soft">a working list out</span></h2>
                 <p className="mt-5 text-[17px] leading-relaxed text-ink-soft">
                   A segment is just a saved set of filters. For people: job title, job level from Board member to Manager, country and languages. For companies: industry, country, company size, company type, yearly revenue, year founded and location type.
                 </p>
@@ -561,7 +577,7 @@ export default function AudiencesPage() {
         <section className={`${WRAP} pb-20 md:pb-24`}>
           <SectionHead
             eyebrow="How audiences work"
-            title={<>From filters to a table <span className="text-ink-soft">in three steps</span></>}
+            title={<>From filters to a table{" "}<span className="text-ink-soft">in three steps</span></>}
           />
           <div className="mt-12 grid gap-4 md:grid-cols-3">
             {STEPS.map(([n, title, body]) => (

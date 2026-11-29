@@ -133,7 +133,7 @@ export default function PricingPage() {
       <section className={`${WRAP} pt-14 text-center md:pt-20`}>
         <Reveal>
           <h1 className="mx-auto max-w-[820px] text-[44px] font-semibold leading-[1.04] tracking-[-0.03em] md:text-[56px]">
-            One balance for data, <span className="text-ink/45">calls and meetings</span>
+            One balance for data,{" "}<span className="text-ink/45">calls and meetings</span>
           </h1>
           <p className="mx-auto mt-5 max-w-[620px] text-[19px] leading-relaxed text-ink-soft">
             Subscribe for monthly credits, top up when you need more, and pay per result. Every price is on this page, in credits, before you run anything.
@@ -374,7 +374,7 @@ export default function PricingPage() {
           <Reveal>
             <p className="text-center text-[12px] font-semibold uppercase tracking-[0.14em] text-accent">Customers</p>
             <h2 className="mt-3 text-center text-[34px] font-semibold tracking-[-0.02em] md:text-[42px]">
-              Teams that fill tables <span className="text-ink/45">every week</span>
+              Teams that fill tables{" "}<span className="text-ink/45">every week</span>
             </h2>
             <div className="mt-10 grid gap-5 md:grid-cols-3">
               {CUSTOMERS.map((c) => (
@@ -401,7 +401,7 @@ export default function PricingPage() {
         <Reveal>
           <p className="text-center text-[12px] font-semibold uppercase tracking-[0.14em] text-accent">Security</p>
           <h2 className="mt-3 text-center text-[34px] font-semibold tracking-[-0.02em] md:text-[42px]">
-            Security, <span className="text-ink/45">in plain terms</span>
+            Security,{" "}<span className="text-ink/45">in plain terms</span>
           </h2>
           <p className="mx-auto mt-3 max-w-[560px] text-center text-[17px] text-ink-soft">
             No badges and no fine print. Just how your keys, your card and your credits are actually handled.
@@ -427,11 +427,15 @@ export default function PricingPage() {
           <div className="mx-auto mt-8 max-w-[820px] space-y-3">
             {FAQS.map(([q, a], i) => (
               <div key={q} className="overflow-hidden rounded-[12px] bg-white ring-1 ring-black/5">
-                <button onClick={() => setOpenFaq(openFaq === i ? -1 : i)} className="flex w-full items-center justify-between gap-4 px-6 py-4 text-left text-[16.5px] font-semibold transition-colors duration-150 hover:bg-cream/60">
+                <button onClick={() => setOpenFaq(openFaq === i ? -1 : i)} aria-expanded={openFaq === i} className="flex w-full items-center justify-between gap-4 px-6 py-4 text-left text-[16.5px] font-semibold transition-colors duration-150 hover:bg-cream/60">
                   {q}
                   <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-cream text-[18px] transition-transform duration-300 ${openFaq === i ? "rotate-45" : ""}`}>+</span>
                 </button>
-                {openFaq === i && <p className="px-6 pb-5 text-[15.5px] leading-relaxed text-ink-soft">{a}</p>}
+                <div className={`grid transition-[grid-template-rows] duration-[350ms] [transition-timing-function:cubic-bezier(0.22,0.9,0.28,1)] ${openFaq === i ? "grid-rows-[1fr]" : "grid-rows-[0fr]"}`} aria-hidden={openFaq !== i}>
+                  <div className="min-h-0 overflow-hidden">
+                    <p className="px-6 pb-5 text-[15.5px] leading-relaxed text-ink-soft">{a}</p>
+                  </div>
+                </div>
               </div>
             ))}
           </div>

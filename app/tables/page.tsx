@@ -27,7 +27,7 @@ function HeroTableMock() {
     ["Lind Partners", "lindpartners.se", "sara@lindpartners.se", "Found"],
   ];
   return (
-    <div className="overflow-hidden rounded-[32px] bg-[#f3eee0] p-4 md:p-8" style={{ backgroundImage: contourTexture("rgba(22,21,15,0.05)"), backgroundSize: "560px 560px" }}>
+    <div aria-hidden className="overflow-hidden rounded-[32px] bg-[#f3eee0] p-4 md:p-8 pointer-events-none" style={{ backgroundImage: contourTexture("rgba(22,21,15,0.05)"), backgroundSize: "560px 560px" }}>
       <div className="overflow-hidden rounded-[12px] bg-white ring-1 ring-black/5">
         <div className="flex flex-wrap items-center gap-2 border-b border-line px-5 py-3.5">
           <span className="rounded-full bg-cream px-3 py-1.5 text-[12.5px] font-semibold ring-1 ring-line">Manual view</span>
@@ -73,7 +73,7 @@ function ToolsPanelMock() {
     ["Book discovery call", "Per call booked", "2,250 credits"],
   ];
   return (
-    <div className="overflow-hidden rounded-[24px] bg-[#f3eee0] p-4 md:p-6" style={{ backgroundImage: contourTexture("rgba(22,21,15,0.05)"), backgroundSize: "560px 560px" }}>
+    <div aria-hidden className="overflow-hidden rounded-[24px] bg-[#f3eee0] p-4 md:p-6 pointer-events-none" style={{ backgroundImage: contourTexture("rgba(22,21,15,0.05)"), backgroundSize: "560px 560px" }}>
       <div className="mx-auto max-w-[430px] rounded-[12px] bg-white ring-1 ring-black/5">
         <div className="flex items-center gap-2.5 border-b border-line px-5 py-4">
           <span className="text-[15px] font-bold">Tools</span>
@@ -100,7 +100,7 @@ function ToolsPanelMock() {
 
 function DedupMock() {
   return (
-    <div className="overflow-hidden rounded-[12px] bg-white ring-1 ring-black/5">
+    <div aria-hidden className="overflow-hidden rounded-[12px] bg-white ring-1 ring-black/5 pointer-events-none">
       <div className="border-b border-line px-5 py-3.5 text-[13px] font-bold">Import: 120 rows from CSV</div>
       <div className="space-y-2.5 px-5 py-4">
         {[
@@ -125,7 +125,7 @@ function DedupMock() {
 
 function SandboxMock() {
   return (
-    <div className="overflow-hidden rounded-[12px] bg-white ring-1 ring-black/5">
+    <div aria-hidden className="overflow-hidden rounded-[12px] bg-white ring-1 ring-black/5 pointer-events-none">
       <div className="flex items-center gap-2.5 border-b border-line px-5 py-3.5">
         <span className="rounded-full bg-tint-peach px-2.5 py-1 text-[11px] font-bold text-ink">Sandbox Mode</span>
         <span className="text-[13px] font-bold">Test copy of your table</span>
@@ -267,7 +267,7 @@ export default function TablesPage() {
         <section className={`${WRAP} py-20 md:py-24`}>
           <SectionHead
             eyebrow="Why one table"
-            title={<>Built so a list is never <span className="text-ink-soft">a dead end</span></>}
+            title={<>Built so a list is never{" "}<span className="text-ink-soft">a dead end</span></>}
             sub="Most tools hand you a file. Quarry hands you a table that keeps working: every next step happens on the same rows, paid from the same balance."
           />
           <div className="mt-12 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
