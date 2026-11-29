@@ -3,6 +3,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import Nav from "@/components/site/Nav";
+import HeroScene from "@/components/site/HeroScene";
 import Footer from "@/components/site/Footer";
 import Reveal from "@/components/site/Reveal";
 
@@ -127,19 +128,14 @@ export default function Home() {
 function Hero() {
   return (
     <header className="band-gradient relative">
-      {/* Scene: our strata landscape as a living loop, in the position Clay
-          puts its scene. The band gradient is the header's own background
-          and the scene is masked out over its lower stretch, so artwork and
-          band read as one continuous piece — no pasted-rectangle edge at
-          any viewport width. The still sits underneath as the poster /
-          fallback (and is what reduced-motion visitors get). */}
-      <div className="relative h-[440px] overflow-hidden [mask-image:linear-gradient(to_bottom,black_52%,transparent_98%)] [-webkit-mask-image:linear-gradient(to_bottom,black_52%,transparent_98%)] md:h-[520px]">
-        <Image src="/art/hero-landscape.png" alt="A clay quarry of layered strata with a clay grid table at its heart" fill priority className="object-cover object-[50%_42%]" sizes="100vw" />
-        <video className="hero-video absolute inset-0 h-full w-full object-cover object-[50%_42%]" autoPlay muted loop playsInline poster="/art/hero-landscape.png" preload="auto" aria-hidden="true">
-          <source src="/art/hero-loop.webm" type="video/webm" />
-          <source src="/art/hero-loop.mp4" type="video/mp4" />
-        </video>
-      </div>
+      {/* Scene: composed in code — a landscape plate with the clay
+          objects as separate layers on their own slow loops, in the
+          position Clay puts its scene (see components/site/HeroScene).
+          The band gradient is the header's own background and the scene
+          is masked out over its lower stretch, so artwork and band read
+          as one continuous piece — no pasted-rectangle edge at any
+          viewport width. */}
+      <HeroScene />
       {/* Deep-green band: headline left, paragraph + CTAs right (Clay's split). */}
       <div className="relative">
         <div className={`${WRAP} grid gap-10 pb-44 pt-14 md:pt-16 lg:grid-cols-[1.2fr_1fr] lg:gap-16`}>

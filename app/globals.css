@@ -87,9 +87,34 @@ html, body {
 
 .carousel-track { transition: transform .72s cubic-bezier(.22, .9, .28, 1); }
 
+/* ---- Hero code-motion (layered scene, no video) ----
+   Per-object loops, Clay-calm: a few px / ~1-2deg, phases desynced by
+   negative delays. Pointer parallax rides on .hero-layer via the --px /
+   --py custom properties the HeroScene component lerps (max 6px at
+   depth 1); transform/opacity only, everything GPU-friendly. */
+.hero-layer { transform: translate3d(calc(var(--px, 0px) * var(--d, 0)), calc(var(--py, 0px) * var(--d, 0)), 0); will-change: transform; }
+
+@keyframes hero-plate-drift { from { transform: scale(1.045) translateX(-0.4%); } to { transform: scale(1.045) translateX(0.4%); } }
+.hero-plate-drift { animation: hero-plate-drift 48s ease-in-out infinite alternate; will-change: transform; }
+
+@keyframes hero-funnel { from { transform: rotate(-1.2deg); } to { transform: rotate(1.2deg); } }
+.hero-anim-funnel { animation: hero-funnel 7s ease-in-out -2s infinite alternate; transform-origin: 50% 100%; will-change: transform; }
+
+@keyframes hero-tiles { from { transform: translateY(0); } to { transform: translateY(-3px); } }
+.hero-anim-tiles { animation: hero-tiles 2.6s ease-in-out -1.2s infinite alternate; will-change: transform; }
+
+@keyframes hero-mag { from { transform: rotate(-2deg); } to { transform: rotate(2deg); } }
+.hero-anim-mag { animation: hero-mag 9s ease-in-out -3s infinite alternate; transform-origin: 50% 96%; will-change: transform; }
+
+@keyframes hero-env { from { transform: translateY(4px); } to { transform: translateY(-4px); } }
+.hero-anim-env { animation: hero-env 6s ease-in-out -2s infinite alternate; will-change: transform; }
+
+@keyframes hero-flag { from { transform: rotate(-2.2deg) skewX(-2.5deg); } to { transform: rotate(1.8deg) skewX(2deg); } }
+.hero-anim-flag { animation: hero-flag 1.7s ease-in-out -0.6s infinite alternate; transform-origin: 85.5% 17%; will-change: transform; }
+
 @media (prefers-reduced-motion: reduce) {
   .marquee-track, .kenburns, .tab-in { animation: none; }
-  .hero-video { display: none; }
+  .hero-plate-drift, .hero-anim-funnel, .hero-anim-tiles, .hero-anim-mag, .hero-anim-env, .hero-anim-flag { animation: none; }
   .carousel-track { transition: none; }
 }
 
