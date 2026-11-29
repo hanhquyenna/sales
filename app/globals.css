@@ -76,6 +76,7 @@ html, body {
 @keyframes quarry-marquee { from { transform: translateX(0); } to { transform: translateX(-50%); } }
 .marquee-track { animation: quarry-marquee 58s linear infinite; will-change: transform; }
 .marquee-track-fast { animation-duration: 46s; }
+.marquee-track-mid { animation-duration: 52s; }
 .marquee-rev { animation-direction: reverse; }
 .marquee-paused:hover .marquee-track { animation-play-state: paused; }
 
@@ -140,6 +141,9 @@ html, body {
   .hero-plate-drift, .hero-anim-funnel, .hero-anim-tiles, .hero-anim-mag, .hero-anim-env, .hero-anim-flag { animation: none; }
   .band-flow-strip, .band-bob { animation: none; }
   .carousel-track { transition: none; }
+  /* Trusted mosaic: no drift — the rows wrap into a static grid instead. */
+  .mosaic-rows .marquee-track { flex-wrap: wrap; width: 100%; }
+  .mosaic-rows { mask-image: none; -webkit-mask-image: none; }
 }
 
 /* Placeholder photo grade: pulls stock portraits toward the site palette

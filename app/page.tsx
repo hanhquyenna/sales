@@ -36,12 +36,26 @@ const LOGOS: Record<string, { src: string; h: number }> = {
   Okta: { src: "/logos/marquee/okta.svg", h: 27 },
 };
 
+/* Clay tile chrome: flat white, hairline ring, small ↗ in the top-right
+   corner, hover = colour only on Clay's 0.3s bezier. The ↗ is decorative
+   (aria-hidden) — the tiles are not links, so nothing here is a dead
+   control. */
+const TILE_CLS =
+  "relative shrink-0 rounded-[22px] bg-white ring-1 ring-black/5 transition-[background-color] duration-300 [transition-timing-function:cubic-bezier(0.075,0.82,0.165,1)] hover:bg-[#faf7ee]";
+
+function TileArrow() {
+  return (
+    <svg aria-hidden width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" className="absolute right-3.5 top-3.5 text-ink/35">
+      <path d="M7 17L17 7M9 7h8v8" />
+    </svg>
+  );
+}
+
 function LogoTile({ name, wide = false }: { name: string; wide?: boolean }) {
   const logo = LOGOS[name];
   return (
-    <div
-      className={`flex h-[104px] shrink-0 items-center justify-center rounded-[22px] bg-white px-6 transition duration-300 ${wide ? "w-[300px]" : "w-[196px]"}`}
-    >
+    <div className={`${TILE_CLS} flex h-[104px] items-center justify-center px-6 ${wide ? "w-[300px]" : "w-[196px]"}`}>
+      <TileArrow />
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
         src={logo.src}
@@ -56,11 +70,28 @@ function LogoTile({ name, wide = false }: { name: string; wide?: boolean }) {
 
 function StatTile({ big, label, wide = false }: { big: string; label: string; wide?: boolean }) {
   return (
-    <div
-      className={`flex h-[104px] shrink-0 flex-col items-start justify-center rounded-[22px] bg-white px-6 transition duration-300 ${wide ? "w-[300px]" : "w-[196px]"}`}
-    >
+    <div className={`${TILE_CLS} flex h-[104px] flex-col items-start justify-center px-6 ${wide ? "w-[300px]" : "w-[196px]"}`}>
+      <TileArrow />
       <span className="text-[32px] font-semibold leading-none tracking-tight">{big}</span>
       <span className="mt-1.5 text-[10px] font-semibold uppercase leading-tight tracking-[0.12em] text-ink-soft">{label}</span>
+    </div>
+  );
+}
+
+/* Quote tiles reuse the testimonial band's placeholder people and words
+   (TESTIMONIALS, defined with that section below) — portrait, quote,
+   name and role, at tile scale. */
+function QuoteTile({ t, feature = false }: { t: (typeof TESTIMONIALS)[number]; feature?: boolean }) {
+  return (
+    <div className={`${TILE_CLS} flex h-[104px] items-center gap-4 px-6 ${feature ? "w-[600px]" : "w-[470px]"}`}>
+      <TileArrow />
+      <Image src={t.photo} alt="" width={88} height={88} className="photo-grade h-11 w-11 shrink-0 rounded-full object-cover" />
+      <div className="min-w-0">
+        <p className={`leading-snug text-ink ${feature ? "text-[16.5px]" : "text-[14.5px]"} line-clamp-2`}>&ldquo;{t.quote}&rdquo;</p>
+        <p className="mt-1.5 truncate text-[12px] text-ink-soft">
+          <span className="font-semibold text-ink">{t.name}</span> · {t.role}
+        </p>
+      </div>
     </div>
   );
 }
@@ -256,39 +287,53 @@ function Hero() {
 }
 
 /* =============================== MOSAIC =============================== */
+/* Clay's trusted band: a cream panel whose mixed tiles — full-colour logos,
+   stats, wide quote tiles — drift in rows at different speeds and
+   directions, edges fading into the panel. Tile content is only decided
+   Quarry material: the 12 placeholder logos, the four decided numbers
+   (£99 UK 25-pack, 0.1 credits per email check, 150 signup credits,
+   38 connections) and quotes reused from the testimonial band's
+   TESTIMONIALS below. No invented stats, no Clay numbers. */
 type MosaicTile =
   | { kind: "logo"; name: string; wide?: boolean }
-  | { kind: "stat"; big: string; label: string; wide?: boolean };
+  | { kind: "stat"; big: string; label: string; wide?: boolean }
+  | { kind: "quote"; who: number; feature?: boolean };
 
 const ROW_A: MosaicTile[] = [
   { kind: "logo", name: "Vanta" },
-  { kind: "stat", big: "0.1", label: "Credits per search row" },
+  { kind: "stat", big: "£99", label: "25 verified leads, UK pack" },
   { kind: "logo", name: "Datadog", wide: true },
+  { kind: "quote", who: 0 },
   { kind: "logo", name: "Notion" },
   { kind: "logo", name: "Google" },
-  { kind: "stat", big: "£99", label: "25 verified leads, UK pack", wide: true },
-  { kind: "logo", name: "Uber" },
-  { kind: "logo", name: "Stripe" },
 ];
 const ROW_B: MosaicTile[] = [
   { kind: "logo", name: "Cursor" },
+  { kind: "quote", who: 1 },
   { kind: "logo", name: "HubSpot" },
-  { kind: "stat", big: "0", label: "Charged when nothing is found", wide: true },
+  { kind: "stat", big: "150", label: "Free credits on sign-up" },
   { kind: "logo", name: "Intercom", wide: true },
-  { kind: "logo", name: "Canva" },
+  { kind: "quote", who: 4, feature: true },
+];
+const ROW_C: MosaicTile[] = [
   { kind: "logo", name: "Anthropic", wide: true },
-  { kind: "stat", big: "1", label: "Balance for everything" },
+  { kind: "stat", big: "0.1", label: "Credits per email check" },
+  { kind: "quote", who: 2 },
+  { kind: "logo", name: "Stripe" },
+  { kind: "stat", big: "38", label: "Connections to plug in" },
+  { kind: "logo", name: "Uber" },
   { kind: "logo", name: "Okta" },
 ];
 
 function MosaicRow({ tiles, prefix }: { tiles: MosaicTile[]; prefix: string }) {
   return (
     <>
-      {tiles.map((t, i) =>
-        t.kind === "logo"
-          ? <LogoTile key={`${prefix}-${i}`} name={t.name} wide={t.wide} />
-          : <StatTile key={`${prefix}-${i}`} big={t.big} label={t.label} wide={t.wide} />
-      )}
+      {tiles.map((t, i) => {
+        const key = `${prefix}-${i}`;
+        if (t.kind === "logo") return <LogoTile key={key} name={t.name} wide={t.wide} />;
+        if (t.kind === "stat") return <StatTile key={key} big={t.big} label={t.label} wide={t.wide} />;
+        return <QuoteTile key={key} t={TESTIMONIALS[t.who]} feature={t.feature} />;
+      })}
     </>
   );
 }
@@ -301,9 +346,12 @@ function Mosaic() {
           <p className="mx-auto max-w-[560px] px-6 text-center text-[24px] leading-snug text-ink/70 md:text-[26px]">
             Trusted by sales teams of all sizes. Inspired by our{" "}<span className="font-semibold text-ink">customers</span>. Built with love.
           </p>
-          <div className="relative mt-9 space-y-4 [mask-image:linear-gradient(90deg,transparent,#000_6%,#000_94%,transparent)]">
+          <div className="mosaic-rows relative mt-9 space-y-4 [mask-image:linear-gradient(90deg,transparent,#000_8%,#000_92%,transparent)]">
             {/* Each track holds exactly two copies of its row (unique keys
-                per copy) so the translateX(-50%) loop is seamless. */}
+                per copy) so the translateX(-50%) loop is seamless. Rows
+                drift at different speeds; the middle row runs backwards,
+                like Clay's. Transform-only animation, tiles are plain
+                server-rendered markup — fully visible with no JS. */}
             <div className="marquee-track flex w-max gap-4 pr-4">
               <MosaicRow tiles={ROW_A} prefix="a1" />
               <MosaicRow tiles={ROW_A} prefix="a2" />
@@ -311,6 +359,10 @@ function Mosaic() {
             <div className="marquee-track marquee-rev marquee-track-fast flex w-max gap-4 pr-4">
               <MosaicRow tiles={ROW_B} prefix="b1" />
               <MosaicRow tiles={ROW_B} prefix="b2" />
+            </div>
+            <div className="marquee-track marquee-track-mid flex w-max gap-4 pr-4">
+              <MosaicRow tiles={ROW_C} prefix="c1" />
+              <MosaicRow tiles={ROW_C} prefix="c2" />
             </div>
           </div>
         </div>
