@@ -27,6 +27,45 @@ const PROVIDER_GROUPS: Array<[string, ActionKey[]]> = [
   ["More providers", ["find_mobile"]],
 ];
 
+// Gated/unavailable chip - ONE spec everywhere (same as the gated chips
+// on Find People): pale yellow, ⚡ and a lock. (AUD-078: the Sculptor
+// "Coming soon" chip was pale pink/red; this is the shared replacement.)
+function LockedChip({ label }: { label: string }) {
+  return (
+    <span className="inline-flex items-center gap-1 rounded-md bg-[#fdf3d7] px-1.5 py-0.5 text-[10px] font-bold text-[#6b5a10]">
+      {label}
+      <svg viewBox="0 0 24 24" fill="currentColor" className="h-3 w-3 shrink-0" aria-hidden="true"><path d="M11 4l.95 4.05L16 9l-4.05.95L11 14l-.95-4.05L6 9l4.05-.95L11 4zM18.5 13l.6 2.4L21.5 16l-2.4.6-.6 2.4-.6-2.4-2.4-.6 2.4-.6.6-2.4z" /></svg>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" className="h-3 w-3 shrink-0" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></svg>
+    </span>
+  );
+}
+
+// Compact dropdown-menu system, matched to Clay's column menus
+// (clay2/table/column-menu-*.jpg): left-aligned 13px labels, ~28px
+// rows, a small icon at the left edge, tight panel padding.
+const MENU_ITEM = "flex w-full items-center gap-2 rounded-lg px-2.5 py-[5px] text-left text-[13px] font-normal leading-[18px] hover:bg-cream";
+const MENU_ITEM_DANGER = "flex w-full items-center gap-2 rounded-lg px-2.5 py-[5px] text-left text-[13px] font-normal leading-[18px] text-[#b3261e] hover:bg-cream";
+const MENU_PANEL = "rounded-2xl bg-white p-1 shadow-2xl ring-1 ring-line";
+
+function MenuIcon({ name }: { name: "rename" | "edit" | "left" | "right" | "duplicate" | "sortAsc" | "sortDesc" | "filter" | "pin" | "hide" | "delete" }) {
+  const paths: Record<string, React.ReactNode> = {
+    rename: (<><path d="M12 20h9" /><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z" /></>),
+    edit: (<><path d="M4 7h8M16 7h4M4 17h4M12 17h8" /><circle cx="14" cy="7" r="2" /><circle cx="10" cy="17" r="2" /></>),
+    left: (<><path d="M19 12H5" /><path d="M11 18l-6-6 6-6" /></>),
+    right: (<><path d="M5 12h14" /><path d="M13 6l6 6-6 6" /></>),
+    duplicate: (<><rect x="9" y="9" width="11" height="11" rx="2" /><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" /></>),
+    sortAsc: (<><path d="M6 3v18" /><path d="M3 18l3 3 3-3" /><path d="M12 8h9M12 16h6" /></>),
+    sortDesc: (<><path d="M6 21V3" /><path d="M3 6l3-3 3 3" /><path d="M12 8h9M12 16h6" /></>),
+    filter: (<><path d="M3 5h18l-7 8v5l-4 2v-7L3 5z" /></>),
+    pin: (<><path d="M12 21s-6.5-5.3-6.5-10.3a6.5 6.5 0 0 1 13 0C18.5 15.7 12 21 12 21z" /><circle cx="12" cy="10.6" r="2.3" /></>),
+    hide: (<><path d="M2 12s3.5-6.5 10-6.5S22 12 22 12s-3.5 6.5-10 6.5S2 12 2 12z" /><circle cx="12" cy="12" r="2.6" /><path d="M3 3l18 18" /></>),
+    delete: (<><path d="M3 6h18" /><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2" /><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" /></>),
+  };
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" className="h-3.5 w-3.5 shrink-0 text-ink-soft" aria-hidden="true">{paths[name]}</svg>
+  );
+}
+
 function StatusPill({ result, running, progress }: { result?: any; running?: boolean; progress?: number }) {
   if (running) return <span className="pill pill-yellow">Running · {progress ?? 0}%</span>;
   if (!result) return <span className="pill pill-grey">Not run</span>;
@@ -47,17 +86,56 @@ function StatusPill({ result, running, progress }: { result?: any; running?: boo
   );
 }
 
+// Persisted column view state (DataTable.columnState JSON): the base
+// (data) columns have no DB rows of their own, so their list, labels and
+// arrangement live here; action-column labels live on the TableColumn row
+// itself and only arrangement is kept here.
+//   base:   explicit base-column list (null = derive from row data)
+//   order:  unified column order - base keys and "col:<columnId>"
+//   hidden: column ids currently hidden
+//   pinned: column ids pinned to the front
+interface ColumnState {
+  base: Array<{ key: string; label: string }> | null;
+  order: string[];
+  hidden: string[];
+  pinned: string[];
+}
+const EMPTY_COLUMN_STATE: ColumnState = { base: null, order: [], hidden: [], pinned: [] };
+
+function parseColumnState(raw: unknown): ColumnState {
+  if (!raw || typeof raw !== "object") return EMPTY_COLUMN_STATE;
+  const r = raw as Partial<ColumnState>;
+  return {
+    base: Array.isArray(r.base) ? r.base.filter((b) => b && typeof b.key === "string") : null,
+    order: Array.isArray(r.order) ? r.order.filter((x) => typeof x === "string") : [],
+    hidden: Array.isArray(r.hidden) ? r.hidden.filter((x) => typeof x === "string") : [],
+    pinned: Array.isArray(r.pinned) ? r.pinned.filter((x) => typeof x === "string") : [],
+  };
+}
+
 export default function TableView({
-  table, initialRows, initialColumns,
+  table, initialRows, initialColumns, initialColumnState,
 }: {
-  table: { id: string; name: string; sourceType: string };
+  table: { id: string; name: string; sourceType: string; sandboxOf?: string };
   initialRows: RowData[];
   initialColumns: ColDef[];
+  initialColumnState?: unknown;
 }) {
   const router = useRouter();
   const { push } = useToasts();
   const [rows, setRows] = useState(initialRows);
   const [columns, setColumns] = useState(initialColumns);
+  const [colState, setColState] = useState<ColumnState>(() => parseColumnState(initialColumnState));
+  // Column-header menu (one at a time) + inline header rename + the
+  // per-column filter the menu can set.
+  const [colMenuId, setColMenuId] = useState<string | null>(null);
+  const [renamingColId, setRenamingColId] = useState<string | null>(null);
+  const [renameText, setRenameText] = useState("");
+  const [colFilter, setColFilter] = useState<{ id: string; query: string } | null>(null);
+  const [colVisOpen, setColVisOpen] = useState(false);
+  // "Edit column" dialog: label editing plus the column's real facts.
+  const [editColId, setEditColId] = useState<string | null>(null);
+  const [editColText, setEditColText] = useState("");
   const [toolsOpen, setToolsOpen] = useState(false);
   const [toolsTab, setToolsTab] = useState<(typeof TOOLS_TABS)[number]>("For you");
   const [runningCell, setRunningCell] = useState<{ col: string; row: string; progress: number } | null>(null);
@@ -71,16 +149,33 @@ export default function TableView({
   const [toolsSubTab, setToolsSubTab] = useState<"Suggested" | "Favorites" | "Created by you">("Suggested");
   const [enrichSection, setEnrichSection] = useState<"popular" | "provider" | "connections" | "favorites" | "all">("popular");
   const [favorites, setFavorites] = useState<string[]>([]);
-  // Sandbox mode (F6): real toggle - sandbox runs are free, bypass the
-  // cache, and their jobs/results are marked sandbox.
-  const [sandbox, setSandbox] = useState(false);
+  // Sandbox Mode (Clay flow): a sandbox COPY of the table. When this table
+  // IS a copy (table.sandboxOf set), every run here is a sandbox run -
+  // free, cache bypassed, results marked SANDBOX - and the chrome offers
+  // Review changes / Publish / Exit Sandbox instead of the enter button.
+  const isSandboxCopy = !!table.sandboxOf;
+  const [sandbox, setSandbox] = useState(isSandboxCopy);
+  const [sandboxWelcome, setSandboxWelcome] = useState(false);
+  const [sandboxBusy, setSandboxBusy] = useState(false);
+  const [reviewOpen, setReviewOpen] = useState(false);
+  const [reviewChanges, setReviewChanges] = useState<Array<{ kind: string; summary: string }> | null>(null);
   // Toolbar (F7): filter / sort / search + Sculptor + bottom-bar tabs + gear.
   const [rowQuery, setRowQuery] = useState("");
   const [searchOpen, setSearchOpen] = useState(false);
   const [filterOpen, setFilterOpen] = useState(false);
   const [statusFilter, setStatusFilter] = useState<"all" | "with" | "without">("all");
-  const [sortKey, setSortKey] = useState<"default" | "company" | "person">("default");
+  // Generic sort: a base key (e.g. "company") or a "col:<columnId>" action
+  // column, ascending or descending. The toolbar sort menu and the
+  // column-header menu both write here.
+  const [sortSpec, setSortSpec] = useState<{ key: string; dir: 1 | -1 } | null>(null);
   const [sculptorOpen, setSculptorOpen] = useState(false);
+  // Sculptor chat: the input genuinely matches typed text to the SAME
+  // add-column actions the suggestion cards run (Build), or answers with
+  // statistics computed from this table's real rows (Analyze). Nothing is
+  // faked - an unmatched request says so.
+  const [sculptorMode, setSculptorMode] = useState<"build" | "analyze">("build");
+  const [sculptorQuery, setSculptorQuery] = useState("");
+  const [sculptorChat, setSculptorChat] = useState<Array<{ role: "user" | "sculptor"; text: string; actions?: ActionKey[] }>>([]);
   // One shared state for every dropdown menu in the table chrome (Workbook,
   // table name, Sort, table switcher, Table settings): opening one closes
   // the others by construction. usePopoverDismiss (below, once all state
@@ -95,6 +190,8 @@ export default function TableView({
   const gearOpen = menu === "gear";
   function toggleMenu(m: TableMenu) {
     setRowMenuId(null);
+    setColMenuId(null);
+    setColVisOpen(false);
     setFilterOpen(false);
     setSearchOpen(false);
     setMenuState((cur) => (cur === m ? null : m));
@@ -102,12 +199,16 @@ export default function TableView({
   function toggleBar(which: "filter" | "search") {
     setMenuState(null);
     setRowMenuId(null);
+    setColMenuId(null);
+    setColVisOpen(false);
     if (which === "filter") setFilterOpen((v) => !v);
     else setSearchOpen((v) => !v);
   }
   function closeMenus() {
     setMenuState(null);
     setRowMenuId(null);
+    setColMenuId(null);
+    setColVisOpen(false);
     setFilterOpen(false);
     setSearchOpen(false);
   }
@@ -128,7 +229,6 @@ export default function TableView({
 
   useEffect(() => {
     try {
-      setSandbox(localStorage.getItem(`quarry:sandbox:${table.id}`) === "1");
       setFavorites(JSON.parse(localStorage.getItem("quarry:fav-actions") ?? "[]"));
     } catch { /* storage unavailable */ }
     fetch("/api/tables").then((r) => r.json()).then((j) => {
@@ -138,15 +238,67 @@ export default function TableView({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  function toggleSandbox() {
-    setSandbox((v) => {
-      const next = !v;
-      try { localStorage.setItem(`quarry:sandbox:${table.id}`, next ? "1" : "0"); } catch { /* ignore */ }
-      push(next ? "Sandbox Mode: ON" : "Sandbox Mode: OFF",
-        next ? "Runs in this table are now sandbox runs - no credits charged, cache bypassed, results marked SANDBOX."
-             : "Runs in this table charge credits and use the cache again.");
-      return next;
+  // Enter Sandbox Mode: first entry shows Clay's welcome modal; Continue
+  // creates the sandbox copy server-side and navigates into it.
+  function requestSandbox() {
+    let seen = false;
+    try { seen = localStorage.getItem(`quarry:sandbox-welcomed:${table.id}`) === "1"; } catch { /* ignore */ }
+    if (seen) void enterSandbox();
+    else setSandboxWelcome(true);
+  }
+
+  async function enterSandbox() {
+    setSandboxBusy(true);
+    try { localStorage.setItem(`quarry:sandbox-welcomed:${table.id}`, "1"); } catch { /* ignore */ }
+    const res = await fetch(`/api/tables/${table.id}/sandbox`, {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "create" }),
     });
+    const j = await res.json().catch(() => ({}));
+    setSandboxBusy(false);
+    setSandboxWelcome(false);
+    if (!res.ok || !j.sandboxId) { push("Could not start Sandbox Mode", j.error || ""); return; }
+    router.push(`/app/tables/${j.sandboxId}`);
+  }
+
+  async function openReview() {
+    setReviewOpen(true);
+    setReviewChanges(null);
+    const res = await fetch(`/api/tables/${table.id}/sandbox`, {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "review" }),
+    });
+    const j = await res.json().catch(() => ({}));
+    if (res.ok) setReviewChanges(j.changes ?? []);
+    else { push("Could not load changes", j.error || ""); setReviewOpen(false); }
+  }
+
+  async function publishSandbox() {
+    setSandboxBusy(true);
+    const res = await fetch(`/api/tables/${table.id}/sandbox`, {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "publish" }),
+    });
+    const j = await res.json().catch(() => ({}));
+    setSandboxBusy(false);
+    if (!res.ok) { push("Publish failed", j.error || ""); return; }
+    push("Sandbox changes published", "The full table now matches the sandbox copy.");
+    router.push(`/app/tables/${j.tableId}`);
+    router.refresh();
+  }
+
+  async function exitSandbox() {
+    setSandboxBusy(true);
+    const res = await fetch(`/api/tables/${table.id}/sandbox`, {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "exit" }),
+    });
+    const j = await res.json().catch(() => ({}));
+    setSandboxBusy(false);
+    if (!res.ok) { push("Could not exit Sandbox Mode", j.error || ""); return; }
+    push("Sandbox discarded", "The sandbox copy was deleted; the full table is unchanged.");
+    router.push(`/app/tables/${j.tableId}`);
+    router.refresh();
   }
 
   function toggleFavoriteAction(key: string) {
@@ -267,11 +419,78 @@ export default function TableView({
     else push("Create table failed", j.error || "");
   }
 
-  const baseKeys = useMemo(() => {
+  // Base columns derived from row data (hidden "_" keys, e.g. the sandbox
+  // origin marker, are never columns). Once the user arranges columns,
+  // colState.base is the explicit list and wins over derivation.
+  const dataBaseKeys = useMemo(() => {
     const keys = new Set<string>();
-    rows.forEach((r) => Object.keys(r.data).forEach((k) => { if (!k.startsWith("col_")) keys.add(k); }));
-    return BASE_ORDER.filter((k) => keys.has(k));
+    rows.forEach((r) => Object.keys(r.data).forEach((k) => { if (!k.startsWith("col_") && !k.startsWith("_")) keys.add(k); }));
+    const known = BASE_ORDER.filter((k) => keys.has(k));
+    const extra = [...keys].filter((k) => !BASE_ORDER.includes(k));
+    return [...known, ...extra];
   }, [rows]);
+  const baseKeys = useMemo(
+    () => (colState.base ? colState.base.map((b) => b.key) : dataBaseKeys),
+    [colState.base, dataBaseKeys],
+  );
+  const labelForBase = (k: string): string =>
+    colState.base?.find((b) => b.key === k)?.label ?? BASE_LABELS[k] ?? k;
+
+  // Unified column list (base + action) in the user's arranged order,
+  // pinned columns first. Every header action works on this list.
+  type UniCol = { id: string; kind: "base" | "action"; baseKey?: string; col?: ColDef; label: string };
+  const uniCols = useMemo<UniCol[]>(() => {
+    const all: UniCol[] = [
+      ...baseKeys.map((k): UniCol => ({ id: k, kind: "base", baseKey: k, label: labelForBase(k) })),
+      ...columns.map((c): UniCol => ({ id: `col:${c.id}`, kind: "action", col: c, label: c.label })),
+    ];
+    const byId = new Map(all.map((c) => [c.id, c]));
+    const ordered: UniCol[] = [];
+    for (const id of colState.order) {
+      const c = byId.get(id);
+      if (c) { ordered.push(c); byId.delete(id); }
+    }
+    ordered.push(...byId.values());
+    return [
+      ...ordered.filter((c) => colState.pinned.includes(c.id)),
+      ...ordered.filter((c) => !colState.pinned.includes(c.id)),
+    ];
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [baseKeys, columns, colState.order, colState.pinned, colState.base]);
+  const visibleCols = useMemo(
+    () => uniCols.filter((c) => !colState.hidden.includes(c.id)),
+    [uniCols, colState.hidden],
+  );
+
+  function colCellText(r: RowData, c: UniCol): string {
+    if (c.kind === "base") {
+      const v = r.data[c.baseKey!];
+      return v === undefined || v === null ? "" : String(v);
+    }
+    const res = r.data[`col_${c.col!.id}`];
+    if (!res) return "";
+    return String(res.value ?? res.status ?? "");
+  }
+
+  async function saveColState(next: ColumnState) {
+    setColState(next);
+    const res = await fetch(`/api/tables/${table.id}`, {
+      method: "PATCH", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ columnState: next }),
+    });
+    if (!res.ok) push("Could not save the column layout", "");
+  }
+
+  // Materialise the current arrangement into an explicit state so an
+  // operation can edit it (used by every column-menu action).
+  function explicitState(): ColumnState {
+    return {
+      base: colState.base ?? dataBaseKeys.map((k) => ({ key: k, label: BASE_LABELS[k] ?? k })),
+      order: uniCols.map((c) => c.id),
+      hidden: [...colState.hidden],
+      pinned: [...colState.pinned],
+    };
+  }
 
   const totalCells = rows.length * Math.max(columns.length, 1);
   const doneCells = useMemo(() => {
@@ -280,6 +499,134 @@ export default function TableView({
     return n;
   }, [rows, columns]);
   const pct = columns.length === 0 ? 0 : Math.round((doneCells / totalCells) * 100);
+
+  // ---- Column-header menu actions (AUD-064): every item does its real
+  // action on the table and persists it. ----
+  function startRenameCol(c: UniCol) {
+    setColMenuId(null);
+    setRenamingColId(c.id);
+    setRenameText(c.label);
+  }
+
+  async function commitRenameCol(c: UniCol) {
+    const label = renameText.trim();
+    setRenamingColId(null);
+    if (!label || label === c.label) return;
+    await applyRename(c, label);
+  }
+
+  async function applyRename(c: UniCol, label: string) {
+    if (c.kind === "action") {
+      const res = await fetch(`/api/tables/${table.id}/columns`, {
+        method: "PATCH", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ columnId: c.col!.id, label }),
+      });
+      if (!res.ok) { push("Rename failed", ""); return; }
+      setColumns((cs) => cs.map((x) => (x.id === c.col!.id ? { ...x, label } : x)));
+    } else {
+      const st = explicitState();
+      st.base = st.base!.map((b) => (b.key === c.baseKey ? { ...b, label } : b));
+      await saveColState(st);
+    }
+    push("Column renamed", label);
+  }
+
+  async function insertColumn(c: UniCol, side: "left" | "right") {
+    setColMenuId(null);
+    const key = `custom_${Date.now().toString(36)}`;
+    const st = explicitState();
+    st.base = [...st.base!, { key, label: "New column" }];
+    const at = st.order.indexOf(c.id) + (side === "right" ? 1 : 0);
+    st.order.splice(Math.max(0, at), 0, key);
+    await saveColState(st);
+    setRenamingColId(key);
+    setRenameText("New column");
+  }
+
+  async function duplicateColumn(c: UniCol) {
+    setColMenuId(null);
+    const st = explicitState();
+    const at = st.order.indexOf(c.id);
+    if (c.kind === "action") {
+      const res = await fetch(`/api/tables/${table.id}/columns`, {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ duplicateColumnId: c.col!.id }),
+      });
+      const j = await res.json().catch(() => ({}));
+      if (!res.ok || !j.column) { push("Duplicate failed", j.error || ""); return; }
+      setColumns((cs) => [...cs, { id: j.column.id, actionKey: j.column.actionKey, label: j.column.label }]);
+      st.order.splice(at + 1, 0, `col:${j.column.id}`);
+      await saveColState(st);
+      // Results were copied server-side; reload so the copy shows them.
+      router.refresh();
+    } else {
+      const newKey = `custom_${Date.now().toString(36)}`;
+      const res = await fetch(`/api/tables/${table.id}/columns`, {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ duplicateBaseKey: c.baseKey, newKey }),
+      });
+      if (!res.ok) { push("Duplicate failed", ""); return; }
+      st.base = [...st.base!, { key: newKey, label: `${c.label} copy` }];
+      st.order.splice(at + 1, 0, newKey);
+      await saveColState(st);
+      setRows((rs) => rs.map((r) => (r.data[c.baseKey!] !== undefined ? { ...r, data: { ...r.data, [newKey]: r.data[c.baseKey!] } } : r)));
+    }
+    push("Column duplicated", c.label);
+  }
+
+  async function deleteColumn(c: UniCol) {
+    setColMenuId(null);
+    if (!confirm(`Delete the “${c.label}” column? Its values will be removed from every row.`)) return;
+    const res = await fetch(`/api/tables/${table.id}/columns`, {
+      method: "DELETE", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(c.kind === "action" ? { columnId: c.col!.id } : { baseKey: c.baseKey }),
+    });
+    if (!res.ok) { push("Delete failed", ""); return; }
+    const st = explicitState();
+    st.order = st.order.filter((x) => x !== c.id);
+    st.hidden = st.hidden.filter((x) => x !== c.id);
+    st.pinned = st.pinned.filter((x) => x !== c.id);
+    if (c.kind === "action") {
+      setColumns((cs) => cs.filter((x) => x.id !== c.col!.id));
+      setRows((rs) => rs.map((r) => { const d = { ...r.data }; delete d[`col_${c.col!.id}`]; return { ...r, data: d }; }));
+    } else {
+      st.base = st.base!.filter((b) => b.key !== c.baseKey);
+      setRows((rs) => rs.map((r) => { const d = { ...r.data }; delete d[c.baseKey!]; return { ...r, data: d }; }));
+    }
+    await saveColState(st);
+    push("Column deleted", c.label);
+  }
+
+  async function togglePinColumn(c: UniCol) {
+    setColMenuId(null);
+    const st = explicitState();
+    st.pinned = st.pinned.includes(c.id) ? st.pinned.filter((x) => x !== c.id) : [...st.pinned, c.id];
+    await saveColState(st);
+  }
+
+  async function hideColumn(c: UniCol) {
+    setColMenuId(null);
+    const st = explicitState();
+    if (!st.hidden.includes(c.id)) st.hidden = [...st.hidden, c.id];
+    await saveColState(st);
+  }
+
+  async function showColumn(id: string) {
+    const st = explicitState();
+    st.hidden = st.hidden.filter((x) => x !== id);
+    await saveColState(st);
+  }
+
+  function sortByColumn(c: UniCol, dir: 1 | -1) {
+    setColMenuId(null);
+    setSortSpec({ key: c.kind === "base" ? c.baseKey! : `col:${c.col!.id}`, dir });
+  }
+
+  function filterByColumn(c: UniCol) {
+    setColMenuId(null);
+    setColFilter({ id: c.id, query: colFilter?.id === c.id ? colFilter.query : "" });
+    setFilterOpen(true);
+  }
 
   // Toolbar view of the rows (search / filter / sort) - `rows` itself stays
   // untouched so runs and selections always see the full table.
@@ -295,10 +642,21 @@ export default function TableView({
         return statusFilter === "with" ? has : !has;
       });
     }
-    if (sortKey === "company") out.sort((a, b) => String(a.data.company ?? "").localeCompare(String(b.data.company ?? "")));
-    if (sortKey === "person") out.sort((a, b) => String(a.data.person ?? "").localeCompare(String(b.data.person ?? "")));
+    if (colFilter && colFilter.query.trim()) {
+      const c = uniCols.find((x) => x.id === colFilter.id);
+      if (c) {
+        const q = colFilter.query.toLowerCase();
+        out = out.filter((r) => colCellText(r, c).toLowerCase().includes(q));
+      }
+    }
+    if (sortSpec) {
+      const c = uniCols.find((x) => x.id === sortSpec.key || (x.kind === "action" && `col:${x.col!.id}` === sortSpec.key) || x.baseKey === sortSpec.key);
+      if (c) {
+        out.sort((a, b) => sortSpec.dir * colCellText(a, c).localeCompare(colCellText(b, c), undefined, { numeric: true }));
+      }
+    }
     return out;
-  }, [rows, rowQuery, statusFilter, sortKey, baseKeys, columns]);
+  }, [rows, rowQuery, statusFilter, sortSpec, baseKeys, columns, colFilter, uniCols]);
 
   // Tools panel lists, filtered by the panel search box.
   const matchesQuery = (k: ActionKey) => {
@@ -392,7 +750,7 @@ export default function TableView({
   // Shared menu behaviour: outside click / Escape closes whichever of the
   // dropdown menus, the row menu or the filter/search bar is open - they
   // are mutually exclusive, so exactly one group is active at a time.
-  const activeMenuGroup = menu ?? (rowMenuId !== null ? "row" : filterOpen || searchOpen ? "toolbar" : null);
+  const activeMenuGroup = menu ?? (colMenuId !== null ? "colmenu" : colVisOpen ? "colvis" : rowMenuId !== null ? "row" : filterOpen || searchOpen ? "toolbar" : null);
   usePopoverDismiss(activeMenuGroup !== null, closeMenus, activeMenuGroup);
   // Escape closes the topmost panel/modal first, one per press.
   useEffect(() => {
@@ -400,13 +758,15 @@ export default function TableView({
       if (e.key !== "Escape") return;
       if (runConfirm) setRunConfirm(null);
       else if (upgradeType) setUpgradeType(null);
+      else if (sandboxWelcome) setSandboxWelcome(false);
+      else if (reviewOpen) setReviewOpen(false);
       else if (toolsOpen) setToolsOpen(false);
       else if (sculptorOpen) setSculptorOpen(false);
       else if (historyOpen) setHistoryOpen(false);
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, [runConfirm, upgradeType, toolsOpen, sculptorOpen, historyOpen]);
+  }, [runConfirm, upgradeType, toolsOpen, sculptorOpen, historyOpen, sandboxWelcome, reviewOpen]);
   const [defForm, setDefForm] = useState({ titles: "", seniority: [] as string[], companySize: "", industry: "", geography: "", exclusions: "", calendarLink: "" });
   const [rejections, setRejections] = useState<Array<{ person: string; reason: string }>>([]);
 
@@ -455,28 +815,56 @@ export default function TableView({
     const made = j.orders?.length ?? 0;
     push(
       `Placed ${def.label} × ${made}`,
-      `Charged ${fmtCredits(j.charged ?? 0)} credits - you only pay in full once the meeting has taken place.${(j.rejected?.length ?? 0) > 0 ? ` ${j.rejected.length} contacts could not be added - see the reasons in the order.` : ""}`,
+      `Nothing charged - credits are deducted only when a meeting is held.${(j.rejected?.length ?? 0) > 0 ? ` ${j.rejected.length} contacts could not be added - see the reasons in the order.` : ""}`,
     );
     setRejections(j.rejected ?? []);
     if (made > 0) { setSelected(new Set()); setUpgradeType(null); router.refresh(); }
   }
 
+  function sculptorSend() {
+    const q = sculptorQuery.trim();
+    if (!q) return;
+    setSculptorQuery("");
+    const ql = q.toLowerCase();
+    if (sculptorMode === "analyze") {
+      // Real numbers computed from this table's rows - nothing generated.
+      const key = baseKeys.includes("industry") ? "industry" : baseKeys[0];
+      const counts = new Map<string, number>();
+      if (key) for (const r of rows) {
+        const v = String(r.data[key] ?? "").trim();
+        if (v) counts.set(v, (counts.get(v) ?? 0) + 1);
+      }
+      const top = [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 5);
+      const text = key && top.length > 0
+        ? `${rows.length} rows · ${pct}% of enrichment cells filled. ${labelForBase(key)}: ${top.map(([v, n]) => `${v} (${n})`).join(", ")}.`
+        : `${rows.length} rows · ${pct}% of enrichment cells filled. Add rows or columns to analyse more.`;
+      setSculptorChat((c) => [...c, { role: "user", text: q }, { role: "sculptor", text }]);
+      return;
+    }
+    const words = ql.split(/[^a-z0-9]+/).filter((w) => w.length > 2);
+    const matches = COLUMN_ACTIONS.filter((k) => !columns.some((c) => c.actionKey === k)).filter((k) => {
+      const a = ACTIONS[k];
+      const hay = `${a.label} ${a.typeLine} ${a.description}`.toLowerCase();
+      return words.some((w) => hay.includes(w));
+    });
+    setSculptorChat((c) => [
+      ...c,
+      { role: "user", text: q },
+      matches.length > 0
+        ? { role: "sculptor" as const, text: `These column actions match “${q}” - add one to run it on this table:`, actions: matches }
+        : { role: "sculptor" as const, text: "No column action matches that yet. Sculptor here can add the enrichment columns listed below - try “email”, “verify”, “company” or “person”." },
+    ]);
+  }
+
   function exportCsv(verifiedOnly: boolean) {
-    const actionCols = columns.map((c) => c.label);
-    const header = [...baseKeys.map((k) => BASE_LABELS[k] ?? k), ...actionCols];
+    const header = visibleCols.map((c) => c.label);
     const lines = [header.join(",")];
     for (const r of rows) {
       if (verifiedOnly) {
         const ok = columns.some((c) => r.data[`col_${c.id}`]?.status === "verified");
         if (!ok) continue;
       }
-      const cells = [
-        ...baseKeys.map((k) => String(r.data[k] ?? "")),
-        ...columns.map((c) => {
-          const v = r.data[`col_${c.id}`];
-          return v ? (v.value ?? v.status ?? "") : "";
-        }),
-      ];
+      const cells = visibleCols.map((c) => colCellText(r, c));
       lines.push(cells.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(","));
     }
     const blob = new Blob([lines.join("\n")], { type: "text/csv" });
@@ -523,15 +911,23 @@ export default function TableView({
           )}
         </span>
         {table.sourceType === "demo" && <span className="tag-beta">SAMPLE DATA</span>}
-        {sandbox && <span className="tag-beta">SANDBOX</span>}
+        {isSandboxCopy && <span className="tag-beta">SANDBOX</span>}
         <span className="ml-auto flex gap-2">
-          <button
-            onClick={toggleSandbox}
-            title="Sandbox runs are free, bypass the cache and are marked SANDBOX"
-            className={`rounded-md border px-2.5 py-1 text-xs font-medium ${sandbox ? "border-[#d9a514] bg-[#fdf3d7] text-ink" : "border-line bg-white hover:bg-[#f7f7f5]"}`}
-          >
-            Sandbox Mode{sandbox ? " · ON" : ""}
-          </button>
+          {isSandboxCopy ? (
+            <>
+              <button onClick={openReview} className="rounded-md border border-line bg-white px-2.5 py-1 text-xs font-medium hover:bg-[#f7f7f5]">Review changes</button>
+              <button onClick={publishSandbox} disabled={sandboxBusy} className="rounded-md bg-accent px-2.5 py-1 text-xs font-medium text-white hover:bg-accent-dark disabled:opacity-50">Publish</button>
+              <button onClick={exitSandbox} disabled={sandboxBusy} className="rounded-md border border-line bg-white px-2.5 py-1 text-xs font-medium hover:bg-[#f7f7f5]">Exit Sandbox</button>
+            </>
+          ) : (
+            <button
+              onClick={requestSandbox}
+              title="Work on a sandbox copy of this table - the full table is not touched until you publish"
+              className="rounded-md border border-line bg-white px-2.5 py-1 text-xs font-medium hover:bg-[#f7f7f5]"
+            >
+              Sandbox Mode
+            </button>
+          )}
           <button onClick={() => setSculptorOpen(true)} className="rounded-md border border-line bg-white px-2.5 py-1 text-xs font-medium hover:bg-[#f7f7f5]">Sculptor</button>
           <button onClick={() => setToolsOpen(true)} className="rounded-md bg-accent px-2.5 py-1 text-xs font-medium text-white hover:bg-accent-dark">Tools</button>
         </span>
@@ -541,20 +937,48 @@ export default function TableView({
       <div className="relative mt-3 flex flex-wrap items-center gap-2 text-sm">
         <span className="rounded-md border border-line bg-white px-2.5 py-1">↻ Manual ▾</span>
         <span className="rounded-md border border-line bg-white px-2.5 py-1">Default view</span>
-        <span className="rounded-md border border-line bg-white px-2.5 py-1">{baseKeys.length + columns.length}/{baseKeys.length + columns.length} columns</span>
+        <span className="relative" data-popover="colvis">
+          <button
+            onClick={() => { setMenuState(null); setRowMenuId(null); setColMenuId(null); setColVisOpen((v) => !v); }}
+            title="Show or hide columns"
+            className="rounded-md border border-line bg-white px-2.5 py-1 hover:bg-[#f7f7f5]"
+          >
+            {visibleCols.length}/{uniCols.length} columns
+          </button>
+          {colVisOpen && (
+            <span className={`absolute left-0 top-9 z-50 block max-h-80 w-60 overflow-y-auto ${MENU_PANEL}`}>
+              <span className="block px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider text-ink-soft">Columns</span>
+              {uniCols.map((c) => {
+                const hidden = colState.hidden.includes(c.id);
+                return (
+                  <span key={c.id} className="flex items-center gap-2 rounded-lg px-2.5 py-1 text-[13px] hover:bg-cream">
+                    <span className={`min-w-0 flex-1 truncate ${hidden ? "text-ink-soft" : ""}`}>{c.label}{colState.pinned.includes(c.id) ? " · pinned" : ""}</span>
+                    <button onClick={() => (hidden ? showColumn(c.id) : hideColumn(c))} className="shrink-0 text-xs font-medium text-accent">
+                      {hidden ? "Show" : "Hide"}
+                    </button>
+                  </span>
+                );
+              })}
+            </span>
+          )}
+        </span>
         <span className="rounded-md border border-line bg-white px-2.5 py-1">{displayRows.length}/{rows.length} rows</span>
         <span className="ml-auto flex gap-1.5">
           <button data-popover="toolbar" onClick={() => toggleBar("filter")} title="Filter rows"
             className={`flex h-8 w-8 items-center justify-center rounded-md border border-line ${filterOpen || statusFilter !== "all" ? "bg-ink text-white" : "bg-white"}`}>⧩</button>
           <span className="relative" data-popover="sort">
             <button onClick={() => toggleMenu("sort")} title="Sort rows"
-              className={`flex h-8 w-8 items-center justify-center rounded-md border border-line ${sortOpen || sortKey !== "default" ? "bg-ink text-white" : "bg-white"}`}>⇅</button>
+              className={`flex h-8 w-8 items-center justify-center rounded-md border border-line ${sortOpen || sortSpec !== null ? "bg-ink text-white" : "bg-white"}`}>⇅</button>
             {sortOpen && (
-              <span className="absolute right-0 top-10 z-50 block w-48 rounded-3xl bg-white p-1.5 shadow-2xl ring-1 ring-line">
-                {([["default", "Default order"], ["company", "Company A–Z"], ["person", "Name A–Z"]] as const).map(([k, label]) => (
-                  <button key={k} onClick={() => { setSortKey(k); setMenuState(null); }}
-                    className={`block w-full rounded-md px-3 py-2 text-left text-sm hover:bg-cream ${sortKey === k ? "font-semibold" : ""}`}>
-                    {label}{sortKey === k ? " ✓" : ""}
+              <span className={`absolute right-0 top-10 z-50 block w-48 ${MENU_PANEL}`}>
+                <button onClick={() => { setSortSpec(null); setMenuState(null); }}
+                  className={`${MENU_ITEM} ${sortSpec === null ? "font-semibold" : ""}`}>
+                  Default order{sortSpec === null ? " ✓" : ""}
+                </button>
+                {([["company", "Company A–Z"], ["person", "Name A–Z"]] as const).map(([k, label]) => (
+                  <button key={k} onClick={() => { setSortSpec({ key: k, dir: 1 }); setMenuState(null); }}
+                    className={`${MENU_ITEM} ${sortSpec?.key === k && sortSpec.dir === 1 ? "font-semibold" : ""}`}>
+                    {label}{sortSpec?.key === k && sortSpec.dir === 1 ? " ✓" : ""}
                   </button>
                 ))}
               </span>
@@ -581,6 +1005,19 @@ export default function TableView({
               ))}
             </>
           )}
+          {filterOpen && colFilter && (() => {
+            const c = uniCols.find((x) => x.id === colFilter.id);
+            if (!c) return null;
+            return (
+              <span className="flex items-center gap-1.5">
+                <span className="text-xs font-bold uppercase tracking-wider text-ink-soft">{c.label} contains</span>
+                <input autoFocus value={colFilter.query} onChange={(e) => setColFilter({ id: colFilter.id, query: e.target.value })}
+                  placeholder="Filter value…"
+                  className="w-44 rounded-md border border-line bg-white px-2.5 py-1.5 text-sm outline-none" />
+                <button onClick={() => setColFilter(null)} className="text-xs font-medium text-accent">Remove filter</button>
+              </span>
+            );
+          })()}
           {(rowQuery || statusFilter !== "all") && (
             <button onClick={() => { setRowQuery(""); setStatusFilter("all"); }} className="text-xs font-medium text-accent">Clear</button>
           )}
@@ -633,20 +1070,57 @@ export default function TableView({
             <tr className="border-b border-line text-left">
               <th className="w-10 px-3 py-2 text-xs text-ink-soft">%</th>
               <th className="w-10 px-2 py-2"></th>
-              {baseKeys.map((k) => (
-                <th key={k} className="px-3 py-2 text-[13px] font-medium text-ink-soft">{BASE_LABELS[k] ?? k}</th>
-              ))}
-              {columns.map((c) => (
-                <th key={c.id} className="px-3 py-2">
-                  <span className="flex items-center gap-2 text-[13px] font-medium text-ink-soft">
-                    {c.label} · {fmtCredits(ACTIONS[c.actionKey as ActionKey]?.credits ?? 0)} credits
-                    <button
-                      onClick={() => requestRun(c)}
-                      disabled={runningCol === c.id}
-                      title="Run column"
-                      className="flex h-6 w-6 items-center justify-center rounded-md bg-accent text-[10px] text-white disabled:opacity-50"
-                    >▶</button>
-                  </span>
+              {visibleCols.map((c) => (
+                <th key={c.id} className={`relative px-3 py-2 ${colMenuId === c.id ? "bg-[#efede8]" : ""}`}>
+                  {renamingColId === c.id ? (
+                    <input
+                      autoFocus
+                      onFocus={(e) => e.target.select()}
+                      value={renameText}
+                      onChange={(e) => setRenameText(e.target.value)}
+                      onBlur={() => commitRenameCol(c)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") (e.target as HTMLInputElement).blur();
+                        if (e.key === "Escape") setRenamingColId(null);
+                      }}
+                      className="w-full min-w-[110px] rounded-lg border border-accent bg-white px-2 py-1 text-[13px] outline-none"
+                    />
+                  ) : (
+                    <span className="flex items-center gap-2">
+                      <button
+                        data-popover="colmenu"
+                        onClick={() => { setMenuState(null); setRowMenuId(null); setColVisOpen(false); setColMenuId((m) => (m === c.id ? null : c.id)); }}
+                        title={`${c.label} - column menu`}
+                        className="truncate text-left text-[13px] font-medium text-ink-soft hover:text-ink"
+                      >
+                        {colState.pinned.includes(c.id) ? "📌 " : ""}{c.label}
+                        {c.kind === "action" ? ` · ${fmtCredits(ACTIONS[c.col!.actionKey as ActionKey]?.credits ?? 0)} credits` : ""}
+                      </button>
+                      {c.kind === "action" && (
+                        <button
+                          onClick={() => requestRun(c.col!)}
+                          disabled={runningCol === c.col!.id}
+                          title="Run column"
+                          className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-accent text-[10px] text-white disabled:opacity-50"
+                        >▶</button>
+                      )}
+                    </span>
+                  )}
+                  {colMenuId === c.id && (
+                    <span data-popover="colmenu" className={`absolute left-2 top-full z-50 block max-h-[70vh] w-56 overflow-y-auto text-left ${MENU_PANEL}`}>
+                      <button onClick={() => startRenameCol(c)} className={MENU_ITEM}><MenuIcon name="rename" />Rename column</button>
+                      <button onClick={() => { setColMenuId(null); setEditColId(c.id); setEditColText(c.label); }} className={MENU_ITEM}><MenuIcon name="edit" />Edit column</button>
+                      <button onClick={() => insertColumn(c, "left")} className={MENU_ITEM}><MenuIcon name="left" />Insert column left</button>
+                      <button onClick={() => insertColumn(c, "right")} className={MENU_ITEM}><MenuIcon name="right" />Insert column right</button>
+                      <button onClick={() => duplicateColumn(c)} className={MENU_ITEM}><MenuIcon name="duplicate" />Duplicate</button>
+                      <button onClick={() => sortByColumn(c, 1)} className={MENU_ITEM}><MenuIcon name="sortAsc" />Sort A → Z</button>
+                      <button onClick={() => sortByColumn(c, -1)} className={MENU_ITEM}><MenuIcon name="sortDesc" />Sort Z → A</button>
+                      <button onClick={() => filterByColumn(c)} className={MENU_ITEM}><MenuIcon name="filter" />Filter on this column</button>
+                      <button onClick={() => togglePinColumn(c)} className={MENU_ITEM}><MenuIcon name="pin" />{colState.pinned.includes(c.id) ? "Unpin" : "Pin"}</button>
+                      <button onClick={() => hideColumn(c)} className={MENU_ITEM}><MenuIcon name="hide" />Hide</button>
+                      <button onClick={() => deleteColumn(c)} className={MENU_ITEM_DANGER}><MenuIcon name="delete" />Delete</button>
+                    </span>
+                  )}
                 </th>
               ))}
               <th className="w-12 px-2 py-2">
@@ -662,7 +1136,7 @@ export default function TableView({
           <tbody>
             {/* Group header row - Clay shot 02 */}
             <tr className="border-b border-line bg-white">
-              <td colSpan={baseKeys.length + columns.length + 3} className="px-3 py-2">
+              <td colSpan={visibleCols.length + 3} className="px-3 py-2">
                 <span className="flex items-center gap-2 text-xs">
                   <span className="font-semibold text-accent">✓ Up to date</span>
                   <span className="rounded-md bg-[#efede8] px-2 py-0.5 font-medium">{rows.length} rows</span>
@@ -672,9 +1146,9 @@ export default function TableView({
               </td>
             </tr>
             {displayRows.length === 0 && (
-              <tr><td colSpan={baseKeys.length + columns.length + 3} className="py-16 text-center text-ink-soft">No results</td></tr>
+              <tr><td colSpan={visibleCols.length + 3} className="py-16 text-center text-ink-soft">No results</td></tr>
             )}
-            {displayRows.map((r) => (
+            {displayRows.map((r, rowIdx) => (
               <tr key={r.id}
                 draggable
                 onDragStart={() => setDragId(r.id)}
@@ -693,20 +1167,37 @@ export default function TableView({
                       className={`rounded px-0.5 text-ink-soft hover:text-ink ${rowMenuId === r.id ? "opacity-100" : "opacity-0 group-hover:opacity-100"}`}
                     >⋯</button>
                     {rowMenuId === r.id && (
-                      <span data-popover="row" className="absolute left-8 top-6 z-50 block w-40 rounded-2xl bg-white p-1.5 shadow-2xl ring-1 ring-line">
+                      <span data-popover="row" className={`absolute left-8 z-50 block w-44 ${MENU_PANEL} ${rowIdx >= displayRows.length - 2 ? "bottom-6" : "top-6"}`}>
                         <button onClick={() => { setRowMenuId(null); if (baseKeys.length > 0) startEdit(r, baseKeys[0]); }}
-                          className="block w-full rounded-xl px-3 py-2 text-left text-sm hover:bg-cream">Edit row</button>
+                          className={MENU_ITEM}><MenuIcon name="edit" />Edit row</button>
                         <button onClick={() => deleteRow(r)}
-                          className="block w-full rounded-xl px-3 py-2 text-left text-sm text-[#b3261e] hover:bg-cream">Delete row</button>
+                          className={MENU_ITEM_DANGER}><MenuIcon name="delete" />Delete row</button>
                       </span>
                     )}
                   </span>
                 </td>
-                {baseKeys.map((k) => (
-                  editingCell?.rowId === r.id && editingCell.key === k ? (
+                {visibleCols.map((c) => {
+                  if (c.kind === "action") {
+                    return (
+                      <td key={c.id} className="whitespace-nowrap px-3 py-1.5">
+                        <StatusPill
+                          result={r.data[`col_${c.col!.id}`]}
+                          running={runningCell?.col === c.col!.id && runningCell?.row === r.id}
+                          progress={runningCell?.progress}
+                        />
+                      </td>
+                    );
+                  }
+                  const k = c.baseKey!;
+                  const v = r.data[k];
+                  // A cell renders ONLY its own row's value for its own key:
+                  // empty stays empty ("-"), never a neighbour's value.
+                  const text = v === undefined || v === null || v === "" ? "-" : String(v);
+                  return editingCell?.rowId === r.id && editingCell.key === k ? (
                     <td key={k} className="px-1 py-0.5">
                       <input
                         autoFocus
+                        onFocus={(e) => e.target.select()}
                         value={editText}
                         onChange={(e) => setEditText(e.target.value)}
                         onBlur={commitEdit}
@@ -719,23 +1210,14 @@ export default function TableView({
                     </td>
                   ) : (
                     <td key={k} onDoubleClick={() => startEdit(r, k)} title="Double-click to edit"
-                      className="max-w-[220px] truncate px-3 py-1.5">{String(r.data[k] ?? "-")}</td>
-                  )
-                ))}
-                {columns.map((c) => (
-                  <td key={c.id} className="whitespace-nowrap px-3 py-1.5">
-                    <StatusPill
-                      result={r.data[`col_${c.id}`]}
-                      running={runningCell?.col === c.id && runningCell?.row === r.id}
-                      progress={runningCell?.progress}
-                    />
-                  </td>
-                ))}
+                      className="max-w-[220px] truncate px-3 py-1.5">{text}</td>
+                  );
+                })}
                 <td></td>
               </tr>
             ))}
             <tr className="border-b border-line/60">
-              <td colSpan={baseKeys.length + columns.length + 3} className="px-3 py-1.5">
+              <td colSpan={visibleCols.length + 3} className="px-3 py-1.5">
                 <button onClick={addRow} className="rounded-full px-3 py-1 text-[13px] font-medium text-ink-soft ring-1 ring-line hover:bg-cream hover:text-ink">
                   + Add row
                 </button>
@@ -792,15 +1274,110 @@ export default function TableView({
                 <button onClick={toggleTableFavorite} className="block w-full rounded-md px-3 py-2 text-left text-sm hover:bg-cream">
                   {tablesList.find((t) => t.id === table.id)?.favorite ? "Remove from favorites" : "Add to favorites"}
                 </button>
-                <button onClick={() => { setMenuState(null); toggleSandbox(); }} className="block w-full rounded-md px-3 py-2 text-left text-sm hover:bg-cream">
-                  Sandbox Mode: {sandbox ? "On" : "Off"}
-                </button>
+                {!isSandboxCopy && (
+                  <button onClick={() => { setMenuState(null); requestSandbox(); }} className="block w-full rounded-md px-3 py-2 text-left text-sm hover:bg-cream">
+                    Sandbox Mode
+                  </button>
+                )}
                 <button onClick={deleteTable} className="block w-full rounded-md px-3 py-2 text-left text-sm text-[#b3261e] hover:bg-cream">Delete table</button>
               </span>
             )}
           </span>
         </span>
       </div>
+
+      {/* Edit column - label editing plus the column's real facts */}
+      {editColId && (() => {
+        const c = uniCols.find((x) => x.id === editColId);
+        if (!c) return null;
+        return (
+          <div className="fixed inset-0 z-[80] flex items-center justify-center p-4">
+            <div className="absolute inset-0 bg-ink/40" onClick={() => setEditColId(null)} />
+            <div className="relative w-full max-w-md rounded-2xl bg-white p-5 shadow-2xl">
+              <div className="text-lg font-bold">Edit column</div>
+              <label className="mt-4 block text-sm">
+                <span className="font-semibold">Column name</span>
+                <input autoFocus value={editColText} onChange={(e) => setEditColText(e.target.value)}
+                  onKeyDown={(e) => { if (e.key === "Enter") { const l = editColText.trim(); setEditColId(null); if (l && l !== c.label) void applyRename(c, l); } }}
+                  className="mt-1 w-full rounded-md border border-line bg-white px-2.5 py-1.5 outline-none" />
+              </label>
+              <div className="mt-3 space-y-1.5 text-sm">
+                <div className="flex justify-between"><span className="text-ink-soft">Type</span><b>{c.kind === "base" ? "Text" : ACTIONS[c.col!.actionKey as ActionKey]?.typeLine ?? "Action"}</b></div>
+                {c.kind === "action" && (
+                  <div className="flex justify-between"><span className="text-ink-soft">Price</span><b>{fmtCredits(ACTIONS[c.col!.actionKey as ActionKey]?.credits ?? 0)} credits / row</b></div>
+                )}
+                <div className="flex justify-between"><span className="text-ink-soft">Filled cells</span><b>{rows.filter((r) => colCellText(r, c) !== "").length} of {rows.length}</b></div>
+              </div>
+              <div className="mt-5 flex gap-2">
+                <button
+                  onClick={() => { const l = editColText.trim(); setEditColId(null); if (l && l !== c.label) void applyRename(c, l); }}
+                  className="flex-1 rounded-md bg-accent px-4 py-2 font-medium text-white hover:bg-accent-dark"
+                >
+                  Save
+                </button>
+                {c.kind === "action" && (
+                  <button onClick={() => { setEditColId(null); requestRun(c.col!); }} className="rounded-md border border-line bg-white px-4 py-2 font-medium">Run column</button>
+                )}
+                <button onClick={() => setEditColId(null)} className="rounded-md border border-line bg-white px-4 py-2 font-medium">Cancel</button>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
+
+      {/* Sandbox welcome - Clay's first-entry modal for Sandbox Mode */}
+      {sandboxWelcome && (
+        <div className="fixed inset-0 z-[80] flex items-center justify-center p-4">
+          <div className="absolute inset-0 bg-ink/40" onClick={() => setSandboxWelcome(false)} />
+          <div className="relative w-full max-w-lg rounded-2xl bg-white p-6 shadow-2xl">
+            <div className="text-base font-semibold">Welcome to sandbox mode</div>
+            <p className="mt-1 text-sm text-ink-soft">Safely test on a sample set of your data in sandbox mode!</p>
+            <ol className="mt-4 list-decimal space-y-2.5 pl-5 text-sm">
+              <li><b>Customize</b> which rows to test by selecting individual rows from the “All data” tab.</li>
+              <li><b>Build</b> your workflow on your test data without impacting your full table.</li>
+              <li><b>Review</b> the details of your edits anytime by clicking “Review changes”.</li>
+              <li><b>Publish</b> your changes to your full table when you&apos;re ready!</li>
+            </ol>
+            <div className="mt-5 flex items-center gap-2">
+              <button onClick={enterSandbox} disabled={sandboxBusy} className="rounded-md bg-accent px-4 py-2 font-medium text-white hover:bg-accent-dark disabled:opacity-50">
+                {sandboxBusy ? "Creating your sandbox…" : "Continue"}
+              </button>
+              <button onClick={() => setSandboxWelcome(false)} className="rounded-md border border-line bg-white px-4 py-2 font-medium">Cancel</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Sandbox Review changes - the real diff between copy and original */}
+      {reviewOpen && (
+        <div className="fixed inset-0 z-[80] flex items-center justify-center p-4">
+          <div className="absolute inset-0 bg-ink/40" onClick={() => setReviewOpen(false)} />
+          <div className="relative max-h-[85vh] w-full max-w-lg overflow-y-auto rounded-2xl bg-white p-6 shadow-2xl">
+            <div className="text-base font-semibold">Review changes</div>
+            <p className="mt-1 text-sm text-ink-soft">Differences between this sandbox copy and the full table. Publishing replaces the full table&apos;s rows with the sandbox rows.</p>
+            <div className="mt-4">
+              {reviewChanges === null ? (
+                <div className="py-8 text-center text-sm text-ink-soft">Loading…</div>
+              ) : reviewChanges.length === 0 ? (
+                <div className="py-8 text-center text-sm text-ink-soft">No changes yet - edit the sandbox copy and they will show up here.</div>
+              ) : (
+                <ul className="space-y-1.5 text-sm">
+                  {reviewChanges.map((ch, i) => (
+                    <li key={i} className="flex items-center gap-2 rounded-lg bg-[#f9f8f6] px-3 py-2 ring-1 ring-line">
+                      <span className={`pill ${ch.kind === "added" ? "pill-green" : ch.kind === "removed" ? "pill-red" : "pill-yellow"}`}>{ch.kind}</span>
+                      {ch.summary}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+            <div className="mt-5 flex gap-2">
+              <button onClick={() => { setReviewOpen(false); void publishSandbox(); }} disabled={sandboxBusy} className="flex-1 rounded-md bg-accent px-4 py-2 font-medium text-white hover:bg-accent-dark disabled:opacity-50">Publish changes</button>
+              <button onClick={() => setReviewOpen(false)} className="rounded-md border border-line bg-white px-4 py-2 font-medium">Close</button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Cost preview - shown before any column run charges credits (F11) */}
       {runConfirm && (
@@ -860,7 +1437,10 @@ export default function TableView({
           <div className="relative max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl bg-white p-5 shadow-2xl">
             <div className="text-lg font-bold">{UPGRADES[upgradeType].label}</div>
             <p className="mt-1 text-sm text-ink-soft">
-              {selected.size} {selected.size === 1 ? "person" : "people"} · {fmtCredits(UPGRADES[upgradeType].credits)} credits per person. Tell us exactly who you want to meet - the titles, seniority and kind of company below. We book against these details: a meeting only counts as booked when the other side confirms a time with someone who matches, and it only counts as held when the meeting actually takes place. You pay in full only once a meeting is held; if the other side does not show up, you can reschedule or get the credits back.
+              {selected.size} {selected.size === 1 ? "person" : "people"} · {fmtCredits(UPGRADES[upgradeType].credits)} credits per person. Tell us exactly who you want to meet - the titles, seniority and kind of company below. We book against these details: a meeting only counts as booked when the other side confirms a time with someone who matches, and it only counts as held when the meeting actually takes place.
+            </p>
+            <p className="mt-2 rounded-lg bg-cream px-3 py-2 text-sm font-medium">
+              You need {fmtCredits(UPGRADES[upgradeType].credits * selected.size)} credits available to place this order. Nothing is charged until the meeting is held.
             </p>
             <div className="mt-4 space-y-3 text-sm">
               <label className="block">
@@ -870,7 +1450,7 @@ export default function TableView({
               <div>
                 <span className="font-semibold">Seniority</span>
                 <div className="mt-1.5 flex flex-wrap gap-1.5">
-                  {["Board member", "Owner", "Partner", "C-suite", "VP", "Director", "Head", "Manager"].map((s) => (
+                  {["Founder", "Owner", "Board member", "Partner", "C-suite", "VP", "Head", "Manager", "Senior", "Mid-level", "Entry"].map((s) => (
                     <button key={s} type="button"
                       onClick={() => setDefForm({ ...defForm, seniority: defForm.seniority.includes(s) ? defForm.seniority.filter((x) => x !== s) : [...defForm.seniority, s] })}
                       className={`rounded-md border border-line px-2.5 py-1 text-xs font-medium ${defForm.seniority.includes(s) ? "bg-ink text-white" : "bg-white"}`}>
@@ -1114,23 +1694,29 @@ export default function TableView({
         </div>
       )}
 
-      {/* Sculptor - AI-assist panel: a real column-suggestion list. */}
+      {/* Sculptor - Clay's left-docked assistant panel. The suggestion
+          cards run the table's real add-column actions; the bottom input
+          matches typed text to those same actions (Build) or answers
+          with statistics computed from this table's rows (Analyze). */}
       {sculptorOpen && (
         <div className="fixed inset-0 z-[70]">
           <div className="absolute inset-0 bg-ink/30" onClick={() => setSculptorOpen(false)} />
-          <div className="absolute right-0 top-0 flex h-full w-[35vw] min-w-[400px] max-w-[600px] flex-col bg-white shadow-2xl">
+          <div className="absolute left-0 top-0 flex h-full w-[35vw] min-w-[400px] max-w-[600px] flex-col bg-white shadow-2xl">
             <div className="flex items-center justify-between border-b border-line px-5 py-4">
-              <div>
-                <div className="font-bold">Sculptor</div>
-                <div className="text-xs text-ink-soft">AI column suggestions for this table</div>
+              <div className="flex items-center gap-2">
+                <span className="font-bold">Sculptor</span>
+                <span className="tag-beta">Beta</span>
               </div>
               <button onClick={() => setSculptorOpen(false)} className="rounded-md border border-line bg-white px-3 py-1 text-sm">Close</button>
             </div>
             <div className="flex-1 overflow-y-auto p-5">
-              <p className="text-sm text-ink-soft">
-                Based on this table ({rows.length} rows, {columns.length} enrichment column{columns.length === 1 ? "" : "s"}), Sculptor suggests:
-              </p>
-              <div className="mt-4 space-y-2">
+              <p className="text-sm font-medium">I&apos;m Sculptor, your AI assistant for Quarry.</p>
+              <p className="mt-1 text-sm text-ink-soft">I can help you build your table, find the right data, or troubleshoot anything in your way.</p>
+              <div className="mt-3 rounded-lg bg-[#eef4ff] px-3.5 py-2.5 text-sm text-ink-soft">
+                The suggestions below add real enrichment columns to this table ({rows.length} rows, {columns.length} added so far).
+              </div>
+              <div className="mt-5 text-sm font-semibold">Here are some examples of what I can do</div>
+              <div className="mt-3 space-y-2">
                 {COLUMN_ACTIONS.filter((k) => !columns.some((c) => c.actionKey === k)).map((k) => {
                   const a = ACTIONS[k];
                   const reason: Record<string, string> = {
@@ -1144,7 +1730,7 @@ export default function TableView({
                     <div key={k} className="rounded-lg border border-line bg-[#f9f8f6] p-3.5">
                       <div className="flex items-center gap-2 text-sm font-semibold">
                         {a.label}
-                        {!a.sellable && <span className="tag-locked">{a.lockedNote}</span>}
+                        {!a.sellable && <LockedChip label={a.lockedNote ?? "Coming soon"} />}
                         <span className="ml-auto text-sm font-medium">~{fmtCredits(a.credits)} / row</span>
                       </div>
                       <p className="mt-1 text-xs leading-relaxed text-ink-soft">{reason[k]}</p>
@@ -1153,14 +1739,63 @@ export default function TableView({
                         disabled={!a.sellable}
                         className="mt-2.5 rounded-full bg-ink px-4 py-1.5 text-xs font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"
                       >
-                        {a.sellable ? `Add “${a.label}” column` : "Not available yet"}
+                        {a.sellable ? `Add \u201c${a.label}\u201d column` : "Not available yet"}
                       </button>
                     </div>
                   );
                 })}
                 {COLUMN_ACTIONS.every((k) => columns.some((c) => c.actionKey === k)) && (
-                  <div className="py-10 text-center text-sm text-ink-soft">Every enrichment column is already on this table - nothing left to suggest.</div>
+                  <div className="py-6 text-center text-sm text-ink-soft">Every enrichment column is already on this table - nothing left to suggest.</div>
                 )}
+              </div>
+              {sculptorChat.length > 0 && (
+                <div className="mt-5 space-y-3 border-t border-line pt-4">
+                  {sculptorChat.map((m, i) => (
+                    <div key={i} className={m.role === "user" ? "text-right" : ""}>
+                      <span className={`inline-block max-w-[90%] rounded-2xl px-3.5 py-2 text-left text-sm ${m.role === "user" ? "bg-ink text-white" : "bg-[#f9f8f6] ring-1 ring-line"}`}>{m.text}</span>
+                      {m.actions && (
+                        <div className="mt-2 space-y-1.5 text-left">
+                          {m.actions.map((k) => {
+                            const a = ACTIONS[k];
+                            return (
+                              <div key={k} className="flex items-center gap-2 rounded-lg border border-line bg-white px-3 py-2">
+                                <span className="min-w-0 flex-1 truncate text-sm font-medium">{a.label}</span>
+                                {!a.sellable && <LockedChip label={a.lockedNote ?? "Coming soon"} />}
+                                <button
+                                  onClick={() => { if (a.sellable) { addColumn(k); setSculptorOpen(false); setToolsOpen(true); setToolsTab("Enrich"); } }}
+                                  disabled={!a.sellable}
+                                  className="shrink-0 rounded-full bg-ink px-3 py-1 text-xs font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"
+                                >
+                                  Add column
+                                </button>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+            <div className="border-t border-line p-4">
+              <div className="flex items-center gap-2">
+                <input
+                  value={sculptorQuery}
+                  onChange={(e) => setSculptorQuery(e.target.value)}
+                  onKeyDown={(e) => { if (e.key === "Enter") sculptorSend(); }}
+                  placeholder="Ask questions and add enrichments..."
+                  className="min-w-0 flex-1 rounded-md border border-line bg-white px-3 py-2 text-sm outline-none focus:border-accent"
+                />
+                <span className="flex shrink-0 gap-1 rounded-full bg-[#f0f0ea] p-0.5 text-xs font-medium">
+                  {(["build", "analyze"] as const).map((m) => (
+                    <button key={m} onClick={() => setSculptorMode(m)}
+                      className={`rounded-full px-2.5 py-1 capitalize ${sculptorMode === m ? "bg-white text-ink shadow-sm" : "text-ink-soft"}`}>
+                      {m}
+                    </button>
+                  ))}
+                </span>
+                <button onClick={sculptorSend} title="Send" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-accent text-white hover:bg-accent-dark">➤</button>
               </div>
             </div>
           </div>
@@ -1198,7 +1833,7 @@ function ActionList({ actions, onAdd, favorites, onToggleFav, emptyText }: {
               <span className="min-w-0 flex-1">
                 <span className="flex items-center gap-2 text-sm font-semibold">
                   {a.label}
-                  {!a.sellable && <span className="tag-locked">{a.lockedNote}</span>}
+                  {!a.sellable && <LockedChip label={a.lockedNote ?? "Coming soon"} />}
                   {!a.sellable && (
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" className="h-3.5 w-3.5 text-ink-soft" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></svg>
                   )}

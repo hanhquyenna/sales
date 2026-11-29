@@ -24,8 +24,10 @@ export default async function OrdersPage() {
       <h1 className="text-2xl font-bold">Upgrade orders</h1>
       <p className="mt-1 max-w-2xl text-sm text-ink-soft">
         Booked discovery calls and held meetings, arranged for you. A call counts as booked when the other
-        side confirms a time, and as held only when the meeting actually happens - booked is not held, and
-        your credits are only final once a meeting is held.
+        side confirms a time, and as held only when the meeting actually happens - booked is not held.
+        You need the full amount in credits available to place an order ({fmtCredits(UPGRADES.call.credits)} credits
+        for a discovery call, {fmtCredits(UPGRADES.meeting.credits)} for a held meeting). Nothing is charged
+        until the meeting is held.
       </p>
       <div className="mt-5 overflow-hidden rounded-[24px] bg-white ring-1 ring-line">
         {orders.length === 0 ? (
@@ -53,7 +55,7 @@ export default async function OrdersPage() {
               <div className="rounded-2xl bg-cream p-4 ring-1 ring-line">
                 <div className="text-xs font-bold uppercase tracking-wider text-ink-soft">Step 3</div>
                 <div className="mt-1 font-semibold">Pay only when it happens</div>
-                <p className="mt-1 text-sm text-ink-soft">You pay in credits, and the charge is only final once a meeting is actually held - a call that never happens is never charged in full.</p>
+                <p className="mt-1 text-sm text-ink-soft">You need the credits available to place the order, but nothing is charged until the meeting is held - a call that never happens is never charged.</p>
               </div>
             </div>
             <div className="mt-6 text-center">

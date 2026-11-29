@@ -18,11 +18,14 @@ export default async function TablePage({ params }: { params: Promise<{ id: stri
   });
   if (!table) notFound();
   const rows: RowData[] = table.rows.map((r) => ({ id: r.id, position: r.position, data: JSON.parse(r.data) }));
+  let columnState: unknown = {};
+  try { columnState = JSON.parse(table.columnState || "{}"); } catch { columnState = {}; }
   return (
     <TableView
-      table={{ id: table.id, name: table.name, sourceType: table.sourceType }}
+      table={{ id: table.id, name: table.name, sourceType: table.sourceType, sandboxOf: table.sandboxOf }}
       initialRows={rows}
       initialColumns={table.columns.map((c) => ({ id: c.id, actionKey: c.actionKey, label: c.label }))}
+      initialColumnState={columnState}
     />
   );
 }

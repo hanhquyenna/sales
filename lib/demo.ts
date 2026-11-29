@@ -219,7 +219,11 @@ export function demoEmployerRows(): DemoRow[] {
 }
 
 // Deterministic pseudo count for find previews, in Clay's display shape.
-export function previewCount(seedText: string, universe: number): number {
+// ONE counting model for every surface (header, matches line, footer):
+// with no filters in effect the match count IS the universe; with filters
+// it is a deterministic fraction of the universe, always <= universe.
+export function previewCount(seedText: string, universe: number, hasFilters = true): number {
+  if (!hasFilters) return universe;
   let h = 0;
   for (let i = 0; i < seedText.length; i++) h = (h * 31 + seedText.charCodeAt(i)) | 0;
   const frac = 0.02 + (Math.abs(h) % 400) / 1000; // 2%..42% of universe

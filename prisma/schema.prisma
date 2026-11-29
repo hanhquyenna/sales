@@ -128,6 +128,8 @@ model DataTable {
   name        String
   sourceType  String // companies | people | import | demo
   filters     String        @default("{}") // JSON
+  columnState String        @default("{}") // JSON: table-view column list/order/hidden/pinned/labels
+  sandboxOf   String        @default("") // when set, this table is a sandbox copy of the named table id
   favorite    Boolean       @default(false)
   createdAt   DateTime      @default(now())
   updatedAt   DateTime      @updatedAt

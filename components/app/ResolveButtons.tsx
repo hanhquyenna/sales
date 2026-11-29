@@ -3,7 +3,9 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { useToasts } from "./Toasts";
 
-// Customer choice after a no-show: replacement booking or credit refund.
+// Customer choice after a no-show: replacement booking, or close the
+// order. Nothing was charged for the order (credits move only when a
+// meeting is held), so closing it costs nothing.
 export default function ResolveButtons({ orderId, credits }: { orderId: string; credits: number }) {
   const router = useRouter();
   const { push } = useToasts();
@@ -18,8 +20,8 @@ export default function ResolveButtons({ orderId, credits }: { orderId: string; 
     setBusy(false);
     if (!res.ok) { push("Could not process that", j.error || ""); return; }
     push(
-      choice === "replace" ? "Replacement requested" : "Credits refunded",
-      choice === "replace" ? "We will rebook for you - the order goes back to in progress." : `${credits.toLocaleString("en-US")} credits are back in your wallet.`,
+      choice === "replace" ? "Replacement requested" : "Order closed",
+      choice === "replace" ? "We will rebook for you - the order goes back to in progress." : "Nothing was charged for this order, so there is nothing to refund.",
     );
     router.refresh();
   }
@@ -29,7 +31,7 @@ export default function ResolveButtons({ orderId, credits }: { orderId: string; 
         Book a replacement
       </button>
       <button onClick={() => choose("refund")} disabled={busy} className="rounded-full bg-white px-5 py-2 text-sm font-semibold ring-1 ring-line disabled:opacity-50">
-        Refund {credits.toLocaleString("en-US")} credits
+        Close order - nothing was charged
       </button>
     </div>
   );

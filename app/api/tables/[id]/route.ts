@@ -14,6 +14,7 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
     data: {
       ...(typeof body.favorite === "boolean" ? { favorite: body.favorite } : {}),
       ...(typeof body.name === "string" && body.name.trim() ? { name: body.name.trim() } : {}),
+      ...(body.columnState && typeof body.columnState === "object" ? { columnState: JSON.stringify(body.columnState) } : {}),
     },
   });
   return NextResponse.json({ table: updated });

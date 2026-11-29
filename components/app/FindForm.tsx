@@ -6,7 +6,9 @@ import { previewCount, fmtUniverse, filterPreviewRows } from "@/lib/demo";
 import { ACTIONS, fmtCredits } from "@/lib/pricing";
 import { useToasts } from "./Toasts";
 
-const SENIORITY = ["Board member", "Owner", "Partner", "C-suite", "VP", "Director", "Head", "Manager"];
+// Clay field-map (29 Nov 2026): the 11 confirmed Seniority values, in
+// Clay's recorded order. "Director" was NOT observed in Clay's list.
+const SENIORITY = ["Founder", "Owner", "Board member", "Partner", "C-suite", "VP", "Head", "Manager", "Senior", "Mid-level", "Entry"];
 const LOCATION_TYPES = ["City", "Country", "Metro area", "Postal code", "Region", "State or province"];
 
 export type FindVariant = "standard" | "jobs" | "local" | "lookalikes";
@@ -142,7 +144,16 @@ export default function FindForm({ kind, variant = "standard" }: { kind: "compan
     [f, seniority, kind, variant],
   );
   const seed = useMemo(() => JSON.stringify(filters), [filters]);
-  const count = useMemo(() => previewCount(seed, universe), [seed, universe]);
+  // One counting model: every count surface below reads `count` (matches)
+  // and `universe` from these two values only. No filters in effect means
+  // matches == universe, so the header and the matches line always agree.
+  const hasFilters = useMemo(
+    () =>
+      Object.entries(f).some(([, v]) => typeof v === "string" && v.trim() !== "") ||
+      (kind === "people" && seniority.length > 0),
+    [f, seniority, kind],
+  );
+  const count = useMemo(() => previewCount(seed, universe, hasFilters), [seed, universe, hasFilters]);
   // Preview rows are the sample dataset filtered by the selected criteria -
   // the visible subset changes as filters change (and can be empty).
   const previewRows = useMemo(
@@ -199,7 +210,7 @@ export default function FindForm({ kind, variant = "standard" }: { kind: "compan
           {"</>"}
         </button>
         <span className="text-ink-soft">
-          Preview · 50 of {fmtUniverse(universe)} (~{fmtUniverse(universe)} found)
+          Preview · {previewRows.length} of {fmtUniverse(count)} (~{fmtUniverse(count)} found)
         </span>
         <span className="ml-auto hidden text-xs text-ink-soft md:block">{fmtUniverse(count)} matches with the current filters</span>
       </div>
@@ -373,7 +384,6 @@ export default function FindForm({ kind, variant = "standard" }: { kind: "compan
                   )}
                   {showField("Country") && <Field id="country" label="Country"><input value={f.country ?? ""} onChange={set("country")} placeholder="e.g. United Kingdom" className={inputCls} /></Field>}
                   {showField("Languages") && <Field id="languages" label="Languages"><input value={f.languages ?? ""} onChange={set("languages")} placeholder="e.g. English" className={inputCls} /></Field>}
-                  {showField("Company industry") && <Field id="companyIndustry" label="Company industry"><input value={f.companyIndustry ?? ""} onChange={set("companyIndustry")} placeholder="e.g. Construction" className={inputCls} /></Field>}
                   {showField("Target companies") && <Field id="targetCompanies" label="Target companies"><input value={f.targetCompanies ?? ""} onChange={set("targetCompanies")} placeholder="Company names or domains, comma-separated" className={inputCls} /></Field>}
                   {showField("Excluded people") && <Field id="excludedPeople" label="Excluded people"><input value={f.excludedPeople ?? ""} onChange={set("excludedPeople")} placeholder="People to leave out, comma-separated" className={inputCls} /></Field>}
                 </>
