@@ -1,55 +1,69 @@
 "use client";
-import { useRouter } from "next/navigation";
-import { useState } from "react";
-import { fmtCredits } from "@/lib/pricing";
+import { useEffect, useState } from "react";
+import { TOPUP_PACKS, fmtCredits, fmtUsd } from "@/lib/pricing";
 import { useToasts } from "./Toasts";
 
-// Top-up packs from the pricing page (1,000 / 5,000 / 10,000 credits at
-// 1 credit = $0.10), wired to the real demo top-up flow: POST
-// /api/workspace/topup writes a ledger entry with a reason. Clearly marked
-// demo - no real payment is taken until Stripe lands.
-const PACKS: Array<[number, string]> = [
-  [1000, "$100"],
-  [5000, "$500"],
-  [10000, "$1,000"],
-];
-
+// Top-up packs (lib/pricing.ts TOPUP_PACKS: 1,000 / 5,000 / 10,000 credits,
+// USD derived at 1 credit = $0.10). Payment is real Stripe Checkout:
+// the button creates a Checkout Session and credits are granted by the
+// Stripe webhook when payment completes - never instantly here. When
+// Stripe is not configured the packs render disabled with an honest
+// notice instead of any credit-granting button.
 export default function TopupPacks() {
-  const router = useRouter();
   const { push } = useToasts();
   const [busy, setBusy] = useState<number | null>(null);
+  const [configured, setConfigured] = useState<boolean | null>(null);
 
-  async function topup(amount: number) {
-    setBusy(amount);
-    const res = await fetch("/api/workspace/topup", {
+  useEffect(() => {
+    let live = true;
+    fetch("/api/stripe/status")
+      .then((r) => r.json())
+      .then((j) => { if (live) setConfigured(Boolean(j.configured)); })
+      .catch(() => { if (live) setConfigured(false); });
+    return () => { live = false; };
+  }, []);
+
+  async function buy(credits: number) {
+    setBusy(credits);
+    const res = await fetch("/api/stripe/checkout/topup", {
       method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ amount }),
+      body: JSON.stringify({ credits }),
     });
     const j = await res.json().catch(() => ({}));
-    setBusy(null);
-    if (!res.ok) { push("Top-up failed", j.error || ""); return; }
-    push("Credits added", `+${fmtCredits(amount)} credits. New balance: ${fmtCredits(j.balance)}.`);
-    router.refresh();
+    if (!res.ok || !j.url) {
+      setBusy(null);
+      push("Checkout failed", j.message || j.error || "Payments are not configured yet.");
+      return;
+    }
+    window.location.href = j.url as string;
   }
 
   return (
     <div>
       <div className="grid gap-3 sm:grid-cols-3">
-        {PACKS.map(([credits, price]) => (
+        {TOPUP_PACKS.map(({ credits, usd }) => (
           <div key={credits} className="rounded-2xl bg-cream p-4 ring-1 ring-line">
             <div className="font-bold">{fmtCredits(credits)} credits</div>
-            <div className="mt-0.5 text-xs text-ink-soft">Top-up pack - {price} at 1 credit = $0.10 · top-up credits do not expire</div>
+            <div className="mt-0.5 text-xs text-ink-soft">Top-up pack - {fmtUsd(usd)} at 1 credit = $0.10 · top-up credits do not expire</div>
             <button
-              onClick={() => topup(credits)}
-              disabled={busy !== null}
+              onClick={() => buy(credits)}
+              disabled={busy !== null || configured !== true}
               className="mt-3 w-full rounded-full bg-ink py-2 text-sm font-semibold text-white disabled:opacity-50"
             >
-              {busy === credits ? "Adding…" : "Add pack"}
+              {busy === credits ? "Opening checkout…" : "Add pack"}
             </button>
           </div>
         ))}
       </div>
-      <p className="mt-2 text-xs text-ink-soft">Credits are added instantly and written to your credit list. 1 credit = $0.10.</p>
+      {configured === false ? (
+        <p className="mt-2 text-xs font-medium text-[#9a6a00]">
+          Payments are not configured yet - checkout is disabled until Stripe keys are added. No payment can be taken and no credits are sold in this state.
+        </p>
+      ) : (
+        <p className="mt-2 text-xs text-ink-soft">
+          Secure checkout by Stripe. Credits are added when payment completes and written to your credit list. 1 credit = $0.10.
+        </p>
+      )}
     </div>
   );
 }

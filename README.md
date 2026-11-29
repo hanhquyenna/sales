@@ -53,9 +53,47 @@ npx prisma db push
 | `ADMIN_EMAIL` | Signup with this email creates a user with role `admin` (gets /admin) |
 | `ICYPEAS_API_KEY` | Enables the live Icypeas adapter (find email / search) |
 | `MILLIONVERIFIER_API_KEY` | Enables the live MillionVerifier adapter (verify) |
+| `STRIPE_SECRET_KEY` | Enables real Stripe payments (see Payments below). Unset = payments unconfigured: checkout routes answer 501 and the UI says so |
+| `NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY` | Stripe publishable key (client-side id only; checkout itself is server-created) |
+| `STRIPE_WEBHOOK_SECRET` | Verifies webhook deliveries at `/api/stripe/webhook` |
 
 Supplier keys are referenced by env var **name** only (VendorAccount.apiKeyRef) —
 never stored in the DB, never displayed, never committed.
+
+## Payments (Stripe)
+
+Real Stripe integration (test mode first), all behind env config:
+
+- `lib/stripe.ts` — server client, `stripeConfigured` flag, price lookup by
+  lookup key, one Stripe customer per workspace, and `getStripeBillingState`
+  for the billing UI.
+- Checkout: `POST /api/stripe/checkout/topup` (one-time packs from
+  `TOPUP_PACKS` in `lib/pricing.ts`) and `POST /api/stripe/checkout/subscription`
+  (Launch/Growth, monthly or annual). Both create Checkout Sessions with the
+  workspace id in metadata and return to `/app/settings/billing?checkout=…`.
+- Webhook: `POST /api/stripe/webhook` verifies the signature, then
+  `lib/stripe-events.ts` applies effects exactly once (a `StripeEvent` row is
+  written in the same transaction): a completed top-up session credits the
+  ledger; `invoice.paid` posts the plan's monthly grant; subscription
+  updates/deletes and payment failures sync the plan state (delete =
+  downgrade to Free when the subscription ends).
+- Credits are granted ONLY by the webhook. With no keys set, checkout
+  answers 501 and the top-up card shows "Payments are not configured yet".
+
+Setup:
+
+1. Put the test keys in `.env` (see `.env.example`).
+2. Create products/prices once per Stripe account:
+   `node scripts/stripe-setup.mjs` (idempotent; lookup keys
+   `quarry_topup_1000/5000/10000`, `quarry_launch_monthly/annual`,
+   `quarry_growth_monthly/annual`).
+3. Local webhooks: `stripe listen --forward-to localhost:3000/api/stripe/webhook`
+   and put the printed `whsec_…` in `.env` as `STRIPE_WEBHOOK_SECRET`.
+   Deployed: create a dashboard endpoint for `/api/stripe/webhook` with the
+   events `checkout.session.completed`, `invoice.paid`,
+   `invoice.payment_failed`, `customer.subscription.updated`,
+   `customer.subscription.deleted`.
+4. Test with card `4242 4242 4242 4242`, any future date, any CVC.
 
 ## Pricing — single source of truth
 
@@ -146,7 +184,6 @@ that move; nothing in this codebase needs to change for it.
 
 ## Roadmap
 
-- Stripe checkout for credit top-ups and the (not yet priced) subscription.
 - Connect Findymail + People Data Labs live keys; Prospeo waterfall step.
 - Postgres in production; external-agent job pickup API (the Job queue and
   report endpoints are already shaped for it).
