@@ -293,3 +293,24 @@ model StripeEvent {
   workspaceId String?
   createdAt   DateTime @default(now())
 }
+
+// ---- Deploy-time migration markers (scripts/migrate-div10.mjs). ----
+// These tables MUST stay in the schema: `prisma db push` drops any table
+// it does not know about, which is exactly how the first marker table
+// was lost on the 29 Nov 2026 redeploy (the ÷10 unit migration then ran
+// a second time). AppMeta is the current marker store; QuarryMigration
+// keeps the legacy "_quarry_migrations" table alive until the deploy
+// script has copied its markers into AppMeta.
+model AppMeta {
+  key       String   @id
+  value     String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model QuarryMigration {
+  name      String   @id
+  appliedAt DateTime @default(now())
+
+  @@map("_quarry_migrations")
+}
