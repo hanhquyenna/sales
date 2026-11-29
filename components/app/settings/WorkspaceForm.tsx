@@ -77,7 +77,7 @@ export default function WorkspaceForm({
         </p>
         <div className="mt-4 inline-flex items-center gap-3 rounded-xl border border-[#e0e0dc] px-4 py-3 dark:border-[#2c2c2b]">
           <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#4a154b] text-sm font-bold text-white" aria-hidden="true">#</span>
-          <Link href="/app/settings/connections" className="rounded-lg px-3 py-1.5 text-sm font-medium ring-1 ring-[#d4d4d0] hover:bg-[#f4f4f2] dark:ring-[#3a3a38] dark:hover:bg-[#1d1d1c]">
+          <Link href="/app/settings/connections?connect=slack" className="rounded-lg px-3 py-1.5 text-sm font-medium ring-1 ring-[#d4d4d0] hover:bg-[#f4f4f2] dark:ring-[#3a3a38] dark:hover:bg-[#1d1d1c]">
             Connect to Slack
           </Link>
         </div>

@@ -19,6 +19,8 @@ export default function TeamClient({ members: initial, myRole }: { members: Team
   const [docsOpen, setDocsOpen] = useState(false);
   const [inviteOpen, setInviteOpen] = useState(false);
   const [accessFor, setAccessFor] = useState<TeamMember | null>(null);
+  const [removeFor, setRemoveFor] = useState<TeamMember | null>(null);
+  const [removing, setRemoving] = useState(false);
   const docsRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => setMembers(initial), [initial]);
@@ -40,6 +42,23 @@ export default function TeamClient({ members: initial, myRole }: { members: Team
     const res = await fetch("/api/settings/team", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: m.id, role }) });
     if (res.ok) { setMembers((prev) => prev.map((x) => (x.id === m.id ? { ...x, role } : x))); push("Role updated", `${m.email} is now ${role}.`); }
     else push("Could not change the role", "");
+  }
+
+  async function removeMember() {
+    if (!removeFor) return;
+    setRemoving(true);
+    const res = await fetch("/api/settings/team", { method: "DELETE", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: removeFor.id }) });
+    const j = await res.json().catch(() => ({}));
+    setRemoving(false);
+    if (res.ok) {
+      setMembers((prev) => prev.filter((x) => x.id !== removeFor.id));
+      push(
+        removeFor.status === "Pending" ? "Invite revoked" : "Member removed",
+        `${removeFor.email} is no longer on the team.`,
+      );
+      setRemoveFor(null);
+      router.refresh();
+    } else push("Could not remove that member", j.error || "");
   }
 
   return (
@@ -90,7 +109,7 @@ export default function TeamClient({ members: initial, myRole }: { members: Team
           <span />
         </div>
         {filtered.map((m) => (
-          <MemberRow key={m.id} member={m} isAdmin={isAdmin} onRole={changeRole} onAccess={() => setAccessFor(m)} />
+          <MemberRow key={m.id} member={m} isAdmin={isAdmin} onRole={changeRole} onAccess={() => setAccessFor(m)} onRemove={() => setRemoveFor(m)} />
         ))}
         {filtered.length === 0 && (
           <div className="py-10 text-center text-sm text-[#73726c] dark:text-[#a3a29b]">No members match your filters.</div>
@@ -99,12 +118,30 @@ export default function TeamClient({ members: initial, myRole }: { members: Team
 
       {inviteOpen && <InviteDialog onClose={() => setInviteOpen(false)} onDone={() => { setInviteOpen(false); router.refresh(); }} />}
       {accessFor && <AccessPanel member={accessFor} onClose={() => setAccessFor(null)} />}
+      {removeFor && (
+        <Modal title={removeFor.status === "Pending" ? "Revoke invite" : "Remove member"} onClose={() => setRemoveFor(null)} width="max-w-[440px]">
+          <p className="text-sm leading-relaxed text-[#4d4a41] dark:text-[#c9c8c2]">
+            {removeFor.status === "Pending"
+              ? <>Revoke the pending invite for <span className="font-medium text-[#16150f] dark:text-white">{removeFor.email}</span>? They will no longer be able to join this workspace with it.</>
+              : <>Remove <span className="font-medium text-[#16150f] dark:text-white">{removeFor.email}</span> from this workspace? They will lose access right away.</>}
+          </p>
+          <div className="mt-6 flex justify-end gap-2">
+            <button type="button" onClick={() => setRemoveFor(null)} className="rounded-lg px-4 py-2 text-sm font-medium ring-1 ring-[#d4d4d0] hover:bg-[#f4f4f2] dark:ring-[#3a3a38] dark:hover:bg-[#2c2c2b]">Cancel</button>
+            <button
+              type="button" onClick={removeMember} disabled={removing}
+              className="rounded-lg bg-[#b3261e] px-4 py-2 text-sm font-medium text-white hover:bg-[#8c1d18] disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              {removing ? "Removing…" : removeFor.status === "Pending" ? "Revoke invite" : "Remove member"}
+            </button>
+          </div>
+        </Modal>
+      )}
     </div>
   );
 }
 
-function MemberRow({ member: m, isAdmin, onRole, onAccess }: {
-  member: TeamMember; isAdmin: boolean; onRole: (m: TeamMember, role: string) => void; onAccess: () => void;
+function MemberRow({ member: m, isAdmin, onRole, onAccess, onRemove }: {
+  member: TeamMember; isAdmin: boolean; onRole: (m: TeamMember, role: string) => void; onAccess: () => void; onRemove: () => void;
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
@@ -145,6 +182,15 @@ function MemberRow({ member: m, isAdmin, onRole, onAccess }: {
         {menuOpen && (
           <div className="animate-pop absolute right-0 top-full z-40 mt-1 w-[180px] rounded-xl bg-white p-1 shadow-xl ring-1 ring-black/10 dark:bg-[#222221] dark:ring-white/10">
             <button type="button" onClick={() => { setMenuOpen(false); onAccess(); }} className="block w-full rounded-lg px-2.5 py-2 text-left text-sm hover:bg-[#f4f4f2] dark:hover:bg-[#2c2c2b]">View user access</button>
+            {isAdmin && !m.isOwner && !m.isSelf && (
+              <button
+                type="button"
+                onClick={() => { setMenuOpen(false); onRemove(); }}
+                className="block w-full rounded-lg px-2.5 py-2 text-left text-sm font-medium text-[#b3261e] hover:bg-[#fdf0ef] dark:hover:bg-[#3a2321]"
+              >
+                {m.status === "Pending" ? "Revoke invite" : "Remove member"}
+              </button>
+            )}
           </div>
         )}
       </div>

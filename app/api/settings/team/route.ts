@@ -78,6 +78,29 @@ export async function PATCH(req: Request) {
   return NextResponse.json({ member: updated });
 }
 
+// Remove a member row: revokes a Pending invite or removes an Active
+// member. Admins only; the workspace owner and the caller themself cannot
+// be removed through this route.
+export async function DELETE(req: Request) {
+  const ctx = await getSettingsContext();
+  if (!ctx) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  if (ctx.myRole !== "Admin") return NextResponse.json({ error: "Only admins can remove members." }, { status: 403 });
+  const body = await req.json().catch(() => ({}));
+  const id = String(body.id ?? "");
+  if (!id || id === "owner") return NextResponse.json({ error: "That member cannot be removed." }, { status: 400 });
+  const member = await prisma.member.findFirst({ where: { id, workspaceId: ctx.workspace.id } });
+  if (!member) return NextResponse.json({ error: "Member not found." }, { status: 404 });
+  if (member.userId && member.userId === ctx.user.id) {
+    return NextResponse.json({ error: "You cannot remove yourself." }, { status: 400 });
+  }
+  const owner = await prisma.user.findUnique({ where: { id: ctx.workspace.ownerId }, select: { email: true } });
+  if (owner && member.email.toLowerCase() === owner.email.toLowerCase()) {
+    return NextResponse.json({ error: "The workspace owner cannot be removed." }, { status: 400 });
+  }
+  await prisma.member.delete({ where: { id: member.id } });
+  return NextResponse.json({ ok: true, removed: { id: member.id, email: member.email, status: member.status } });
+}
+
 export async function GET() {
   const ctx = await getSettingsContext();
   if (!ctx) return NextResponse.json({ error: "unauthorized" }, { status: 401 });

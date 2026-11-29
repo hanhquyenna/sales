@@ -8,38 +8,54 @@ const STEPS: Array<[string, string]> = [
   ["Status is always labelled", "Each cell shows its result as text: green = found / valid, yellow = running, red = not found / dead email, grey = not run yet."],
 ];
 
-export function GuideOverlay({ forceOpen, onClose }: { forceOpen: boolean; onClose: () => void }) {
+// The onboarding guide belongs to the surfaces it teaches (the app home and
+// table pages). It auto-opens once per account: dismissal is persisted
+// server-side (User.guideDismissedAt, passed in as `dismissed`) so it never
+// returns in a fresh browser or profile; localStorage is only a local cache.
+// `forceOpen` (the Help buttons) can still open it on demand anywhere.
+export function GuideOverlay({
+  forceOpen, onClose, dismissed, surfaceAllowed,
+}: {
+  forceOpen: boolean; onClose: () => void; dismissed: boolean; surfaceAllowed: boolean;
+}) {
   const [open, setOpen] = useState(false);
   const [step, setStep] = useState(0);
   useEffect(() => {
     if (forceOpen) { setOpen(true); setStep(0); return; }
+    if (dismissed || !surfaceAllowed) return;
     try {
       if (!localStorage.getItem("quarry_guide_seen")) setOpen(true);
     } catch { /* ignore */ }
-  }, [forceOpen]);
+  }, [forceOpen, dismissed, surfaceAllowed]);
   if (!open) return null;
   const last = step === STEPS.length - 1;
   function close() {
     try { localStorage.setItem("quarry_guide_seen", "1"); } catch { /* ignore */ }
+    // Persist per account so the guide stays dismissed in any browser.
+    fetch("/api/settings/account", {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ guideDismissed: true }),
+    }).catch(() => { /* local cache still applies */ });
     setOpen(false);
     onClose();
   }
   return (
     <div className="fixed inset-0 z-[80] flex items-center justify-center bg-ink/50 p-4">
-      <div className="w-full max-w-md rounded-[24px] bg-white p-7 shadow-2xl">
-        <div className="text-xs font-bold uppercase tracking-wider text-ink-soft">Guide · {step + 1}/{STEPS.length}</div>
+      <div className="w-full max-w-md rounded-[24px] bg-white p-7 shadow-2xl dark:bg-[#222221]">
+        <div className="text-xs font-bold uppercase tracking-wider text-ink-soft dark:text-[#a3a29b]">Guide · {step + 1}/{STEPS.length}</div>
         <h2 className="mt-2 text-xl font-bold">{STEPS[step][0]}</h2>
-        <p className="mt-2 text-sm leading-relaxed text-ink-soft">{STEPS[step][1]}</p>
+        <p className="mt-2 text-sm leading-relaxed text-ink-soft dark:text-[#c9c8c2]">{STEPS[step][1]}</p>
         <div className="mt-6 flex items-center gap-2">
-          <button onClick={close} className="text-sm font-medium text-ink-soft hover:underline">Skip</button>
+          <button onClick={close} className="text-sm font-medium text-ink-soft hover:underline dark:text-[#a3a29b]">Skip</button>
           <div className="ml-auto flex gap-2">
             {step > 0 && (
-              <button onClick={() => setStep(step - 1)} className="rounded-full bg-cream-dark px-4 py-2 text-sm font-semibold">← Back</button>
+              <button onClick={() => setStep(step - 1)} className="rounded-full bg-cream-dark px-4 py-2 text-sm font-semibold dark:bg-[#2c2c2b]">← Back</button>
             )}
             {last ? (
-              <button onClick={close} className="rounded-full bg-ink px-5 py-2 text-sm font-semibold text-white">Get started</button>
+              <button onClick={close} className="rounded-full bg-ink px-5 py-2 text-sm font-semibold text-white dark:bg-white dark:text-[#16150f]">Get started</button>
             ) : (
-              <button onClick={() => setStep(step + 1)} className="rounded-full bg-ink px-5 py-2 text-sm font-semibold text-white">Next →</button>
+              <button onClick={() => setStep(step + 1)} className="rounded-full bg-ink px-5 py-2 text-sm font-semibold text-white dark:bg-white dark:text-[#16150f]">Next →</button>
             )}
           </div>
         </div>

@@ -7,7 +7,7 @@ import { useEffect, useRef, useState } from "react";
 // (#f7f9fc, 224px), workspace switcher chip on top, grouped items, and a
 // breadcrumb bar (back arrow, "Settings", current page) above the content.
 
-type Item = { href: string; label: string; icon: React.ReactNode };
+type Item = { href: string; label: string; icon: React.ReactNode; aliases?: string[] };
 
 const ic = (paths: React.ReactNode) => (
   <svg viewBox="0 0 24 24" className="h-[18px] w-[18px] shrink-0" fill="none" stroke="currentColor" strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">{paths}</svg>
@@ -40,7 +40,10 @@ const WORKSPACE_ITEMS: Item[] = [
   { href: "/app/settings/connections", label: "Connections", icon: ICONS.connections },
   { href: "/app/settings/web-intent", label: "Web intent", icon: ICONS.webIntent },
   { href: "/app/settings/billing", label: "Plan & billing", icon: ICONS.billing },
-  { href: "/app/settings/usage", label: "Usage", icon: ICONS.usage },
+  // The Usage page itself lives at /app/settings/credit-usage (the rail href
+  // redirects there); both paths must resolve to this item for the active
+  // state and the breadcrumb.
+  { href: "/app/settings/usage", label: "Usage", icon: ICONS.usage, aliases: ["/app/settings/credit-usage"] },
   { href: "/app/settings/referrals", label: "Referrals", icon: ICONS.referrals },
   { href: "/app/settings/enrichments", label: "Enrichments", icon: ICONS.enrichments },
   { href: "/app/settings/agent-skills", label: "Agent skills", icon: ICONS.skills },
@@ -71,44 +74,49 @@ function RailItem({ item, active }: { item: Item; active: boolean }) {
   );
 }
 
+export interface SettingsNotification {
+  id: string;
+  title: string;
+  body: string;
+  at: string;
+}
+
 export default function SettingsShell({
-  workspaceName, workspaceInitials, workspaceAvatar, theme, children,
+  workspaceName, workspaceInitials, workspaceAvatar, userName, userInitials, notifications, children,
 }: {
   workspaceName: string; workspaceInitials: string; workspaceAvatar: string | null;
-  theme: string; children: React.ReactNode;
+  userName: string; userInitials: string; notifications: SettingsNotification[];
+  children: React.ReactNode;
 }) {
   const pathname = usePathname();
-  const [systemDark, setSystemDark] = useState(false);
   const [wsOpen, setWsOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
+  const [notifOpen, setNotifOpen] = useState(false);
   const wsRef = useRef<HTMLDivElement>(null);
   const helpRef = useRef<HTMLDivElement>(null);
+  const notifRef = useRef<HTMLDivElement>(null);
 
-  useEffect(() => {
-    const mq = window.matchMedia("(prefers-color-scheme: dark)");
-    setSystemDark(mq.matches);
-    const fn = (e: MediaQueryListEvent) => setSystemDark(e.matches);
-    mq.addEventListener("change", fn);
-    return () => mq.removeEventListener("change", fn);
-  }, []);
-
+  // Theme is applied at the app root (ThemeApplier toggles .dark on <html>
+  // from the saved preference); this shell only consumes dark: variants.
   useEffect(() => {
     function onDoc(e: MouseEvent) {
       if (wsRef.current && !wsRef.current.contains(e.target as Node)) setWsOpen(false);
       if (helpRef.current && !helpRef.current.contains(e.target as Node)) setHelpOpen(false);
+      if (notifRef.current && !notifRef.current.contains(e.target as Node)) setNotifOpen(false);
     }
     document.addEventListener("mousedown", onDoc);
     return () => document.removeEventListener("mousedown", onDoc);
   }, []);
 
-  const dark = theme === "dark" || (theme === "system" && systemDark);
-  const current = ALL_ITEMS.find((i) => pathname === i.href || pathname.startsWith(i.href + "/")) ?? WORKSPACE_ITEMS[0];
+  const current = ALL_ITEMS.find((i) =>
+    [i.href, ...(i.aliases ?? [])].some((p) => pathname === p || pathname.startsWith(p + "/")),
+  ) ?? WORKSPACE_ITEMS[0];
 
   return (
-    <div className={`${dark ? "dark" : ""} -mx-6 -my-6`}>
-      <div className="flex min-h-[calc(100vh-61px)] bg-white text-[#16150f] dark:bg-[#141413] dark:text-[#f2f1ec]">
+    <div>
+      <div className="flex min-h-screen bg-white text-[#16150f] dark:bg-[#141413] dark:text-[#f2f1ec]">
         {/* Left rail */}
-        <aside className="sticky top-[61px] flex h-[calc(100vh-61px)] w-[224px] shrink-0 flex-col overflow-y-auto border-r border-[#e7e7e4] bg-[#f7f9fc] px-3 py-3 dark:border-[#2c2c2b] dark:bg-[#191918]">
+        <aside className="sticky top-0 flex h-screen w-[224px] shrink-0 flex-col overflow-y-auto border-r border-[#e7e7e4] bg-[#f7f9fc] px-3 py-3 dark:border-[#2c2c2b] dark:bg-[#191918]">
           <div ref={wsRef} className="relative">
             <button
               type="button" onClick={() => setWsOpen((v) => !v)}
@@ -166,7 +174,7 @@ export default function SettingsShell({
               )}
             </div>
             <Link
-              href="/blog" target="_blank"
+              href="/changelog" target="_blank"
               className="flex items-center gap-2.5 rounded-lg px-2.5 py-[7px] text-sm text-[#3c3b36] hover:bg-[#eef1f6] dark:text-[#c9c8c2] dark:hover:bg-[#232322]"
             >
               {ICONS.changelog}
@@ -186,6 +194,50 @@ export default function SettingsShell({
             <svg viewBox="0 0 24 24" className="h-4 w-4 text-[#a3a29b]" fill="none" stroke="currentColor" strokeWidth={2}><path d="m9 6 6 6-6 6" /></svg>
             <span className="text-[#73726c]">{current.icon}</span>
             <span className="text-sm font-medium">{current.label}</span>
+
+            {/* Right-side actions - the settings top bar carries its own
+                chrome now that the app shell no longer renders above it. */}
+            <div className="ml-auto flex items-center gap-2">
+              <Link
+                href="/app/settings/billing/plan-selector"
+                className="rounded-full bg-[#2e6be6] px-4 py-[7px] text-sm font-semibold text-white hover:bg-[#1f56c4]"
+              >
+                Upgrade your plan
+              </Link>
+              <div ref={notifRef} className="relative">
+                <button
+                  type="button" onClick={() => setNotifOpen((v) => !v)} title="Notifications" aria-label="Notifications"
+                  className="relative flex h-9 w-9 items-center justify-center rounded-full ring-1 ring-[#d9d9d6] hover:bg-[#f7f7f5] dark:ring-[#3a3a38] dark:hover:bg-[#1d1d1c]"
+                >
+                  <svg viewBox="0 0 24 24" className="h-[18px] w-[18px]" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round"><path d="M6 9a6 6 0 0 1 12 0c0 5 2 6 2 6H4s2-1 2-6" /><path d="M10 19a2 2 0 0 0 4 0" /></svg>
+                  {notifications.length > 0 && <span className="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full bg-[#b3261e]" />}
+                </button>
+                {notifOpen && (
+                  <div className="animate-pop absolute right-0 top-full z-50 mt-2 w-[340px] rounded-2xl bg-white p-2 shadow-2xl ring-1 ring-black/10 dark:bg-[#222221] dark:ring-white/10">
+                    <div className="px-3 py-2 text-sm font-semibold">Notifications</div>
+                    {notifications.length === 0 ? (
+                      <div className="px-3 py-6 text-center text-sm text-[#73726c] dark:text-[#a3a29b]">No notifications</div>
+                    ) : (
+                      <ul className="max-h-[50vh] space-y-1 overflow-y-auto">
+                        {notifications.map((n) => (
+                          <li key={n.id} className="rounded-xl bg-[#f7f7f5] px-3 py-2.5 dark:bg-[#2c2c2b]">
+                            <div className="text-sm font-semibold">{n.title}</div>
+                            <div className="mt-0.5 text-xs text-[#73726c] dark:text-[#a3a29b]">{n.body}</div>
+                            <div className="mt-1 text-[11px] text-[#73726c] dark:text-[#a3a29b]">{n.at}</div>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                )}
+              </div>
+              <Link
+                href="/app/settings/account" title={userName} aria-label="Your account settings"
+                className="flex h-9 w-9 items-center justify-center rounded-full bg-[#0a7a44] text-sm font-bold text-white"
+              >
+                {userInitials}
+              </Link>
+            </div>
           </div>
           <div className="px-8 py-7">
             <div className="max-w-[1000px]">{children}</div>
