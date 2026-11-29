@@ -18,10 +18,11 @@ const FAQS: Array<[string, string]> = [
 export default function FaqPage() {
   const [open, setOpen] = useState(0);
   return (
-    <div className="min-h-screen bg-cream">
+    <div className="min-h-screen bg-white">
       <Nav />
       <section className="mx-auto max-w-3xl px-4 pt-14">
-        <h1 className="text-center text-5xl font-semibold tracking-tight">Frequently asked questions</h1>
+        <div className="text-center text-[11px] font-bold uppercase tracking-wider text-ink-soft">FAQ</div>
+        <h1 className="mt-2 text-center text-5xl font-semibold tracking-tight">Frequently asked questions</h1>
         <div className="mt-10 space-y-2">
           {FAQS.map(([q, a], i) => (
             <div key={q} className="rounded-3xl bg-white ring-1 ring-line">

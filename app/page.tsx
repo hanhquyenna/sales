@@ -123,7 +123,7 @@ function LayeredBand({ plate, alt, frameClass, stageClass, children }: { plate: 
   return (
     <div ref={ref} data-band-live="true" className={`band-root band-frame overflow-hidden ${frameClass}`}>
       <div className={`band-stage ${stageClass}`}>
-        <Image src={plate} alt={alt} fill className="object-cover" sizes="1280px" />
+        <Image src={plate} alt={alt} fill className="object-cover" sizes="2368px" />
         {children}
       </div>
     </div>
@@ -135,7 +135,7 @@ function LayeredBand({ plate, alt, frameClass, stageClass, children }: { plate: 
 function BandLayer({ src, left, top, width, ratio, className = "" }: { src: string; left: number; top: number; width: number; ratio: string; className?: string }) {
   return (
     <div aria-hidden="true" className={`absolute ${className}`} style={{ left: `${left}%`, top: `${top}%`, width: `${width}%`, aspectRatio: ratio }}>
-      <Image src={src} alt="" fill className="object-contain" sizes="800px" />
+      <Image src={src} alt="" fill className="object-contain" sizes="1024px" />
     </div>
   );
 }
@@ -261,7 +261,7 @@ const ROW_A: MosaicTile[] = [
   { kind: "logo", name: "Vanta" },
   { kind: "stat", big: "£99", label: "25 verified leads, UK pack" },
   { kind: "logo", name: "Datadog", wide: true },
-  { kind: "quote", who: 0 },
+  { kind: "quote", who: 4 },
   { kind: "logo", name: "Notion" },
   { kind: "logo", name: "Google" },
 ];
@@ -271,7 +271,7 @@ const ROW_B: MosaicTile[] = [
   { kind: "logo", name: "HubSpot" },
   { kind: "stat", big: "150", label: "Free credits on sign-up" },
   { kind: "logo", name: "Intercom", wide: true },
-  { kind: "quote", who: 4, feature: true },
+  { kind: "quote", who: 0, feature: true },
 ];
 const ROW_C: MosaicTile[] = [
   { kind: "logo", name: "Anthropic", wide: true },
@@ -451,13 +451,13 @@ function FilterRows({ rows }: { rows: Array<[string, string, string]> }) {
   return (
     <div className="space-y-2">
       {rows.map(([label, op, val]) => (
-        <div key={label} className="flex items-center gap-2 text-[12.5px]">
+        <div key={label} className="flex items-center gap-2 text-[13.5px]">
           <span className="w-[72px] shrink-0 text-ink-soft">{label}</span>
           <span className="rounded-md bg-cream-dark px-2 py-1 font-medium">{op}</span>
           <span className="rounded-md px-2 py-1 font-medium ring-1 ring-line">{val}</span>
         </div>
       ))}
-      <div className="pt-1 text-[12.5px] font-semibold text-green">+ Add filter</div>
+      <div className="pt-1 text-[13.5px] font-semibold text-green">+ Add filter</div>
     </div>
   );
 }
@@ -470,8 +470,8 @@ function Composition({ window, cards }: { window: ReactNode; cards: [ReactNode, 
     <div aria-hidden className="pointer-events-none relative mx-auto max-w-[940px]">
       {window}
       <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:contents">
-        <div className="lg:absolute lg:-bottom-6 lg:-left-10 lg:z-10 lg:w-[292px]">{cards[0]}</div>
-        <div className="lg:absolute lg:-right-8 lg:top-14 lg:z-10 lg:w-[264px]">{cards[1]}</div>
+        <div className="lg:absolute lg:-bottom-10 lg:left-6 lg:z-10 lg:w-[292px]">{cards[0]}</div>
+        <div className="lg:absolute lg:-right-10 lg:top-6 lg:z-10 lg:w-[264px]">{cards[1]}</div>
       </div>
     </div>
   );
@@ -508,7 +508,7 @@ const TOUR: Array<{ id: string; label: string; tint: string; sub: string; visual
           <FloatCard key="b">
             <div className="text-[26px] font-semibold leading-none">312</div>
             <p className="mt-1.5 text-[13px] leading-snug text-ink-soft">people match your filters</p>
-            <p className="mt-2 border-t border-line/70 pt-2 text-[12.5px] text-ink-soft">Add all to a table — <span className="font-semibold text-ink">31.2 credits</span> (0.1 per row)</p>
+            <p className="mt-2 border-t border-line/70 pt-2 text-[13.5px] text-ink-soft">Add all to a table: <span className="font-semibold text-ink">31.2 credits</span> (0.1 per row)</p>
           </FloatCard>,
         ]}
       />
@@ -541,7 +541,7 @@ const TOUR: Array<{ id: string; label: string; tint: string; sub: string; visual
           <FloatCard key="b">
             <div className="text-[26px] font-semibold leading-none">1,240</div>
             <p className="mt-1.5 text-[13px] leading-snug text-ink-soft">companies in your market</p>
-            <p className="mt-2 border-t border-line/70 pt-2 text-[12.5px] text-ink-soft">You see the count before you spend a credit.</p>
+            <p className="mt-2 border-t border-line/70 pt-2 text-[13.5px] text-ink-soft">You see the count before you spend a credit.</p>
           </FloatCard>,
         ]}
       />
@@ -569,16 +569,16 @@ const TOUR: Array<{ id: string; label: string; tint: string; sub: string; visual
         }
         cards={[
           <FloatCard key="a" title="One column, many sources">
-            <div className="space-y-2 text-[12.5px]">
+            <div className="space-y-2 text-[13.5px]">
               <div className="flex items-center justify-between gap-2"><span className="text-ink-soft">Source 1</span><span className="pill pill-grey">No result</span></div>
               <div className="flex items-center justify-between gap-2"><span className="text-ink-soft">Source 2</span><span className="pill pill-grey">No result</span></div>
               <div className="flex items-center justify-between gap-2"><span className="text-ink-soft">Source 3</span><span className="pill pill-green">Found · 1 credit</span></div>
             </div>
-            <p className="mt-2.5 border-t border-line/70 pt-2 text-[12.5px] leading-snug text-ink-soft">Stops at the first hit. A check that finds nothing is never charged.</p>
+            <p className="mt-2.5 border-t border-line/70 pt-2 text-[13.5px] leading-snug text-ink-soft">Stops at the first hit. A check that finds nothing is never charged.</p>
           </FloatCard>,
           <FloatCard key="b" title="Checked before sending">
             <p className="text-[13px] leading-snug text-ink-soft">Every address is verified before it lands in your table.</p>
-            <div className="mt-2.5 flex items-center justify-between gap-2 text-[12.5px]">
+            <div className="mt-2.5 flex items-center justify-between gap-2 text-[13.5px]">
               <span>Verify email — <span className="font-semibold text-ink">0.1 credits</span> each</span>
               <span className="pill pill-green">Verified</span>
             </div>
@@ -660,7 +660,7 @@ const TOUR: Array<{ id: string; label: string; tint: string; sub: string; visual
       <Composition
         window={
           <TourWindow title="API and CLI" badge="Usage counted like the app">
-            <div className="rounded-[12px] bg-ink p-4 font-mono text-[12.5px] leading-[1.9] text-[#e9e7de]">
+            <div className="rounded-[12px] bg-ink p-4 font-mono text-[13.5px] leading-[1.9] text-[#e9e7de]">
               <div><span className="text-mist">$</span> quarry find people --industry Engineering --seniority Director</div>
               <div className="text-white/55">312 people added to your table · 31.2 credits</div>
               <div><span className="text-mist">$</span> quarry find-emails --table &quot;UK Engineering Employers&quot;</div>
@@ -674,7 +674,7 @@ const TOUR: Array<{ id: string; label: string; tint: string; sub: string; visual
               <span className="font-mono text-[13px] tracking-wider">••••••••••••••••</span>
               <span className="pill pill-green">Active</span>
             </div>
-            <p className="mt-2 border-t border-line/70 pt-2 text-[12.5px] text-ink-soft">One key per workspace. Shown once, stored hashed.</p>
+            <p className="mt-2 border-t border-line/70 pt-2 text-[13.5px] text-ink-soft">One key per workspace. Shown once, stored hashed.</p>
           </FloatCard>,
           <FloatCard key="b" title="Same balance">
             <p className="text-[13px] leading-snug text-ink-soft">API and CLI calls are counted in the same credit balance, at the same prices as the app.</p>
@@ -829,7 +829,7 @@ function FeatureCards() {
               <p className="mt-4 max-w-[480px] text-[17px] leading-relaxed text-ink/75">{f.body}</p>
               <div className="mt-6 flex flex-wrap items-center gap-2">
                 {f.marks.map((m) => (
-                  <span key={m} className="rounded-full bg-white px-3 py-1 text-[12.5px] font-semibold text-ink/55 ring-1 ring-black/5">{m}</span>
+                  <span key={m} className="rounded-full bg-white px-3 py-1 text-[13.5px] font-semibold text-ink/55 ring-1 ring-black/5">{m}</span>
                 ))}
                 <span className="text-[13.5px] text-ink/60">{f.proof}</span>
               </div>
@@ -843,7 +843,7 @@ function FeatureCards() {
               </div>
             </div>
             <div className="group relative h-[280px] overflow-hidden rounded-[28px] bg-cream md:h-[340px]">
-              <Image src={f.art} alt="" fill className="object-contain p-6 transition-transform duration-300 [transition-timing-function:cubic-bezier(0.075,0.82,0.165,1)] group-hover:scale-[1.04] md:p-10" sizes="(max-width: 768px) 100vw, 560px" />
+              <Image src={f.art} alt="" fill className="object-contain p-6 transition-transform duration-300 [transition-timing-function:cubic-bezier(0.075,0.82,0.165,1)] group-hover:scale-[1.04] md:p-10" sizes="(max-width: 768px) 100vw, 1120px" />
             </div>
           </article>
         </Reveal>
@@ -901,7 +901,7 @@ function Infrastructure() {
             <Link key={b.title} href={b.href} className="group block cursor-pointer overflow-hidden rounded-[24px] bg-white ring-1 ring-black/5 transition-[background-color] duration-300 [transition-timing-function:cubic-bezier(0.075,0.82,0.165,1)] hover:bg-[#faf7ee] focus-visible:bg-[#faf7ee] focus-visible:outline-2 focus-visible:outline-dashed focus-visible:outline-offset-[3px] focus-visible:outline-ink">
               <div className="relative h-[110px] overflow-hidden sm:h-[210px] lg:h-[160px] xl:h-[196px]">
                 <div className="absolute inset-0" style={{ transform: `scale(${b.fit})` }}>
-                  <Image src={b.art} alt="" fill className="origin-bottom object-contain px-4 pb-1.5 pt-4 transition-transform duration-[400ms] [transition-timing-function:cubic-bezier(0.075,0.82,0.165,1)] group-hover:-rotate-1 group-hover:-translate-y-1 group-hover:scale-[1.07] group-focus-visible:-rotate-1 group-focus-visible:-translate-y-1 group-focus-visible:scale-[1.07] motion-reduce:transition-none motion-reduce:group-hover:rotate-0 motion-reduce:group-hover:scale-100 motion-reduce:group-hover:translate-y-0 motion-reduce:group-focus-visible:rotate-0 motion-reduce:group-focus-visible:scale-100 motion-reduce:group-focus-visible:translate-y-0 sm:px-5 sm:pb-2 sm:pt-5" sizes="(max-width: 768px) 50vw, 300px" />
+                  <Image src={b.art} alt="" fill className="origin-bottom object-contain px-4 pb-1.5 pt-4 transition-transform duration-[400ms] [transition-timing-function:cubic-bezier(0.075,0.82,0.165,1)] group-hover:-rotate-1 group-hover:-translate-y-1 group-hover:scale-[1.07] group-focus-visible:-rotate-1 group-focus-visible:-translate-y-1 group-focus-visible:scale-[1.07] motion-reduce:transition-none motion-reduce:group-hover:rotate-0 motion-reduce:group-hover:scale-100 motion-reduce:group-hover:translate-y-0 motion-reduce:group-focus-visible:rotate-0 motion-reduce:group-focus-visible:scale-100 motion-reduce:group-focus-visible:translate-y-0 sm:px-5 sm:pb-2 sm:pt-5" sizes="(max-width: 768px) 50vw, 646px" />
                 </div>
               </div>
               <div className="p-5">
@@ -1099,7 +1099,7 @@ function Testimonials() {
                   aria-hidden={!isActive}
                   className="relative aspect-[3/2] w-[86vw] max-w-[1184px] shrink-0 select-none overflow-hidden rounded-[24px] ring-1 ring-black/5 min-[640px]:aspect-[16/9]"
                 >
-                  <Image src={t.photo} alt="" fill draggable={false} className="photo-grade object-cover object-[50%_18%]" sizes="(max-width: 640px) 86vw, 1184px" />
+                  <Image src={t.photo} alt="" fill draggable={false} className="photo-grade object-cover object-[50%_18%]" sizes="(max-width: 640px) 86vw, 2368px" />
                   <div className="photo-veil absolute inset-0" />
                   <div className="absolute inset-x-0 bottom-0 h-2/5 bg-gradient-to-t from-black/45 to-transparent" />
                   <div className="absolute bottom-0 left-0 p-6 text-white sm:p-8">
@@ -1182,7 +1182,7 @@ function Learn() {
         </div>
         <Link href={featured.href} className="group mt-8 grid overflow-hidden rounded-[26px] bg-white ring-1 ring-black/5 transition duration-300 [transition-timing-function:cubic-bezier(0.075,0.82,0.165,1)] md:grid-cols-2">
           <div className="relative h-[240px] overflow-hidden bg-cream md:h-[320px]">
-            <Image src={featured.img} alt="" fill className="object-cover transition-transform duration-300 [transition-timing-function:cubic-bezier(0.075,0.82,0.165,1)] group-hover:scale-[1.04]" sizes="(max-width: 768px) 100vw, 640px" />
+            <Image src={featured.img} alt="" fill className="object-cover transition-transform duration-300 [transition-timing-function:cubic-bezier(0.075,0.82,0.165,1)] group-hover:scale-[1.04]" sizes="(max-width: 768px) 100vw, 1280px" />
           </div>
           <div className="flex flex-col justify-center p-7 md:p-10">
             <span className="text-[11px] font-semibold uppercase tracking-[0.13em] text-green">{featured.tag}</span>
@@ -1195,7 +1195,7 @@ function Learn() {
           {rest.map((l) => (
             <Link key={l.href} href={l.href} className="group flex flex-col overflow-hidden rounded-[26px] bg-white ring-1 ring-black/5 transition duration-300 [transition-timing-function:cubic-bezier(0.075,0.82,0.165,1)]">
               <div className="relative h-[170px] overflow-hidden bg-cream">
-                <Image src={l.img} alt="" fill className="object-cover transition-transform duration-300 [transition-timing-function:cubic-bezier(0.075,0.82,0.165,1)] group-hover:scale-[1.04]" sizes="420px" />
+                <Image src={l.img} alt="" fill className="object-cover transition-transform duration-300 [transition-timing-function:cubic-bezier(0.075,0.82,0.165,1)] group-hover:scale-[1.04]" sizes="840px" />
               </div>
               <div className="flex flex-1 flex-col p-6">
                 <span className="text-[11px] font-semibold uppercase tracking-[0.13em] text-green">{l.tag}</span>
@@ -1206,7 +1206,7 @@ function Learn() {
           ))}
           <Link href="/docs" className="group flex flex-col overflow-hidden rounded-[26px] bg-white ring-1 ring-black/5 transition duration-300 [transition-timing-function:cubic-bezier(0.075,0.82,0.165,1)]">
             <div className="relative h-[170px] overflow-hidden bg-cream">
-              <Image src="/art/icon-trust-shield.webp" alt="" fill className="object-contain p-5 transition-transform duration-300 [transition-timing-function:cubic-bezier(0.075,0.82,0.165,1)] group-hover:scale-[1.04]" sizes="420px" />
+              <Image src="/art/icon-trust-shield.webp" alt="" fill className="object-contain p-5 transition-transform duration-300 [transition-timing-function:cubic-bezier(0.075,0.82,0.165,1)] group-hover:scale-[1.04]" sizes="840px" />
             </div>
             <div className="flex flex-1 flex-col p-6">
               <span className="text-[11px] font-semibold uppercase tracking-[0.13em] text-green">Docs</span>
@@ -1227,7 +1227,7 @@ function FinalCta() {
       <Reveal animate>
         <div className="group relative overflow-hidden rounded-[40px]">
           <div className="relative h-[420px] md:h-[480px]">
-            <Image src="/art/hero-cta.webp" alt="Terraced clay strata steps rising toward a warm horizon, with a small lime flag on the top terrace" fill className="object-cover" sizes="1280px" />
+            <Image src="/art/hero-cta.webp" alt="Terraced clay strata steps rising toward a warm horizon, with a small lime flag on the top terrace" fill className="object-cover" sizes="2368px" />
             <div className="cta-gradient absolute inset-0" />
             <div className="absolute inset-0 flex flex-col items-center justify-center px-6 text-center text-white">
               <h2 className="max-w-[760px] text-[40px] font-semibold leading-[1.05] tracking-[-0.03em] md:text-[56px]">

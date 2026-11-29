@@ -37,10 +37,10 @@ export default function AuthForm({ mode }: { mode: "login" | "signup" }) {
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-cream px-4">
-      <div className="w-full max-w-sm rounded-[24px] bg-white p-8 shadow ring-1 ring-line">
+    <div className="flex min-h-screen items-center justify-center bg-white px-4">
+      <div className="w-full max-w-sm rounded-[24px] bg-white p-8 ring-1 ring-line">
         <div className="mb-6 flex justify-center">
-          <Image src="/brand/quarry-logo.webp" alt="Quarry" width={150} height={40} className="h-10 w-auto" />
+          <Image src="/brand/quarry-logo.webp" alt="Quarry" width={300} height={80} className="h-10 w-auto" />
         </div>
         <h1 className="text-center text-xl font-bold">{mode === "signup" ? "Create your workspace" : "Welcome back"}</h1>
         <p className="mt-1 text-center text-sm text-ink-soft">
@@ -48,13 +48,13 @@ export default function AuthForm({ mode }: { mode: "login" | "signup" }) {
         </p>
         <form onSubmit={submit} className="mt-6 space-y-3">
           {mode === "signup" && (
-            <input value={name} onChange={(e) => setName(e.target.value)} required placeholder="Full name"
-              className="w-full rounded-xl border border-line bg-cream px-3.5 py-2.5 text-sm outline-none focus:ring-2 focus:ring-accent" />
+            <label className="block"><span className="mb-1 block text-[13px] font-medium">Full name</span><input value={name} onChange={(e) => setName(e.target.value)} required placeholder="Full name" aria-label="Full name"
+              className="field-focus w-full rounded-xl border border-line bg-white px-3.5 py-2.5 text-sm" /></label>
           )}
-          <input value={email} onChange={(e) => setEmail(e.target.value)} required type="email" placeholder="Work email"
-            className="w-full rounded-xl border border-line bg-cream px-3.5 py-2.5 text-sm outline-none focus:ring-2 focus:ring-accent" />
-          <input value={password} onChange={(e) => setPassword(e.target.value)} required type="password" placeholder="Password (8+ characters)"
-            className="w-full rounded-xl border border-line bg-cream px-3.5 py-2.5 text-sm outline-none focus:ring-2 focus:ring-accent" />
+          <label className="block"><span className="mb-1 block text-[13px] font-medium">Work email</span><input value={email} onChange={(e) => setEmail(e.target.value)} required type="email" placeholder="Work email" aria-label="Work email"
+            className="field-focus w-full rounded-xl border border-line bg-white px-3.5 py-2.5 text-sm" /></label>
+          <label className="block"><span className="mb-1 block text-[13px] font-medium">Password</span><input value={password} onChange={(e) => setPassword(e.target.value)} required type="password" placeholder="Password (8+ characters)" aria-label="Password"
+            className="field-focus w-full rounded-xl border border-line bg-white px-3.5 py-2.5 text-sm" /></label>
           {error && <div className="rounded-xl bg-[#fbe7e4] px-3.5 py-2.5 text-sm text-[#b3261e]">{error}</div>}
           <button disabled={busy} className="w-full rounded-full bg-ink py-2.5 text-sm font-semibold text-white disabled:opacity-60">
             {busy ? "Please wait…" : mode === "signup" ? "Start free trial" : "Log in"}

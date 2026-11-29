@@ -7,7 +7,7 @@ export function PageShell({ eyebrow, title, intro, image, children }: {
   eyebrow: string; title: string; intro: string; image?: string; children: React.ReactNode;
 }) {
   return (
-    <div className="min-h-screen bg-cream">
+    <div className="min-h-screen bg-white">
       <Nav />
       <section className="mx-auto max-w-6xl px-4 pt-14">
         <div className="text-center">
@@ -21,7 +21,7 @@ export function PageShell({ eyebrow, title, intro, image, children }: {
         </div>
         {image && (
           <div className="relative mx-auto mt-12 h-72 max-w-4xl overflow-hidden rounded-[24px]">
-            <Image src={image} alt={title} fill className="object-cover" sizes="(max-width: 768px) 100vw, 896px" priority />
+            <Image src={image} alt={title} fill className="object-cover" sizes="(max-width: 768px) 100vw, 1792px" priority />
           </div>
         )}
       </section>

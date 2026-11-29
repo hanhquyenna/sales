@@ -16,12 +16,8 @@ function ConnectorDiagram() {
   return (
     <div aria-hidden className="relative rounded-[32px] bg-[#065231] px-5 py-10 md:px-10 lg:pb-14 lg:pt-24 pointer-events-none" style={{ backgroundImage: `${contourTexture("rgba(255,255,255,0.09)")}`, backgroundSize: "560px 560px" }}>
       {/* floating tags on the connector paths */}
-      <span className="absolute left-[10%] top-[7%] z-20 hidden items-center gap-1.5 rounded-full bg-lime px-3 py-1.5 text-[11px] font-bold text-ink lg:inline-flex" aria-hidden>
-        Saved searches <span className="h-1.5 w-1.5 rounded-full bg-ink" />
-      </span>
-      <span className="absolute right-[6%] top-[7%] z-20 hidden items-center gap-1.5 rounded-full bg-lime px-3 py-1.5 text-[11px] font-bold text-ink lg:inline-flex" aria-hidden>
-        <span className="h-1.5 w-1.5 rounded-full bg-ink" /> Verified emails
-      </span>
+      <span className="absolute left-[10%] top-[7%] z-20 hidden items-center rounded-md bg-cream px-2.5 py-1 text-[11px] font-semibold text-ink lg:inline-flex" aria-hidden>Saved searches</span>
+      <span className="absolute right-[6%] top-[7%] z-20 hidden items-center rounded-md bg-cream px-2.5 py-1 text-[11px] font-semibold text-ink lg:inline-flex" aria-hidden>Verified emails</span>
       {/* dashed connector paths */}
       <svg className="pointer-events-none absolute inset-0 hidden h-full w-full lg:block" viewBox="0 0 1200 430" preserveAspectRatio="none" aria-hidden>
         <path d="M300 215 C 420 215, 430 120, 560 120" fill="none" stroke="#d7e94f" strokeWidth="2.5" strokeDasharray="7 8" opacity="0.95" />
@@ -123,7 +119,7 @@ function SegmentBuilderMock() {
       <div className="space-y-3 px-6 py-5">
         {chips.map(([label, value]) => (
           <div key={label} className="flex flex-wrap items-center gap-3">
-            <span className="w-[110px] shrink-0 text-[12.5px] font-semibold text-ink-soft">{label}</span>
+            <span className="w-[110px] shrink-0 text-[13.5px] font-semibold text-ink-soft">{label}</span>
             <span className="rounded-full bg-cream px-3.5 py-1.5 text-[13px] font-semibold ring-1 ring-line">{value}</span>
           </div>
         ))}
@@ -240,7 +236,7 @@ function TestimonialBand() {
             {TESTIMONIALS.map((t) => (
               <article key={t.name} className="overflow-hidden rounded-[28px] bg-white ring-1 ring-black/5">
                 <div className="relative h-[300px]">
-                  <Image src={t.photo} alt="" fill className="photo-grade object-cover" sizes="400px" />
+                  <Image src={t.photo} alt="" fill className="photo-grade object-cover" sizes="826px" />
                   <div className="photo-veil absolute inset-0" />
                 </div>
                 <div className="p-8">
@@ -379,8 +375,8 @@ function FiltersVisual() {
       <div className="flex flex-1 flex-col gap-5 sm:flex-row">
         <div className="flex flex-col justify-center gap-3 sm:w-[46%]">
           {chips.map(([a, b], i) => (
-            <div key={a} className={`flex items-center gap-2 self-start rounded-full bg-white py-2 pl-4 pr-3 ${i === chips.length - 1 ? "opacity-60" : ""}`}>
-              <span className="whitespace-nowrap text-[12.5px] font-bold">{a}</span>
+            <div key={a} className={`flex items-center gap-2 self-start rounded-full bg-white py-2 pl-4 pr-3`}>
+              <span className="whitespace-nowrap text-[13.5px] font-bold">{a}</span>
               <span className="whitespace-nowrap rounded-full bg-cream px-2.5 py-1 text-[11.5px] font-semibold text-ink-soft ring-1 ring-line/70">{b}</span>
             </div>
           ))}
@@ -389,12 +385,12 @@ function FiltersVisual() {
             <HubMark className="h-11 w-11" />
             <span className="h-px flex-1 bg-white/70" />
           </div>
-          <p className="text-[12.5px] font-semibold leading-snug text-white/90">
+          <p className="text-[13.5px] font-semibold leading-snug text-white/90">
             Saved once. A refresh lands in this same table, never a new one.
           </p>
         </div>
         <div className="flex flex-1 flex-col overflow-hidden rounded-[12px] bg-white">
-          <div className="flex items-center gap-4 border-b border-line px-5 py-3 text-[12.5px] font-semibold">
+          <div className="flex items-center gap-4 border-b border-line px-5 py-3 text-[13.5px] font-semibold">
             <span className="border-b-2 border-ink pb-0.5">Records</span>
             <span className="text-ink-soft">Sources</span>
             <span className="text-ink-soft">Exports</span>
@@ -524,7 +520,7 @@ function CapabilityCard({ eyebrow, title, body, linkLabel, linkHref, flip = fals
 
 export default function AudiencesPage() {
   return (
-    <div className="min-h-screen bg-cream">
+    <div className="min-h-screen bg-white">
       <Nav />
       <main>
         {/* Hero */}

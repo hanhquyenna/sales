@@ -35,7 +35,7 @@ const GLYPHS: Record<string, React.ReactNode> = {
 
 export default function IntegrationsPage() {
   return (
-    <div className="min-h-screen bg-cream">
+    <div className="min-h-screen bg-white">
       <Nav />
       <main>
         {/* Blueprint hero */}
@@ -56,7 +56,7 @@ export default function IntegrationsPage() {
           <div className={`${WRAP} relative py-16 md:py-20`}>
             <Reveal>
               <div className="mx-auto max-w-[960px] rounded-[10px] bg-white px-6 py-14 text-center ring-1 ring-black/5 md:px-12">
-                <h1 className="text-4xl font-semibold leading-[1.06] tracking-[-0.025em] md:text-[64px]">
+                <h1 className="text-4xl font-semibold leading-[1.0] tracking-[-0.025em] md:text-[64px]">
                   Explore our growing library of integrations
                 </h1>
                 <p className="mx-auto mt-5 max-w-xl text-[17.5px] leading-relaxed text-ink-soft">

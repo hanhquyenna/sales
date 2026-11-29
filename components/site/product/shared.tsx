@@ -1,3 +1,4 @@
+import Image from "next/image";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import Nav from "../Nav";
@@ -65,7 +66,7 @@ export function HeroCtas({ primary = "Start building for free", secondary = "See
 
 export function ProductShell({ children }: { children: ReactNode }) {
   return (
-    <div className="min-h-screen bg-cream">
+    <div className="min-h-screen bg-white">
       <Nav />
       <main>{children}</main>
       <FinalCta />
@@ -81,8 +82,7 @@ export function FinalCta() {
     <section className={`${WRAP} pb-14 pt-6`}>
       <Reveal>
         <div className="relative overflow-hidden rounded-[32px]">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/art/hero-landscape.png" alt="" className="absolute inset-0 h-full w-full object-cover" />
+          <Image src="/art/hero-landscape.png" alt="" fill className="object-cover" sizes="2464px" />
           <div className="cta-gradient absolute inset-0" />
           <div className="relative px-6 py-16 text-center md:py-20">
             <h2 className="mx-auto max-w-2xl text-4xl font-semibold leading-[1.1] tracking-[-0.02em] text-white md:text-5xl">

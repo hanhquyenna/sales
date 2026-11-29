@@ -112,7 +112,7 @@ export default function Nav() {
       <nav className="relative flex w-full max-w-[1408px] items-center gap-0.5 rounded-full bg-white py-2 pl-4 pr-2 ring-1 ring-black/5">
         <Link href="/" className="mr-2 flex items-center gap-2" aria-label="Quarry home">
           <span className="block h-8 w-8 overflow-hidden">
-            <Image src="/brand/quarry-mark.webp" alt="" width={64} height={64} className="h-8 w-8 scale-[1.12] object-contain" priority />
+            <Image src="/brand/quarry-mark.webp" alt="" width={128} height={128} className="h-8 w-8 scale-[1.12] object-contain" priority />
           </span>
           <span className="text-[23px] font-bold leading-none tracking-[-0.02em]">Quarry</span>
         </Link>
@@ -160,7 +160,7 @@ export default function Nav() {
 
         {/* Product mega-menu: full-width white panel, grouped columns + featured card */}
         {menu === "product" && (
-          <div className="animate-pop absolute inset-x-0 top-[calc(100%+10px)] hidden rounded-[28px] bg-white p-7 ring-1 ring-black/5 lg:block">
+          <div className="absolute inset-x-0 top-[calc(100%+10px)] bg-white opacity-100 hidden rounded-[28px] bg-white p-7 ring-1 ring-black/5 lg:block">
             <div className="grid grid-cols-[1fr_1fr_1fr_1.15fr] gap-8">
               {PRODUCT_GROUPS.map((g) => (
                 <div key={g.title}>
@@ -203,7 +203,7 @@ export default function Nav() {
 
         {/* Slim dropdowns for Solutions / Resources / Company */}
         {menu !== null && menu !== "product" && (
-          <div className="animate-pop absolute left-24 top-[calc(100%+10px)] hidden w-80 rounded-[24px] bg-white p-3 ring-1 ring-black/5 lg:block">
+          <div className="absolute left-24 top-[calc(100%+10px)] bg-white opacity-100 hidden w-80 rounded-[24px] bg-white p-3 ring-1 ring-black/5 lg:block">
             {(menu === "solutions" ? SOLUTIONS_MENU : menu === "resources" ? RESOURCES_MENU : COMPANY_MENU).map((i) => (
               <Link key={i.label} href={i.href} onClick={() => setMenu(null)} className="block rounded-2xl px-3 py-2 transition-colors duration-150 hover:bg-cream">
                 <span className="block text-[15px] font-medium">{i.label}</span>

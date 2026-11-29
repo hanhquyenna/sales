@@ -28,20 +28,20 @@ function HeroSearchMock() {
               ["Company", "Engineering, Construction"],
             ].map(([label, value]) => (
               <div key={label} className="flex flex-wrap items-center gap-3">
-                <span className="w-[76px] shrink-0 text-[12.5px] font-semibold text-ink-soft">{label}</span>
+                <span className="w-[76px] shrink-0 text-[13.5px] font-semibold text-ink-soft">{label}</span>
                 <span className="rounded-full bg-cream px-3.5 py-1.5 text-[13px] font-semibold ring-1 ring-line">{value}</span>
               </div>
             ))}
           </div>
           <div className="mt-5 border-t border-line pt-4">
             <span className="text-[13px] font-semibold text-accent">1,284 people match</span>
-            <span className="block text-[12px] text-ink-soft">The count updates as you set the filters. Searching is free.</span>
+            <span className="block text-[13px] text-ink-soft">The count updates as you set the filters. Searching is free.</span>
           </div>
         </div>
         <div className="overflow-hidden rounded-[12px] bg-white">
           <div className="flex items-center gap-2 border-b border-line px-5 py-3.5">
             <span className="text-[13.5px] font-bold">Matching people</span>
-            <span className="ml-auto rounded-full bg-ink px-4 py-1.5 text-[12px] font-semibold text-white">Create table · 0.1 credits / row</span>
+            <span className="ml-auto rounded-full bg-ink px-4 py-1.5 text-[13px] font-semibold text-white">Create table · 0.1 credits / row</span>
           </div>
           <table className="w-full text-left text-[13.5px]">
             <thead>
@@ -68,7 +68,7 @@ function HeroSearchMock() {
               ))}
             </tbody>
           </table>
-          <div className="border-t border-line px-5 py-3 text-[12px] text-ink-soft">Sample rows · save the search as a table, then find work emails on the same rows</div>
+          <div className="border-t border-line px-5 py-3 text-[13px] text-ink-soft">Sample rows · save the search as a table, then find work emails on the same rows</div>
         </div>
       </div>
     </div>
@@ -94,11 +94,11 @@ function SeniorityMock() {
               <span className={`flex h-[18px] w-[18px] items-center justify-center rounded-[5px] text-[11px] text-white ${on ? "bg-accent" : "bg-line"}`} aria-hidden>{on ? "✓" : ""}</span>
               {name}
             </div>
-            <div className="mt-1 text-[12px] text-ink-soft">{note}</div>
+            <div className="mt-1 text-[13px] text-ink-soft">{note}</div>
           </div>
         ))}
       </div>
-      <div className="border-t border-line px-5 py-3.5 text-[12.5px] text-ink-soft">Pick levels, not keywords, so the list matches who actually decides.</div>
+      <div className="border-t border-line px-5 py-3.5 text-[13.5px] text-ink-soft">Pick levels, not keywords, so the list matches who actually decides.</div>
     </div>
   );
 }
@@ -116,13 +116,13 @@ function DedupMock() {
           <div key={t} className="flex flex-wrap items-center gap-3 rounded-[8px] bg-cream px-3.5 py-3 ring-1 ring-line/70">
             <span className="text-[13px]">
               <span className="font-semibold">{t}</span>
-              <span className="block text-[12px] text-ink-soft">{s}</span>
+              <span className="block text-[13px] text-ink-soft">{s}</span>
             </span>
-            <span className="ml-auto text-[12.5px] font-bold text-accent">{r}</span>
+            <span className="ml-auto text-[13.5px] font-bold text-accent">{r}</span>
           </div>
         ))}
       </div>
-      <div className="border-t border-line px-5 py-3.5 text-[12.5px] text-ink-soft">The check runs before any paid action, on every import and every run.</div>
+      <div className="border-t border-line px-5 py-3.5 text-[13.5px] text-ink-soft">The check runs before any paid action, on every import and every run.</div>
     </div>
   );
 }
@@ -145,11 +145,11 @@ function ActionsMock() {
         {rows.map(([name, price]) => (
           <div key={name} className="flex items-center gap-3 rounded-[8px] bg-cream px-3.5 py-3 ring-1 ring-line/70">
             <span className="text-[13.5px] font-semibold">{name}</span>
-            <span className="ml-auto text-[12.5px] font-bold">{price}</span>
+            <span className="ml-auto text-[13.5px] font-bold">{price}</span>
           </div>
         ))}
       </div>
-      <div className="border-t border-line px-5 py-3.5 text-[12.5px] text-ink-soft">Data actions and upgrades sit on the same row, paid from the same credits.</div>
+      <div className="border-t border-line px-5 py-3.5 text-[13.5px] text-ink-soft">Data actions and upgrades sit on the same row, paid from the same credits.</div>
     </div>
   );
 }
@@ -199,7 +199,7 @@ const PRICE_ROWS: Array<[string, string, string]> = [
 
 export default function FindPeoplePage() {
   return (
-    <div className="min-h-screen bg-cream">
+    <div className="min-h-screen bg-white">
       <Nav />
       <main>
         {/* Hero */}
