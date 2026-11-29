@@ -26,7 +26,7 @@ const COUNTRIES = [
   "Slovenia", "Bulgaria", "Iceland", "Malta", "Cyprus", "Other",
 ];
 
-const inputCls = "mt-1.5 h-8 w-full rounded-md border border-line bg-white px-2.5 text-sm outline-none focus:border-[#b9b7b0]";
+const inputCls = "mt-1.5 h-8 w-full rounded-md border border-line bg-white px-2.5 text-sm outline-none focus:border-[#b9b7b0] dark:border-[#3a3a38] dark:bg-[#1a1a19]";
 const labelCls = "text-sm font-semibold";
 
 export default function BillingClient(props: {
@@ -99,26 +99,26 @@ export default function BillingClient(props: {
 
       <div className="mt-6 flex items-center gap-2.5">
         <span className="text-base font-semibold">Plan</span>
-        <span className="rounded-md bg-[#e8f0fe] px-2 py-0.5 text-[13px] font-medium text-[#0b5fff]">{props.planName}</span>
+        <span className="rounded-md bg-[#e2f4e8] px-2 py-0.5 text-[13px] font-medium text-[#0a7a44] dark:bg-[#1e3a2a] dark:text-[#4cc38a]">{props.planName}</span>
         <div className="ml-auto flex items-center gap-2">
-          <Link href="/app/settings/credit-usage" className="rounded-lg border border-line bg-white px-3.5 py-1.5 text-sm font-medium hover:bg-cream">
+          <Link href="/app/settings/credit-usage" className="rounded-lg border border-line bg-white px-3.5 py-1.5 text-sm font-medium hover:bg-cream dark:border-[#3a3a38] dark:bg-[#2c2c2b] dark:hover:bg-[#3a3a38]">
             See usage
           </Link>
           <div className="relative">
             <button
               onClick={() => setMenu(menu === "plan" ? null : "plan")}
-              className="flex items-center gap-1.5 rounded-lg border border-line bg-white px-3.5 py-1.5 text-sm font-medium hover:bg-cream"
+              className="flex items-center gap-1.5 rounded-lg border border-line bg-white px-3.5 py-1.5 text-sm font-medium hover:bg-cream dark:border-[#3a3a38] dark:bg-[#2c2c2b] dark:hover:bg-[#3a3a38]"
             >
               Plan options
               <svg width="12" height="12" viewBox="0 0 12 12" fill="none"><path d="M3 4.5 6 7.5 9 4.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" /></svg>
             </button>
             {menu === "plan" && (
-              <div className="animate-pop absolute right-0 top-full z-30 mt-1 w-48 rounded-xl bg-white p-1 shadow-lg ring-1 ring-line">
-                <Link href="/app/settings/billing/plan-selector" className="block rounded-lg px-2.5 py-1.5 text-sm hover:bg-cream">
+              <div className="animate-pop absolute right-0 top-full z-30 mt-1 w-48 rounded-xl bg-white p-1 shadow-lg ring-1 ring-line dark:bg-[#2c2c2b] dark:ring-[#3a3a38]">
+                <Link href="/app/settings/billing/plan-selector" className="block rounded-lg px-2.5 py-1.5 text-sm hover:bg-cream dark:hover:bg-[#3a3a38]">
                   {paid ? "Change plan" : "Upgrade"}
                 </Link>
                 {paid && (
-                  <button onClick={() => { setMenu(null); setDialog("cancel"); }} className="block w-full rounded-lg px-2.5 py-1.5 text-left text-sm text-red-700 hover:bg-cream">
+                  <button onClick={() => { setMenu(null); setDialog("cancel"); }} className="block w-full rounded-lg px-2.5 py-1.5 text-left text-sm text-red-700 hover:bg-cream dark:text-[#f28b82] dark:hover:bg-[#3a3a38]">
                     Cancel plan
                   </button>
                 )}
@@ -128,7 +128,7 @@ export default function BillingClient(props: {
         </div>
       </div>
 
-      <div className="mt-3 grid grid-cols-3 gap-4 rounded-2xl border border-line bg-white px-5 py-4">
+      <div className="mt-3 grid grid-cols-3 gap-4 rounded-2xl border border-line bg-white px-5 py-4 dark:border-[#2c2c2b] dark:bg-[#222221]">
         <div>
           <div className="text-[13px] text-ink-soft">Pricing</div>
           <div className="mt-1 flex items-center gap-1.5 text-sm font-medium">
@@ -157,21 +157,21 @@ export default function BillingClient(props: {
         <div className="relative">
           <button
             onClick={() => setMenu(menu === "edit" ? null : "edit")}
-            className="flex items-center gap-1.5 rounded-lg border border-line bg-white px-3.5 py-1.5 text-sm font-medium hover:bg-cream"
+            className="flex items-center gap-1.5 rounded-lg border border-line bg-white px-3.5 py-1.5 text-sm font-medium hover:bg-cream dark:border-[#3a3a38] dark:bg-[#2c2c2b] dark:hover:bg-[#3a3a38]"
           >
             Edit
             <svg width="12" height="12" viewBox="0 0 12 12" fill="none"><path d="M3 4.5 6 7.5 9 4.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" /></svg>
           </button>
           {menu === "edit" && (
-            <div className="animate-pop absolute right-0 top-full z-30 mt-1 w-52 rounded-xl bg-white p-1 shadow-lg ring-1 ring-line">
-              <button onClick={() => { setMenu(null); setDialog("info"); }} className="block w-full rounded-lg px-2.5 py-1.5 text-left text-sm hover:bg-cream">Edit billing info...</button>
-              <button onClick={() => { setMenu(null); setDialog("card"); }} className="block w-full rounded-lg px-2.5 py-1.5 text-left text-sm hover:bg-cream">Edit payment method...</button>
+            <div className="animate-pop absolute right-0 top-full z-30 mt-1 w-52 rounded-xl bg-white p-1 shadow-lg ring-1 ring-line dark:bg-[#2c2c2b] dark:ring-[#3a3a38]">
+              <button onClick={() => { setMenu(null); setDialog("info"); }} className="block w-full rounded-lg px-2.5 py-1.5 text-left text-sm hover:bg-cream dark:hover:bg-[#3a3a38]">Edit billing info...</button>
+              <button onClick={() => { setMenu(null); setDialog("card"); }} className="block w-full rounded-lg px-2.5 py-1.5 text-left text-sm hover:bg-cream dark:hover:bg-[#3a3a38]">Edit payment method...</button>
             </div>
           )}
         </div>
       </div>
 
-      <div className="mt-3 grid grid-cols-3 gap-4 rounded-2xl border border-line bg-white px-5 py-4">
+      <div className="mt-3 grid grid-cols-3 gap-4 rounded-2xl border border-line bg-white px-5 py-4 dark:border-[#2c2c2b] dark:bg-[#222221]">
         <div>
           <div className="text-[13px] text-ink-soft">Billing info</div>
           <div className="mt-1 break-all text-sm font-medium">{props.billingEmail}</div>
@@ -202,7 +202,7 @@ export default function BillingClient(props: {
         </svg>
       </button>
       {historyOpen && (
-        <div className="mt-3 overflow-hidden rounded-2xl border border-line bg-white">
+        <div className="mt-3 overflow-hidden rounded-2xl border border-line bg-white dark:border-[#2c2c2b] dark:bg-[#222221]">
           {props.transactions.length === 0 ? (
             <p className="px-5 py-6 text-sm text-ink-soft">No transactions yet.</p>
           ) : (
@@ -234,7 +234,7 @@ export default function BillingClient(props: {
 
       {dialog === "info" && (
         <div className="fixed inset-0 z-50 flex items-start justify-center bg-ink/40 pt-[10vh]" onClick={() => setDialog(null)}>
-          <div className="animate-pop w-[min(560px,92vw)] rounded-2xl bg-white p-6 shadow-xl" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true">
+          <div className="animate-pop w-[min(560px,92vw)] rounded-2xl bg-white p-6 shadow-xl dark:bg-[#222221]" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true">
             <div className="flex items-center justify-between">
               <h2 className="text-lg font-semibold">Update billing information</h2>
               <button onClick={() => setDialog(null)} className="rounded-md px-2 py-1 text-ink-soft hover:bg-cream" aria-label="Close">✕</button>
@@ -260,7 +260,7 @@ export default function BillingClient(props: {
                 <input value={form.zip} onChange={(e) => setForm({ ...form, zip: e.target.value })} className={inputCls} /></label>
             </div>
             <div className="mt-6 flex justify-end">
-              <button onClick={saveInfo} disabled={saving} className="rounded-lg bg-[#0b5fff] px-4 py-2 text-sm font-semibold text-white disabled:opacity-40">
+              <button onClick={saveInfo} disabled={saving} className="rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-white hover:bg-accent-dark disabled:opacity-40">
                 {saving ? "Saving…" : "Save Changes"}
               </button>
             </div>
@@ -270,7 +270,7 @@ export default function BillingClient(props: {
 
       {dialog === "card" && (
         <div className="fixed inset-0 z-50 flex items-start justify-center bg-ink/40 pt-[10vh]" onClick={() => setDialog(null)}>
-          <div className="animate-pop w-[min(480px,92vw)] rounded-2xl bg-white p-6 shadow-xl" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true">
+          <div className="animate-pop w-[min(480px,92vw)] rounded-2xl bg-white p-6 shadow-xl dark:bg-[#222221]" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true">
             <div className="flex items-center justify-between">
               <h2 className="text-lg font-semibold">Update payment method</h2>
               <button onClick={() => setDialog(null)} className="rounded-md px-2 py-1 text-ink-soft hover:bg-cream" aria-label="Close">✕</button>
@@ -293,8 +293,8 @@ export default function BillingClient(props: {
               </div>
             </div>
             <div className="mt-6 flex justify-end gap-2">
-              <button onClick={() => setDialog(null)} className="rounded-lg border border-line bg-white px-4 py-2 text-sm font-medium hover:bg-cream">Cancel</button>
-              <button onClick={saveCard} disabled={saving} className="rounded-lg bg-[#0b5fff] px-4 py-2 text-sm font-semibold text-white disabled:opacity-40">
+              <button onClick={() => setDialog(null)} className="rounded-lg border border-line bg-white px-4 py-2 text-sm font-medium hover:bg-cream dark:border-[#3a3a38] dark:bg-[#2c2c2b] dark:hover:bg-[#3a3a38]">Cancel</button>
+              <button onClick={saveCard} disabled={saving} className="rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-white hover:bg-accent-dark disabled:opacity-40">
                 {saving ? "Saving…" : "Save payment method"}
               </button>
             </div>
@@ -304,14 +304,14 @@ export default function BillingClient(props: {
 
       {dialog === "cancel" && (
         <div className="fixed inset-0 z-50 flex items-start justify-center bg-ink/40 pt-[14vh]" onClick={() => setDialog(null)}>
-          <div className="animate-pop w-[min(440px,92vw)] rounded-2xl bg-white p-6 shadow-xl" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true">
+          <div className="animate-pop w-[min(440px,92vw)] rounded-2xl bg-white p-6 shadow-xl dark:bg-[#222221]" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true">
             <h2 className="text-lg font-semibold">Cancel your {props.planName} plan?</h2>
             <p className="mt-2 text-sm text-ink-soft">
               Your workspace returns to the Free plan. Credits already in your balance stay in
               your balance. No refund is due, because no charge has ever been taken.
             </p>
             <div className="mt-6 flex justify-end gap-2">
-              <button onClick={() => setDialog(null)} className="rounded-lg border border-line bg-white px-4 py-2 text-sm font-medium hover:bg-cream">Keep plan</button>
+              <button onClick={() => setDialog(null)} className="rounded-lg border border-line bg-white px-4 py-2 text-sm font-medium hover:bg-cream dark:border-[#3a3a38] dark:bg-[#2c2c2b] dark:hover:bg-[#3a3a38]">Keep plan</button>
               <button onClick={cancelPlan} disabled={saving} className="rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white disabled:opacity-40">
                 {saving ? "Cancelling…" : "Cancel plan"}
               </button>

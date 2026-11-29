@@ -20,6 +20,11 @@ export interface PriceRow {
   saved: number;
 }
 
+// Singular/plural for credit amounts (AUD-086): "1 credit", never "1 credits".
+function creditWord(n: number): string {
+  return n === 1 ? "credit" : "credits";
+}
+
 export default function EnrichmentsClient({
   buckets, totalRows, totalSavedLabel, totalSavedUsd, priceRows,
 }: {
@@ -64,7 +69,7 @@ export default function EnrichmentsClient({
                     <td className="py-2.5 pr-4">{b.label}</td>
                     <td className="py-2.5 pr-4 text-right font-medium">{b.count.toLocaleString("en-US")}</td>
                     <td className="py-2.5 text-right text-[#73726c] dark:text-[#a3a29b]">
-                      {b.savedCredits > 0 ? `${fmtCredits(b.savedCredits)} credits saved` : ""}
+                      {b.savedCredits > 0 ? `${fmtCredits(b.savedCredits)} ${creditWord(b.savedCredits)} saved` : ""}
                     </td>
                   </tr>
                 ))}
@@ -72,7 +77,7 @@ export default function EnrichmentsClient({
                   <td className="py-2.5 pr-4 font-semibold">Total saved results</td>
                   <td className="py-2.5 pr-4 text-right font-semibold">{totalRows.toLocaleString("en-US")}</td>
                   <td className="py-2.5 text-right font-semibold">
-                    {totalSavedLabel} credits saved (${totalSavedUsd})
+                    {totalSavedLabel} {creditWord(buckets.reduce((s, b) => s + b.savedCredits, 0))} saved (${totalSavedUsd})
                   </td>
                 </tr>
               </tbody>
@@ -130,8 +135,8 @@ export default function EnrichmentsClient({
               {priceRows.map((p) => (
                 <tr key={p.key} className="border-t border-[#e7e7e4] dark:border-[#2c2c2b]">
                   <td className="py-2.5 pr-4">{p.label}</td>
-                  <td className="py-2.5 pr-4 text-right">{fmtCredits(p.fresh)} credits</td>
-                  <td className="py-2.5 text-right">{fmtCredits(p.saved)} credits</td>
+                  <td className="py-2.5 pr-4 text-right">{fmtCredits(p.fresh)} {creditWord(p.fresh)}</td>
+                  <td className="py-2.5 text-right">{fmtCredits(p.saved)} {creditWord(p.saved)}</td>
                 </tr>
               ))}
             </tbody>

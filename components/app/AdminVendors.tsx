@@ -20,7 +20,7 @@ export default function AdminVendors({ vendors }: { vendors: VendorRow[] }) {
     else push("Update failed", "");
   }
   return (
-    <div className="overflow-hidden rounded-[24px] bg-white ring-1 ring-line">
+    <div className="overflow-hidden rounded-2xl bg-white ring-1 ring-line">
       <table className="w-full text-sm">
         <thead><tr className="border-b border-line text-left text-xs font-medium text-ink-soft">
           <th className="px-5 py-3">Vendor</th><th className="px-5 py-3">Label</th><th className="px-5 py-3">API key (env ref)</th>

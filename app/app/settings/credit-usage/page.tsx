@@ -32,7 +32,15 @@ export default async function CreditUsagePage() {
       orderBy: { createdAt: "desc" },
       take: 1000,
     }),
-    prisma.job.count({ where: { workspaceId: wsId, createdAt: { gte: monthStart } } }),
+    // Charged actions this month (AUD-096): a job only counts when it
+    // completed with a billable result - status "done" after the AUD-093
+    // lifecycle fix (no-result/refused runs are "failed"), and never for
+    // sandbox runs (never charged). Counting every job row inflated Used
+    // and made this panel contradict the ledger balance on the same screen.
+    prisma.job.findMany({
+      where: { workspaceId: wsId, createdAt: { gte: monthStart }, status: "done" },
+      select: { payload: true },
+    }),
     prisma.dataTable.findMany({ where: { workspaceId: wsId }, select: { id: true, name: true } }),
     prisma.tableColumn.findMany({
       where: { table: { workspaceId: wsId } },
@@ -70,6 +78,11 @@ export default async function CreditUsagePage() {
     };
   });
 
+  const chargedActionsThisMonth = jobsThisMonth.filter((j) => {
+    try { return (JSON.parse(j.payload) as { sandbox?: boolean }).sandbox !== true; }
+    catch { return true; }
+  }).length;
+
   return (
     <UsageClient
       balance={balance}
@@ -79,7 +92,7 @@ export default async function CreditUsagePage() {
       ownerName={ctx.user.name || ctx.user.email}
       planName={planName}
       monthlyActions={plan.monthlyActions}
-      actionsRemaining={Math.max(0, plan.monthlyActions - jobsThisMonth)}
+      actionsUsed={chargedActionsThisMonth}
     />
   );
 }

@@ -28,7 +28,7 @@ function SegmentTable({ tables }: { tables: SegmentRow[] }) {
           <tr key={t.id} className="border-b border-line/60 hover:bg-cream/60">
             <td className="px-5 py-3"><Link href={`/app/tables/${t.id}`} className="font-medium hover:underline">{t.name}</Link></td>
             <td className="px-5 py-3">{t.rows}</td>
-            <td className="px-5 py-3 capitalize">{t.sourceType}</td>
+            <td className="px-5 py-3 capitalize">{t.sourceType === "demo" ? "Sample" : t.sourceType}</td>
             <td className="px-5 py-3">{fmtDate(t.updatedISO)}</td>
           </tr>
         ))}

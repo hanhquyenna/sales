@@ -96,8 +96,10 @@ export function FieldLabel({ children, helper }: { children: React.ReactNode; he
   );
 }
 
+// Settings form text is 13px / 500 (AUD-089): .q-app maps text-sm to 13px,
+// and font-medium supplies the 500 weight the spec calls for.
 export const inputCls =
-  "w-full max-w-[480px] rounded-md border border-[#d9d9d6] bg-white px-2.5 py-1.5 text-sm outline-none placeholder:text-[#76746c] focus:border-accent focus:ring-2 focus:ring-accent/15 dark:border-[#3a3a38] dark:bg-[#1a1a19]";
+  "w-full max-w-[480px] rounded-md border border-[#d9d9d6] bg-white px-2.5 py-1.5 text-sm font-medium outline-none placeholder:text-[#76746c] focus:border-accent focus:ring-2 focus:ring-accent/15 dark:border-[#3a3a38] dark:bg-[#1a1a19]";
 
 export function IconInput({ icon, ...props }: { icon: React.ReactNode } & React.InputHTMLAttributes<HTMLInputElement>) {
   return (

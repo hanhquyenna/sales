@@ -75,6 +75,7 @@ export interface SettingsNotification {
   title: string;
   body: string;
   at: string;
+  read: boolean;
 }
 
 export default function SettingsShell({
@@ -88,6 +89,25 @@ export default function SettingsShell({
   const [wsOpen, setWsOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
+  // Same persisted read state as the app shell panel (NotificationRead via
+  // /api/notifications/read); the filter really filters All/Unread/Read.
+  const [notifs, setNotifs] = useState(notifications);
+  useEffect(() => { setNotifs(notifications); }, [notifications]);
+  const [notifFilter, setNotifFilter] = useState<"All" | "Unread" | "Read">("All");
+  const [notifFilterOpen, setNotifFilterOpen] = useState(false);
+  const unreadCount = notifs.filter((n) => !n.read).length;
+  const visibleNotifs = notifs.filter((n) =>
+    notifFilter === "All" ? true : notifFilter === "Unread" ? !n.read : n.read,
+  );
+  async function markAllRead() {
+    const ids = notifs.filter((n) => !n.read).map((n) => n.id);
+    if (ids.length === 0) return;
+    setNotifs((prev) => prev.map((n) => ({ ...n, read: true })));
+    await fetch("/api/notifications/read", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ids }),
+    }).catch(() => { /* resyncs on next load */ });
+  }
   const wsRef = useRef<HTMLDivElement>(null);
   const helpRef = useRef<HTMLDivElement>(null);
   const notifRef = useRef<HTMLDivElement>(null);
@@ -206,18 +226,40 @@ export default function SettingsShell({
                   className="relative flex h-8 w-8 items-center justify-center rounded-md border border-[#d9d9d6] hover:bg-[#f7f7f5] dark:border-[#3a3a38] dark:hover:bg-[#1d1d1c]"
                 >
                   <svg viewBox="0 0 24 24" className="h-[18px] w-[18px]" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round"><path d="M6 9a6 6 0 0 1 12 0c0 5 2 6 2 6H4s2-1 2-6" /><path d="M10 19a2 2 0 0 0 4 0" /></svg>
-                  {notifications.length > 0 && <span className="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full bg-[#b3261e]" />}
+                  {unreadCount > 0 && <span className="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full bg-[#b3261e]" />}
                 </button>
                 {notifOpen && (
-                  <div className="animate-pop absolute right-0 top-full z-50 mt-2 w-[340px] rounded-2xl bg-white p-2 shadow-2xl ring-1 ring-black/10 dark:bg-[#222221] dark:ring-white/10">
-                    <div className="px-3 py-2 text-sm font-semibold">Notifications</div>
-                    {notifications.length === 0 ? (
-                      <div className="px-3 py-6 text-center text-sm text-[#73726c] dark:text-[#a3a29b]">No notifications</div>
+                  <div className="animate-pop absolute right-0 top-full z-50 mt-2 w-[350px] max-w-[calc(100vw-24px)] rounded-2xl bg-white p-2 shadow-2xl ring-1 ring-black/10 dark:bg-[#222221] dark:ring-white/10">
+                    <div className="flex items-center gap-2 px-3 py-2">
+                      <span className="text-sm font-semibold">Notifications</span>
+                      <span className="relative">
+                        <button type="button" onClick={() => setNotifFilterOpen((v) => !v)} className="flex items-center gap-1 rounded-md px-1.5 py-1 text-[13px] text-[#73726c] hover:bg-[#f4f4f2] dark:text-[#a3a29b] dark:hover:bg-[#2c2c2b]" aria-expanded={notifFilterOpen}>
+                          {notifFilter} <span aria-hidden>⌄</span>
+                        </button>
+                        {notifFilterOpen && (
+                          <span className="animate-pop absolute left-0 top-full z-10 mt-1 block w-32 rounded-xl bg-white p-1 shadow-lg ring-1 ring-line dark:bg-[#2c2c2b] dark:ring-[#3a3a38]">
+                            {(["All", "Unread", "Read"] as const).map((f) => (
+                              <button key={f} type="button" onClick={() => { setNotifFilter(f); setNotifFilterOpen(false); }} className={`flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-left text-[13px] hover:bg-[#f4f4f2] dark:hover:bg-[#3a3a38] ${f === notifFilter ? "font-semibold" : ""}`}>
+                                {f}
+                                {f === notifFilter && <span aria-hidden>✓</span>}
+                              </button>
+                            ))}
+                          </span>
+                        )}
+                      </span>
+                      <button type="button" onClick={markAllRead} disabled={unreadCount === 0} className="ml-auto text-[13px] font-medium text-[#73726c] hover:text-[#16150f] disabled:cursor-default disabled:opacity-40 dark:text-[#a3a29b] dark:hover:text-white">
+                        Mark all as read
+                      </button>
+                    </div>
+                    {visibleNotifs.length === 0 ? (
+                      <div className="px-3 py-6 text-center text-sm text-[#73726c] dark:text-[#a3a29b]">
+                        {notifFilter === "All" ? "No notifications yet" : notifFilter === "Unread" ? "No unread notifications" : "No read notifications"}
+                      </div>
                     ) : (
                       <ul className="max-h-[50vh] space-y-1 overflow-y-auto">
-                        {notifications.map((n) => (
+                        {visibleNotifs.map((n) => (
                           <li key={n.id} className="rounded-xl bg-[#f7f7f5] px-3 py-2.5 dark:bg-[#2c2c2b]">
-                            <div className="text-sm font-semibold">{n.title}</div>
+                            <div className={`text-sm ${n.read ? "font-medium" : "font-semibold"}`}>{n.title}</div>
                             <div className="mt-0.5 text-xs text-[#73726c] dark:text-[#a3a29b]">{n.body}</div>
                             <div className="mt-1 text-[11px] text-[#73726c] dark:text-[#a3a29b]">{n.at}</div>
                           </li>

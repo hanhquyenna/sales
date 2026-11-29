@@ -73,7 +73,7 @@ export default function AccountClient({
             </div>
             <button
               type="button" onClick={saveName} disabled={saving || nameVal.trim() === name || !nameVal.trim()}
-              className={`rounded-lg px-4 py-2 text-sm font-medium text-white ${CLAY_BLUE} disabled:cursor-not-allowed disabled:bg-[#a9c8b6] disabled:hover:bg-[#a9c8b6] dark:disabled:bg-[#2c3a33]`}
+              className={`rounded-lg px-4 py-2 text-sm font-medium text-white ${CLAY_BLUE} disabled:cursor-not-allowed disabled:bg-[#e7e5de] disabled:text-[#55534c] disabled:hover:bg-[#e7e5de] dark:disabled:bg-[#2c3a33] dark:disabled:text-[#c9c8c2]`}
             >
               {saving ? "Saving…" : "Save"}
             </button>
@@ -271,7 +271,7 @@ function ChangeSignInModal({ onClose }: { onClose: () => void }) {
       </div>
       <div className="mt-6 flex justify-end gap-2">
         <button type="button" onClick={onClose} className="rounded-lg px-4 py-2 text-sm font-medium ring-1 ring-[#d4d4d0] hover:bg-[#f4f4f2] dark:ring-[#3a3a38] dark:hover:bg-[#2c2c2b]">Cancel</button>
-        <button type="button" onClick={submit} disabled={busy || !currentPassword} className={`rounded-lg px-4 py-2 text-sm font-medium text-white ${CLAY_BLUE} disabled:cursor-not-allowed disabled:bg-[#a9c8b6] disabled:hover:bg-[#a9c8b6]`}>
+        <button type="button" onClick={submit} disabled={busy || !currentPassword} className={`rounded-lg px-4 py-2 text-sm font-medium text-white ${CLAY_BLUE} disabled:cursor-not-allowed disabled:bg-[#e7e5de] disabled:text-[#55534c] disabled:hover:bg-[#e7e5de]`}>
           {busy ? "Saving…" : "Save changes"}
         </button>
       </div>

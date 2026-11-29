@@ -163,7 +163,11 @@ function MemberRow({ member: m, isAdmin, onRole, onAccess, onRemove }: {
             {m.isSelf && <span className="rounded-full bg-[#f0efe9] px-1.5 py-0.5 text-[11px] font-medium text-[#73726c] dark:bg-[#2c2c2b] dark:text-[#a3a29b]">(You)</span>}
             {m.status === "Pending" && <span className="rounded-full bg-[#fdf3e3] px-1.5 py-0.5 text-[11px] font-medium text-[#9a6a12] dark:bg-[#2e2410] dark:text-[#d9a94a]">Pending</span>}
           </div>
-          <div className="truncate text-[13px] text-[#73726c] dark:text-[#a3a29b]">{m.email}</div>
+          {/* Email prints once (AUD-090): when there is no separate name
+              the name line IS the email, so the sub-line is omitted. */}
+          {m.name && m.name !== m.email && (
+            <div className="truncate text-[13px] text-[#73726c] dark:text-[#a3a29b]">{m.email}</div>
+          )}
         </div>
       </div>
       <div>
@@ -214,7 +218,9 @@ function AccessPanel({ member: m, onClose }: { member: TeamMember; onClose: () =
             <AvatarTile dataUrl={m.avatarData} initials={initialsOf(displayName)} size={40} shape="circle" tone="teal" textSize={15} />
             <div>
               <div className="text-sm font-medium">{displayName}</div>
-              <div className="text-[13px] text-[#73726c] dark:text-[#a3a29b]">{m.email}</div>
+              {m.name && m.name !== m.email && (
+                <div className="text-[13px] text-[#73726c] dark:text-[#a3a29b]">{m.email}</div>
+              )}
             </div>
           </div>
           <p className="mt-4 text-sm leading-relaxed text-[#4d4a41] dark:text-[#c9c8c2]">
@@ -327,7 +333,7 @@ function InviteDialog({ onClose, onDone }: { onClose: () => void; onDone: () => 
           )}
           <div className="mt-6 flex justify-end gap-2">
             <button type="button" onClick={onClose} className="rounded-lg px-4 py-2 text-sm font-medium ring-1 ring-[#d4d4d0] hover:bg-[#f4f4f2] dark:ring-[#3a3a38] dark:hover:bg-[#2c2c2b]">Cancel</button>
-            <button type="button" onClick={send} disabled={sending || (invites.length === 0 && extractEmails(draft).length === 0)} className={`rounded-lg px-4 py-2 text-sm font-medium text-white ${CLAY_BLUE} disabled:cursor-not-allowed disabled:bg-[#a9c8b6] disabled:hover:bg-[#a9c8b6] dark:disabled:bg-[#2c3a33]`}>
+            <button type="button" onClick={send} disabled={sending || (invites.length === 0 && extractEmails(draft).length === 0)} className={`rounded-lg px-4 py-2 text-sm font-medium text-white ${CLAY_BLUE} disabled:cursor-not-allowed disabled:bg-[#e7e5de] disabled:text-[#55534c] disabled:hover:bg-[#e7e5de] dark:disabled:bg-[#2c3a33] dark:disabled:text-[#c9c8c2]`}>
               {sending ? "Sending…" : "Send invites"}
             </button>
           </div>

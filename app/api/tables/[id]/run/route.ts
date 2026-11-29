@@ -83,6 +83,18 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   await prisma.job.update({ where: { id: jobId }, data: { status: "running" } });
   let result: SupplierResult;
   const order = await getWaterfall(column.actionKey);
+  // No vendor available (AUD-093): every vendor for this action is disabled
+  // in Admin (or the waterfall is empty). The run is refused at 0 charge -
+  // and the job must SAY so: recording it "done" with vendor "-" made a
+  // refused run indistinguishable from a success in /admin/jobs.
+  if (order.length === 0) {
+    await finishJob(jobId, { status: "failed", error: "No vendor available" });
+    result = { status: "not_found", payload: {}, supplier: "-", demo: false, costUsd: 0 };
+    data[`col_${columnId}`] = result;
+    await prisma.tableRow.update({ where: { id: row.id }, data: { data: JSON.stringify(data) } });
+    const balance = await getBalance(wsId);
+    return NextResponse.json({ result, charged: 0, balance, jobId, error: "no_vendor_available" });
+  }
   switch (column.actionKey) {
     case "find_email":
       result = await findEmailWaterfallOrdered(order, identity);
@@ -105,11 +117,24 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     default:
       result = await DemoAdapter.enrichPerson(identity);
   }
-  await finishJob(jobId, {
-    status: "done",
-    vendor: result.supplier,
-    costUsd: result.costUsd,
-  });
+  // Truthful lifecycle (AUD-093): a run that produced no result is a
+  // failed job with an error, never a silent "done". Successful runs keep
+  // recording the vendor that actually served them (waterfall order is
+  // honoured above, so a reorder still shows up on the next job).
+  if (result.status === "not_found") {
+    await finishJob(jobId, {
+      status: "failed",
+      vendor: result.supplier,
+      costUsd: result.costUsd,
+      error: "No results",
+    });
+  } else {
+    await finishJob(jobId, {
+      status: "done",
+      vendor: result.supplier,
+      costUsd: result.costUsd,
+    });
+  }
 
   // Charge only on a billable outcome (Clay rule: no charge when an
   // enrichment returns no result - pricing FAQ in website-inventory.md).

@@ -41,7 +41,7 @@ export default function ExportsClient({ tables }: { tables: ExportTable[] }) {
         <div key={t.id} className="flex flex-wrap items-center gap-3 rounded-[24px] bg-white px-5 py-4 ring-1 ring-line">
           <div className="min-w-0">
             <div className="font-semibold">{t.name}</div>
-            <div className="text-xs text-ink-soft">{t.rows.length} rows · {t.columns.length} enrichment columns{t.sourceType === "demo" ? " · SAMPLE" : ""}</div>
+            <div className="text-xs text-ink-soft">{t.rows.length} rows · {t.columns.length} enrichment columns{t.sourceType === "demo" ? " · Sample" : ""}</div>
           </div>
           <span className="ml-auto flex items-center gap-3">
             <span className="flex items-center gap-2">
@@ -57,7 +57,7 @@ export default function ExportsClient({ tables }: { tables: ExportTable[] }) {
               </button>
               <span className="text-sm font-medium">Verified emails only</span>
             </span>
-            <button onClick={() => download(t, !!verifiedOnly[t.id])} className="inline-flex h-8 items-center rounded-md bg-ink px-3.5 text-sm font-medium text-white">Export CSV</button>
+            <button onClick={() => download(t, !!verifiedOnly[t.id])} className="inline-flex h-8 items-center rounded-md bg-accent px-3.5 text-sm font-medium text-white hover:bg-accent-dark">Export CSV</button>
           </span>
         </div>
       ))}

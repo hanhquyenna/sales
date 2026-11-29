@@ -30,7 +30,7 @@ export default function AdminWaterfalls({ configs, allVendors }: {
   return (
     <div className="space-y-4">
       {Object.entries(state).map(([actionKey, vendors]) => (
-        <div key={actionKey} className="rounded-[24px] bg-white p-5 ring-1 ring-line">
+        <div key={actionKey} className="rounded-2xl bg-white p-5 ring-1 ring-line">
           <div className="font-bold">{actionKey}</div>
           <div className="mt-3 space-y-2">
             {vendors.map((v, i) => (
