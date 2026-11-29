@@ -2,7 +2,7 @@ import { headers } from "next/headers";
 import { randomBytes } from "crypto";
 import { prisma } from "@/lib/prisma";
 import { getSettingsContext } from "@/lib/settings";
-import { SIGNUP_GRANT, fmtCredits } from "@/lib/pricing";
+import { SIGNUP_GRANT, REFERRAL_REWARD, REFERRAL_REWARD_REASON, fmtCredits } from "@/lib/pricing";
 import ReferralsClient, { type ReferredRow } from "./ReferralsClient";
 
 export const dynamic = "force-dynamic";
@@ -10,8 +10,11 @@ export const dynamic = "force-dynamic";
 // Settings > Referrals - Clay parity: a shareable referral link with a
 // Copy button, plus the real list of workspaces that signed up through
 // it. The workspace's code is generated once, on first view, and kept
-// stable after that. The only mechanic stated on the page is the true
-// one: a referred signup receives the standard sign-up grant.
+// stable after that. The mechanic stated on the page is the full true
+// one: a referred signup receives the standard sign-up grant, and the
+// referrer receives REFERRAL_REWARD credits when the referred
+// workspace's first paid subscription starts (posted by the
+// invoice.paid webhook path in lib/stripe-events.ts).
 
 const CODE_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
 
@@ -73,12 +76,18 @@ export default async function ReferralsSettingsPage() {
     };
   });
 
+  const rewards = await prisma.creditLedger.count({
+    where: { workspaceId: ws.id, reason: REFERRAL_REWARD_REASON },
+  });
+
   return (
     <ReferralsClient
       link={link}
       grantLabel={fmtCredits(SIGNUP_GRANT)}
+      rewardLabel={fmtCredits(REFERRAL_REWARD)}
       signedUp={rows.length}
       subscribed={rows.filter((r) => r.status === "Subscribed").length}
+      rewards={rewards}
       rows={rows}
     />
   );

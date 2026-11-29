@@ -148,6 +148,14 @@ export const SIGNUP_GRANT = 150;
 export const SIGNUP_GRANT_REASON = "Sign-up grant";
 export const SIGNUP_GRANT_EXPIRED_REASON = "Sign-up grant expired";
 export const SIGNUP_GRANT_TTL_DAYS = 30;
+// Referral reward (decided 29 Nov 2026): the referring workspace gets
+// 500 credits when the referred workspace's first PAID subscription
+// starts - not on free sign-up (anti-farming). One reward per referred
+// workspace. The friend still gets the standard sign-up grant above.
+export const REFERRAL_REWARD = 500;
+export const REFERRAL_REWARD_REASON = "Referral reward";
+// Ledger reason written by the invoice.paid webhook for plan grants.
+export const PLAN_GRANT_REASON = "Monthly plan credits";
 // Ledger reason written for the same grant before 29 Nov 2026; the expiry
 // check matches it too so older workspaces expire on the same rule.
 export const LEGACY_SIGNUP_GRANT_REASON = "Demo grant on sign-up";

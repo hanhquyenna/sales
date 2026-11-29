@@ -13,9 +13,9 @@ export interface ReferredRow {
 }
 
 export default function ReferralsClient({
-  link, grantLabel, signedUp, subscribed, rows,
+  link, grantLabel, rewardLabel, signedUp, subscribed, rewards, rows,
 }: {
-  link: string; grantLabel: string; signedUp: number; subscribed: number; rows: ReferredRow[];
+  link: string; grantLabel: string; rewardLabel: string; signedUp: number; subscribed: number; rewards: number; rows: ReferredRow[];
 }) {
   const { push } = useToasts();
   const [copied, setCopied] = useState(false);
@@ -42,8 +42,10 @@ export default function ReferralsClient({
     <div>
       <h1 className="text-[26px] font-semibold tracking-tight">Referrals</h1>
       <p className="mt-1 max-w-[560px] text-sm text-[#73726c] dark:text-[#a3a29b]">
-        Invite your friends to use Quarry. Share your referral link - everyone who signs up
-        through it starts with the standard {grantLabel}-credit sign-up grant.
+        Invite your friends to use Quarry. Everyone who signs up through your referral link
+        starts with the standard {grantLabel}-credit sign-up grant. When a workspace you
+        referred takes its first paid subscription, you get {rewardLabel} credits - one
+        reward per referred workspace.
       </p>
 
       <div className="mt-7">
@@ -73,6 +75,10 @@ export default function ReferralsClient({
         <div>
           <div className="text-[26px] font-semibold leading-none">{subscribed}</div>
           <div className="mt-1.5 text-[13px] text-[#73726c] dark:text-[#a3a29b]">Subscribed</div>
+        </div>
+        <div>
+          <div className="text-[26px] font-semibold leading-none">{rewards}</div>
+          <div className="mt-1.5 text-[13px] text-[#73726c] dark:text-[#a3a29b]">Rewards earned ({rewardLabel} credits each)</div>
         </div>
       </div>
 
