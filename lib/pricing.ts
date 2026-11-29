@@ -217,6 +217,14 @@ export function fmtUsd(n: number): string {
   return n.toLocaleString("en-US", { style: "currency", currency: "USD" });
 }
 
+// Whole-dollar rendering for plan prices in selectors and plan cards:
+// Clay shows integers ("$185/mo"), so the display rounds to whole dollars
+// (annual Launch 134.10 -> "$134"). Display-only - the exact values stay
+// in the subscription record, the API and the ledger.
+export function fmtUsdWhole(n: number): string {
+  return "$" + Math.round(n).toLocaleString("en-US");
+}
+
 // ---- Credit policy (settled - keep every mention in the product consistent
 // with this block and with the pricing-page FAQ):
 //  - ONE balance for everything (searches, enrichments, upgrades). We mirror
@@ -242,4 +250,23 @@ export function fmtCredits(n: number): string {
     minimumFractionDigits: 0,
     maximumFractionDigits: 2,
   });
+}
+
+// ---- Top-up packs (one-time credit purchases) ----
+// The pack denominations sold on the pricing page and the in-app top-up
+// card. USD is DERIVED, never stored separately: credits × CREDIT_USD
+// (1,000 = $100, 5,000 = $500, 10,000 = $1,000). Stripe price lookup keys
+// live in lib/stripe.ts and are built from the credit amount.
+export interface TopupPack {
+  credits: number;
+  usd: number;
+}
+
+export const TOPUP_PACKS: TopupPack[] = [1000, 5000, 10000].map((credits) => ({
+  credits,
+  usd: Math.round(credits * CREDIT_USD * 100) / 100,
+}));
+
+export function topupPack(credits: number): TopupPack | undefined {
+  return TOPUP_PACKS.find((p) => p.credits === credits);
 }

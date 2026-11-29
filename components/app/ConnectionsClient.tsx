@@ -1,5 +1,5 @@
 "use client";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { PROVIDERS, providerMonogram, type ProviderDef } from "@/lib/connections";
 import { useToasts } from "./Toasts";
@@ -38,13 +38,14 @@ function Chevron() {
   );
 }
 
-export default function ConnectionsClient({ initial }: { initial: ConnectionView[] }) {
+export default function ConnectionsClient({ initial, autoConnect }: { initial: ConnectionView[]; autoConnect?: string }) {
   const router = useRouter();
   const { push } = useToasts();
   const [connections, setConnections] = useState<ConnectionView[]>(initial);
   const [search, setSearch] = useState("");
   const [providerFilter, setProviderFilter] = useState<string>("All");
   const [accountFilter, setAccountFilter] = useState<string>("All");
+  const [statusFilter, setStatusFilter] = useState<string>("All");
   const [spendPeriod, setSpendPeriod] = useState<string>("Last 30 days");
   const [openMenu, setOpenMenu] = useState<string | null>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
@@ -76,6 +77,8 @@ export default function ConnectionsClient({ initial }: { initial: ConnectionView
       else for (const c of saved) out.push({ provider: p, connection: c });
     }
     return out.filter(({ provider, connection }) => {
+      if (statusFilter === "Connected" && !connection) return false;
+      if (statusFilter === "Disconnected" && connection) return false;
       if (providerFilter !== "All" && provider.name !== providerFilter) return false;
       if (accountFilter !== "All") {
         const t = connection ? connection.accountType : "Personal account";
@@ -88,7 +91,7 @@ export default function ConnectionsClient({ initial }: { initial: ConnectionView
       }
       return true;
     });
-  }, [byProvider, providerFilter, accountFilter, search]);
+  }, [byProvider, providerFilter, accountFilter, statusFilter, search]);
 
   const pickerProviders = useMemo(() => {
     const sorted = [...PROVIDERS].sort((a, b) => a.name.localeCompare(b.name));
@@ -111,6 +114,21 @@ export default function ConnectionsClient({ initial }: { initial: ConnectionView
     setFormSecret("");
     setOpenMenu(null);
   }
+
+  // Deep link (?connect=<provider key>, e.g. from Workspace settings'
+  // "Connect to Slack"): open that provider's connect form on arrival -
+  // or its edit form when a connection already exists.
+  const autoConnectDone = useRef(false);
+  useEffect(() => {
+    if (!autoConnect || autoConnectDone.current) return;
+    const provider = PROVIDERS.find((p) => p.key === autoConnect);
+    if (!provider) return;
+    autoConnectDone.current = true;
+    const existing = initial.find((c) => c.provider === provider.key);
+    if (existing) openEdit(existing, provider);
+    else openConnect(provider);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoConnect]);
 
   async function save() {
     if (!selected) return;
@@ -214,6 +232,36 @@ export default function ConnectionsClient({ initial }: { initial: ConnectionView
         {filterChip("Provider", providerFilter, ["All", ...PROVIDERS.map((p) => p.name).sort()], setProviderFilter, "provider")}
         {filterChip("Account type", accountFilter, ["All", "Personal account"], setAccountFilter, "account")}
         {filterChip("Spend period", spendPeriod, [...SPEND_PERIODS], setSpendPeriod, "spend")}
+        <div className="relative">
+          <button
+            onClick={() => setOpenMenu(openMenu === "filters" ? null : "filters")}
+            className="flex items-center gap-1.5 px-2 py-1.5 text-[13px] font-medium text-ink-soft hover:text-ink"
+            aria-expanded={openMenu === "filters"}
+          >
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" aria-hidden>
+              <path d="M4 6h16M7 12h10m-7 6h4" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+            </svg>
+            Filters
+            {statusFilter !== "All" && (
+              <span className="rounded-full bg-[#0b5fff] px-1.5 py-px text-[11px] font-semibold text-white">1</span>
+            )}
+          </button>
+          {openMenu === "filters" && (
+            <div className="animate-pop absolute left-0 top-full z-30 mt-1 w-52 rounded-xl bg-white p-1 shadow-lg ring-1 ring-line">
+              <div className="px-2.5 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-wide text-ink-soft">Status</div>
+              {["All", "Connected", "Disconnected"].map((o) => (
+                <button
+                  key={o}
+                  onClick={() => { setStatusFilter(o); setOpenMenu(null); }}
+                  className={`flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-left text-[13px] hover:bg-cream ${o === statusFilter ? "font-semibold" : ""}`}
+                >
+                  {o === "All" ? "All statuses" : o}
+                  {o === statusFilter && <span aria-hidden>✓</span>}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
         <span className="ml-1 text-sm text-ink-soft">{rows.length} connections</span>
         <div className="ml-auto flex items-center gap-2">
           <div className="relative">
@@ -240,9 +288,9 @@ export default function ConnectionsClient({ initial }: { initial: ConnectionView
             <tr className="border-b border-line text-left text-[13px] text-ink-soft">
               <th className="py-2 pr-3 font-medium">Provider ↑</th>
               <th className="py-2 pr-3 font-medium">Connection name</th>
-              <th className="py-2 pr-3 font-medium">Account type</th>
+              <th className="whitespace-nowrap py-2 pr-3 font-medium">Account type</th>
               <th className="py-2 pr-3 font-medium">Status</th>
-              <th className="py-2 pr-3 font-medium">Credit spend (30d)</th>
+              <th className="whitespace-nowrap py-2 pr-3 font-medium">Credit spend (30d)</th>
               <th className="py-2 pr-3 font-medium">Resources</th>
               <th className="py-2 pr-3 font-medium">Added by</th>
               <th className="py-2 font-medium"><span className="sr-only">Actions</span></th>
@@ -267,7 +315,7 @@ export default function ConnectionsClient({ initial }: { initial: ConnectionView
                     <span>{provider.name} account</span>
                   )}
                 </td>
-                <td className="py-3 pr-3">Personal account</td>
+                <td className="whitespace-nowrap py-3 pr-3">Personal account</td>
                 <td className="py-3 pr-3">
                   {connection ? (
                     <span className="pill pill-green">● Connected</span>
@@ -275,7 +323,15 @@ export default function ConnectionsClient({ initial }: { initial: ConnectionView
                     <span className="pill pill-grey">● Disconnected</span>
                   )}
                 </td>
-                <td className="py-3 pr-3 text-ink-soft">—</td>
+                <td className="py-3 pr-3">
+                  <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-line bg-cream px-2 py-0.5 text-xs text-ink-soft">
+                    <svg width="11" height="11" viewBox="0 0 24 24" fill="none" aria-hidden>
+                      <circle cx="12" cy="12" r="8.5" stroke="currentColor" strokeWidth="2" />
+                      <circle cx="12" cy="12" r="3.5" stroke="currentColor" strokeWidth="2" />
+                    </svg>
+                    0
+                  </span>
+                </td>
                 <td className="py-3 pr-3 text-ink-soft">—</td>
                 <td className="py-3 pr-3 text-ink-soft">{connection ? connection.addedBy : "—"}</td>
                 <td className="py-3 text-right">
@@ -297,12 +353,25 @@ export default function ConnectionsClient({ initial }: { initial: ConnectionView
                       )}
                     </div>
                   ) : (
-                    <button
-                      onClick={() => { setPickerOpen(true); openConnect(provider); }}
-                      className="rounded-lg border border-line bg-white px-3 py-1.5 text-[13px] font-medium hover:bg-cream"
-                    >
-                      Connect
-                    </button>
+                    <div className="relative inline-block">
+                      <button
+                        onClick={() => setOpenMenu(openMenu === `new-${provider.key}` ? null : `new-${provider.key}`)}
+                        className="rounded-md px-2 py-1 text-ink-soft hover:bg-cream-dark"
+                        aria-label={`Actions for ${provider.name}`}
+                      >
+                        •••
+                      </button>
+                      {openMenu === `new-${provider.key}` && (
+                        <div className="animate-pop absolute right-0 top-full z-30 mt-1 w-44 rounded-xl bg-white p-1 text-left shadow-lg ring-1 ring-line">
+                          <button
+                            onClick={() => { setOpenMenu(null); setPickerOpen(true); openConnect(provider); }}
+                            className="block w-full rounded-lg px-2.5 py-1.5 text-[13px] hover:bg-cream"
+                          >
+                            Connect
+                          </button>
+                        </div>
+                      )}
+                    </div>
                   )}
                 </td>
               </tr>

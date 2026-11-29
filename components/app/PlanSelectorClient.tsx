@@ -2,7 +2,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { PLANS, PLAN_ORDER, fmtCredits, fmtUsd, planMonthlyPrice, type PlanKey } from "@/lib/pricing";
+import { PLANS, PLAN_ORDER, fmtCredits, fmtUsdWhole, planMonthlyPrice, type PlanKey } from "@/lib/pricing";
 import { useToasts } from "./Toasts";
 
 type Period = "monthly" | "annual";
@@ -63,8 +63,12 @@ export default function PlanSelectorClient(props: {
     }
   }
 
+  // Full-page takeover, like Clay's selector: a fixed overlay rendered by
+  // this page itself covers the app + settings chrome while the selector
+  // is open, so the page reads as its own surface with its own back link.
   return (
-    <div className="-mx-2">
+    <div className="fixed inset-0 z-[70] overflow-y-auto bg-white">
+      <div className="mx-auto max-w-[1120px] px-6 pt-5">
       <div className="flex items-center gap-3">
         <Link href="/app/settings/billing" className="rounded-lg px-2 py-1 text-lg hover:bg-cream-dark" aria-label="Back">←</Link>
         <h1 className="text-lg font-semibold">Plan selection</h1>
@@ -147,7 +151,7 @@ export default function PlanSelectorClient(props: {
                 {isCurrent && <span className="rounded-md bg-cream-dark px-1.5 py-0.5 text-[11px] font-medium text-ink-soft">Current</span>}
               </span>
               <span className="mt-1 block text-xl font-semibold">
-                {price == null ? "Custom" : price === 0 ? "Free" : `${fmtUsd(price)}/mo`}
+                {price == null ? "Custom" : price === 0 ? "Free" : `${fmtUsdWhole(price)}/mo`}
               </span>
               {period === "annual" && price != null && price > 0 && (
                 <span className="block text-xs text-ink-soft">Per month, billed annually</span>
@@ -167,8 +171,10 @@ export default function PlanSelectorClient(props: {
         })}
       </div>
 
-      <div className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-white/95 backdrop-blur">
-        <div className="mx-auto flex max-w-6xl items-center justify-end gap-2 px-6 py-3.5">
+      </div>
+
+      <div className="fixed inset-x-0 bottom-0 z-[75] border-t border-line bg-white/95 backdrop-blur">
+        <div className="mx-auto flex max-w-[1120px] items-center justify-end gap-2 px-6 py-3.5">
           <Link href="/app/settings/billing" className="rounded-lg border border-line bg-white px-4 py-2 text-sm font-medium hover:bg-cream">
             Cancel
           </Link>
@@ -183,13 +189,13 @@ export default function PlanSelectorClient(props: {
       </div>
 
       {reviewing && (
-        <div className="fixed inset-0 z-50 flex items-start justify-center bg-ink/40 pt-[12vh]" onClick={() => setReviewing(false)}>
+        <div className="fixed inset-0 z-[80] flex items-start justify-center bg-ink/40 pt-[12vh]" onClick={() => setReviewing(false)}>
           <div className="animate-pop w-[min(480px,92vw)] rounded-2xl bg-white p-6 shadow-xl" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true">
             <h2 className="text-lg font-semibold">Review changes</h2>
             <dl className="mt-4 space-y-2.5 text-sm">
               <div className="flex justify-between"><dt className="text-ink-soft">Plan</dt><dd className="font-medium">{props.currentPlan} → {selected}</dd></div>
               <div className="flex justify-between"><dt className="text-ink-soft">Billing period</dt><dd className="font-medium">{period === "annual" ? "Annual" : "Monthly"}</dd></div>
-              <div className="flex justify-between"><dt className="text-ink-soft">Price</dt><dd className="font-medium">{chosenPrice == null ? "Custom" : chosenPrice === 0 ? "Free" : `${fmtUsd(chosenPrice)}/mo`}</dd></div>
+              <div className="flex justify-between"><dt className="text-ink-soft">Price</dt><dd className="font-medium">{chosenPrice == null ? "Custom" : chosenPrice === 0 ? "Free" : `${fmtUsdWhole(chosenPrice)}/mo`}</dd></div>
               <div className="flex justify-between"><dt className="text-ink-soft">Monthly credits</dt><dd className="font-medium">{fmtCredits(chosen.monthlyCredits)} credits/mo</dd></div>
               {selected !== props.currentPlan && chosen.monthlyCredits > 0 && selected !== "Free" && (
                 <div className="flex justify-between"><dt className="text-ink-soft">Granted now</dt><dd className="font-medium">{fmtCredits(chosen.monthlyCredits)} credits</dd></div>

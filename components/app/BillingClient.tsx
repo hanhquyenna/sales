@@ -131,15 +131,24 @@ export default function BillingClient(props: {
       <div className="mt-3 grid grid-cols-3 gap-4 rounded-2xl border border-line bg-white px-5 py-4">
         <div>
           <div className="text-[13px] text-ink-soft">Pricing</div>
-          <div className="mt-1 text-sm font-medium">{props.planName}</div>
+          <div className="mt-1 flex items-center gap-1.5 text-sm font-medium">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" className="text-ink-soft" aria-hidden><path d="M3.5 12.5v-9h9L21 12l-8.5 8.5-9-8Z" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" /><circle cx="8" cy="8" r="1.6" fill="currentColor" /></svg>
+            {props.planName}
+          </div>
         </div>
         <div>
           <div className="text-[13px] text-ink-soft">Monthly credits</div>
-          <div className="mt-1 text-sm font-medium">{fmtCredits(props.monthlyCredits)} / month</div>
+          <div className="mt-1 flex items-center gap-1.5 text-sm font-medium">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" className="text-ink-soft" aria-hidden><circle cx="12" cy="12" r="8.5" stroke="currentColor" strokeWidth="2" /><circle cx="12" cy="12" r="3.5" stroke="currentColor" strokeWidth="2" /></svg>
+            {fmtCredits(props.monthlyCredits)} / month
+          </div>
         </div>
         <div>
           <div className="text-[13px] text-ink-soft">Monthly actions</div>
-          <div className="mt-1 text-sm font-medium">{props.monthlyActions.toLocaleString("en-US")} / month</div>
+          <div className="mt-1 flex items-center gap-1.5 text-sm font-medium">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" className="text-ink-soft" aria-hidden><path d="M12 3l1.9 5.6L19.5 10l-5.6 1.9L12 17.5l-1.9-5.6L4.5 10l5.6-1.4L12 3Z" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" /></svg>
+            {props.monthlyActions.toLocaleString("en-US")} / month
+          </div>
         </div>
       </div>
 

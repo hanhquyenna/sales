@@ -66,6 +66,7 @@ export default async function CreditUsagePage() {
       tableName: tableName.get(tableId) ?? "Other activity",
       columnName: column?.label ?? j.type,
       actionKey: column?.actionKey ?? null,
+      vendor: j.vendor ?? null,
     };
   });
 
@@ -74,6 +75,8 @@ export default async function CreditUsagePage() {
       balance={balance}
       ledger={ledgerRows}
       jobs={jobRows}
+      workbooks={tables}
+      ownerName={ctx.user.name || ctx.user.email}
       planName={planName}
       monthlyActions={plan.monthlyActions}
       actionsRemaining={Math.max(0, plan.monthlyActions - jobsThisMonth)}
