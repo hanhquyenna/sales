@@ -86,8 +86,9 @@ function StatusPill({ value }: { value: string }) {
   return <span className={`pill ${cls}`}>{value}</span>;
 }
 
-const DATA_POINTS: Array<{ eyebrow: string; title: string; body: string; points: string[]; visual: React.ReactNode; flip?: boolean }> = [
+const DATA_POINTS: Array<{ anchor: string; eyebrow: string; title: string; body: string; points: string[]; visual: React.ReactNode; flip?: boolean }> = [
   {
+    anchor: "find-emails",
     eyebrow: "Work email",
     title: "Emails found one source at a time",
     body: "Add a Find work email column and Quarry checks your saved results first, then each finder in order. The first hit wins, the rest are never asked, and the winning value lands in the cell with its status in words.",
@@ -99,6 +100,7 @@ const DATA_POINTS: Array<{ eyebrow: string; title: string; body: string; points:
     ]} />,
   },
   {
+    anchor: "check-emails",
     eyebrow: "Verification",
     title: "Checked separately, so labels mean one thing",
     body: "Found is not the same as safe to send. Verification is its own step at 0.1 credits, so every cell says exactly what happened: the address exists, it is risky, or it is dead. Run it on a whole table in one go.",
@@ -111,6 +113,7 @@ const DATA_POINTS: Array<{ eyebrow: string; title: string; body: string; points:
     flip: true,
   },
   {
+    anchor: "fill-in-details",
     eyebrow: "Enrichment",
     title: "Company details filled in behind the row",
     body: "Enrich a company column and each row gains the facts you filter and write to: size, industry, location, founding year. Enrichment runs through the same waterfall, so a fact already saved is never bought twice.",
@@ -198,7 +201,7 @@ export default function WaterfallPage() {
         <section className={`${WRAP} space-y-6 pb-6`}>
           {DATA_POINTS.map((d) => (
             <Reveal key={d.title}>
-              <div className={`grid items-center gap-10 rounded-[32px] bg-white p-7 ring-1 ring-black/5 md:grid-cols-2 md:p-12 ${d.flip ? "md:[&>*:first-child]:order-2" : ""}`}>
+              <div id={d.anchor} className={`grid scroll-mt-24 items-center gap-10 rounded-[32px] bg-white p-7 ring-1 ring-black/5 md:grid-cols-2 md:p-12 ${d.flip ? "md:[&>*:first-child]:order-2" : ""}`}>
                 <div>
                   <Eyebrow>{d.eyebrow}</Eyebrow>
                   <h3 className="mt-5 text-3xl font-semibold leading-[1.12] tracking-[-0.02em] md:text-4xl">{d.title}</h3>

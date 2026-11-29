@@ -89,6 +89,7 @@ html, body {
 
 @media (prefers-reduced-motion: reduce) {
   .marquee-track, .kenburns, .tab-in { animation: none; }
+  .hero-video { display: none; }
   .carousel-track { transition: none; }
 }
 
