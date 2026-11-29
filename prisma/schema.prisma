@@ -50,7 +50,7 @@ model Subscription {
   workspaceId      String    @unique
   workspace        Workspace @relation(fields: [workspaceId], references: [id])
   planName         String    @default("Free")
-  monthlyGrant     Int       @default(1500)
+  monthlyGrant     Float     @default(150)
   priceUsdPerMonth Float?
   createdAt        DateTime  @default(now())
 }
@@ -59,9 +59,9 @@ model CreditLedger {
   id          String    @id @default(cuid())
   workspaceId String
   workspace   Workspace @relation(fields: [workspaceId], references: [id])
-  amount      Int // signed: + grant/top-up, - spend
+  amount      Float // signed: + grant/top-up, - spend (credits are fractional since the 29 Nov 2026 ÷10 unit change: 1 credit = $0.10)
   reason      String
-  balanceAfter Int
+  balanceAfter Float
   createdAt   DateTime  @default(now())
 }
 
@@ -121,7 +121,7 @@ model UpgradeOrder {
   personName  String
   companyName String
   type        String // call | meeting
-  credits     Int
+  credits     Float
   // Guarantee state machine (lib/guarantee.ts):
   // received → in_progress → booked → held | no_show | failed
   // no_show → in_progress (customer chose replacement) | refunded (chose refund)

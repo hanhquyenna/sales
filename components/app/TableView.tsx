@@ -880,15 +880,15 @@ export default function TableView({
               )}
               {toolsTab === "Sources" && (
                 <>
-                  <p className="text-sm text-ink-soft">Sources add rows to a table. Searches cost 1 credit per row returned.</p>
+                  <p className="text-sm text-ink-soft">Sources add rows to a table. Searches cost {fmtCredits(ACTIONS.find_company.credits)} credits per row returned.</p>
                   <div className="mt-3 space-y-1">
                     <Link href="/app/find/companies" className="block rounded-2xl px-3 py-2.5 hover:bg-cream">
                       <div className="text-sm font-semibold">Find companies</div>
-                      <div className="text-xs text-ink-soft">Source · By Quarry - 1 credit / row</div>
+                      <div className="text-xs text-ink-soft">Source · By Quarry - {fmtCredits(ACTIONS.find_company.credits)} credit / row</div>
                     </Link>
                     <Link href="/app/find/people" className="block rounded-2xl px-3 py-2.5 hover:bg-cream">
                       <div className="text-sm font-semibold">Find people</div>
-                      <div className="text-xs text-ink-soft">Source · By Quarry - 1 credit / row</div>
+                      <div className="text-xs text-ink-soft">Source · By Quarry - {fmtCredits(ACTIONS.find_people.credits)} credit / row</div>
                     </Link>
                   </div>
                 </>

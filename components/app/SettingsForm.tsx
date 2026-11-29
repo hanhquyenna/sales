@@ -1,6 +1,7 @@
 "use client";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { fmtCredits } from "@/lib/pricing";
 import { useToasts } from "./Toasts";
 
 export default function SettingsForm({ workspaceName, planName, monthlyGrant, priceSet }: {
@@ -36,7 +37,7 @@ export default function SettingsForm({ workspaceName, planName, monthlyGrant, pr
         <div className="font-bold">Plan</div>
         <dl className="mt-2 space-y-1.5 text-sm">
           <div><dt className="inline font-semibold">Current plan: </dt><dd className="inline">{planName}</dd></div>
-          <div><dt className="inline font-semibold">Monthly credit grant: </dt><dd className="inline">{monthlyGrant.toLocaleString("en-US")} credits</dd></div>
+          <div><dt className="inline font-semibold">Monthly credit grant: </dt><dd className="inline">{fmtCredits(monthlyGrant)} credits</dd></div>
         </dl>
       </div>
     </div>

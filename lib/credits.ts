@@ -18,6 +18,12 @@ type Tx = Prisma.TransactionClient;
 
 const SIGNUP_GRANT_TTL_MS = SIGNUP_GRANT_TTL_DAYS * 24 * 60 * 60 * 1000;
 
+// Credits are fractional since the 29 Nov 2026 ÷10 unit change (1 credit =
+// $0.10, e.g. verify costs 0.1). All ledger math is rounded to 2 decimals
+// so binary float dust (0.1 * 3 = 0.30000000000000004) never reaches the
+// stored amounts or balances.
+export const roundCredits = (n: number): number => Math.round(n * 100) / 100;
+
 // Lazy sign-up grant expiry. The grant is identified by its ledger reason
 // (grants written before 29 Nov 2026 carry the legacy reason and expire on
 // the same rule). On the first balance read after the TTL, the unused part
@@ -42,7 +48,7 @@ async function expireSignupGrantIfDue(workspaceId: string): Promise<void> {
     _sum: { amount: true },
   });
   const spentAfterGrant = -(spend._sum.amount ?? 0);
-  const unused = Math.max(0, grant.amount - spentAfterGrant);
+  const unused = roundCredits(Math.max(0, grant.amount - spentAfterGrant));
   if (unused <= 0) return;
   await prisma.$transaction(async (tx) => {
     const dup = await tx.creditLedger.findFirst({
@@ -69,19 +75,20 @@ export async function applyCredits(
   amount: number,
   reason: string,
 ): Promise<number> {
+  const roundedAmount = roundCredits(amount);
   const last = await tx.creditLedger.findFirst({
     where: { workspaceId },
     orderBy: { createdAt: "desc" },
   });
-  const balanceAfter = (last?.balanceAfter ?? 0) + amount;
+  const balanceAfter = roundCredits((last?.balanceAfter ?? 0) + roundedAmount);
   if (balanceAfter < 0) {
     // Hard invariant: the balance can never go negative. Throwing rolls
     // back the surrounding transaction, so a charge that would overdraw
     // the wallet writes nothing at all.
-    throw new Error(`insufficient_credits: charge of ${-amount} exceeds balance ${(last?.balanceAfter ?? 0)}`);
+    throw new Error(`insufficient_credits: charge of ${-roundedAmount} exceeds balance ${(last?.balanceAfter ?? 0)}`);
   }
   await tx.creditLedger.create({
-    data: { workspaceId, amount, reason, balanceAfter },
+    data: { workspaceId, amount: roundedAmount, reason, balanceAfter },
   });
   return balanceAfter;
 }

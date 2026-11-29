@@ -1,9 +1,14 @@
 // Pricing - single source of truth.
-// Mirrors credit-price-book.csv (platform-plan, 29 Nov 2026). 1 credit = $0.01.
+// Mirrors credit-price-book.csv (platform-plan, 29 Nov 2026). 1 credit = $0.10.
+// CREDIT UNIT: the unit was originally one cent per credit; on 29 Nov 2026 Ivy ordered
+// the whole system divided by 10 (final decision, "$100 = 1,000 credits")
+// because the old unit made every number look inflated. All real-money
+// values are unchanged; only the credit denominations moved. The CSV still
+// carries the old-unit figures - the percentages/margins in it carry over.
 // "creditsCharged" values are platform decisions recorded in that file;
 // do not change a number here without changing the CSV first.
 
-export const CREDIT_USD = 0.01;
+export const CREDIT_USD = 0.1;
 
 export type ActionKey =
   | "find_company"
@@ -32,7 +37,7 @@ export const ACTIONS: Record<ActionKey, ActionDef> = {
     key: "find_company",
     label: "Find company",
     typeLine: "Source · By Quarry",
-    credits: 1,
+    credits: 0.1,
     providers: "+3",
     sellable: true,
     description: "Search companies by filters (Icypeas · Prospeo · Companies House).",
@@ -41,7 +46,7 @@ export const ACTIONS: Record<ActionKey, ActionDef> = {
     key: "find_people",
     label: "Find people",
     typeLine: "Source · By Quarry",
-    credits: 1,
+    credits: 0.1,
     providers: "+2",
     sellable: true,
     description: "Search people by filters (Icypeas · Prospeo).",
@@ -50,17 +55,17 @@ export const ACTIONS: Record<ActionKey, ActionDef> = {
     key: "find_email",
     label: "Find work email",
     typeLine: "Waterfall · By Quarry",
-    credits: 10,
-    cachedCredits: 5,
+    credits: 1,
+    cachedCredits: 0.5,
     providers: "+3",
     sellable: true,
-    description: "We check saved results first, then Icypeas, then Findymail. Charged only when an email is found; saved results cost 5 credits.",
+    description: "We check saved results first, then Icypeas, then Findymail. Charged only when an email is found; saved results cost 0.5 credits.",
   },
   verify_email: {
     key: "verify_email",
     label: "Verify email",
     typeLine: "Enrichment · By Quarry",
-    credits: 1,
+    credits: 0.1,
     providers: "+1",
     sellable: true,
     description: "Verify an email address with MillionVerifier.",
@@ -69,8 +74,8 @@ export const ACTIONS: Record<ActionKey, ActionDef> = {
     key: "enrich_person",
     label: "Enrich person",
     typeLine: "Enrichment · By Quarry",
-    credits: 50,
-    cachedCredits: 5,
+    credits: 5,
+    cachedCredits: 0.5,
     providers: "+1",
     sellable: true,
     description: "Full person record via People Data Labs (resale-display route).",
@@ -79,8 +84,8 @@ export const ACTIONS: Record<ActionKey, ActionDef> = {
     key: "enrich_company",
     label: "Enrich company",
     typeLine: "Enrichment · By Quarry",
-    credits: 25,
-    cachedCredits: 5,
+    credits: 2.5,
+    cachedCredits: 0.5,
     providers: "+2",
     sellable: true,
     description: "Full company record via People Data Labs + Companies House.",
@@ -89,7 +94,7 @@ export const ACTIONS: Record<ActionKey, ActionDef> = {
     key: "find_mobile",
     label: "Find mobile number",
     typeLine: "Waterfall · By Quarry",
-    credits: 150,
+    credits: 15,
     providers: "+2",
     sellable: false,
     lockedNote: "NOT ON SALE YET",
@@ -99,7 +104,7 @@ export const ACTIONS: Record<ActionKey, ActionDef> = {
     key: "cached_lookup",
     label: "Cached lookup",
     typeLine: "Enrichment · By Quarry",
-    credits: 5,
+    credits: 0.5,
     providers: "",
     sellable: true,
     description: "Repeat lookup served from cache + re-verification.",
@@ -120,14 +125,14 @@ export const UPGRADES = {
   call: {
     key: "call",
     label: "Book discovery call",
-    credits: 22500,
+    credits: 2250,
     priceUsd: 225,
     note: "Booked + confirmed by a supplier behind the scenes.",
   },
   meeting: {
     key: "meeting",
     label: "Book held meeting",
-    credits: 39900,
+    credits: 3990,
     priceUsd: 399,
     note: "A qualified meeting that actually takes place, arranged by a supplier.",
   },
@@ -135,11 +140,11 @@ export const UPGRADES = {
 
 export type UpgradeKey = keyof typeof UPGRADES;
 
-// Sign-up grant (Free plan): 1,500 credits, valid for 30 days. Approved by
+// Sign-up grant (Free plan): 150 credits, valid for 30 days. Approved by
 // Ivy 29 Nov 2026 (replaces the old, much larger grant). Expiry is lazy:
 // the unused part is removed by a "Sign-up grant expired" ledger entry the
 // first time the balance is read after day 30 (lib/credits.ts).
-export const SIGNUP_GRANT = 1500;
+export const SIGNUP_GRANT = 150;
 export const SIGNUP_GRANT_REASON = "Sign-up grant";
 export const SIGNUP_GRANT_EXPIRED_REASON = "Sign-up grant expired";
 export const SIGNUP_GRANT_TTL_DAYS = 30;
@@ -163,7 +168,7 @@ export const SUBSCRIPTION = {
 //  - Rollover: subscription credits roll over up to 1 month's worth. This
 //    activates when the subscription price is set (SUBSCRIPTION.priceSet) -
 //    no subscription price is shown anywhere in the product, so no rollover is applied yet.
-//  - Top-up credits do not expire. The sign-up grant (1,500 credits) is
+//  - Top-up credits do not expire. The sign-up grant (150 credits) is
 //    valid for 30 days; any unused part is then removed by a "Sign-up
 //    grant expired" ledger entry so the balance still explains itself.
 //  - No charge when a lookup/enrichment returns no result; cached repeats
@@ -174,6 +179,13 @@ export const SUBSCRIPTION = {
 // wallet warns and a notification is raised (app layout + AppShell).
 export const LOW_BALANCE_THRESHOLD = UPGRADES.call.credits;
 
+// Format a credit amount for display: round to 2 decimals (kills float
+// dust like 0.30000000000000004), trim trailing zeros (0.1 not 0.10, 2.5
+// not 2.50), and group thousands for whole numbers (1,000 / 2,250).
 export function fmtCredits(n: number): string {
-  return n.toLocaleString("en-US");
+  const rounded = Math.round(n * 100) / 100;
+  return rounded.toLocaleString("en-US", {
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 2,
+  });
 }

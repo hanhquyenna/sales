@@ -59,7 +59,7 @@ export default async function UsagePage() {
     <div>
       <h1 className="text-2xl font-bold">Usage</h1>
       <p className="mt-1 text-sm text-ink-soft">
-        {ctx.workspace.name} · <b>{fmtCredits(balance)} credits available</b> · every credit movement is recorded in this ledger (1 credit = $0.01).
+        {ctx.workspace.name} · <b>{fmtCredits(balance)} credits available</b> · every credit movement is recorded in this ledger (1 credit = $0.10).
       </p>
 
       {lowBalance && (

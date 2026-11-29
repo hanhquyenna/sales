@@ -7,7 +7,7 @@ const INTEGRATIONS: Array<[string, string, string]> = [
   ["Findymail", "Stub", "Second waterfall step for find-email. Adapter interface is in place; the live account is not connected yet, so the stub returns no result and the waterfall moves on."],
   ["Prospeo", "Planned", "Email and mobile enrichment. Researched in-account (free plan = 100 credits/month); not yet wired into a waterfall."],
   ["Apollo", "Internal tooling only", "Apollo's licence forbids resale, so Apollo data is never resold through Quarry. It may be used as internal research tooling only."],
-  ["People Data Labs", "Planned route", "Person and company enrichment (display inside our own platform is permitted on PDL terms). Priced in the credit book at 50 / 25 credits; live key not yet connected."],
+  ["People Data Labs", "Planned route", "Person and company enrichment (display inside our own platform is permitted on PDL terms). Priced in the credit book at 5 / 2.5 credits; live key not yet connected."],
 ];
 
 export default function IntegrationsPage() {

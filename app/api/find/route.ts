@@ -7,7 +7,7 @@ import { demoCompanyRows, demoPeopleRows } from "@/lib/demo";
 import { createJob, finishJob } from "@/lib/vendors";
 
 // Creates a table from a Find Companies / Find People search.
-// Charges the find price (1 credit) per returned row, like Clay charges per row.
+// Charges the find price (0.1 credits) per returned row, like Clay charges per row.
 export async function POST(req: Request) {
   const ctx = await getCurrentWorkspace();
   if (!ctx) return NextResponse.json({ error: "unauthorized" }, { status: 401 });

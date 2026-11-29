@@ -3,7 +3,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { previewCount, fmtUniverse, demoCompanyRows, demoPeopleRows } from "@/lib/demo";
-import { fmtCredits } from "@/lib/pricing";
+import { ACTIONS, fmtCredits } from "@/lib/pricing";
 import { useToasts } from "./Toasts";
 
 const SENIORITY = ["Board member", "Owner", "Partner", "C-suite", "VP", "Director", "Head", "Manager"];
@@ -149,7 +149,7 @@ export default function FindForm({ kind, variant = "standard" }: { kind: "compan
     setCreating(false);
     if (res.status === 402) { push("Out of credits", "Your balance is not enough to create this table."); return; }
     if (!res.ok) { push("Could not create table", j.error || ""); return; }
-    push("Table created", `Charged ${fmtCredits(j.charged)} credits (1 credit/row).`);
+    push("Table created", `Charged ${fmtCredits(j.charged)} credits (${fmtCredits(kind === "people" ? ACTIONS.find_people.credits : ACTIONS.find_company.credits)} credit/row).`);
     router.push(`/app/tables/${j.tableId}`);
   }
 
@@ -425,7 +425,7 @@ export default function FindForm({ kind, variant = "standard" }: { kind: "compan
               <div className="text-xs text-ink-soft">of {fmtUniverse(universe)} {kind === "companies" ? "companies" : "people"} in the universe · creating a table returns 12 rows</div>
             </div>
             <button onClick={createTable} disabled={creating} className="ml-auto rounded-full bg-accent px-6 py-2.5 font-semibold text-white disabled:opacity-50">
-              {creating ? "Creating…" : "Create table - 1 credit / row"}
+              {creating ? "Creating…" : `Create table - ${fmtCredits(kind === "people" ? ACTIONS.find_people.credits : ACTIONS.find_company.credits)} credit / row`}
             </button>
           </div>
         </div>

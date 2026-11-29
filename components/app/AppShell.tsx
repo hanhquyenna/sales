@@ -392,9 +392,9 @@ export default function AppShell({ data, children }: { data: ShellData; children
         <div className="fixed inset-0 z-[70] flex items-center justify-center bg-ink/40 p-4">
           <div className="w-full max-w-sm rounded-[24px] bg-white p-6 shadow-2xl">
             <div className="font-bold">Buy more credits</div>
-            <p className="mt-1 text-sm text-ink-soft">Credits are added to your balance right away. 1 credit = $0.01.</p>
+            <p className="mt-1 text-sm text-ink-soft">Credits are added to your balance right away. 1 credit = $0.10.</p>
             <div className="mt-4 grid grid-cols-3 gap-2">
-              {[10000, 50000, 100000].map((a) => (
+              {[1000, 5000, 10000].map((a) => (
                 <button key={a} onClick={() => topup(a)} className="rounded-2xl bg-cream px-3 py-3 text-sm font-semibold ring-1 ring-line hover:bg-cream-dark">
                   +{fmtCredits(a)}
                 </button>

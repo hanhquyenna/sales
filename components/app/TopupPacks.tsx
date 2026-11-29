@@ -4,14 +4,14 @@ import { useState } from "react";
 import { fmtCredits } from "@/lib/pricing";
 import { useToasts } from "./Toasts";
 
-// Top-up packs from the pricing page (10,000 / 50,000 / 100,000 credits at
-// 1 credit = $0.01), wired to the real demo top-up flow: POST
+// Top-up packs from the pricing page (1,000 / 5,000 / 10,000 credits at
+// 1 credit = $0.10), wired to the real demo top-up flow: POST
 // /api/workspace/topup writes a ledger entry with a reason. Clearly marked
 // demo - no real payment is taken until Stripe lands.
 const PACKS: Array<[number, string]> = [
-  [10000, "$100"],
-  [50000, "$500"],
-  [100000, "$1,000"],
+  [1000, "$100"],
+  [5000, "$500"],
+  [10000, "$1,000"],
 ];
 
 export default function TopupPacks() {
@@ -38,7 +38,7 @@ export default function TopupPacks() {
         {PACKS.map(([credits, price]) => (
           <div key={credits} className="rounded-2xl bg-cream p-4 ring-1 ring-line">
             <div className="font-bold">{fmtCredits(credits)} credits</div>
-            <div className="mt-0.5 text-xs text-ink-soft">Top-up pack - {price} at 1 credit = $0.01 · top-up credits do not expire</div>
+            <div className="mt-0.5 text-xs text-ink-soft">Top-up pack - {price} at 1 credit = $0.10 · top-up credits do not expire</div>
             <button
               onClick={() => topup(credits)}
               disabled={busy !== null}
@@ -49,7 +49,7 @@ export default function TopupPacks() {
           </div>
         ))}
       </div>
-      <p className="mt-2 text-xs text-ink-soft">Credits are added instantly and written to your credit list. 1 credit = $0.01.</p>
+      <p className="mt-2 text-xs text-ink-soft">Credits are added instantly and written to your credit list. 1 credit = $0.10.</p>
     </div>
   );
 }

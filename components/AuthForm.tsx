@@ -3,6 +3,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { SIGNUP_GRANT, fmtCredits } from "@/lib/pricing";
 
 export default function AuthForm({ mode }: { mode: "login" | "signup" }) {
   const router = useRouter();
@@ -39,7 +40,7 @@ export default function AuthForm({ mode }: { mode: "login" | "signup" }) {
         </div>
         <h1 className="text-center text-xl font-bold">{mode === "signup" ? "Create your workspace" : "Welcome back"}</h1>
         <p className="mt-1 text-center text-sm text-ink-soft">
-          {mode === "signup" ? "Start free. 1,500 credits included." : "Log in to your Quarry workspace."}
+          {mode === "signup" ? `Start free. ${fmtCredits(SIGNUP_GRANT)} credits included.` : "Log in to your Quarry workspace."}
         </p>
         <form onSubmit={submit} className="mt-6 space-y-3">
           {mode === "signup" && (

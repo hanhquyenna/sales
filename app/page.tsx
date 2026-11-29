@@ -17,15 +17,15 @@ const SHOWCASE: Record<(typeof SHOWCASE_TABS)[number], Array<[string, string]>> 
   ],
   "Find emails": [
     ["We check source after source", "When you ask for work emails, we check one source after another until one has it. You are not charged when nobody has it."],
-    ["Saved results are built in", "A result bought once is saved, so next time you get the saved copy at the lower price - 5 credits instead of 10."],
+    ["Saved results are built in", "A result bought once is saved, so next time you get the saved copy at the lower price - 0.5 credits instead of 1."],
   ],
   Credits: [
     ["One balance for everything", "Searches, emails, checking emails - and even booked calls and held meetings - all pay from one credit balance."],
     ["Every movement is written down", "A list records every credit taken, and why. Your balance always shows where credits went."],
   ],
   Upgrades: [
-    ["Book a discovery call", "Pick rows, pay 22,500 credits per person, and a supplier books and confirms the call for you behind the scenes."],
-    ["Book a held meeting", "39,900 credits per person for a qualified meeting that actually takes place. Tracked like an order, not a promise."],
+    ["Book a discovery call", "Pick rows, pay 2,250 credits per person, and a supplier books and confirms the call for you behind the scenes."],
+    ["Book a held meeting", "3,990 credits per person for a qualified meeting that actually takes place. Tracked like an order, not a promise."],
   ],
   API: [
     ["API and CLI", "Every workspace gets an API key. How much you use is counted and shown, the same as in the app."],
@@ -40,7 +40,7 @@ const SHOWCASE: Record<(typeof SHOWCASE_TABS)[number], Array<[string, string]>> 
 const FEATURE_ROWS: Array<[string, string, string]> = [
   ["Data", "The fastest way to fill a table", "Find companies and people, then fill in work emails, check them, and add any missing details - you see the price in credits before you run anything."],
   ["Find emails", "We keep checking until one source has it", "One column, and we check many sources one by one. We stop at the first result, and most steps that find nothing are never charged."],
-  ["Credits", "One balance, one bill", "Monthly credits plus top-ups in a single balance. A search costs 1 credit a row; a checked email costs 1; a held meeting costs 39,900. You always know the price first."],
+  ["Credits", "One balance, one bill", "Monthly credits plus top-ups in a single balance. A search costs 0.1 credits a row; a checked email costs 0.1; a held meeting costs 3,990. You always know the price first."],
   ["Upgrades", "From rows to meetings", "When a list is not enough, turn selected people into a booked discovery call or a held meeting - arranged by suppliers, tracked in your orders."],
 ];
 

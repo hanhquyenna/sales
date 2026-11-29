@@ -3,22 +3,22 @@ import Link from "next/link";
 import { useState } from "react";
 import Nav from "@/components/site/Nav";
 import Footer from "@/components/site/Footer";
-import { ACTIONS, COLUMN_ACTIONS, SIGNUP_GRANT, UPGRADES, fmtCredits } from "@/lib/pricing";
+import { ACTIONS, COLUMN_ACTIONS, CREDIT_USD, SIGNUP_GRANT, UPGRADES, fmtCredits } from "@/lib/pricing";
 
 const FAQS: Array<[string, string]> = [
-  ["How do I get started?", "Start on the free workspace: it comes with 1,500 credits so you can run every action and see exactly what each one costs. When you need more, top up a credit pack or buy a results package - every price is on this page."],
-  ["What are credits? How do they work?", "Credits are the single balance for everything on Quarry. Searches cost 1 credit per row returned, finding a work email costs 10, verifying one costs 1, filling in missing details costs 25–50, and upgrades (a booked discovery call, a held meeting) cost 22,500 and 39,900. 1 credit = $0.01."],
+  ["How do I get started?", "Start on the free workspace: it comes with 150 credits so you can run every action and see exactly what each one costs. When you need more, top up a credit pack or buy a results package - every price is on this page."],
+  ["What are credits? How do they work?", "Credits are the single balance for everything on Quarry. Searches cost 0.1 credits per row returned, finding a work email costs 1, verifying one costs 0.1, filling in missing details costs 2.5–5, and upgrades (a booked discovery call, a held meeting) cost 2,250 and 3,990. 1 credit = $0.10."],
   ["Do unused credits expire?", "Top-up credits do not expire. The free sign-up grant is valid for 30 days; any unused part is then removed, and that removal is written in the same list. Every movement - credits added, top-ups, credits taken, refunds - is written in your list of credit movements, with its reason, so your balance always explains itself."],
-  ["Why is there one balance instead of separate ones?", "Because the data is the cheap part and the result is the valuable part. One balance lets a table grow from 1-credit searches to a 39,900-credit held meeting without a second checkout."],
-  ["Will I be charged when nothing is found?", "No. Like the tools this platform is modelled on, a check or a fill-in that returns no result is not charged. Repeats from a saved result are charged the lower price (5 credits) and tagged CACHE."],
+  ["Why is there one balance instead of separate ones?", "Because the data is the cheap part and the result is the valuable part. One balance lets a table grow from 0.1-credit searches to a 3,990-credit held meeting without a second checkout."],
+  ["Will I be charged when nothing is found?", "No. Like the tools this platform is modelled on, a check or a fill-in that returns no result is not charged. Repeats from a saved result are charged the lower price (0.5 credits) and tagged CACHE."],
   ["How do upgrades work?", "You select people in a table, set who counts as a good match (job titles, job level, area, people to exclude, and your calendar link) and pay in credits. A supplier then works on the order by hand. The status only changes when the supplier confirms it: received → supplier working → booked (invite sent and accepted, with proof) → held (the meeting actually happened). Booked is not held: your charge is only final at Held. If a booked meeting no-shows, you choose a free replacement booking or a full credit refund. A 7-day dispute window runs from the Held timestamp."],
   ["Can I use my own API keys?", "Supplier keys are connected per workspace as they are set up (Icypeas and MillionVerifier first). When a live key is present, runs use the real supplier API; without one, runs use sample data and are marked as sample data in the table."],
 ];
 
 const PACKS: Array<[number, string]> = [
-  [10000, "$100"],
-  [50000, "$500"],
-  [100000, "$1,000"],
+  [1000, "$100"],
+  [5000, "$500"],
+  [10000, "$1,000"],
 ];
 
 export default function Pricing() {
@@ -60,7 +60,7 @@ export default function Pricing() {
             <div><span className="font-semibold">Leads, 25-pack:</span> £99–£149 (UK) · $129–$189 (US)</div>
             <div><span className="font-semibold">Booked discovery call:</span> £175 (UK) · $225 (US)</div>
             <div><span className="font-semibold">Held qualified meeting:</span> £325 (UK) · $399 (US)</div>
-            <div>Paid in credits from the same balance - 1 credit = $0.01</div>
+            <div>Paid in credits from the same balance - 1 credit = $0.10</div>
             <div>A meeting charge is only final when the meeting is held</div>
             <Link href="/signup" className="block rounded-full bg-ink py-2.5 text-center font-semibold text-white">Start free trial</Link>
           </div>
@@ -102,7 +102,7 @@ export default function Pricing() {
                   <tr key={k} className="border-b border-line/60">
                     <td className="px-5 py-3 font-medium">{a.label} {!a.sellable && <span className="tag-locked ml-2">{a.lockedNote}</span>}</td>
                     <td className="px-5 py-3">{fmtCredits(a.credits)}{a.cachedCredits ? ` · cache ${a.cachedCredits}` : ""}</td>
-                    <td className="px-5 py-3">${(a.credits * 0.01).toFixed(2)}</td>
+                    <td className="px-5 py-3">${(a.credits * CREDIT_USD).toFixed(2)}</td>
                     <td className="px-5 py-3 text-ink-soft">{a.description}</td>
                   </tr>
                 );
@@ -126,7 +126,7 @@ export default function Pricing() {
           {PACKS.map(([credits, price]) => (
             <div key={credits} className="rounded-[24px] bg-white p-5 ring-1 ring-line">
               <div className="text-lg font-bold">{fmtCredits(credits)} credits</div>
-              <div className="text-sm text-ink-soft">Top-up pack - {price} at 1 credit = $0.01 · top-up credits do not expire</div>
+              <div className="text-sm text-ink-soft">Top-up pack - {price} at 1 credit = $0.10 · top-up credits do not expire</div>
               <Link href="/app/usage" className="mt-3 block rounded-full bg-ink py-2 text-center text-sm font-semibold text-white">Top up in the app</Link>
             </div>
           ))}
