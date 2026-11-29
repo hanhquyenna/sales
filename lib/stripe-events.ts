@@ -100,7 +100,7 @@ export async function processStripeEvent(event: Stripe.Event): Promise<ProcessRe
             await tx.stripeEvent.create({
               data: { id: event.id, type: event.type, ref: session.id, workspaceId },
             });
-            await applyCredits(tx, workspaceId, pack.credits, "Top-up credits");
+            await applyCredits(tx, workspaceId, pack.credits, "Top-up");
           });
         } catch (e) {
           if (isUniqueViolation(e)) return { handled: true, duplicate: true };
@@ -166,7 +166,7 @@ export async function processStripeEvent(event: Stripe.Event): Promise<ProcessRe
           await tx.stripeEvent.create({
             data: { id: event.id, type: event.type, ref: invoice.id, workspaceId: row.workspaceId },
           });
-          await applyCredits(tx, row.workspaceId, plan.monthlyCredits, `${planName} plan grant`);
+          await applyCredits(tx, row.workspaceId, plan.monthlyCredits, "Monthly plan credits");
           await tx.subscription.update({
             where: { workspaceId: row.workspaceId },
             data: {
