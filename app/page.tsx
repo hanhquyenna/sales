@@ -480,7 +480,7 @@ function Infrastructure() {
           Start with what <span className="text-ink/45">you need today</span>
         </h2>
         <div className="group relative mt-10 h-[280px] overflow-hidden rounded-[36px] md:h-[380px]">
-          <Image src="/art/hero-landscape.png" alt="" fill className="object-cover transition-transform duration-700 group-hover:scale-[1.03]" style={{ objectPosition: "50% 78%" }} sizes="1280px" />
+          <Image src="/art/hero-grid.webp" alt="A clay quarry of layered strata terraces arranged like the rows of a table, seen from above" fill className="object-cover transition-transform duration-700 group-hover:scale-[1.03]" sizes="1280px" />
         </div>
         <div className="mt-5 grid grid-cols-2 gap-4 lg:grid-cols-4">
           {BLOCKS.map((b) => (
@@ -639,7 +639,7 @@ function FinalCta() {
       <Reveal>
         <div className="group relative overflow-hidden rounded-[40px]">
           <div className="relative h-[420px] md:h-[480px]">
-            <Image src="/art/hero-landscape.png" alt="" fill className="object-cover transition-transform duration-700 group-hover:scale-[1.03]" style={{ objectPosition: "50% 30%" }} sizes="1280px" />
+            <Image src="/art/hero-cta.webp" alt="Terraced clay strata steps rising toward a warm horizon, with a small lime flag on the top terrace" fill className="object-cover transition-transform duration-700 group-hover:scale-[1.03]" sizes="1280px" />
             <div className="cta-gradient absolute inset-0" />
             <div className="absolute inset-0 flex flex-col items-center justify-center px-6 text-center text-white">
               <h2 className="max-w-[760px] text-[40px] font-semibold leading-[1.05] tracking-[-0.03em] md:text-[56px]">
