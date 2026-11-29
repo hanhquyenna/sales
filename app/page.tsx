@@ -486,15 +486,20 @@ function FeatureCards() {
 }
 
 /* =========================== INFRASTRUCTURE =========================== */
-const BLOCKS: Array<{ art: string; title: string; line: string; href: string }> = [
-  { art: "/art/card-tables.webp", title: "Tables", line: "Every source lands in one shared table.", href: "/tables" },
-  { art: "/art/card-find.webp", title: "Find", line: "Companies and people, filtered your way.", href: "/find-people" },
-  { art: "/art/card-find-emails.webp", title: "Find emails", line: "Checked source after source until one has it.", href: "/waterfall-enrichment#find-emails" },
-  { art: "/art/card-check-emails.webp", title: "Check emails", line: "Every address checked before you send. 0.1 credits each.", href: "/waterfall-enrichment#check-emails" },
-  { art: "/art/card-fill-details.webp", title: "Fill in details", line: "Enrichment for companies and people, per row.", href: "/waterfall-enrichment#fill-in-details" },
-  { art: "/art/card-credits.webp", title: "Credits", line: "One balance for data, calls and meetings.", href: "/pricing#packs" },
-  { art: "/art/card-upgrades.webp", title: "Upgrades", line: "Rows become booked calls and held meetings.", href: "/use-cases/booked-discovery-calls" },
-  { art: "/art/card-api-cli.webp", title: "API and CLI", line: "Same actions, scripted from your terminal.", href: "/agent-plugin" },
+/* `fit` normalises each alpha object's visual weight inside the shared
+   visual area: the matted objects occupy 0.77–0.92 of their canvas width
+   and 0.89–1.00 of its height, so each is scaled toward a common width
+   fraction, capped so its height never exceeds 0.97 of the canvas
+   (nothing is cropped; the tallest objects scale slightly down). */
+const BLOCKS: Array<{ art: string; title: string; line: string; href: string; fit: number }> = [
+  { art: "/art/card-tables.webp", title: "Tables", line: "Every source lands in one shared table.", href: "/tables", fit: 1.05 },
+  { art: "/art/card-find.webp", title: "Find", line: "Companies and people, filtered your way.", href: "/find-people", fit: 0.96 },
+  { art: "/art/card-find-emails.webp", title: "Find emails", line: "Source after source, until one has it.", href: "/waterfall-enrichment#find-emails", fit: 0.96 },
+  { art: "/art/card-check-emails.webp", title: "Check emails", line: "Checked before sending. 0.1 credits each.", href: "/waterfall-enrichment#check-emails", fit: 1 },
+  { art: "/art/card-fill-details.webp", title: "Fill in details", line: "Fills in company and people details.", href: "/waterfall-enrichment#fill-in-details", fit: 1.02 },
+  { art: "/art/card-credits.webp", title: "Credits", line: "One balance for data, calls and meetings.", href: "/pricing#packs", fit: 1 },
+  { art: "/art/card-upgrades.webp", title: "Upgrades", line: "Rows become booked calls, held meetings.", href: "/use-cases/booked-discovery-calls", fit: 0.97 },
+  { art: "/art/card-api-cli.webp", title: "API and CLI", line: "Same actions, scripted from your terminal.", href: "/agent-plugin", fit: 1.02 },
 ];
 
 function Infrastructure() {
@@ -510,15 +515,17 @@ function Infrastructure() {
         <div className="mt-5 grid grid-cols-2 gap-4 lg:grid-cols-4">
           {BLOCKS.map((b) => (
             <Link key={b.title} href={b.href} className="group block cursor-pointer overflow-hidden rounded-[24px] bg-white ring-1 ring-black/5 transition-[background-color] duration-300 [transition-timing-function:cubic-bezier(0.075,0.82,0.165,1)] hover:bg-[#faf7ee] focus-visible:bg-[#faf7ee] focus-visible:outline-2 focus-visible:outline-dashed focus-visible:outline-offset-[3px] focus-visible:outline-ink">
-              <div className="relative aspect-[16/10] overflow-hidden">
-                <Image src={b.art} alt="" fill className="object-cover transition-transform duration-300 [transition-timing-function:cubic-bezier(0.075,0.82,0.165,1)] group-hover:scale-[1.04] group-focus-visible:scale-[1.04]" sizes="(max-width: 768px) 50vw, 300px" />
+              <div className="relative h-[110px] overflow-hidden sm:h-[210px] lg:h-[160px] xl:h-[196px]">
+                <div className="absolute inset-0" style={{ transform: `scale(${b.fit})` }}>
+                  <Image src={b.art} alt="" fill className="origin-bottom object-contain px-4 pb-1.5 pt-4 transition-transform duration-[400ms] [transition-timing-function:cubic-bezier(0.075,0.82,0.165,1)] group-hover:-rotate-1 group-hover:-translate-y-1 group-hover:scale-[1.07] group-focus-visible:-rotate-1 group-focus-visible:-translate-y-1 group-focus-visible:scale-[1.07] motion-reduce:transition-none motion-reduce:group-hover:rotate-0 motion-reduce:group-hover:scale-100 motion-reduce:group-hover:translate-y-0 motion-reduce:group-focus-visible:rotate-0 motion-reduce:group-focus-visible:scale-100 motion-reduce:group-focus-visible:translate-y-0 sm:px-5 sm:pb-2 sm:pt-5" sizes="(max-width: 768px) 50vw, 300px" />
+                </div>
               </div>
               <div className="p-5">
                 <h3 className="flex items-center gap-1.5 text-[16.5px] font-semibold">
                   {b.title}
                   <span aria-hidden className="inline-block -translate-x-1 opacity-0 transition duration-300 [transition-timing-function:cubic-bezier(0.075,0.82,0.165,1)] group-hover:translate-x-0 group-hover:opacity-100 group-focus-visible:translate-x-0 group-focus-visible:opacity-100">→</span>
                 </h3>
-                <p className="mt-1 text-[14px] leading-snug text-ink-soft">{b.line}</p>
+                <p className="mt-1 text-[13.5px] leading-[1.45] text-ink-soft">{b.line}</p>
               </div>
             </Link>
           ))}
