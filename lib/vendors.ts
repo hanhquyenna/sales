@@ -3,10 +3,10 @@ import { prisma } from "./prisma";
 // Admin-managed vendor configuration. Defaults are seeded lazily so a fresh
 // install works before an admin ever opens /admin.
 export const DEFAULT_VENDORS: Array<{ vendor: string; label: string; apiKeyRef: string | null }> = [
-  { vendor: "Icypeas", label: "Icypeas — email find (resale allowed)", apiKeyRef: "ICYPEAS_API_KEY" },
-  { vendor: "MillionVerifier", label: "MillionVerifier — email verify", apiKeyRef: "MILLIONVERIFIER_API_KEY" },
-  { vendor: "Findymail (stub)", label: "Findymail — email find (stub in v1)", apiKeyRef: null },
-  { vendor: "People Data Labs", label: "People Data Labs — enrich (resale-display)", apiKeyRef: null },
+  { vendor: "Icypeas", label: "Icypeas - email find (resale allowed)", apiKeyRef: "ICYPEAS_API_KEY" },
+  { vendor: "MillionVerifier", label: "MillionVerifier - email verify", apiKeyRef: "MILLIONVERIFIER_API_KEY" },
+  { vendor: "Findymail (stub)", label: "Findymail - email find (stub in v1)", apiKeyRef: null },
+  { vendor: "People Data Labs", label: "People Data Labs - enrich (resale-display)", apiKeyRef: null },
 ];
 
 export const DEFAULT_WATERFALLS: Record<string, string[]> = {

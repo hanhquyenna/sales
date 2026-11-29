@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { previewCount, fmtUniverse, demoCompanyRows, demoPeopleRows } from "@/lib/demo";
 import { fmtCredits } from "@/lib/pricing";
 import { useToasts } from "./Toasts";
@@ -55,6 +55,12 @@ export default function FindForm({ kind, variant = "standard" }: { kind: "compan
   const router = useRouter();
   const { push } = useToasts();
   const [f, setF] = useState<Record<string, string>>({});
+  useEffect(() => {
+    try {
+      const t = new URLSearchParams(window.location.search).get("title");
+      if (t) setF((prev) => ({ ...prev, title: t }));
+    } catch { /* ignore */ }
+  }, []);
   const [seniority, setSeniority] = useState<string[]>([]);
   const [creating, setCreating] = useState(false);
   const [criteriaOpen, setCriteriaOpen] = useState(true);
@@ -94,7 +100,7 @@ export default function FindForm({ kind, variant = "standard" }: { kind: "compan
 
   return (
     <div>
-      {/* Header — Clay shots 07/08 */}
+      {/* Header - Clay shots 07/08 */}
       <div className="flex items-center gap-3">
         <h1 className="text-xl font-bold">{title}</h1>
         <span className="ml-auto flex gap-2">
@@ -103,7 +109,7 @@ export default function FindForm({ kind, variant = "standard" }: { kind: "compan
         </span>
       </div>
 
-      {/* Sub-bar — [Filters ▾] [</>] + preview count */}
+      {/* Sub-bar - [Filters ▾] [</>] + preview count */}
       <div className="mt-4 flex items-center gap-2 text-sm">
         <button onClick={() => setCriteriaOpen((v) => !v)} className="rounded-lg bg-white px-3 py-1.5 font-medium ring-1 ring-line">
           Filters {criteriaOpen ? "▴" : "▾"}
@@ -124,7 +130,7 @@ export default function FindForm({ kind, variant = "standard" }: { kind: "compan
       )}
 
       <div className="mt-4 flex items-start gap-4">
-        {/* Criteria panel — left */}
+        {/* Criteria panel - left */}
         {criteriaOpen && (
           <div className="w-[360px] shrink-0 border-r border-line pr-5">
             <div className="text-sm font-bold">Criteria</div>
@@ -280,7 +286,7 @@ export default function FindForm({ kind, variant = "standard" }: { kind: "compan
           </div>
         )}
 
-        {/* Preview grid — right */}
+        {/* Preview grid - right */}
         <div className="min-w-0 flex-1">
           <div className="overflow-hidden border border-line bg-white">
             <table className="w-full text-sm">
@@ -329,7 +335,7 @@ export default function FindForm({ kind, variant = "standard" }: { kind: "compan
               <div className="text-xs text-ink-soft">of {fmtUniverse(universe)} {kind === "companies" ? "companies" : "people"} in the universe · creating a table returns 12 rows in v1 (demo data)</div>
             </div>
             <button onClick={createTable} disabled={creating} className="ml-auto rounded-full bg-accent px-6 py-2.5 font-semibold text-white disabled:opacity-50">
-              {creating ? "Creating…" : "Create table — 1 credit / row"}
+              {creating ? "Creating…" : "Create table - 1 credit / row"}
             </button>
           </div>
         </div>

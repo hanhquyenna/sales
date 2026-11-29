@@ -8,7 +8,7 @@ import {
   type BookingEvidence,
 } from "@/lib/guarantee";
 
-// Structured "report result" endpoint — the ONLY way an upgrade order's
+// Structured "report result" endpoint - the ONLY way an upgrade order's
 // status moves (customer-facing status is derived from these verified
 // reports, never from the initial dispatch). ADMIN/OPERATOR-ONLY: the
 // workspace owner must never report on their own order (they could mark it
@@ -29,10 +29,10 @@ export async function POST(req: Request) {
   if (!orderId) return NextResponse.json({ error: "orderId required" }, { status: 400 });
   const order = await prisma.upgradeOrder.findUnique({ where: { id: orderId } });
   if (!order) return NextResponse.json({ error: "order not found" }, { status: 404 });
-  // Operator reporting is admin/operator-only — workspace owners get 403
+  // Operator reporting is admin/operator-only - workspace owners get 403
   // even on their own orders (no self-report, no self-refund).
   if (user.role !== "admin" && user.role !== "operator") {
-    return NextResponse.json({ error: "forbidden — operator reports are admin/operator only" }, { status: 403 });
+    return NextResponse.json({ error: "forbidden - operator reports are admin/operator only" }, { status: 403 });
   }
 
   const nextStatus = status ?? order.status;
@@ -58,7 +58,7 @@ export async function POST(req: Request) {
   if (nextStatus === "booked" && order.status !== "booked") {
     const missing = missingBookingEvidence(mergedEvidence);
     if (missing.length > 0) {
-      return NextResponse.json({ error: `Cannot mark booked — missing evidence: ${missing.join(", ")}` }, { status: 400 });
+      return NextResponse.json({ error: `Cannot mark booked - missing evidence: ${missing.join(", ")}` }, { status: 400 });
     }
     // Validate evidence against the source row AND the stored definition.
     const row = await prisma.tableRow.findUnique({ where: { id: order.rowId } });
@@ -75,11 +75,11 @@ export async function POST(req: Request) {
 
   if (nextStatus === "held") {
     if (mergedEvidence.attendanceConfirmed !== true) {
-      return NextResponse.json({ error: "Cannot mark held — attendance must be confirmed (attendanceConfirmed: true)." }, { status: 400 });
+      return NextResponse.json({ error: "Cannot mark held - attendance must be confirmed (attendanceConfirmed: true)." }, { status: 400 });
     }
     const sched = mergedEvidence.scheduledAt ? new Date(mergedEvidence.scheduledAt) : null;
     if (!sched || sched.getTime() > now.getTime()) {
-      return NextResponse.json({ error: "Cannot mark held — the scheduled meeting time has not passed yet." }, { status: 400 });
+      return NextResponse.json({ error: "Cannot mark held - the scheduled meeting time has not passed yet." }, { status: 400 });
     }
     heldAt = now;
     deliveredAt = now; // dispute window (7 days) runs from the HELD timestamp
@@ -88,7 +88,7 @@ export async function POST(req: Request) {
   if (nextStatus === "no_show") {
     const sched = mergedEvidence.scheduledAt ? new Date(mergedEvidence.scheduledAt) : null;
     if (!sched || sched.getTime() > now.getTime()) {
-      return NextResponse.json({ error: "Cannot mark no-show — the scheduled meeting time has not passed yet." }, { status: 400 });
+      return NextResponse.json({ error: "Cannot mark no-show - the scheduled meeting time has not passed yet." }, { status: 400 });
     }
     if (!note) {
       return NextResponse.json({ error: "No-show requires a note (what happened / supplier report)." }, { status: 400 });
@@ -115,13 +115,13 @@ export async function POST(req: Request) {
         statusHistory: appendHistory(order.statusHistory, {
           status: nextStatus,
           at: now.toISOString(),
-          note: note ?? (nextStatus === "held" ? "Held confirmed — charge is now final. 7-day dispute window starts now." : ""),
+          note: note ?? (nextStatus === "held" ? "Held confirmed - charge is now final. 7-day dispute window starts now." : ""),
           actor: user.name,
         }),
       },
     });
     if (refundNow) {
-      await applyCredits(tx, order.workspaceId, order.credits, `Refund — upgrade order failed (${order.type === "call" ? "discovery call" : "held meeting"}, ${order.personName})`);
+      await applyCredits(tx, order.workspaceId, order.credits, `Refund - upgrade order failed (${order.type === "call" ? "discovery call" : "held meeting"}, ${order.personName})`);
     }
     return o;
   });

@@ -2,7 +2,7 @@ import Image from "next/image";
 import Link from "next/link";
 
 // Every link in this footer resolves to a real route in the build
-// (no-dead-buttons rule — audited before commit).
+// (no-dead-buttons rule - audited before commit).
 const COLS: Array<[string, Array<[string, string]>]> = [
   ["Use cases", [
     ["Finding your whole market", "/use-cases/tam-sourcing"],

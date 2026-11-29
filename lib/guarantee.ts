@@ -162,7 +162,7 @@ export function validateEvidence(
   }
   const emailDomain = norm(ev.attendeeEmail).split("@")[1] ?? "";
   if (emailDomain && FREE_MAIL.includes(emailDomain)) {
-    errors.push(`Attendee email must be a work email — “${emailDomain}” is a free-mail domain`);
+    errors.push(`Attendee email must be a work email - “${emailDomain}” is a free-mail domain`);
   }
   return errors;
 }

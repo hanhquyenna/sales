@@ -40,7 +40,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     company: data.company,
     linkedinUrl: data.linkedin,
   };
-  // For verify_email the cache MUST be keyed on the email being verified —
+  // For verify_email the cache MUST be keyed on the email being verified -
   // i.e. the address found for THIS row (base field or another column's
   // result). Keying on the verify column's own (empty) cell made every row
   // share the key "verify_email:email:" and return row 1's result.
@@ -54,7 +54,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
         : `person:${(identity.fullName || "").toLowerCase()}@${data.domain || ""}`;
   const cacheKey = `${column.actionKey}:${identityKey}`;
 
-  // 1) Cache first — cached rows are charged the cached price and tagged CACHE.
+  // 1) Cache first - cached rows are charged the cached price and tagged CACHE.
   // Sandbox runs bypass the cache entirely (fresh result, no charge, no write).
   const cached = isSandbox ? null : await prisma.lookupCache.findUnique({
     where: { workspaceId_cacheKey: { workspaceId: wsId, cacheKey } },
@@ -65,7 +65,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     if (balance < price) return NextResponse.json({ error: "insufficient_credits", balance }, { status: 402 });
     const payload = JSON.parse(cached.payload) as SupplierResult;
     const newBalance = await prisma.$transaction(async (tx) => {
-      const b = await applyCredits(tx, wsId, -price, `${def.label} (cache) — row ${row.position + 1}`);
+      const b = await applyCredits(tx, wsId, -price, `${def.label} (cache) - row ${row.position + 1}`);
       data[`col_${columnId}`] = { ...payload, cached: true };
       await tx.tableRow.update({ where: { id: row.id }, data: { data: JSON.stringify(data) } });
       return b;
@@ -90,7 +90,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     case "verify_email": {
       const email = emailToVerify;
       if (!email) {
-        result = { status: "not_found", payload: {}, supplier: "—", demo: false, costUsd: 0 };
+        result = { status: "not_found", payload: {}, supplier: "-", demo: false, costUsd: 0 };
         break;
       }
       result = await adapterFor(order[0] ?? "MillionVerifier").verifyEmail(email);
@@ -112,7 +112,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   });
 
   // Charge only on a billable outcome (Clay rule: no charge when an
-  // enrichment returns no result — pricing FAQ in website-inventory.md).
+  // enrichment returns no result - pricing FAQ in website-inventory.md).
   // Sandbox runs are never charged.
   const billable = result.status === "found" || result.status === "verified" || result.status === "invalid" || result.status === "done";
   const price = isSandbox ? 0 : billable ? def.credits : 0;
@@ -125,7 +125,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   const newBalance = await prisma.$transaction(async (tx) => {
     let b = balance;
     if (price > 0) {
-      b = await applyCredits(tx, wsId, -price, `${def.label} — row ${row.position + 1} (${result.supplier})`);
+      b = await applyCredits(tx, wsId, -price, `${def.label} - row ${row.position + 1} (${result.supplier})`);
     }
     data[`col_${columnId}`] = result;
     await tx.tableRow.update({ where: { id: row.id }, data: { data: JSON.stringify(data) } });

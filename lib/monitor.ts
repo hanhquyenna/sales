@@ -1,6 +1,6 @@
 // Two-way monitoring helpers: status history (append-only), evidence rules,
 // dispute window, stale/SLA flags. Customer-facing status is derived ONLY
-// from verified reports appended here — never from the initial dispatch.
+// from verified reports appended here - never from the initial dispatch.
 
 export interface HistoryEntry {
   status: string;
@@ -65,9 +65,9 @@ export function statusLabel(status: string): string {
     case "queued": return "Queued";
     case "running": return "Running";
     case "in_progress": return "Supplier working on it";
-    case "booked": return "Booked — waiting for the meeting";
+    case "booked": return "Booked - waiting for the meeting";
     case "held": return "Held";
-    case "no_show": return "No-show — choose a replacement or a refund";
+    case "no_show": return "No-show - choose a replacement or a refund";
     case "refunded": return "Credits refunded";
     case "delivered": return "Delivered";
     case "done": return "Done";

@@ -42,7 +42,7 @@ export default function AdminWaterfalls({ configs, allVendors }: {
                 <button onClick={() => save(actionKey, vendors.filter((x) => x !== v))} className="rounded-full bg-white px-2.5 py-1 text-xs font-bold text-[#b3261e] ring-1 ring-line">✕</button>
               </div>
             ))}
-            {vendors.length === 0 && <div className="text-sm text-ink-soft">No vendors — this action falls back to the demo adapter.</div>}
+            {vendors.length === 0 && <div className="text-sm text-ink-soft">No vendors - this action falls back to the demo adapter.</div>}
           </div>
           <div className="mt-3 flex flex-wrap gap-1.5">
             {allVendors.filter((v) => !vendors.includes(v)).map((v) => (

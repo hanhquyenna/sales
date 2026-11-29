@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 
 const STEPS: Array<[string, string]> = [
   ["This is your table", "Each row is a company or a person. The columns on the right are data you buy with credits."],
-  ["Credits are the platform's currency", "Your credit balance sits in the left sidebar. Credits come from your monthly subscription and from Buy more credits. Every action shows its price before it runs — there are no hidden charges."],
+  ["Credits are the platform's currency", "Your credit balance sits in the left sidebar. Credits come from your monthly subscription and from Buy more credits. Every action shows its price before it runs - there are no hidden charges."],
   ["Click \"+ Add column\" to add data", "Pick an action such as Find work email or Verify email. Results flow into the table row by row and credits are charged only for rows that run. Rows served from cache cost less."],
   ["Status is always labelled", "Each cell shows its result as text: green = found / valid, yellow = running, red = not found / dead email, grey = not run yet."],
 ];

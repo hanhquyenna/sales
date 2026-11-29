@@ -25,12 +25,12 @@ export default async function AdminOverview() {
   return (
     <div>
       <h1 className="text-2xl font-bold">Overview</h1>
-      <p className="mt-1 text-sm text-ink-soft">Two-way monitoring: stale = no verified report for 24h or past SLA. Failed and stale work is flagged red — it must be unmissable.</p>
+      <p className="mt-1 text-sm text-ink-soft">Two-way monitoring: stale = no verified report for 24h or past SLA. Failed and stale work is flagged red - it must be unmissable.</p>
       <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         {cards.map(([label, n, alert]) => (
           <div key={label} className={`rounded-[24px] p-5 ring-1 ${alert ? "bg-red-50 ring-red-300" : "bg-white ring-line"}`}>
             <div className={`text-3xl font-extrabold ${alert ? "text-[#b3261e]" : ""}`}>{n}</div>
-            <div className="mt-1 text-sm text-ink-soft">{label}{alert ? " — needs attention" : ""}</div>
+            <div className="mt-1 text-sm text-ink-soft">{label}{alert ? " - needs attention" : ""}</div>
           </div>
         ))}
       </div>

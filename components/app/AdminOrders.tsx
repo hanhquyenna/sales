@@ -69,7 +69,7 @@ export default function AdminOrders({ orders }: { orders: OrderRow[] }) {
     });
     const j = await res.json().catch(() => ({}));
     if (!res.ok) { setError(j.error || "Report failed"); return; }
-    push("Report saved", j.refunded ? `Order failed — refunded ${j.refunded.toLocaleString("en-US")} credits.` : "Status history + heartbeat updated.");
+    push("Report saved", j.refunded ? `Order failed - refunded ${j.refunded.toLocaleString("en-US")} credits.` : "Status history + heartbeat updated.");
     setReportId(null); setNote("");
     router.refresh();
   }
@@ -108,9 +108,9 @@ export default function AdminOrders({ orders }: { orders: OrderRow[] }) {
                   <td className="px-5 py-3">{o.type === "call" ? "Call" : "Meeting"}</td>
                   <td className="px-5 py-3">
                     <span className={`pill ${PILL[o.status] ?? "pill-grey"}`}>{o.status}</span>
-                    {o.stale && <span className="pill pill-red ml-1.5">Overdue — no report</span>}
+                    {o.stale && <span className="pill pill-red ml-1.5">Overdue - no report</span>}
                   </td>
-                  <td className="px-5 py-3">{o.assignedTo ?? "—"}</td>
+                  <td className="px-5 py-3">{o.assignedTo ?? "-"}</td>
                   <td className="px-5 py-3">{new Date(o.lastUpdateAt).toLocaleString("en-GB")}</td>
                   <td className="px-5 py-3">
                     <button onClick={() => openReport(o)} className="rounded-full bg-cream-dark px-3 py-1 text-xs font-semibold">Report result</button>
@@ -124,9 +124,9 @@ export default function AdminOrders({ orders }: { orders: OrderRow[] }) {
 
       {current && (
         <div className="mt-4 rounded-[24px] bg-white p-5 ring-1 ring-line">
-          <div className="font-bold">Report result — {current.personName} ({current.status})</div>
+          <div className="font-bold">Report result - {current.personName} ({current.status})</div>
           <p className="mt-1 text-xs text-ink-soft">
-            Transitions allowed from “{current.status}”: {allowed.join(", ") || "none — terminal, or a no-show the customer must resolve"}.{" "}
+            Transitions allowed from “{current.status}”: {allowed.join(", ") || "none - terminal, or a no-show the customer must resolve"}.{" "}
             “Booked” requires full invite evidence validated against the order definition + source row. “Held” requires the meeting time to have passed + attendance confirmed.
           </p>
           <div className="mt-3 grid gap-3 sm:grid-cols-3">

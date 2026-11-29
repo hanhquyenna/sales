@@ -26,7 +26,7 @@ export default function ExportsClient({ tables }: { tables: ExportTable[] }) {
     a.download = `${t.name.replace(/\s+/g, "-")}.csv`;
     a.click();
     URL.revokeObjectURL(a.href);
-    push("CSV exported", `${t.name} — ${lines.length - 1} rows.`);
+    push("CSV exported", `${t.name} - ${lines.length - 1} rows.`);
   }
   if (tables.length === 0) {
     return <div className="rounded-[24px] bg-white py-16 text-center text-sm text-ink-soft ring-1 ring-line">No results</div>;

@@ -44,7 +44,7 @@ export default function ImportData() {
     const j = await res.json().catch(() => ({}));
     setBusy(false);
     if (!res.ok) { push("Import failed", j.error || ""); return; }
-    push("CSV imported", `Created table "${csvName}" with ${j.rows} rows — no credits charged.`);
+    push("CSV imported", `Created table "${csvName}" with ${j.rows} rows - no credits charged.`);
     router.push(`/app/tables/${j.tableId}`);
   }
 
@@ -65,12 +65,12 @@ export default function ImportData() {
   return (
     <div className="mx-auto max-w-3xl">
       <h1 className="text-2xl font-bold">Import data</h1>
-      <p className="mt-1 text-sm text-ink-soft">Add a list from your CRM or a CSV file, or pull rows from an existing Quarry table. Importing is free — credits are charged only when you run columns on the rows.</p>
+      <p className="mt-1 text-sm text-ink-soft">Add a list from your CRM or a CSV file, or pull rows from an existing Quarry table. Importing is free - credits are charged only when you run columns on the rows.</p>
 
-      {/* CSV file — Clay "CSV file" row */}
+      {/* CSV file - Clay "CSV file" row */}
       <div className="mt-6 rounded-[24px] bg-white p-6 ring-1 ring-line">
         <div className="font-bold">CSV file</div>
-        <p className="mt-1 text-sm text-ink-soft">Upload a CSV of people or companies. The first row must be headers — Company, Domain, Name, Title, LinkedIn URL and Email are recognised automatically.</p>
+        <p className="mt-1 text-sm text-ink-soft">Upload a CSV of people or companies. The first row must be headers - Company, Domain, Name, Title, LinkedIn URL and Email are recognised automatically.</p>
         <div className="mt-4 flex flex-wrap items-center gap-3">
           <button onClick={() => fileRef.current?.click()} className="rounded-full bg-ink px-5 py-2 text-sm font-semibold text-white">Choose CSV file</button>
           <input ref={fileRef} type="file" accept=".csv,text/csv" onChange={onFile} className="hidden" />
@@ -87,22 +87,22 @@ export default function ImportData() {
           <input value={csvName} onChange={(e) => setCsvName(e.target.value)} className="mt-1.5 w-full rounded-xl border border-line bg-white px-3.5 py-2.5 text-sm outline-none" />
         </label>
         <button onClick={submitCsv} disabled={busy} className="mt-4 rounded-full bg-accent px-6 py-2.5 font-semibold text-white disabled:opacity-50">
-          {busy ? "Importing…" : "Import CSV — create table"}
+          {busy ? "Importing…" : "Import CSV - create table"}
         </button>
       </div>
 
-      {/* Quarry table — reference "table" source row, renamed for our brand */}
+      {/* Quarry table - reference "table" source row, renamed for our brand */}
       <div className="mt-4 rounded-[24px] bg-white p-6 ring-1 ring-line">
         <div className="font-bold">Quarry table</div>
-        <p className="mt-1 text-sm text-ink-soft">Pull rows from an existing table as a one-time import — the copy becomes its own table you can enrich independently.</p>
+        <p className="mt-1 text-sm text-ink-soft">Pull rows from an existing table as a one-time import - the copy becomes its own table you can enrich independently.</p>
         {tables.length === 0 ? (
-          <p className="mt-3 text-sm text-ink-soft">No tables yet — create one from Find companies / Find people first.</p>
+          <p className="mt-3 text-sm text-ink-soft">No tables yet - create one from Find companies / Find people first.</p>
         ) : (
           <>
             <label className="mt-4 block">
               <span className="text-sm font-semibold">Source table</span>
               <select value={sourceId} onChange={(e) => setSourceId(e.target.value)} className="mt-1.5 w-full rounded-xl border border-line bg-white px-3.5 py-2.5 text-sm outline-none">
-                {tables.map((t) => <option key={t.id} value={t.id}>{t.name} — {t._count.rows} rows</option>)}
+                {tables.map((t) => <option key={t.id} value={t.id}>{t.name} - {t._count.rows} rows</option>)}
               </select>
             </label>
             <label className="mt-3 block">
@@ -110,7 +110,7 @@ export default function ImportData() {
               <input value={copyName} onChange={(e) => setCopyName(e.target.value)} placeholder="Defaults to “<source> (import)”" className="mt-1.5 w-full rounded-xl border border-line bg-white px-3.5 py-2.5 text-sm outline-none" />
             </label>
             <button onClick={submitCopy} disabled={busy} className="mt-4 rounded-full bg-accent px-6 py-2.5 font-semibold text-white disabled:opacity-50">
-              {busy ? "Copying…" : "Copy rows — create table"}
+              {busy ? "Copying…" : "Copy rows - create table"}
             </button>
           </>
         )}

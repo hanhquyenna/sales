@@ -6,7 +6,7 @@ import TopupPacks from "@/components/app/TopupPacks";
 
 export const dynamic = "force-dynamic";
 
-// "View usage" target (billing popover) — Clay-style usage visibility:
+// "View usage" target (billing popover) - Clay-style usage visibility:
 // balance, low-balance warning, top-up packs, spend breakdown by action
 // type and runs by table, then the full raw credit ledger.
 export default async function UsagePage() {
@@ -21,7 +21,7 @@ export default async function UsagePage() {
   const lowBalance = balance < LOW_BALANCE_THRESHOLD;
 
   // ---- Spend by action type (from the ledger; charges only) ----
-  const labelOf = (reason: string) => reason.split(" — ")[0].split(" (")[0].split(" × ")[0].trim();
+  const labelOf = (reason: string) => reason.split(" - ")[0].split(" (")[0].split(" × ")[0].trim();
   const spend = new Map<string, { total: number; count: number }>();
   for (const l of ledger) {
     if (l.amount >= 0) continue;
@@ -64,7 +64,7 @@ export default async function UsagePage() {
 
       {lowBalance && (
         <div className="mt-4 rounded-2xl bg-[#fdf3d7] px-5 py-4 text-sm ring-1 ring-[#d9a514]">
-          <b>⚠ Low balance.</b> Your balance is below {fmtCredits(LOW_BALANCE_THRESHOLD)} credits — the cost of one{" "}
+          <b>⚠ Low balance.</b> Your balance is below {fmtCredits(LOW_BALANCE_THRESHOLD)} credits - the cost of one{" "}
           {UPGRADES.call.label}. Runs stop gracefully when credits run out (you are only ever charged for
           completed rows), so top up below to avoid interruptions.
         </div>
@@ -80,7 +80,7 @@ export default async function UsagePage() {
       {/* Spend by action type */}
       <div className="mt-5 rounded-[24px] bg-white p-6 ring-1 ring-line">
         <div className="font-bold">Spend by action</div>
-        <p className="mt-1 text-sm text-ink-soft">Totals per action type, from the credit ledger (charges only — refunds and grants are not spend).</p>
+        <p className="mt-1 text-sm text-ink-soft">Totals per action type, from the credit ledger (charges only - refunds and grants are not spend).</p>
         {spendRows.length === 0 ? (
           <div className="py-8 text-center text-sm text-ink-soft">No spend yet</div>
         ) : (
@@ -117,7 +117,7 @@ export default async function UsagePage() {
       {/* Runs by table */}
       <div className="mt-5 rounded-[24px] bg-white p-6 ring-1 ring-line">
         <div className="font-bold">Runs by table</div>
-        <p className="mt-1 text-sm text-ink-soft">Job-queue activity per table — every column run enqueues one job per row.</p>
+        <p className="mt-1 text-sm text-ink-soft">Job-queue activity per table - every column run enqueues one job per row.</p>
         {tableRows.length === 0 ? (
           <div className="py-8 text-center text-sm text-ink-soft">No runs yet</div>
         ) : (

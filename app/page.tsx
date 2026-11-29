@@ -8,19 +8,19 @@ import Footer from "@/components/site/Footer";
 const SHOWCASE_TABS = ["Tables", "Find", "Find emails", "Credits", "Upgrades", "API", "Security"] as const;
 const SHOWCASE: Record<(typeof SHOWCASE_TABS)[number], Array<[string, string]>> = {
   Tables: [
-    ["One table for every source", "Companies and people from every source land in the same table — same columns, same clear labels."],
+    ["One table for every source", "Companies and people from every source land in the same table - same columns, same clear labels."],
     ["Statuses you can read", "Every cell pairs its colour with words: found, verified, not found, cached. No guessing."],
   ],
   Find: [
-    ["Find companies", "Filter by industry, country, size, type, revenue and year founded — the same forms as the tools you know."],
+    ["Find companies", "Filter by industry, country, size, type, revenue and year founded - the same forms as the tools you know."],
     ["Find people", "Filter by job title, job level, country and languages. See how many match before you spend a credit."],
   ],
   "Find emails": [
     ["We check source after source", "When you ask for work emails, we check one source after another until one has it. You are not charged when nobody has it."],
-    ["Saved results are built in", "A result bought once is saved, so next time you get the saved copy at the lower price — 5 credits instead of 10."],
+    ["Saved results are built in", "A result bought once is saved, so next time you get the saved copy at the lower price - 5 credits instead of 10."],
   ],
   Credits: [
-    ["One balance for everything", "Searches, emails, checking emails — and even booked calls and held meetings — all pay from one credit balance."],
+    ["One balance for everything", "Searches, emails, checking emails - and even booked calls and held meetings - all pay from one credit balance."],
     ["Every movement is written down", "A list records every credit taken, and why. Your balance always shows where credits went."],
   ],
   Upgrades: [
@@ -33,15 +33,15 @@ const SHOWCASE: Record<(typeof SHOWCASE_TABS)[number], Array<[string, string]>> 
   ],
   Security: [
     ["Passwords hashed, sessions in httpOnly cookies", "Supplier API keys live in environment variables, never in the repo."],
-    ["Demo data is labelled demo", "Test results from sources are marked as test results — never shown as real data."],
+    ["Demo data is labelled demo", "Test results from sources are marked as test results - never shown as real data."],
   ],
 };
 
 const FEATURE_ROWS: Array<[string, string, string]> = [
-  ["Data", "The fastest way to fill a table", "Find companies and people, then fill in work emails, check them, and add any missing details — you see the price in credits before you run anything."],
+  ["Data", "The fastest way to fill a table", "Find companies and people, then fill in work emails, check them, and add any missing details - you see the price in credits before you run anything."],
   ["Find emails", "We keep checking until one source has it", "One column, and we check many sources one by one. We stop at the first result, and most steps that find nothing are never charged."],
   ["Credits", "One balance, one bill", "Monthly credits plus top-ups in a single balance. A search costs 1 credit a row; a checked email costs 1; a held meeting costs 39,900. You always know the price first."],
-  ["Upgrades", "From rows to meetings", "When a list is not enough, turn selected people into a booked discovery call or a held meeting — arranged by suppliers, tracked in your orders."],
+  ["Upgrades", "From rows to meetings", "When a list is not enough, turn selected people into a booked discovery call or a held meeting - arranged by suppliers, tracked in your orders."],
 ];
 
 const BLOCKS: Array<[string, string]> = [
@@ -101,7 +101,7 @@ export default function Home() {
           <span className="text-ink-soft">One table.</span>
         </h1>
         <p className="mx-auto mt-5 max-w-2xl text-lg text-ink-soft">
-          Quarry finds the people you want to sell to and fills in their email addresses and phone numbers — all in one simple table.
+          Quarry finds the people you want to sell to and fills in their email addresses and phone numbers - all in one simple table.
           You can even turn a row into a booked call or a real meeting. One balance pays for everything.
         </p>
         <div className="mt-7 flex justify-center gap-3">
@@ -113,11 +113,11 @@ export default function Home() {
           </Link>
         </div>
         {/* Hero visual: product-UI block in the position Clay puts its table visual.
-            Placeholder illustration block — our own product shot replaces it later. */}
+            Placeholder illustration block - our own product shot replaces it later. */}
         <div className="mx-auto mt-12 max-w-4xl rounded-[24px] bg-white p-4 text-left shadow-lg ring-1 ring-line">
           <div className="mb-3 flex items-center gap-2 text-xs text-ink-soft">
             <Image src="/brand/quarry-mark.webp" alt="" width={18} height={18} className="h-[18px] w-[18px] rounded" />
-            <span className="font-semibold text-ink">UK Engineering Employers — NW</span>
+            <span className="font-semibold text-ink">UK Engineering Employers - NW</span>
             <span className="ml-auto rounded-full bg-cream-dark px-2 py-0.5">Filling in details… 98%</span>
           </div>
           <table className="w-full text-sm">
@@ -144,12 +144,12 @@ export default function Home() {
           </table>
           <div className="mt-3 flex gap-2 text-xs">
             <span className="rounded-full bg-cream-dark px-2.5 py-1">Build a workflow</span>
-            <span className="rounded-full bg-cream-dark px-2.5 py-1">Work email — checked everywhere</span>
+            <span className="rounded-full bg-cream-dark px-2.5 py-1">Work email - checked everywhere</span>
           </div>
         </div>
       </section>
 
-      {/* Social proof — Clay-style logo marquee (styled text wordmarks, no images) */}
+      {/* Social proof - Clay-style logo marquee (styled text wordmarks, no images) */}
       <section className="mx-auto max-w-6xl px-4 pt-14 text-center">
         <style>{`@keyframes quarry-marquee { from { transform: translateX(0); } to { transform: translateX(-50%); } } .marquee-track { animation: quarry-marquee 40s linear infinite; } .marquee-wrap:hover .marquee-track { animation-play-state: paused; }`}</style>
         <p className="text-sm text-ink-soft">Trusted by more than 500,000 sales teams of all sizes</p>

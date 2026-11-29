@@ -36,7 +36,7 @@ export default async function OrderDetail({ params }: { params: Promise<{ id: st
         <span className="font-semibold text-ink">{order.personName}</span>
       </div>
       <div className="mt-3 flex flex-wrap items-center gap-3">
-        <h1 className="text-2xl font-bold">{order.type === "call" ? "Book discovery call" : "Book held meeting"} — {order.personName}</h1>
+        <h1 className="text-2xl font-bold">{order.type === "call" ? "Book discovery call" : "Book held meeting"} - {order.personName}</h1>
         <span className={`pill ${PILL[order.status] ?? "pill-grey"}`}>{statusLabel(order.status)}</span>
       </div>
       <p className="mt-1 text-sm text-ink-soft">
@@ -47,7 +47,7 @@ export default async function OrderDetail({ params }: { params: Promise<{ id: st
 
       {order.status === "no_show" && (
         <div className="mt-5 rounded-[24px] bg-red-50 p-5 ring-1 ring-red-200">
-          <div className="font-bold text-red-900">This meeting was a no-show — choose what happens next</div>
+          <div className="font-bold text-red-900">This meeting was a no-show - choose what happens next</div>
           <p className="mt-1 text-sm text-red-900/80">Charge is not final yet (it is only final when Held). Choose a free reschedule, or get all credits back.</p>
           <div className="mt-3"><ResolveButtons orderId={order.id} credits={order.credits} /></div>
         </div>
@@ -67,19 +67,19 @@ export default async function OrderDetail({ params }: { params: Promise<{ id: st
         <div className="rounded-[24px] bg-white p-5 ring-1 ring-line">
           <div className="font-bold">Acceptance definition (intake)</div>
           <dl className="mt-2 space-y-1.5 text-sm">
-            <div><dt className="inline font-semibold">Titles: </dt><dd className="inline">{def.titles.join(", ") || "—"}</dd></div>
-            <div><dt className="inline font-semibold">Seniority: </dt><dd className="inline">{def.seniority.join(", ") || "—"}</dd></div>
-            <div><dt className="inline font-semibold">Company size: </dt><dd className="inline">{def.companySize || "—"}</dd></div>
-            <div><dt className="inline font-semibold">Industry: </dt><dd className="inline">{def.industry || "—"}</dd></div>
-            <div><dt className="inline font-semibold">Geography: </dt><dd className="inline">{def.geography || "—"}</dd></div>
-            <div><dt className="inline font-semibold">Exclusions: </dt><dd className="inline">{def.exclusions.join(", ") || "—"}</dd></div>
-            <div><dt className="inline font-semibold">Calendar link: </dt><dd className="inline">{def.calendarLink || "—"}</dd></div>
+            <div><dt className="inline font-semibold">Titles: </dt><dd className="inline">{def.titles.join(", ") || "-"}</dd></div>
+            <div><dt className="inline font-semibold">Seniority: </dt><dd className="inline">{def.seniority.join(", ") || "-"}</dd></div>
+            <div><dt className="inline font-semibold">Company size: </dt><dd className="inline">{def.companySize || "-"}</dd></div>
+            <div><dt className="inline font-semibold">Industry: </dt><dd className="inline">{def.industry || "-"}</dd></div>
+            <div><dt className="inline font-semibold">Geography: </dt><dd className="inline">{def.geography || "-"}</dd></div>
+            <div><dt className="inline font-semibold">Exclusions: </dt><dd className="inline">{def.exclusions.join(", ") || "-"}</dd></div>
+            <div><dt className="inline font-semibold">Calendar link: </dt><dd className="inline">{def.calendarLink || "-"}</dd></div>
           </dl>
         </div>
         <div className="rounded-[24px] bg-white p-5 ring-1 ring-line">
           <div className="font-bold">Delivery evidence (verified reports)</div>
           {Object.keys(ev).length === 0 ? (
-            <p className="mt-2 text-sm text-ink-soft">No evidence yet — status moves only when the supplier reports back with evidence.</p>
+            <p className="mt-2 text-sm text-ink-soft">No evidence yet - status moves only when the supplier reports back with evidence.</p>
           ) : (
             <dl className="mt-2 space-y-1.5 text-sm">
               {ev.scheduledAt && <div><dt className="inline font-semibold">Scheduled: </dt><dd className="inline">{new Date(ev.scheduledAt).toLocaleString("en-GB")}</dd></div>}
@@ -96,13 +96,13 @@ export default async function OrderDetail({ params }: { params: Promise<{ id: st
 
       <div className="mt-5 rounded-[24px] bg-white p-5 ring-1 ring-line">
         <div className="font-bold">Status timeline</div>
-        <p className="text-xs text-ink-soft">Derived only from verified reports — never from the initial dispatch.</p>
+        <p className="text-xs text-ink-soft">Derived only from verified reports - never from the initial dispatch.</p>
         <ol className="mt-3 space-y-3">
           {history.map((h, i) => (
             <li key={i} className="flex gap-3">
               <span className={`pill ${PILL[h.status] ?? "pill-grey"} h-fit`}>{statusLabel(h.status)}</span>
               <div className="text-sm">
-                <div>{h.note || "—"}</div>
+                <div>{h.note || "-"}</div>
                 <div className="text-xs text-ink-soft">{new Date(h.at).toLocaleString("en-GB")} · {h.actor}</div>
               </div>
             </li>

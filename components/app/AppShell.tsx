@@ -236,32 +236,23 @@ export default function AppShell({ data, children }: { data: ShellData; children
     if (res.ok) {
       setBalance(j.balance);
       setTopupOpen(false);
-      push("Credits added (demo)", `+${fmtCredits(amount)} credits — no real money was charged. New balance: ${fmtCredits(j.balance)}.`);
+      push("Credits added", `+${fmtCredits(amount)} credits. New balance: ${fmtCredits(j.balance)}.`);
       router.refresh();
     } else {
       push("Could not add credits", j.error || "");
     }
   }
 
-  const demoSoon = (label: string) => push(label, "This section isn't part of v1 — it has been removed from the main navigation.");
-
   const railItems: RailItem[] = [
     { href: "/app", label: "Home", icon: "home", active: pathname === "/app" },
     { href: "/app/find/companies", label: "Find leads", icon: "find", active: pathname.startsWith("/app/find") },
     { href: "/app/people", label: "People", icon: "people", active: pathname === "/app/people" },
     { href: "/app/companies", label: "Companies", icon: "companies", active: pathname === "/app/companies" },
-    { href: "/app/section/signals", label: "Signals", icon: "signals" },
-    { href: "/app/section/ads", label: "Ads", icon: "ads" },
-    { href: "/app/section/sequencer", label: "Sequencer", icon: "sequencer" },
-    { href: "/app/section/agents", label: "Agents", icon: "agents" },
-    { href: "/app/section/workflows", label: "Workflows", icon: "workflows" },
-    { href: "/app/section/agent-users", label: "Agent users", icon: "agentUsers" },
     { href: "/app/api-cli", label: "API and CLI", icon: "api", active: pathname === "/app/api-cli" },
     { href: "/app/orders", label: "Upgrade orders", icon: "orders", active: pathname === "/app/orders" },
     { href: "/app/exports", label: "Exports", icon: "exports", active: pathname === "/app/exports" },
-    { href: "/app/section/trash", label: "Trash", icon: "trash" },
+    { href: "/app/usage", label: "Usage", icon: "exports", active: pathname === "/app/usage" },
     { href: "/app/settings", label: "Settings", icon: "settings", active: pathname === "/app/settings" },
-    { href: "/app/section/ai-context", label: "AI context", icon: "aiContext" },
     ...(data.role === "admin" ? [{ href: "/admin", label: "Admin", icon: "admin" as IconName }] : []),
   ];
 
@@ -357,20 +348,12 @@ export default function AppShell({ data, children }: { data: ShellData; children
             <div className="px-3 pb-1 pt-4 text-[11px] font-bold text-ink-soft">Audiences</div>
             <NavItem href="/app/people" label="People" icon="people" active={pathname === "/app/people"} />
             <NavItem href="/app/companies" label="Companies" icon="companies" active={pathname === "/app/companies"} />
-            <div className="px-3 pb-1 pt-4 text-[11px] font-bold text-ink-soft">Orchestration</div>
-            <NavItem href="/app/section/signals" label="Signals" icon="signals" tag="Upgrade" />
-            <NavItem href="/app/section/ads" label="Ads" icon="ads" tag="Upgrade" />
-            <NavItem href="/app/section/sequencer" label="Sequencer" icon="sequencer" tag="Upgrade" />
-            <NavItem href="/app/section/agents" label="Agents" icon="agents" />
-            <NavItem href="/app/section/workflows" label="Workflows" icon="workflows" tag="Beta" />
-            <NavItem href="/app/section/agent-users" label="Agent users" icon="agentUsers" />
-            <NavItem href="/app/api-cli" label="API and CLI" icon="api" active={pathname === "/app/api-cli"} />
             <div className="px-3 pb-1 pt-4 text-[11px] font-bold text-ink-soft">Workspace</div>
             <NavItem href="/app/orders" label="Upgrade orders" icon="orders" active={pathname === "/app/orders"} />
             <NavItem href="/app/exports" label="Exports" icon="exports" active={pathname === "/app/exports"} />
-            <NavItem href="/app/section/trash" label="Trash" icon="trash" />
+            <NavItem href="/app/api-cli" label="API and CLI" icon="api" active={pathname === "/app/api-cli"} />
+            <NavItem href="/app/usage" label="Usage" icon="exports" active={pathname === "/app/usage"} />
             <NavItem href="/app/settings" label="Settings" icon="settings" active={pathname === "/app/settings"} />
-            <NavItem href="/app/section/ai-context" label="AI context" icon="aiContext" />
             <button onClick={() => setGuideOpen(true)} className="flex w-full items-center gap-2 rounded-lg px-3 py-1.5 text-left text-sm hover:bg-[#f4f4f0]">
               <Icon name="help" />
               <span className="flex-1">Help</span>
@@ -378,29 +361,19 @@ export default function AppShell({ data, children }: { data: ShellData; children
             {data.role === "admin" && <NavItem href="/admin" label="Admin" icon="admin" />}
           </nav>
 
-          {/* Credits wallet */}
-          <div className="relative mt-3 rounded-3xl bg-cream p-3.5 ring-1 ring-line">
-            <div className="text-[11px] font-bold text-ink-soft">Credits</div>
-            <button onClick={() => setBillingOpen((v) => !v)} className="mt-1 text-left">
-              <span className="text-2xl font-extrabold">{fmtCredits(balance)}</span>{" "}
-              <span className="text-sm text-ink-soft">credits</span>
-            </button>
-            <div className="mt-1 text-xs leading-relaxed text-ink-soft">
-              From this month&apos;s subscription: +{fmtCredits(50000)} credits (demo). Top up any time with Buy more credits.
-            </div>
-            {balance < LOW_BALANCE_THRESHOLD && (
-              <div className="mt-2 rounded-xl bg-[#fdf3d7] px-2.5 py-2 text-[11px] font-medium leading-snug text-ink ring-1 ring-[#d9a514]">
-                Low balance — under {fmtCredits(LOW_BALANCE_THRESHOLD)} credits, less than one {UPGRADES.call.label}. Top up to avoid interruptions.
-              </div>
-            )}
-            <button onClick={() => setTopupOpen(true)} className="mt-2.5 w-full rounded-full bg-ink py-2 text-sm font-semibold text-white">
-              Buy more credits
+          {/* Credits - compact balance line + popover (PROVISIONAL: Clay billing popover not yet captured) */}
+          <div className="relative mt-3 px-1">
+            <button onClick={() => setBillingOpen((v) => !v)} className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left hover:bg-[#f4f4f0]">
+              <span className="text-sm font-semibold">{fmtCredits(balance)} credits</span>
+              {balance < LOW_BALANCE_THRESHOLD && <span className="text-[11px] font-semibold text-[#b3261e]">Low balance</span>}
+              <span className="ml-auto text-ink-soft">⌄</span>
             </button>
             {billingOpen && (
               <div className="animate-pop absolute bottom-full left-0 z-50 mb-2 w-64 rounded-3xl bg-white p-4 shadow-2xl ring-1 ring-line">
                 <div className="font-semibold">{data.workspaceName}</div>
-                <div className="mt-1 text-sm text-ink-soft">{fmtCredits(balance)} / {fmtCredits(50000)} credits available</div>
+                <div className="mt-1 text-sm text-ink-soft">{fmtCredits(balance)} credits available</div>
                 <div className="mt-3 space-y-1">
+                  <button onClick={() => { setBillingOpen(false); setTopupOpen(true); }} className="block w-full rounded-xl px-2 py-1.5 text-left text-sm hover:bg-cream">Buy more credits</button>
                   <Link href="/app/usage" onClick={() => setBillingOpen(false)} className="block rounded-xl px-2 py-1.5 text-sm hover:bg-cream">View usage</Link>
                   <Link href="/pricing" onClick={() => setBillingOpen(false)} className="block rounded-xl px-2 py-1.5 text-sm hover:bg-cream">View plan options</Link>
                 </div>
@@ -454,14 +427,14 @@ export default function AppShell({ data, children }: { data: ShellData; children
                 <Icon name="bell" />
                 {data.notifications.length > 0 && <span className="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full bg-[#b3261e]" />}
               </button>
-              <button onClick={() => setGuideOpen(true)} title="Help — open the guide" className="flex h-9 w-9 items-center justify-center rounded-full bg-white ring-1 ring-line hover:bg-cream-dark">?</button>
+              <button onClick={() => setGuideOpen(true)} title="Help - open the guide" className="flex h-9 w-9 items-center justify-center rounded-full bg-white ring-1 ring-line hover:bg-cream-dark">?</button>
             </div>
           </header>
         )}
         <main className="px-6 py-6">{children}</main>
       </div>
 
-      {/* Notifications panel — Clay chrome; content = real ledger + order events */}
+      {/* Notifications panel - Clay chrome; content = real ledger + order events */}
       {notifOpen && (
         <div className="fixed inset-0 z-[70]">
           <div className="absolute inset-0 bg-ink/30" onClick={() => setNotifOpen(false)} />
@@ -489,12 +462,12 @@ export default function AppShell({ data, children }: { data: ShellData; children
         </div>
       )}
 
-      {/* Top-up modal (demo — no payment) */}
+      {/* Top-up modal (demo - no payment) */}
       {topupOpen && (
         <div className="fixed inset-0 z-[70] flex items-center justify-center bg-ink/40 p-4">
           <div className="w-full max-w-sm rounded-[24px] bg-white p-6 shadow-2xl">
             <div className="font-bold">Buy more credits</div>
-            <p className="mt-1 text-sm text-ink-soft">Demo: adding credits does not charge real money. Real payments (Stripe) are on the roadmap.</p>
+            <p className="mt-1 text-sm text-ink-soft">Credits are added to your balance right away. 1 credit = $0.01.</p>
             <div className="mt-4 grid grid-cols-3 gap-2">
               {[10000, 50000, 100000].map((a) => (
                 <button key={a} onClick={() => topup(a)} className="rounded-2xl bg-cream px-3 py-3 text-sm font-semibold ring-1 ring-line hover:bg-cream-dark">

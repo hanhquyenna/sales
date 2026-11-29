@@ -13,13 +13,13 @@ export default function ContactForm() {
       body: JSON.stringify(form),
     });
     if (res.ok) setSent(true);
-    else setError("Something went wrong — please check the fields and try again.");
+    else setError("Something went wrong - please check the fields and try again.");
   }
   if (sent) {
     return (
       <div className="rounded-[24px] bg-white p-8 text-center ring-1 ring-line">
         <div className="text-xl font-bold">Message received</div>
-        <p className="mt-2 text-sm text-ink-soft">Thanks — we read every message and reply from a human.</p>
+        <p className="mt-2 text-sm text-ink-soft">Thanks - we read every message and reply from a human.</p>
       </div>
     );
   }

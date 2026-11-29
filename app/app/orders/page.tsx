@@ -24,11 +24,11 @@ export default async function OrdersPage() {
       <h1 className="text-2xl font-bold">Upgrade orders</h1>
       <p className="mt-1 max-w-2xl text-sm text-ink-soft">
         Booked discovery calls and held meetings are fulfilled by suppliers behind the scenes (arranged manually in v1).
-        Status only changes when a verified supplier report comes in — booked ≠ held, and your credits are only final once a meeting is Held.
+        Status only changes when a verified supplier report comes in - booked ≠ held, and your credits are only final once a meeting is Held.
       </p>
       <div className="mt-5 overflow-hidden rounded-[24px] bg-white ring-1 ring-line">
         {orders.length === 0 ? (
-          <div className="py-16 text-center text-sm text-ink-soft">No results — select people in a table and choose an upgrade to place your first order.</div>
+          <div className="py-16 text-center text-sm text-ink-soft">No results - select people in a table and choose an upgrade to place your first order.</div>
         ) : (
           <table className="w-full text-sm">
             <thead><tr className="border-b border-line text-left text-xs uppercase tracking-wide text-ink-soft">
@@ -44,7 +44,7 @@ export default async function OrdersPage() {
                   <td className="px-5 py-3">{fmtCredits(o.credits)}</td>
                   <td className="px-5 py-3">
                     <span className={`pill ${PILL[o.status] ?? "pill-grey"}`}>{statusLabel(o.status)}</span>
-                    {isStale(o.lastUpdateAt, o.status, o.slaDueAt) && <span className="pill pill-red ml-1.5">Overdue — no report</span>}
+                    {isStale(o.lastUpdateAt, o.status, o.slaDueAt) && <span className="pill pill-red ml-1.5">Overdue - no report</span>}
                   </td>
                   <td className="px-5 py-3 text-ink-soft">{o.table.name}</td>
                   <td className="px-5 py-3">{o.createdAt.toLocaleDateString("en-GB", { day: "numeric", month: "short" })}</td>

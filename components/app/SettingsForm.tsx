@@ -37,7 +37,6 @@ export default function SettingsForm({ workspaceName, planName, monthlyGrant, pr
         <dl className="mt-2 space-y-1.5 text-sm">
           <div><dt className="inline font-semibold">Current plan: </dt><dd className="inline">{planName}</dd></div>
           <div><dt className="inline font-semibold">Monthly credit grant: </dt><dd className="inline">{monthlyGrant.toLocaleString("en-US")} credits</dd></div>
-          <div><dt className="inline font-semibold">Subscription price: </dt><dd className="inline">{priceSet ? "" : "not set yet — see View plan options on the pricing page"}</dd></div>
         </dl>
       </div>
     </div>

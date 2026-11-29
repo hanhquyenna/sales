@@ -22,7 +22,7 @@ export async function GET() {
 
 // Create upgrade orders. Guards (lib/guarantee.ts):
 //  - the acceptance definition from intake is stored on every order;
-//  - exclusion list is enforced per row — excluded rows are rejected with a reason;
+//  - exclusion list is enforced per row - excluded rows are rejected with a reason;
 //  - duplicate protection: no second OPEN order for the same contact + type,
 //    and a contact already delivered as a HELD meeting cannot be re-sold one.
 // Credits are charged per accepted order; the charge is only FINAL at "held"
@@ -38,7 +38,7 @@ export async function POST(req: Request) {
   }
   const definition: AcceptanceDefinition = parseDefinition(JSON.stringify(body.definition ?? {}));
   const wsId = ctx.workspace.id;
-  // The table must belong to the caller's workspace — never accept orders
+  // The table must belong to the caller's workspace - never accept orders
   // against another workspace's table/rows.
   const table = await prisma.dataTable.findFirst({ where: { id: tableId, workspaceId: wsId } });
   if (!table) return NextResponse.json({ error: "table not found" }, { status: 404 });
@@ -50,8 +50,8 @@ export async function POST(req: Request) {
   const rejected: Array<{ rowId: string; person: string; reason: string }> = [];
   for (const row of rows) {
     const d = JSON.parse(row.data) as Record<string, any>;
-    const person = d.person || d.name || "—";
-    const company = d.company || "—";
+    const person = d.person || d.name || "-";
+    const company = d.company || "-";
     const ex = exclusionHit(definition, d);
     if (ex) { rejected.push({ rowId: row.id, person, reason: ex }); continue; }
     const key = contactKeyOf(person, company);
@@ -61,11 +61,11 @@ export async function POST(req: Request) {
     });
     const openDup = existing.find((o) => o.type === def.key && OPEN_STATUSES.includes(o.status));
     if (openDup) {
-      rejected.push({ rowId: row.id, person, reason: `An open ${def.key === "call" ? "discovery call" : "held meeting"} order already exists for this contact (status: ${openDup.status}) — duplicates are not allowed.` });
+      rejected.push({ rowId: row.id, person, reason: `An open ${def.key === "call" ? "discovery call" : "held meeting"} order already exists for this contact (status: ${openDup.status}) - duplicates are not allowed.` });
       continue;
     }
     if (def.key === "meeting" && existing.some((o) => o.type === "meeting" && o.status === "held")) {
-      rejected.push({ rowId: row.id, person, reason: "This contact has already been delivered as a held meeting to your workspace — it cannot be sold again." });
+      rejected.push({ rowId: row.id, person, reason: "This contact has already been delivered as a held meeting to your workspace - it cannot be sold again." });
       continue;
     }
     accepted.push(row);
@@ -83,8 +83,8 @@ export async function POST(req: Request) {
     const out = [];
     for (const row of accepted) {
       const d = JSON.parse(row.data) as Record<string, any>;
-      const person = d.person || d.name || "—";
-      const company = d.company || "—";
+      const person = d.person || d.name || "-";
+      const company = d.company || "-";
       out.push(
         await tx.upgradeOrder.create({
           data: {
@@ -100,7 +100,7 @@ export async function POST(req: Request) {
             contactKey: contactKeyOf(person, company),
             slaDueAt: new Date(Date.now() + 5 * 24 * 60 * 60 * 1000),
             statusHistory: JSON.stringify([
-              { status: "received", at: new Date().toISOString(), note: "Order created — waiting for a verified supplier report. Charge becomes final only at Held.", actor: "Quarry" },
+              { status: "received", at: new Date().toISOString(), note: "Order created - waiting for a verified supplier report. Charge becomes final only at Held.", actor: "Quarry" },
             ]),
           },
         }),

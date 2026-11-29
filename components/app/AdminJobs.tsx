@@ -82,10 +82,10 @@ export default function AdminJobs({ jobs }: { jobs: JobRow[] }) {
                   <td className="px-5 py-3">{j.workspaceName}</td>
                   <td className="px-5 py-3">
                     <span className={`pill ${PILL[j.status] ?? "pill-grey"}`}>{j.status}</span>
-                    {j.stale && <span className="pill pill-red ml-1.5">Overdue — no report</span>}
+                    {j.stale && <span className="pill pill-red ml-1.5">Overdue - no report</span>}
                   </td>
-                  <td className="px-5 py-3">{j.vendor ?? "—"}</td>
-                  <td className="px-5 py-3">{j.assignedTo ?? "—"}</td>
+                  <td className="px-5 py-3">{j.vendor ?? "-"}</td>
+                  <td className="px-5 py-3">{j.assignedTo ?? "-"}</td>
                   <td className="px-5 py-3">{new Date(j.lastUpdateAt).toLocaleString("en-GB")}</td>
                   <td className="px-5 py-3">
                     <button onClick={() => { setReportId(reportId === j.id ? null : j.id); setStatus(j.status === "queued" ? "running" : j.status); }} className="rounded-full bg-cream-dark px-3 py-1 text-xs font-semibold">Report</button>
@@ -98,7 +98,7 @@ export default function AdminJobs({ jobs }: { jobs: JobRow[] }) {
       </div>
       {reportId && (
         <div className="mt-4 rounded-[24px] bg-white p-5 ring-1 ring-line">
-          <div className="font-bold">Report result — job {reportId.slice(0, 8)}…</div>
+          <div className="font-bold">Report result - job {reportId.slice(0, 8)}…</div>
           <div className="mt-3 grid gap-3 sm:grid-cols-3">
             <select value={status} onChange={(e) => setStatus(e.target.value)} className="rounded-xl border border-line bg-cream px-3 py-2 text-sm outline-none">
               {["running", "done", "failed"].map((s) => <option key={s}>{s}</option>)}

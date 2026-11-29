@@ -5,7 +5,7 @@ import { applyCredits } from "@/lib/credits";
 import { appendHistory } from "@/lib/monitor";
 
 // Customer resolution of a no-show order: the customer chooses
-// "replace" (supplier re-books — order returns to in_progress with a fresh
+// "replace" (supplier re-books - order returns to in_progress with a fresh
 // SLA) or "refund" (credits go back to the wallet; order becomes refunded).
 export async function POST(req: Request) {
   const ctx = await getCurrentWorkspace();
@@ -35,15 +35,15 @@ export async function POST(req: Request) {
           status: choice === "replace" ? "in_progress" : "refunded",
           at: now.toISOString(),
           note: choice === "replace"
-            ? "Customer chose REPLACEMENT booking after no-show — supplier to re-book."
-            : "Customer chose REFUND after no-show — credits returned to wallet.",
+            ? "Customer chose REPLACEMENT booking after no-show - supplier to re-book."
+            : "Customer chose REFUND after no-show - credits returned to wallet.",
           actor: ctx.user.name,
         }),
       },
     });
     if (choice === "refund") {
       await applyCredits(tx, order.workspaceId, order.credits,
-        `Refund — no-show ${order.type === "call" ? "discovery call" : "held meeting"} (${order.personName})`);
+        `Refund - no-show ${order.type === "call" ? "discovery call" : "held meeting"} (${order.personName})`);
     }
     return o;
   });

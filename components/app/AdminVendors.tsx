@@ -31,7 +31,7 @@ export default function AdminVendors({ vendors }: { vendors: VendorRow[] }) {
             <tr key={v.vendor} className="border-b border-line/60">
               <td className="px-5 py-3 font-semibold">{v.vendor}</td>
               <td className="px-5 py-3">{v.label}</td>
-              <td className="px-5 py-3"><code className="rounded bg-cream px-2 py-0.5 text-xs ring-1 ring-line">{v.apiKeyRef ?? "—"}</code></td>
+              <td className="px-5 py-3"><code className="rounded bg-cream px-2 py-0.5 text-xs ring-1 ring-line">{v.apiKeyRef ?? "-"}</code></td>
               <td className="px-5 py-3">
                 <span className="flex items-center gap-2">
                   <input value={balances[v.vendor]} onChange={(e) => setBalances({ ...balances, [v.vendor]: e.target.value })}
@@ -42,7 +42,7 @@ export default function AdminVendors({ vendors }: { vendors: VendorRow[] }) {
               </td>
               <td className="px-5 py-3">
                 <button onClick={() => patch(v.vendor, { enabled: !v.enabled }, `${v.vendor} ${!v.enabled ? "enabled" : "disabled"}`)}
-                  className={`relative h-6 w-11 rounded-full transition ${v.enabled ? "bg-accent" : "bg-cream-dark"}`} title={v.enabled ? "Enabled — click to disable" : "Disabled — click to enable"}>
+                  className={`relative h-6 w-11 rounded-full transition ${v.enabled ? "bg-accent" : "bg-cream-dark"}`} title={v.enabled ? "Enabled - click to disable" : "Disabled - click to enable"}>
                   <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow ${v.enabled ? "right-0.5" : "left-0.5"}`} />
                 </button>
               </td>
@@ -50,7 +50,7 @@ export default function AdminVendors({ vendors }: { vendors: VendorRow[] }) {
           ))}
         </tbody>
       </table>
-      <p className="px-5 py-3 text-xs text-ink-soft">API keys are referenced by environment variable name only — never stored or displayed in full. Disabled vendors are skipped by the supplier layer (waterfall order ∩ enabled).</p>
+      <p className="px-5 py-3 text-xs text-ink-soft">API keys are referenced by environment variable name only - never stored or displayed in full. Disabled vendors are skipped by the supplier layer (waterfall order ∩ enabled).</p>
     </div>
   );
 }

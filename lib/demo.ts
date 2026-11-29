@@ -64,7 +64,7 @@ export function demoCompanyRows(seedText: string, n = 12): DemoRow[] {
       size: r.size,
       location: r.location,
       type: i % 3 === 0 ? "Private company" : "Private limited company",
-      description: `${r.company} — fictional demo company in ${r.industry.toLowerCase()} (demo data).`,
+      description: `${r.company} - fictional demo company in ${r.industry.toLowerCase()} (demo data).`,
     });
   }
   return out;

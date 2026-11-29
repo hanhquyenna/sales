@@ -103,7 +103,7 @@ export default function Nav() {
         </div>
       </nav>
 
-      {/* ⌘K palette — built from prose capture, pending screenshot reconciliation */}
+      {/* ⌘K palette - built from prose capture, pending screenshot reconciliation */}
       {paletteOpen && (
         <div className="fixed inset-0 z-[80] flex items-start justify-center bg-ink/40 p-4 pt-24" onClick={() => setPaletteOpen(false)}>
           <div className="w-full max-w-lg overflow-hidden rounded-[24px] bg-white shadow-2xl" onClick={(e) => e.stopPropagation()}>

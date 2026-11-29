@@ -3,11 +3,11 @@ import type { Prisma } from "@prisma/client";
 
 type Tx = Prisma.TransactionClient;
 
-// Credit ledger — the single source of truth for the ONE credit balance.
+// Credit ledger - the single source of truth for the ONE credit balance.
 // Policy (see lib/pricing.ts CREDIT POLICY block + pricing-page FAQ):
 // subscription credits roll over up to 1 month once the subscription price
 // is set; top-up credits do not expire in v1; the balance NEVER goes
-// negative — applyCredits throws rather than writing a negative balance,
+// negative - applyCredits throws rather than writing a negative balance,
 // which rolls back the caller's transaction.
 
 export async function getBalance(workspaceId: string): Promise<number> {

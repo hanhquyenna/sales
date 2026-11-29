@@ -15,7 +15,7 @@ const BASE_LABELS: Record<string, string> = {
 };
 const TOOLS_TABS = ["For you", "Sources", "Enrich", "Signals", "Exports"] as const;
 
-// Provider grouping for the Enrich tab's "Browse by provider" section —
+// Provider grouping for the Enrich tab's "Browse by provider" section -
 // provider names come from the action descriptions in lib/pricing.ts.
 const PROVIDER_GROUPS: Array<[string, ActionKey[]]> = [
   ["Icypeas", ["find_email"]],
@@ -36,15 +36,12 @@ function StatusPill({ result, running, progress }: { result?: any; running?: boo
   else if (result.status === "invalid") pill = <span className="pill pill-red">Invalid</span>;
   else pill = <span className="pill pill-red">Not found</span>;
   return (
-    <span className="flex flex-col items-start gap-1">
-      <span className="flex items-center gap-1.5">
-        {pill}
-        {result.cached && <span className="pill pill-cache">CACHE</span>}
-        {result.sandbox && <span className="tag-beta">SANDBOX</span>}
-        {result.demo && <span className="tag-beta">DEMO</span>}
-      </span>
-      {result.value && <span className="text-xs text-ink-soft">{result.value}</span>}
-      {result.supplier && result.status !== "not_found" && <span className="text-[11px] text-ink-soft">{result.supplier}</span>}
+    <span className="flex max-w-[260px] items-center gap-1.5 whitespace-nowrap">
+      {result.value && <span className="truncate">{result.value}</span>}
+      {pill}
+      {result.cached && <span className="pill pill-cache">CACHE</span>}
+      {result.sandbox && <span className="tag-beta">SANDBOX</span>}
+      {result.demo && <span className="tag-beta">DEMO</span>}
     </span>
   );
 }
@@ -73,7 +70,7 @@ export default function TableView({
   const [toolsSubTab, setToolsSubTab] = useState<"Suggested" | "Favorites" | "Created by you">("Suggested");
   const [enrichSection, setEnrichSection] = useState<"popular" | "provider" | "connections" | "favorites" | "all">("popular");
   const [favorites, setFavorites] = useState<string[]>([]);
-  // Sandbox mode (F6): real toggle — sandbox runs are free, bypass the
+  // Sandbox mode (F6): real toggle - sandbox runs are free, bypass the
   // cache, and their jobs/results are marked sandbox.
   const [sandbox, setSandbox] = useState(false);
   // Toolbar (F7): filter / sort / search + Sculptor + bottom-bar tabs + gear.
@@ -120,7 +117,7 @@ export default function TableView({
       const next = !v;
       try { localStorage.setItem(`quarry:sandbox:${table.id}`, next ? "1" : "0"); } catch { /* ignore */ }
       push(next ? "Sandbox Mode: ON" : "Sandbox Mode: OFF",
-        next ? "Runs in this table are now sandbox runs — no credits charged, cache bypassed, results marked SANDBOX."
+        next ? "Runs in this table are now sandbox runs - no credits charged, cache bypassed, results marked SANDBOX."
              : "Runs in this table charge credits and use the cache again.");
       return next;
     });
@@ -204,7 +201,7 @@ export default function TableView({
   }, [rows, columns]);
   const pct = columns.length === 0 ? 0 : Math.round((doneCells / totalCells) * 100);
 
-  // Toolbar view of the rows (search / filter / sort) — `rows` itself stays
+  // Toolbar view of the rows (search / filter / sort) - `rows` itself stays
   // untouched so runs and selections always see the full table.
   const displayRows = useMemo(() => {
     let out = [...rows];
@@ -236,7 +233,7 @@ export default function TableView({
 
   async function addColumn(actionKey: ActionKey) {
     const def = ACTIONS[actionKey];
-    if (!def.sellable) { push(def.label, "This action isn't on sale yet — see the note in the price table."); return; }
+    if (!def.sellable) { push(def.label, "This action isn't on sale yet - see the note in the price table."); return; }
     const res = await fetch(`/api/tables/${table.id}/columns`, {
       method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ actionKey }),
@@ -253,7 +250,7 @@ export default function TableView({
     if (runningCol) return;
     const pending = rows.filter((r) => !r.data[`col_${col.id}`]).length;
     if (pending === 0) {
-      push("Column already complete", "Every row already has a result — nothing left to run.");
+      push("Column already complete", "Every row already has a result - nothing left to run.");
       return;
     }
     const def = ACTIONS[col.actionKey as ActionKey];
@@ -279,7 +276,7 @@ export default function TableView({
       });
       const j = await res.json().catch(() => ({}));
       if (res.status === 402) {
-        push("Out of credits — stopped safely", "Only completed rows were charged; your balance never goes negative. Top up credits from the wallet in the left sidebar or the Usage page, then run again.");
+        push("Out of credits - stopped safely", "Only completed rows were charged; your balance never goes negative. Top up credits from the wallet in the left sidebar or the Usage page, then run again.");
         break;
       }
       if (!res.ok) { push("Run failed", j.error || ""); break; }
@@ -294,7 +291,7 @@ export default function TableView({
     push(
       `Completed column “${col.label}”`,
       sandbox
-        ? `${done}/${rows.length} rows · SANDBOX — no credits charged, cache not used.`
+        ? `${done}/${rows.length} rows · SANDBOX - no credits charged, cache not used.`
         : `${done}/${rows.length} rows · charged ${fmtCredits(charged)} credits${cachedCount ? ` · ${cachedCount} rows from CACHE` : ""}.`,
     );
     router.refresh();
@@ -360,7 +357,7 @@ export default function TableView({
     const made = j.orders?.length ?? 0;
     push(
       `Placed ${def.label} × ${made}`,
-      `Charged ${fmtCredits(j.charged ?? 0)} credits — the charge is only finalised when the meeting is Held.${(j.rejected?.length ?? 0) > 0 ? ` ${j.rejected.length} contacts were blocked by guarantee guards.` : ""}`,
+      `Charged ${fmtCredits(j.charged ?? 0)} credits - the charge is only finalised when the meeting is Held.${(j.rejected?.length ?? 0) > 0 ? ` ${j.rejected.length} contacts were blocked by guarantee guards.` : ""}`,
     );
     setRejections(j.rejected ?? []);
     if (made > 0) { setSelected(new Set()); setUpgradeType(null); router.refresh(); }
@@ -395,7 +392,7 @@ export default function TableView({
 
   return (
     <div>
-      {/* Breadcrumb — reference table view: Home / workbook ▾ / table ▾ */}
+      {/* Breadcrumb - reference table view: Home / workbook ▾ / table ▾ */}
       <div className="flex items-center gap-2 text-sm text-ink-soft">
         <Link href="/app" className="hover:underline">Home</Link> <span>/</span>
         <span className="relative">
@@ -442,7 +439,7 @@ export default function TableView({
         </span>
       </div>
 
-      {/* Toolbar — Clay shot 02 */}
+      {/* Toolbar - Clay shot 02 */}
       <div className="relative mt-3 flex flex-wrap items-center gap-2 text-sm">
         <span className="rounded-lg bg-white px-3 py-1.5 ring-1 ring-line">↻ Manual ▾</span>
         <span className="rounded-lg bg-white px-3 py-1.5 ring-1 ring-line">Default view</span>
@@ -498,12 +495,12 @@ export default function TableView({
       {selected.size > 0 && (
         <div className="mt-3 flex flex-wrap items-center gap-2 rounded-2xl bg-ink px-4 py-3 text-white">
           <span className="text-sm font-semibold">{selected.size} people selected</span>
-          <span className="text-xs text-white/70">Upgrade — charged in credits, handled by the supplier behind the scenes:</span>
+          <span className="text-xs text-white/70">Upgrade - charged in credits, handled by the supplier behind the scenes:</span>
           <button onClick={() => openUpgrade("call")} className="rounded-full bg-white px-4 py-1.5 text-sm font-semibold text-ink">
-            Book discovery call — {fmtCredits(UPGRADES.call.credits)} credits/person
+            Book discovery call - {fmtCredits(UPGRADES.call.credits)} credits/person
           </button>
           <button onClick={() => openUpgrade("meeting")} className="rounded-full bg-accent px-4 py-1.5 text-sm font-semibold text-white">
-            Book held meeting — {fmtCredits(UPGRADES.meeting.credits)} credits/person
+            Book held meeting - {fmtCredits(UPGRADES.meeting.credits)} credits/person
           </button>
           <button onClick={() => setSelected(new Set())} className="text-sm text-white/70 underline">Clear selection</button>
         </div>
@@ -512,7 +509,7 @@ export default function TableView({
       {/* Grid (or the workbook Overview tab) */}
       {bottomTab === "overview" ? (
         <div className="mt-3 rounded-[24px] bg-white p-6 ring-1 ring-line">
-          <div className="text-lg font-bold">Overview — {table.name}</div>
+          <div className="text-lg font-bold">Overview - {table.name}</div>
           <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             {[
               ["Source", table.sourceType],
@@ -527,7 +524,7 @@ export default function TableView({
             ))}
           </div>
           <p className="mt-4 text-sm text-ink-soft">
-            Columns: {columns.length ? columns.map((c) => c.label).join(" · ") : "none yet — open Tools to add one."}
+            Columns: {columns.length ? columns.map((c) => c.label).join(" · ") : "none yet - open Tools to add one."}
           </p>
           <button onClick={() => setBottomTab("table")} className="mt-4 rounded-full bg-ink px-5 py-2 text-sm font-semibold text-white">Back to table</button>
         </div>
@@ -564,7 +561,7 @@ export default function TableView({
             </tr>
           </thead>
           <tbody>
-            {/* Group header row — Clay shot 02 */}
+            {/* Group header row - Clay shot 02 */}
             <tr className="border-b border-line bg-cream/70">
               <td colSpan={baseKeys.length + columns.length + 3} className="px-3 py-2">
                 <span className="flex items-center gap-2 text-xs">
@@ -584,7 +581,7 @@ export default function TableView({
                 onDragStart={() => setDragId(r.id)}
                 onDragOver={(e) => e.preventDefault()}
                 onDrop={() => reorderRows(r.id)}
-                className="group border-b border-line/60 hover:bg-cream/60">
+                className="group h-8 border-b border-line/60 hover:bg-cream/60">
                 <td className="px-3 py-1.5 text-xs text-ink-soft">{r.position + 1}</td>
                 <td className="px-2 py-1.5">
                   <span className="flex items-center gap-1">
@@ -594,10 +591,10 @@ export default function TableView({
                   </span>
                 </td>
                 {baseKeys.map((k) => (
-                  <td key={k} className="max-w-[220px] truncate px-3 py-1.5">{String(r.data[k] ?? "—")}</td>
+                  <td key={k} className="max-w-[220px] truncate px-3 py-1.5">{String(r.data[k] ?? "-")}</td>
                 ))}
                 {columns.map((c) => (
-                  <td key={c.id} className="px-3 py-1.5">
+                  <td key={c.id} className="whitespace-nowrap px-3 py-1.5">
                     <StatusPill
                       result={r.data[`col_${c.id}`]}
                       running={runningCell?.col === c.id && runningCell?.row === r.id}
@@ -613,7 +610,7 @@ export default function TableView({
       </div>
       )}
 
-      {/* Bottom bar — Clay shot 02: table tabs left · % completed · Stop · History · gear right */}
+      {/* Bottom bar - Clay shot 02: table tabs left · % completed · Stop · History · gear right */}
       <div className="sticky bottom-0 z-10 mt-3 flex flex-wrap items-center gap-2 border-t border-line bg-white py-2 text-sm">
         <span className="flex items-center gap-1">
           <button onClick={() => setBottomTab("overview")}
@@ -669,7 +666,7 @@ export default function TableView({
         </span>
       </div>
 
-      {/* Cost preview — shown before any column run charges credits (F11) */}
+      {/* Cost preview - shown before any column run charges credits (F11) */}
       {runConfirm && (
         <div className="fixed inset-0 z-[80] flex items-center justify-center p-4">
           <div className="absolute inset-0 bg-ink/40" onClick={() => setRunConfirm(null)} />
@@ -690,16 +687,16 @@ export default function TableView({
                     <div className="flex justify-between"><span className="text-ink-soft">Your balance</span><b>{balance === null ? "…" : `${fmtCredits(balance)} credits`}</b></div>
                   </div>
                   <p className="mt-3 text-xs leading-relaxed text-ink-soft">
-                    Estimate at full price — cached rows cost less and rows with no result are never charged, so the real total is usually lower.
+                    Estimate at full price - cached rows cost less and rows with no result are never charged, so the real total is usually lower.
                   </p>
                   {sandbox && (
                     <div className="mt-3 rounded-2xl bg-[#fdf3d7] px-4 py-3 text-sm ring-1 ring-[#d9a514]">
-                      SANDBOX MODE is on — this run is free, bypasses the cache, and results are marked SANDBOX.
+                      SANDBOX MODE is on - this run is free, bypasses the cache, and results are marked SANDBOX.
                     </div>
                   )}
                   {overBalance && (
                     <div className="mt-3 rounded-2xl bg-[#fdf3d7] px-4 py-3 text-sm ring-1 ring-[#d9a514]">
-                      ⚠ The estimate exceeds your balance. The run will <b>stop gracefully</b> when credits run out —
+                      ⚠ The estimate exceeds your balance. The run will <b>stop gracefully</b> when credits run out -
                       you are only charged for completed rows and the balance never goes negative.
                       Top up from the wallet (left sidebar) or the Usage page to run everything.
                     </div>
@@ -709,7 +706,7 @@ export default function TableView({
                       onClick={() => { const col = runConfirm.col; setRunConfirm(null); runColumn(col); }}
                       className="flex-1 rounded-full bg-accent px-5 py-2.5 font-semibold text-white"
                     >
-                      {sandbox ? "Run (sandbox — free)" : `Run — ~${fmtCredits(runConfirm.est)} credits`}
+                      {sandbox ? "Run (sandbox - free)" : `Run - ~${fmtCredits(runConfirm.est)} credits`}
                     </button>
                     <button onClick={() => setRunConfirm(null)} className="rounded-full bg-cream-dark px-5 py-2.5 font-medium">Cancel</button>
                   </div>
@@ -720,14 +717,14 @@ export default function TableView({
         </div>
       )}
 
-      {/* Upgrade intake modal — acceptance definition (mirrors what suppliers need) */}
+      {/* Upgrade intake modal - acceptance definition (mirrors what suppliers need) */}
       {upgradeType && (
         <div className="fixed inset-0 z-[80] flex items-center justify-center p-4">
           <div className="absolute inset-0 bg-ink/40" onClick={() => setUpgradeType(null)} />
           <div className="relative max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-[24px] bg-white p-6 shadow-2xl">
-            <div className="text-lg font-bold">{UPGRADES[upgradeType].label} — acceptance definition</div>
+            <div className="text-lg font-bold">{UPGRADES[upgradeType].label} - acceptance definition</div>
             <p className="mt-1 text-sm text-ink-soft">
-              {selected.size} people · {fmtCredits(UPGRADES[upgradeType].credits)} credits/person. The evidence the supplier submits will be checked against this definition — if it does not match, it does not count as “booked/held”. The charge is only finalised when the meeting is Held; for a no-show you can choose to reschedule or refund the credits.
+              {selected.size} people · {fmtCredits(UPGRADES[upgradeType].credits)} credits/person. The evidence the supplier submits will be checked against this definition - if it does not match, it does not count as “booked/held”. The charge is only finalised when the meeting is Held; for a no-show you can choose to reschedule or refund the credits.
             </p>
             <div className="mt-4 space-y-3 text-sm">
               <label className="block">
@@ -761,7 +758,7 @@ export default function TableView({
                 <input value={defForm.geography} onChange={(e) => setDefForm({ ...defForm, geography: e.target.value })} className="mt-1 w-full rounded-xl border border-line bg-cream px-3 py-2 outline-none" />
               </label>
               <label className="block">
-                <span className="font-semibold">Exclusion list (one name / company / domain per line — blocked as soon as you place the order)</span>
+                <span className="font-semibold">Exclusion list (one name / company / domain per line - blocked as soon as you place the order)</span>
                 <textarea value={defForm.exclusions} onChange={(e) => setDefForm({ ...defForm, exclusions: e.target.value })} rows={3} className="mt-1 w-full rounded-xl border border-line bg-cream px-3 py-2 outline-none" />
               </label>
               <label className="block">
@@ -773,13 +770,13 @@ export default function TableView({
               <div className="mt-4 rounded-2xl bg-red-50 p-3.5 text-sm ring-1 ring-red-200">
                 <div className="font-bold text-red-800">Blocked by guarantee guards:</div>
                 <ul className="mt-1 list-disc pl-5 text-red-800">
-                  {rejections.map((r, i) => <li key={i}><b>{r.person}</b> — {r.reason}</li>)}
+                  {rejections.map((r, i) => <li key={i}><b>{r.person}</b> - {r.reason}</li>)}
                 </ul>
               </div>
             )}
             <div className="mt-5 flex gap-2">
               <button onClick={submitUpgrade} className="flex-1 rounded-full bg-accent px-5 py-2.5 font-semibold text-white">
-                Place {UPGRADES[upgradeType].label} — {fmtCredits(UPGRADES[upgradeType].credits * selected.size)} credits
+                Place {UPGRADES[upgradeType].label} - {fmtCredits(UPGRADES[upgradeType].credits * selected.size)} credits
               </button>
               <button onClick={() => setUpgradeType(null)} className="rounded-full bg-cream-dark px-5 py-2.5 font-medium">Cancel</button>
             </div>
@@ -793,7 +790,7 @@ export default function TableView({
           <div className="absolute inset-0 bg-ink/30" onClick={() => setHistoryOpen(false)} />
           <div className="absolute right-0 top-0 flex h-full w-96 flex-col bg-white shadow-2xl">
             <div className="flex items-center justify-between border-b border-line px-5 py-4">
-              <div className="font-bold">History — Jobs</div>
+              <div className="font-bold">History - Jobs</div>
               <button onClick={() => setHistoryOpen(false)} className="rounded-full bg-cream-dark px-3 py-1 text-sm">Close</button>
             </div>
             <div className="flex-1 overflow-y-auto p-4">
@@ -819,7 +816,7 @@ export default function TableView({
         </div>
       )}
 
-      {/* Tools panel — Clay add-column panel */}
+      {/* Tools panel - Clay add-column panel */}
       {toolsOpen && (
         <div className="fixed inset-0 z-[70]">
           <div className="absolute inset-0 bg-transparent" onClick={() => setToolsOpen(false)} />
@@ -866,10 +863,10 @@ export default function TableView({
                     <ActionList actions={suggestedActions} onAdd={addColumn} favorites={favorites} onToggleFav={toggleFavoriteAction} emptyText="No enrichments match your search." />
                   )}
                   {toolsSubTab === "Favorites" && (
-                    <ActionList actions={favoriteActions} onAdd={addColumn} favorites={favorites} onToggleFav={toggleFavoriteAction} emptyText="No favorites yet — tap ☆ on an enrichment to pin it here." />
+                    <ActionList actions={favoriteActions} onAdd={addColumn} favorites={favorites} onToggleFav={toggleFavoriteAction} emptyText="No favorites yet - tap ☆ on an enrichment to pin it here." />
                   )}
                   {toolsSubTab === "Created by you" && (
-                    <ActionList actions={createdActions} onAdd={addColumn} favorites={favorites} onToggleFav={toggleFavoriteAction} emptyText="No columns added yet — actions you add to this table appear here." />
+                    <ActionList actions={createdActions} onAdd={addColumn} favorites={favorites} onToggleFav={toggleFavoriteAction} emptyText="No columns added yet - actions you add to this table appear here." />
                   )}
                 </>
               )}
@@ -879,11 +876,11 @@ export default function TableView({
                   <div className="mt-3 space-y-1">
                     <Link href="/app/find/companies" className="block rounded-2xl px-3 py-2.5 hover:bg-cream">
                       <div className="text-sm font-semibold">Find companies</div>
-                      <div className="text-xs text-ink-soft">Source · By Quarry — 1 credit / row</div>
+                      <div className="text-xs text-ink-soft">Source · By Quarry - 1 credit / row</div>
                     </Link>
                     <Link href="/app/find/people" className="block rounded-2xl px-3 py-2.5 hover:bg-cream">
                       <div className="text-sm font-semibold">Find people</div>
-                      <div className="text-xs text-ink-soft">Source · By Quarry — 1 credit / row</div>
+                      <div className="text-xs text-ink-soft">Source · By Quarry - 1 credit / row</div>
                     </Link>
                   </div>
                 </>
@@ -904,7 +901,7 @@ export default function TableView({
                     <ActionList actions={COLUMN_ACTIONS.filter(matchesQuery)} onAdd={addColumn} favorites={favorites} onToggleFav={toggleFavoriteAction} emptyText="No enrichments match your search." />
                   )}
                   {enrichSection === "favorites" && (
-                    <ActionList actions={favoriteActions} onAdd={addColumn} favorites={favorites} onToggleFav={toggleFavoriteAction} emptyText="No favorites yet — tap ☆ on an enrichment to pin it here." />
+                    <ActionList actions={favoriteActions} onAdd={addColumn} favorites={favorites} onToggleFav={toggleFavoriteAction} emptyText="No favorites yet - tap ☆ on an enrichment to pin it here." />
                   )}
                   {enrichSection === "provider" && (
                     <div className="space-y-2">
@@ -954,13 +951,13 @@ export default function TableView({
                       <span>🔒</span>
                     </div>
                   ))}
-                  <p className="px-3 pt-2 text-xs text-ink-soft">Signals are gated on paid plans. Plan pricing is not set yet — see View plan options.</p>
+                  <p className="px-3 pt-2 text-xs text-ink-soft">Signals are gated on paid plans - see Pricing.</p>
                 </div>
               )}
               {toolsTab === "Exports" && (
                 <div className="space-y-2">
                   <button onClick={() => exportCsv(false)} className="block w-full rounded-2xl bg-cream px-4 py-3 text-left text-sm font-semibold ring-1 ring-line hover:bg-cream-dark">
-                    Export to CSV — all rows
+                    Export to CSV - all rows
                   </button>
                   <button onClick={() => exportCsv(true)} className="block w-full rounded-2xl bg-cream px-4 py-3 text-left text-sm font-semibold ring-1 ring-line hover:bg-cream-dark">
                     Export verified emails only
@@ -973,7 +970,7 @@ export default function TableView({
         </div>
       )}
 
-      {/* Sculptor — AI-assist panel: a real column-suggestion list (the
+      {/* Sculptor - AI-assist panel: a real column-suggestion list (the
           suggestions are rule-based in v1 and labelled as such). */}
       {sculptorOpen && (
         <div className="fixed inset-0 z-[70]">
@@ -982,7 +979,7 @@ export default function TableView({
             <div className="flex items-center justify-between border-b border-line px-5 py-4">
               <div>
                 <div className="font-bold">Sculptor</div>
-                <div className="text-xs text-ink-soft">AI column suggestions — rule-based in v1</div>
+                <div className="text-xs text-ink-soft">AI column suggestions - rule-based in v1</div>
               </div>
               <button onClick={() => setSculptorOpen(false)} className="rounded-full bg-cream-dark px-3 py-1 text-sm">Close</button>
             </div>
@@ -995,7 +992,7 @@ export default function TableView({
                   const a = ACTIONS[k];
                   const reason: Record<string, string> = {
                     find_email: "Start here: find a work email for every person before anything else can run.",
-                    verify_email: "Verify found emails before outreach — dead addresses hurt deliverability and waste upgrade credits.",
+                    verify_email: "Verify found emails before outreach - dead addresses hurt deliverability and waste upgrade credits.",
                     enrich_person: "Fill in titles, seniority and profiles so you can target the right people.",
                     enrich_company: "Add firmographics (size, industry, revenue) to segment this list.",
                     find_mobile: "Direct dials for call-first outreach.",
@@ -1019,7 +1016,7 @@ export default function TableView({
                   );
                 })}
                 {COLUMN_ACTIONS.every((k) => columns.some((c) => c.actionKey === k)) && (
-                  <div className="py-10 text-center text-sm text-ink-soft">Every enrichment column is already on this table — nothing left to suggest.</div>
+                  <div className="py-10 text-center text-sm text-ink-soft">Every enrichment column is already on this table - nothing left to suggest.</div>
                 )}
               </div>
             </div>

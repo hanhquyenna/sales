@@ -34,7 +34,7 @@ export async function POST(req: Request) {
       data: rows.map((r, i) => ({ tableId: t.id, position: i, data: JSON.stringify(r) })),
     });
     await tx.workspace.update({ where: { id: wsId }, data: { searchUsed: { increment: rows.length } } });
-    await applyCredits(tx, wsId, -total, `${kind === "people" ? "Find people" : "Find company"} — ${rows.length} rows`);
+    await applyCredits(tx, wsId, -total, `${kind === "people" ? "Find people" : "Find company"} - ${rows.length} rows`);
     return t;
   });
   await finishJob(jobId, { status: "done", vendor: "Icypeas", costUsd: kind === "people" ? 0.0007 * rows.length : 0.0004 * rows.length });

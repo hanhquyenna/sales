@@ -25,7 +25,7 @@ export default async function SegmentsPage() {
         <h1 className="text-2xl font-bold">Segments</h1>
         <Link href="/app/find/companies" className="ml-auto rounded-full bg-accent px-4 py-1.5 text-sm font-semibold text-white">Create segment</Link>
       </div>
-      <p className="mt-1 text-sm text-ink-soft">Group and enrich people or companies — every table is a segment you can run columns on.</p>
+      <p className="mt-1 text-sm text-ink-soft">Group and enrich people or companies - every table is a segment you can run columns on.</p>
       <div className="mt-5">
         <SegmentsList tables={rows} grouped />
       </div>

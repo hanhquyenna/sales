@@ -18,19 +18,19 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     prisma.upgradeOrder.findMany({ where: { workspaceId: workspace.id }, orderBy: { updatedAt: "desc" }, take: 4 }),
   ]);
   const notifications: ShellData["notifications"] = [
-    // Low-balance warning — clearly labelled, raised when the balance drops
+    // Low-balance warning - clearly labelled, raised when the balance drops
     // below the cost of one upgrade action (see lib/pricing.ts policy).
     ...(balance < LOW_BALANCE_THRESHOLD
       ? [{
           id: "low-balance",
           title: "⚠ Low balance",
-          body: `Balance is ${fmtCredits(balance)} credits — below the cost of one ${UPGRADES.call.label} (${fmtCredits(LOW_BALANCE_THRESHOLD)}). Top up from the wallet or the Usage page to avoid interrupted runs.`,
+          body: `Balance is ${fmtCredits(balance)} credits - below the cost of one ${UPGRADES.call.label} (${fmtCredits(LOW_BALANCE_THRESHOLD)}). Top up from the wallet or the Usage page to avoid interrupted runs.`,
           at: new Date().toLocaleString("en-GB"),
         }]
       : []),
     ...orders.map((o) => ({
       id: "o" + o.id,
-      title: `${o.type === "call" ? "Book discovery call" : "Book held meeting"} — ${o.personName}`,
+      title: `${o.type === "call" ? "Book discovery call" : "Book held meeting"} - ${o.personName}`,
       body: `Status: ${o.status}. Credits: ${fmtCredits(o.credits)}.`,
       at: o.updatedAt.toLocaleString("en-GB"),
     })),

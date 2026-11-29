@@ -7,7 +7,7 @@ import { parseCsv } from "@/lib/csv";
 // Working data import (Clay "Import data" / Find-leads panel rows):
 //  - CSV file: parse the uploaded CSV text and create a table with its rows.
 //  - Quarry table: copy rows from an existing table in this workspace.
-// Importing your own data is free — credits are charged when you run
+// Importing your own data is free - credits are charged when you run
 // find/verify/enrich columns on the rows, not for bringing them in.
 
 // Map common CSV headers onto the platform's base fields; unknown headers

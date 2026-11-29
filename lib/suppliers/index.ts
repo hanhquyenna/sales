@@ -1,4 +1,4 @@
-// Supplier layer — adapters behind one interface.
+// Supplier layer - adapters behind one interface.
 // Real APIs are called ONLY when the matching env key is set:
 //   ICYPEAS_API_KEY, MILLIONVERIFIER_API_KEY
 // Otherwise the DemoAdapter returns clearly-marked simulated results.
@@ -81,7 +81,7 @@ export const DemoAdapter: SupplierAdapter = {
         fullName: id.fullName || `${id.firstName ?? ""} ${id.lastName ?? ""}`.trim(),
         company: id.company ?? null,
         domain: id.domain ?? null,
-        note: "Simulated enrichment — connect a supplier API key for live data.",
+        note: "Simulated enrichment - connect a supplier API key for live data.",
       },
       supplier: "Demo",
       demo: true,
@@ -93,7 +93,7 @@ export const DemoAdapter: SupplierAdapter = {
       status: "done",
       payload: {
         domain,
-        note: "Simulated enrichment — connect a supplier API key for live data.",
+        note: "Simulated enrichment - connect a supplier API key for live data.",
       },
       supplier: "Demo",
       demo: true,
@@ -101,7 +101,7 @@ export const DemoAdapter: SupplierAdapter = {
     };
   },
   async findMobile() {
-    // Not sellable today (credit-price-book.csv) — UI disables this action.
+    // Not sellable today (credit-price-book.csv) - UI disables this action.
     return { status: "not_found", payload: {}, supplier: "Demo", demo: true, costUsd: 0 };
   },
 };
@@ -235,7 +235,7 @@ export function adapterFor(vendor: string): SupplierAdapter {
 
 // Runs the vendors in the configured order; stops at the first "found".
 export async function findEmailWaterfallOrdered(order: string[], id: PersonIdentity): Promise<SupplierResult> {
-  let last: SupplierResult = { status: "not_found", payload: {}, supplier: "—", demo: true, costUsd: 0 };
+  let last: SupplierResult = { status: "not_found", payload: {}, supplier: "-", demo: true, costUsd: 0 };
   for (const vendor of order) {
     const r = await adapterFor(vendor).findEmail(id);
     last = r;

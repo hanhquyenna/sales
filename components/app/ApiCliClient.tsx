@@ -24,7 +24,7 @@ const TYPE_LABELS: Record<string, string> = {
 const PROGRESS: Record<string, number> = { done: 100, running: 50, queued: 0, failed: 0 };
 const PAGE_SIZE = 10;
 
-const AGENT_PROMPT = `Install the Quarry agent plugin and use my workspace API key to search and enrich leads from my tables. Always check the LookupCache-backed endpoints first — cached results cost fewer credits.`;
+const AGENT_PROMPT = `Install the Quarry agent plugin and use my workspace API key to search and enrich leads from my tables. Always check the LookupCache-backed endpoints first - cached results cost fewer credits.`;
 
 export default function ApiCliClient({ apiKeyPrefix, searchUsed, jobs }: {
   workspaceName: string; apiKeyPrefix: string | null; searchUsed: number; jobs: JobRow[];
@@ -56,7 +56,7 @@ export default function ApiCliClient({ apiKeyPrefix, searchUsed, jobs }: {
     if (!res.ok) { push("Could not create key", j.error || ""); return; }
     setRawKey(j.apiKey);
     setPrefix(j.prefix);
-    push("New API key created", "The old key has been revoked. Copy the new key now — it is shown only once.");
+    push("New API key created", "The old key has been revoked. Copy the new key now - it is shown only once.");
   }
 
   return (
@@ -66,12 +66,12 @@ export default function ApiCliClient({ apiKeyPrefix, searchUsed, jobs }: {
         <Link href="/docs" className="font-medium text-accent hover:underline">Developer docs</Link>
       </div>
 
-      {/* Agent plugin + usage — two cards in a 3fr / 2fr grid */}
+      {/* Agent plugin + usage - two cards in a 3fr / 2fr grid */}
       <div className="mt-5 grid grid-cols-5 gap-4">
         <div className="col-span-3 rounded-[24px] bg-white p-6 ring-1 ring-line">
           <div className="font-bold">Let your agent use Quarry</div>
           <p className="mt-1 max-w-2xl text-sm text-ink-soft">
-            Give your AI agent (Claude Code, Cursor, Codex…) this prompt — it installs the Quarry plugin and connects with your workspace API key.
+            Give your AI agent (Claude Code, Cursor, Codex…) this prompt - it installs the Quarry plugin and connects with your workspace API key.
           </p>
           <div className="mt-3 flex items-start gap-2">
             <code className="min-w-0 flex-1 rounded-2xl bg-cream p-4 text-xs leading-relaxed ring-1 ring-line">{AGENT_PROMPT}</code>
@@ -102,7 +102,7 @@ export default function ApiCliClient({ apiKeyPrefix, searchUsed, jobs }: {
       <div className="mt-4 rounded-[24px] bg-white p-6 ring-1 ring-line">
         {tab === "Routine runs" && (
           <div>
-            {/* Filter chips — Clay shot 09 */}
+            {/* Filter chips - Clay shot 09 */}
             <div className="relative flex flex-wrap items-center gap-2">
               <span className="rounded-full bg-cream-dark px-3 py-1.5 text-xs font-medium">Mode: Batch</span>
               <span className="rounded-full bg-cream-dark px-3 py-1.5 text-xs font-medium">Created by: user</span>
@@ -161,7 +161,7 @@ export default function ApiCliClient({ apiKeyPrefix, searchUsed, jobs }: {
                           <td className="px-3 py-2.5">
                             {j.tableId ? (
                               <Link href={`/app/tables/${j.tableId}`} className="font-medium text-accent hover:underline">Open table</Link>
-                            ) : <span className="text-ink-soft">—</span>}
+                            ) : <span className="text-ink-soft">-</span>}
                           </td>
                         </tr>
                       ))}
@@ -182,10 +182,10 @@ export default function ApiCliClient({ apiKeyPrefix, searchUsed, jobs }: {
         {tab === "API keys" && (
           <div>
             <div className="font-bold">Workspace API key</div>
-            <p className="mt-1 text-sm text-ink-soft">Stored hashed — only the prefix is shown. Regenerating revokes the old key immediately.</p>
+            <p className="mt-1 text-sm text-ink-soft">Stored hashed - only the prefix is shown. Regenerating revokes the old key immediately.</p>
             {rawKey ? (
               <div className="mt-3 rounded-2xl bg-cream p-4 ring-1 ring-line">
-                <div className="text-xs font-bold uppercase tracking-wider text-ink-soft">Your new key — shown once</div>
+                <div className="text-xs font-bold uppercase tracking-wider text-ink-soft">Your new key - shown once</div>
                 <code className="mt-1 block break-all text-sm font-semibold">{rawKey}</code>
                 <button onClick={() => copy(rawKey, "API key")} className="mt-2 rounded-full bg-ink px-4 py-1.5 text-sm font-semibold text-white">Copy key</button>
               </div>
@@ -198,7 +198,7 @@ export default function ApiCliClient({ apiKeyPrefix, searchUsed, jobs }: {
           </div>
         )}
         {tab === "Webhooks" && (
-          <div className="py-10 text-center text-sm text-ink-soft">No results — no webhooks configured. Webhook delivery arrives with the external-agent API (roadmap).</div>
+          <div className="py-10 text-center text-sm text-ink-soft">No results - no webhooks configured. Webhook delivery arrives with the external-agent API (roadmap).</div>
         )}
       </div>
     </div>

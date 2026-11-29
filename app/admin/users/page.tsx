@@ -26,8 +26,8 @@ export default async function AdminUsersPage() {
                 <tr key={user.id} className="border-b border-line/60">
                   <td className="px-5 py-3 font-medium">{user.name}<span className="block text-xs font-normal text-ink-soft">{user.email}</span></td>
                   <td className="px-5 py-3">{user.role}</td>
-                  <td className="px-5 py-3">{user.workspaces.map((w) => w.name).join(", ") || "—"}</td>
-                  <td className="px-5 py-3">{balances.map((b) => fmtCredits(b)).join(", ") || "—"}</td>
+                  <td className="px-5 py-3">{user.workspaces.map((w) => w.name).join(", ") || "-"}</td>
+                  <td className="px-5 py-3">{balances.map((b) => fmtCredits(b)).join(", ") || "-"}</td>
                   <td className="px-5 py-3">{user.createdAt.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })}</td>
                 </tr>
               ))}

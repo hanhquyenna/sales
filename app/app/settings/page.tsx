@@ -3,7 +3,7 @@ import SettingsForm from "@/components/app/SettingsForm";
 
 export const dynamic = "force-dynamic";
 
-// Settings — built from prose capture, pending screenshot reconciliation.
+// Settings - built from prose capture, pending screenshot reconciliation.
 export default async function SettingsPage() {
   const ctx = await getCurrentWorkspace();
   if (!ctx) return null;

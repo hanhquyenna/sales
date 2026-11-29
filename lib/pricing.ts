@@ -1,4 +1,4 @@
-// Pricing — single source of truth.
+// Pricing - single source of truth.
 // Mirrors credit-price-book.csv (platform-plan, 29 Nov 2026). 1 credit = $0.01.
 // "creditsCharged" values are platform decisions recorded in that file;
 // do not change a number here without changing the CSV first.
@@ -135,7 +135,7 @@ export const UPGRADES = {
 
 export type UpgradeKey = keyof typeof UPGRADES;
 
-// Subscription: price NOT set yet (Ivy decision — see credit-price-book.csv).
+// Subscription: price NOT set yet (Ivy decision - see credit-price-book.csv).
 // Shape mirrors Clay's pricing mechanics (actions + data credits selectors)
 // but no price is invented.
 export const SUBSCRIPTION = {
@@ -146,15 +146,15 @@ export const SUBSCRIPTION = {
 };
 
 export const DEMO_GRANT = 50000;
-export const DEMO_GRANT_REASON = "Demo grant — this month's subscription (demo)";
+export const DEMO_GRANT_REASON = "Demo grant - this month's subscription (demo)";
 
-// ---- Credit policy (settled — keep every mention in the product consistent
+// ---- Credit policy (settled - keep every mention in the product consistent
 // with this block and with the pricing-page FAQ):
 //  - ONE balance for everything (searches, enrichments, upgrades). We mirror
 //    Clay's mechanics quality, NOT its two-balance split.
 //  - Rollover: subscription credits roll over up to 1 month's worth. This
-//    activates when the subscription price is set (SUBSCRIPTION.priceSet) —
-//    today the price is not set yet, so no rollover is applied yet.
+//    activates when the subscription price is set (SUBSCRIPTION.priceSet) -
+//    no subscription price is shown anywhere in the product, so no rollover is applied yet.
 //  - Top-up credits do not expire in v1.
 //  - No charge when a lookup/enrichment returns no result; cached repeats
 //    are charged the action's cached price and tagged CACHE.

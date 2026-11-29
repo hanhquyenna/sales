@@ -13,13 +13,19 @@ const CARDS: Array<[string, string, string, string]> = [
   ["🔍", "Find leads", "Search people, companies, or jobs.", "/app/find/companies"],
   ["📥", "Import data", "Add a list from your CRM or a CSV file.", "/app/import"],
   ["🧩", "Build a segment", "Group and enrich people or companies.", "/app/companies"],
-  ["📋", "Try a template", "Choose from prebuilt workflows.", "/app/section/workflows"],
+  ["📤", "Export a table", "Download any table as a CSV file.", "/app/exports"],
 ];
 
 export default function HomeFiles({ firstName, files }: { firstName: string; files: FileRow[] }) {
   const router = useRouter();
   const { push } = useToasts();
   const [showLess, setShowLess] = useState(false);
+  const [ask, setAsk] = useState("");
+  function submitAsk() {
+    const q = ask.trim();
+    if (!q) return;
+    router.push(`/app/find/people?title=${encodeURIComponent(q)}`);
+  }
   const [tab, setTab] = useState<"all" | "recent" | "favorites">("all");
   const [query, setQuery] = useState("");
   const [ownerFilter, setOwnerFilter] = useState<"all" | "me">("all");
@@ -70,15 +76,17 @@ export default function HomeFiles({ firstName, files }: { firstName: string; fil
 
       {!showLess && (
         <>
-          {/* AI ask bar — placeholder, labelled as such (nearest Clay pattern) */}
+          {/* AI ask bar */}
           <div className="mt-4 flex max-w-xl items-center gap-2 rounded-full bg-white p-2 shadow-sm ring-1 ring-line">
             <span>🌈</span>
             <input
-              disabled
+              value={ask}
+              onChange={(e) => setAsk(e.target.value)}
+              onKeyDown={(e) => { if (e.key === "Enter") submitAsk(); }}
               placeholder="Ask me anything about Quarry or describe what you'd like to do…"
               className="flex-1 bg-transparent text-sm outline-none"
             />
-            <span className="flex h-7 w-7 items-center justify-center rounded-full bg-cream-dark text-sm">↑</span>
+            <button onClick={submitAsk} title="Search people with this job title" className="flex h-7 w-7 items-center justify-center rounded-full bg-ink text-sm text-white">↑</button>
           </div>
           <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             {CARDS.map(([icon, title, body, href]) => (
@@ -168,7 +176,7 @@ export default function HomeFiles({ firstName, files }: { firstName: string; fil
                       {t.favorite ? "★" : "☆"}
                     </button>
                   </td>
-                  <td className="px-5 py-2 text-ink-soft">—</td>
+                  <td className="px-5 py-2 text-ink-soft">-</td>
                   <td className="px-5 py-2">{t.created}</td>
                   <td className="px-5 py-2">{t.updated}</td>
                   <td className="px-5 py-2">

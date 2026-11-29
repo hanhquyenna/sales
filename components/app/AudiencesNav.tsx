@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
-// Audiences sub-nav — Clay shot 05 (All Companies / People / Segments /
+// Audiences sub-nav - Clay shot 05 (All Companies / People / Segments /
 // Data hub / Reporting). Data hub = the import page; Reporting = usage.
 const ITEMS: Array<[string, string]> = [
   ["All Companies", "/app/companies"],

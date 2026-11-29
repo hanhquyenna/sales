@@ -1,6 +1,6 @@
 import { PageShell } from "@/components/site/PageShell";
 
-// Honest status per supplier — what actually routes today vs what is planned.
+// Honest status per supplier - what actually routes today vs what is planned.
 const INTEGRATIONS: Array<[string, string, string]> = [
   ["Icypeas", "Live route", "Find-email waterfall step 1 and company/people search. Calls the real API when ICYPEAS_API_KEY is set; simulated (marked demo) otherwise. Icypeas expressly allows in-product use."],
   ["MillionVerifier", "Live route", "Email verification. Calls the real API when MILLIONVERIFIER_API_KEY is set; simulated (marked demo) otherwise."],
@@ -15,7 +15,7 @@ export default function IntegrationsPage() {
     <PageShell
       eyebrow="Product"
       title="Integrations"
-      intro="Quarry is an aggregator: these are the suppliers behind the table, with their real status — no logo wall of partners we do not use."
+      intro="Quarry is an aggregator: these are the suppliers behind the table, with their real status - no logo wall of partners we do not use."
     >
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
         {INTEGRATIONS.map(([name, status, body]) => (

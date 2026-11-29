@@ -14,7 +14,7 @@ export async function POST(req: Request) {
   if (!job) return NextResponse.json({ error: "job not found" }, { status: 404 });
   // Same rule as upgrade reports: operator reporting is admin/operator-only.
   if (user.role !== "admin" && user.role !== "operator") {
-    return NextResponse.json({ error: "forbidden — operator reports are admin/operator only" }, { status: 403 });
+    return NextResponse.json({ error: "forbidden - operator reports are admin/operator only" }, { status: 403 });
   }
   const now = new Date();
   const updated = await prisma.job.update({

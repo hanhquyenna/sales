@@ -5,7 +5,7 @@ export default function DocsPage() {
     <PageShell
       eyebrow="Developer docs"
       title="Build on Quarry with your workspace API key"
-      intro="Everything an agent or script needs to work with a Quarry workspace: authenticate with the workspace API key, run actions, and read back jobs and results. Keys are created on the API and CLI page inside the app — they are shown once and stored hashed."
+      intro="Everything an agent or script needs to work with a Quarry workspace: authenticate with the workspace API key, run actions, and read back jobs and results. Keys are created on the API and CLI page inside the app - they are shown once and stored hashed."
     >
       <div className="space-y-8 text-left">
         <section>
@@ -28,10 +28,10 @@ export default function DocsPage() {
               <tbody className="[&_td]:px-4 [&_td]:py-2.5">
                 <tr className="border-b border-line/60"><td className="font-mono text-xs">GET /api/tables</td><td>List the workspace's tables.</td></tr>
                 <tr className="border-b border-line/60"><td className="font-mono text-xs">POST /api/find</td><td>Create a table from a Find companies / Find people search (1 credit per row).</td></tr>
-                <tr className="border-b border-line/60"><td className="font-mono text-xs">POST /api/tables/:id/run</td><td>Run one action column on one row — cache first, then the supplier waterfall. Credits are charged only on a billable result; cached rows cost the cached price.</td></tr>
+                <tr className="border-b border-line/60"><td className="font-mono text-xs">POST /api/tables/:id/run</td><td>Run one action column on one row - cache first, then the supplier waterfall. Credits are charged only on a billable result; cached rows cost the cached price.</td></tr>
                 <tr className="border-b border-line/60"><td className="font-mono text-xs">POST /api/tables/import</td><td>Import a CSV, or copy rows from an existing table, into a new table.</td></tr>
-                <tr className="border-b border-line/60"><td className="font-mono text-xs">POST /api/upgrades</td><td>Order a booked discovery call or held qualified meeting for selected rows (credits per the price book; charge is final only at Held).</td></tr>
-                <tr><td className="font-mono text-xs">GET /api/jobs</td><td>List jobs — every run enqueues a job; the Routine runs tab renders this list.</td></tr>
+                <tr className="border-b border-line/60"><td className="font-mono text-xs">POST /api/upgrades</td><td>Order a booked discovery call or held qualified meeting for selected rows (credits per the pricing page; charge is final only at Held).</td></tr>
+                <tr><td className="font-mono text-xs">GET /api/jobs</td><td>List jobs - every run enqueues a job; the Routine runs tab renders this list.</td></tr>
               </tbody>
             </table>
           </div>
@@ -44,8 +44,8 @@ export default function DocsPage() {
             evidence and status changes; customer-facing statuses are derived from those verified reports, never
             from the initial dispatch. Upgrade orders additionally enforce the guarantee state machine:
             received → in progress → booked (evidence validated against the row and the order's acceptance
-            definition) → held (meeting time passed, attendance confirmed — the charge becomes final and the
-            7-day dispute window starts) — or no-show, which the customer resolves as a replacement booking or
+            definition) → held (meeting time passed, attendance confirmed - the charge becomes final and the
+            7-day dispute window starts) - or no-show, which the customer resolves as a replacement booking or
             a credit refund.
           </p>
         </section>
@@ -54,7 +54,7 @@ export default function DocsPage() {
           <h2 className="text-lg font-bold">4 · Credits</h2>
           <p className="mt-1 text-sm leading-relaxed text-ink-soft">
             One credit = $0.01. Every credit movement is written to the workspace ledger with a reason and the
-            resulting balance — the same ledger that powers the in-app wallet and notifications. Repeat lookups
+            resulting balance - the same ledger that powers the in-app wallet and notifications. Repeat lookups
             served from the cache are charged the cached price and tagged CACHE in the table.
           </p>
         </section>
