@@ -30,6 +30,69 @@ function headerKey(h: string): string {
 
 const MAX_ROWS = 1000;
 
+// ---- Import dedupe (Ivy's rule, 29 Nov 2026) ----
+// A row is never imported twice: before insert, every record is checked
+// against the rows already in the workspace and against the rows accepted
+// earlier from the same file. A record counts as a duplicate when it
+// matches on email, on LinkedIn URL, or on company domain + name (the
+// no-email/no-LinkedIn case). Matching is normalised: case, "www.",
+// scheme and trailing slashes are ignored.
+function normEmail(v: unknown): string {
+  const s = String(v ?? "").trim().toLowerCase();
+  return s.includes("@") ? s : "";
+}
+function normDomain(v: unknown): string {
+  return String(v ?? "").trim().toLowerCase()
+    .replace(/^https?:\/\//, "").replace(/^www\./, "").split("/")[0] ?? "";
+}
+function normLinkedin(v: unknown): string {
+  return String(v ?? "").trim().toLowerCase()
+    .replace(/^https?:\/\//, "").replace(/^www\./, "").replace(/\/+$/, "");
+}
+function identityKeys(rec: Record<string, any>): string[] {
+  const keys: string[] = [];
+  const email = normEmail(rec.email);
+  if (email) keys.push(`email:${email}`);
+  const linkedin = normLinkedin(rec.linkedin);
+  if (linkedin) keys.push(`linkedin:${linkedin}`);
+  const domain = normDomain(rec.domain);
+  const name = String(rec.person ?? rec.company ?? "").trim().toLowerCase();
+  if (domain && name) keys.push(`domain+name:${domain}|${name}`);
+  return keys;
+}
+
+// Identity keys of every row already stored in the workspace (optionally
+// excluding one table - the copy source, whose rows are the input).
+async function workspaceIdentityKeys(wsId: string, excludeTableId?: string): Promise<Set<string>> {
+  const rows = await prisma.tableRow.findMany({
+    where: { table: { workspaceId: wsId }, ...(excludeTableId ? { tableId: { not: excludeTableId } } : {}) },
+    select: { data: true },
+  });
+  const keys = new Set<string>();
+  for (const r of rows) {
+    try {
+      const rec = JSON.parse(r.data) as Record<string, any>;
+      for (const k of identityKeys(rec)) keys.add(k);
+    } catch { /* unparsable legacy row - no keys */ }
+  }
+  return keys;
+}
+
+// Split records into the ones to insert and the duplicate count, checking
+// each record against `existing` plus the records accepted before it.
+function dedupeRecords<T extends Record<string, any>>(records: T[], existing: Set<string>): { kept: T[]; skipped: number } {
+  const seen = new Set(existing);
+  const kept: T[] = [];
+  let skipped = 0;
+  for (const rec of records) {
+    const keys = identityKeys(rec);
+    if (keys.length > 0 && keys.some((k) => seen.has(k))) { skipped++; continue; }
+    for (const k of keys) seen.add(k);
+    kept.push(rec);
+  }
+  return { kept, skipped };
+}
+
 export async function POST(req: Request) {
   const ctx = await getCurrentWorkspace();
   if (!ctx) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
@@ -44,6 +107,13 @@ export async function POST(req: Request) {
       include: { rows: { orderBy: { position: "asc" } } },
     });
     if (!src) return NextResponse.json({ error: "source table not found" }, { status: 404 });
+    // Dedupe against the rest of the workspace (the source table itself is
+    // the input, so it is excluded from the comparison set).
+    const existing = await workspaceIdentityKeys(wsId, src.id);
+    const { kept, skipped } = dedupeRecords(
+      src.rows.map((r) => { try { return JSON.parse(r.data) as Record<string, any>; } catch { return {}; } }),
+      existing,
+    );
     const jobId = await createJob({ workspaceId: wsId, type: "import", payload: { sourceTableId } });
     const table = await prisma.$transaction(async (tx) => {
       const t = await tx.dataTable.create({
@@ -55,12 +125,12 @@ export async function POST(req: Request) {
         },
       });
       await tx.tableRow.createMany({
-        data: src.rows.map((r, i) => ({ tableId: t.id, position: i, data: r.data })),
+        data: kept.map((rec, i) => ({ tableId: t.id, position: i, data: JSON.stringify(rec) })),
       });
       return t;
     });
     await finishJob(jobId, { status: "done", vendor: "Quarry table import", costUsd: 0 });
-    return NextResponse.json({ tableId: table.id, rows: src.rows.length, jobId });
+    return NextResponse.json({ tableId: table.id, rows: kept.length, skippedDuplicates: skipped, jobId });
   }
 
   // ---- Mode 1: CSV upload ----
@@ -82,7 +152,13 @@ export async function POST(req: Request) {
   }).filter((r) => Object.keys(r).length > 0);
   if (records.length === 0) return NextResponse.json({ error: "No data rows found in the CSV." }, { status: 400 });
 
-  const jobId = await createJob({ workspaceId: wsId, type: "import", payload: { rows: records.length } });
+  // Dedupe BEFORE insert: against the workspace's existing rows and
+  // against earlier rows in this same file. Skips are reported back so
+  // the customer sees exactly what was not imported and why.
+  const existing = await workspaceIdentityKeys(wsId);
+  const { kept, skipped } = dedupeRecords(records, existing);
+
+  const jobId = await createJob({ workspaceId: wsId, type: "import", payload: { rows: kept.length } });
   const table = await prisma.$transaction(async (tx) => {
     const t = await tx.dataTable.create({
       data: {
@@ -92,11 +168,13 @@ export async function POST(req: Request) {
         filters: JSON.stringify({ importedFrom: "csv" }),
       },
     });
-    await tx.tableRow.createMany({
-      data: records.map((r, i) => ({ tableId: t.id, position: i, data: JSON.stringify(r) })),
-    });
+    if (kept.length > 0) {
+      await tx.tableRow.createMany({
+        data: kept.map((r, i) => ({ tableId: t.id, position: i, data: JSON.stringify(r) })),
+      });
+    }
     return t;
   });
   await finishJob(jobId, { status: "done", vendor: "CSV import", costUsd: 0 });
-  return NextResponse.json({ tableId: table.id, rows: records.length, jobId });
+  return NextResponse.json({ tableId: table.id, rows: kept.length, skippedDuplicates: skipped, jobId });
 }

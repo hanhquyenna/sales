@@ -1,7 +1,7 @@
 ---
 title: How checking source after source works
 date: 2026-11-29
-excerpt: One column, many suppliers in sequence, stop at the first hit. Why source-by-source checks find more emails than any single provider - and why you should only pay for the hit.
+excerpt: One column, checked source by source, stop at the first hit. Why source-by-source checks find more emails than any single provider - and why you should only pay for the hit.
 image: https://images.unsplash.com/photo-1551434678-e076c223a692?auto=format&fit=crop&w=1600&q=80
 ---
 

@@ -145,6 +145,60 @@ export default function TableView({
     setDragId(null);
   }
 
+  // Row CRUD: inline cell editing (double-click a cell), add-row, and
+  // delete from the row menu - all wired to /api/tables/[id]/rows.
+  const [editingCell, setEditingCell] = useState<{ rowId: string; key: string } | null>(null);
+  const [editText, setEditText] = useState("");
+  const [rowMenuId, setRowMenuId] = useState<string | null>(null);
+
+  const renumber = (rs: RowData[]): RowData[] => rs.map((r, i) => ({ ...r, position: i }));
+
+  function startEdit(row: RowData, key: string) {
+    setEditingCell({ rowId: row.id, key });
+    setEditText(String(row.data[key] ?? ""));
+  }
+
+  async function commitEdit() {
+    if (!editingCell) return;
+    const { rowId, key } = editingCell;
+    setEditingCell(null);
+    const row = rows.find((r) => r.id === rowId);
+    if (!row || String(row.data[key] ?? "") === editText) return;
+    const res = await fetch(`/api/tables/${table.id}/rows`, {
+      method: "PATCH", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ rowId, data: { [key]: editText } }),
+    });
+    const j = await res.json().catch(() => ({}));
+    if (!res.ok) { push("Could not save the edit", j.error || ""); return; }
+    setRows((rs) => rs.map((r) => (r.id === rowId ? { ...r, data: j.row.data } : r)));
+  }
+
+  async function addRow() {
+    const res = await fetch(`/api/tables/${table.id}/rows`, {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ data: {} }),
+    });
+    const j = await res.json().catch(() => ({}));
+    if (!res.ok || !j.row) { push("Could not add a row", j.error || ""); return; }
+    const newRow: RowData = { id: j.row.id, position: j.row.position, data: j.row.data };
+    setRows((rs) => renumber([...rs, newRow]));
+    if (baseKeys.length > 0) startEdit(newRow, baseKeys[0]);
+  }
+
+  async function deleteRow(row: RowData) {
+    setRowMenuId(null);
+    const label = row.data.person || row.data.company || `Row ${row.position + 1}`;
+    if (!confirm(`Delete this row (${label})? This cannot be undone.`)) return;
+    const res = await fetch(`/api/tables/${table.id}/rows`, {
+      method: "DELETE", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ rowId: row.id }),
+    });
+    if (!res.ok) { const j = await res.json().catch(() => ({})); push("Could not delete the row", j.error || ""); return; }
+    setRows((rs) => renumber(rs.filter((r) => r.id !== row.id)));
+    setSelected((s) => { const n = new Set(s); n.delete(row.id); return n; });
+    push("Row deleted", label);
+  }
+
   async function renameTable() {
     setGearOpen(false); setNameMenuOpen(false);
     const name = prompt("Rename table", table.name);
@@ -233,7 +287,7 @@ export default function TableView({
 
   async function addColumn(actionKey: ActionKey) {
     const def = ACTIONS[actionKey];
-    if (!def.sellable) { push(def.label, "This action isn't on sale yet - see the note in the price table."); return; }
+    if (!def.sellable) { push(def.label, "This action is not available yet."); return; }
     const res = await fetch(`/api/tables/${table.id}/columns`, {
       method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ actionKey }),
@@ -357,7 +411,7 @@ export default function TableView({
     const made = j.orders?.length ?? 0;
     push(
       `Placed ${def.label} × ${made}`,
-      `Charged ${fmtCredits(j.charged ?? 0)} credits - the charge is only finalised when the meeting is Held.${(j.rejected?.length ?? 0) > 0 ? ` ${j.rejected.length} contacts were blocked by guarantee guards.` : ""}`,
+      `Charged ${fmtCredits(j.charged ?? 0)} credits - you only pay in full once the meeting has taken place.${(j.rejected?.length ?? 0) > 0 ? ` ${j.rejected.length} contacts could not be added - see the reasons in the order.` : ""}`,
     );
     setRejections(j.rejected ?? []);
     if (made > 0) { setSelected(new Set()); setUpgradeType(null); router.refresh(); }
@@ -494,8 +548,8 @@ export default function TableView({
       {/* Selection / upgrade bar */}
       {selected.size > 0 && (
         <div className="mt-3 flex flex-wrap items-center gap-2 rounded-2xl bg-ink px-4 py-3 text-white">
-          <span className="text-sm font-semibold">{selected.size} people selected</span>
-          <span className="text-xs text-white/70">Upgrade - charged in credits, handled by the supplier behind the scenes:</span>
+          <span className="text-sm font-semibold">{selected.size} {selected.size === 1 ? "person" : "people"} selected</span>
+          <span className="text-xs text-white/70">Turn the selected people into a booked call or a held meeting - charged in credits:</span>
           <button onClick={() => openUpgrade("call")} className="rounded-full bg-white px-4 py-1.5 text-sm font-semibold text-ink">
             Book discovery call - {fmtCredits(UPGRADES.call.credits)} credits/person
           </button>
@@ -581,17 +635,45 @@ export default function TableView({
                 onDragStart={() => setDragId(r.id)}
                 onDragOver={(e) => e.preventDefault()}
                 onDrop={() => reorderRows(r.id)}
-                className="group h-8 border-b border-line/60 hover:bg-cream/60">
-                <td className="px-3 py-1.5 text-xs text-ink-soft">{r.position + 1}</td>
+                className="group h-8 border-b border-line/60 hover:bg-cream/60">                <td className="px-3 py-1.5 text-xs text-ink-soft">{r.position + 1}</td>
                 <td className="px-2 py-1.5">
-                  <span className="flex items-center gap-1">
+                  <span className="relative flex items-center gap-1">
                     <span title="Drag to reorder" className="cursor-grab text-ink-soft">⠿</span>
                     <input type="checkbox" checked={selected.has(r.id)} onChange={() => toggleRow(r.id)} className="accent-[#0a7a44]" />
-                    <span className="text-ink-soft opacity-0 group-hover:opacity-100">▶</span>
+                    <button
+                      onClick={() => setRowMenuId((m) => (m === r.id ? null : r.id))}
+                      title="Row actions"
+                      className={`rounded px-0.5 text-ink-soft hover:text-ink ${rowMenuId === r.id ? "opacity-100" : "opacity-0 group-hover:opacity-100"}`}
+                    >⋯</button>
+                    {rowMenuId === r.id && (
+                      <span className="absolute left-8 top-6 z-50 block w-40 rounded-2xl bg-white p-1.5 shadow-2xl ring-1 ring-line">
+                        <button onClick={() => { setRowMenuId(null); if (baseKeys.length > 0) startEdit(r, baseKeys[0]); }}
+                          className="block w-full rounded-xl px-3 py-2 text-left text-sm hover:bg-cream">Edit row</button>
+                        <button onClick={() => deleteRow(r)}
+                          className="block w-full rounded-xl px-3 py-2 text-left text-sm text-[#b3261e] hover:bg-cream">Delete row</button>
+                      </span>
+                    )}
                   </span>
                 </td>
                 {baseKeys.map((k) => (
-                  <td key={k} className="max-w-[220px] truncate px-3 py-1.5">{String(r.data[k] ?? "-")}</td>
+                  editingCell?.rowId === r.id && editingCell.key === k ? (
+                    <td key={k} className="px-1 py-0.5">
+                      <input
+                        autoFocus
+                        value={editText}
+                        onChange={(e) => setEditText(e.target.value)}
+                        onBlur={commitEdit}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") (e.target as HTMLInputElement).blur();
+                          if (e.key === "Escape") setEditingCell(null);
+                        }}
+                        className="w-full min-w-[120px] rounded-lg border border-accent bg-white px-2 py-1 text-[13px] outline-none"
+                      />
+                    </td>
+                  ) : (
+                    <td key={k} onDoubleClick={() => startEdit(r, k)} title="Double-click to edit"
+                      className="max-w-[220px] truncate px-3 py-1.5">{String(r.data[k] ?? "-")}</td>
+                  )
                 ))}
                 {columns.map((c) => (
                   <td key={c.id} className="whitespace-nowrap px-3 py-1.5">
@@ -605,6 +687,13 @@ export default function TableView({
                 <td></td>
               </tr>
             ))}
+            <tr className="border-b border-line/60">
+              <td colSpan={baseKeys.length + columns.length + 3} className="px-3 py-1.5">
+                <button onClick={addRow} className="rounded-full px-3 py-1 text-[13px] font-medium text-ink-soft ring-1 ring-line hover:bg-cream hover:text-ink">
+                  + Add row
+                </button>
+              </td>
+            </tr>
           </tbody>
         </table>
       </div>
@@ -717,14 +806,14 @@ export default function TableView({
         </div>
       )}
 
-      {/* Upgrade intake modal - acceptance definition (mirrors what suppliers need) */}
+      {/* Upgrade intake modal - the booking brief: who counts, in the customer's words */}
       {upgradeType && (
         <div className="fixed inset-0 z-[80] flex items-center justify-center p-4">
           <div className="absolute inset-0 bg-ink/40" onClick={() => setUpgradeType(null)} />
           <div className="relative max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-[24px] bg-white p-6 shadow-2xl">
-            <div className="text-lg font-bold">{UPGRADES[upgradeType].label} - acceptance definition</div>
+            <div className="text-lg font-bold">{UPGRADES[upgradeType].label}</div>
             <p className="mt-1 text-sm text-ink-soft">
-              {selected.size} people · {fmtCredits(UPGRADES[upgradeType].credits)} credits/person. The evidence the supplier submits will be checked against this definition - if it does not match, it does not count as “booked/held”. The charge is only finalised when the meeting is Held; for a no-show you can choose to reschedule or refund the credits.
+              {selected.size} {selected.size === 1 ? "person" : "people"} · {fmtCredits(UPGRADES[upgradeType].credits)} credits per person. Tell us exactly who you want to meet - the titles, seniority and kind of company below. We book against these details: a meeting only counts as booked when the other side confirms a time with someone who matches, and it only counts as held when the meeting actually takes place. You pay in full only once a meeting is held; if the other side does not show up, you can reschedule or get the credits back.
             </p>
             <div className="mt-4 space-y-3 text-sm">
               <label className="block">
@@ -768,7 +857,7 @@ export default function TableView({
             </div>
             {rejections.length > 0 && (
               <div className="mt-4 rounded-2xl bg-red-50 p-3.5 text-sm ring-1 ring-red-200">
-                <div className="font-bold text-red-800">Blocked by guarantee guards:</div>
+                <div className="font-bold text-red-800">These contacts could not be added:</div>
                 <ul className="mt-1 list-disc pl-5 text-red-800">
                   {rejections.map((r, i) => <li key={i}><b>{r.person}</b> - {r.reason}</li>)}
                 </ul>

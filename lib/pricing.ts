@@ -97,8 +97,8 @@ export const ACTIONS: Record<ActionKey, ActionDef> = {
     credits: 15,
     providers: "+2",
     sellable: false,
-    lockedNote: "NOT ON SALE YET",
-    description: "Not sellable yet: no resale-clean route with a confirmed price (see credit-price-book.csv).",
+    lockedNote: "Coming soon",
+    description: "Mobile numbers are not available yet - we will add this action once we can stand over the quality.",
   },
   cached_lookup: {
     key: "cached_lookup",
@@ -127,14 +127,14 @@ export const UPGRADES = {
     label: "Book discovery call",
     credits: 2250,
     priceUsd: 225,
-    note: "Booked + confirmed by a supplier behind the scenes.",
+    note: "We arrange the call for you and confirm the time with the other side.",
   },
   meeting: {
     key: "meeting",
     label: "Book held meeting",
     credits: 3990,
     priceUsd: 399,
-    note: "A qualified meeting that actually takes place, arranged by a supplier.",
+    note: "A qualified meeting that actually takes place, arranged for you.",
   },
 } as const;
 
@@ -148,6 +148,14 @@ export const SIGNUP_GRANT = 150;
 export const SIGNUP_GRANT_REASON = "Sign-up grant";
 export const SIGNUP_GRANT_EXPIRED_REASON = "Sign-up grant expired";
 export const SIGNUP_GRANT_TTL_DAYS = 30;
+// Referral reward (decided 29 Nov 2026): the referring workspace gets
+// 500 credits when the referred workspace's first PAID subscription
+// starts - not on free sign-up (anti-farming). One reward per referred
+// workspace. The friend still gets the standard sign-up grant above.
+export const REFERRAL_REWARD = 500;
+export const REFERRAL_REWARD_REASON = "Referral reward";
+// Ledger reason written by the invoice.paid webhook for plan grants.
+export const PLAN_GRANT_REASON = "Monthly plan credits";
 // Ledger reason written for the same grant before 29 Nov 2026; the expiry
 // check matches it too so older workspaces expire on the same rule.
 export const LEGACY_SIGNUP_GRANT_REASON = "Demo grant on sign-up";

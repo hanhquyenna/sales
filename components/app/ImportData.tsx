@@ -44,7 +44,7 @@ export default function ImportData() {
     const j = await res.json().catch(() => ({}));
     setBusy(false);
     if (!res.ok) { push("Import failed", j.error || ""); return; }
-    push("CSV imported", `Created table "${csvName}" with ${j.rows} rows - no credits charged.`);
+    push("CSV imported", `Created table "${csvName}" with ${j.rows} rows - no credits charged.${j.skippedDuplicates ? ` ${j.skippedDuplicates} duplicate${j.skippedDuplicates === 1 ? "" : "s"} skipped - already in your workspace or repeated in the file.` : ""}`);
     router.push(`/app/tables/${j.tableId}`);
   }
 
@@ -58,7 +58,7 @@ export default function ImportData() {
     const j = await res.json().catch(() => ({}));
     setBusy(false);
     if (!res.ok) { push("Copy failed", j.error || ""); return; }
-    push("Table copied", `${j.rows} rows were added to the new table.`);
+    push("Table copied", `${j.rows} rows were added to the new table.${j.skippedDuplicates ? ` ${j.skippedDuplicates} duplicate${j.skippedDuplicates === 1 ? "" : "s"} skipped - already in another table in your workspace.` : ""}`);
     router.push(`/app/tables/${j.tableId}`);
   }
 

@@ -125,7 +125,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   const newBalance = await prisma.$transaction(async (tx) => {
     let b = balance;
     if (price > 0) {
-      b = await applyCredits(tx, wsId, -price, `${def.label} - row ${row.position + 1} (${result.supplier})`);
+      b = await applyCredits(tx, wsId, -price, `${def.label} - row ${row.position + 1}`);
     }
     data[`col_${columnId}`] = result;
     await tx.tableRow.update({ where: { id: row.id }, data: { data: JSON.stringify(data) } });

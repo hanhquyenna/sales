@@ -8,10 +8,10 @@ import { useToasts } from "./Toasts";
 type Period = "monthly" | "annual";
 
 const TILE_HUES: Record<PlanKey, string> = {
-  Free: "#2f7df6",
-  Launch: "#0a7a44",
-  Growth: "#c2439e",
-  Enterprise: "#7c3aed",
+  Free: "#3859f9",
+  Launch: "#02693e",
+  Growth: "#cc089e",
+  Enterprise: "#6040d0",
 };
 
 export default function PlanSelectorClient(props: {
@@ -32,7 +32,6 @@ export default function PlanSelectorClient(props: {
   const chosen = PLANS[selected];
   const changed = selected !== props.currentPlan || (selected !== "Enterprise" && period !== props.currentPeriod);
   const chosenPrice = planMonthlyPrice(chosen, period);
-  const needsPaymentNote = selected !== "Free" && selected !== "Enterprise" && !props.paymentMethodOnFile;
 
   const actionsPct = current.monthlyActions > 0
     ? Math.min(100, Math.round((props.actionsUsed / current.monthlyActions) * 100))
@@ -49,17 +48,23 @@ export default function PlanSelectorClient(props: {
     });
     const data = await res.json().catch(() => ({}));
     setSaving(false);
+    if (res.ok && data.url) {
+      // Paid plan change: finish at secure checkout. The plan and its
+      // credits start when the payment goes through, not before.
+      window.location.href = data.url;
+      return;
+    }
     if (res.ok) {
       push(
         "Plan updated",
-        data.paymentMethodOnFile || selected === "Free"
-          ? `Your workspace is now on the ${selected} plan. No charge was made.`
-          : `Your workspace is now on the ${selected} plan. No payment method is saved, so no charge was made.`,
+        selected === "Free"
+          ? "Your workspace is now on the Free plan."
+          : "Your billing period has been updated.",
       );
       router.push("/app/settings/billing");
       router.refresh();
     } else {
-      push("Could not change plan", data.error ?? "");
+      push("Could not change plan", data.message ?? data.error ?? "");
     }
   }
 
@@ -87,7 +92,7 @@ export default function PlanSelectorClient(props: {
               {props.actionsUsed.toLocaleString("en-US")} of {current.monthlyActions.toLocaleString("en-US")}
             </span>
             <span className="h-2 flex-1 rounded-full bg-cream-dark">
-              <span className="block h-2 rounded-full bg-[#2f7df6]" style={{ width: `${actionsPct}%` }} />
+              <span className="block h-2 rounded-full bg-accent" style={{ width: `${actionsPct}%` }} />
             </span>
           </div>
         </div>
@@ -137,7 +142,7 @@ export default function PlanSelectorClient(props: {
             <button
               key={key}
               onClick={() => key !== "Enterprise" && setSelected(key)}
-              className={`rounded-2xl border bg-white p-5 text-left transition ${isSelected ? "border-[#2f7df6] ring-1 ring-[#2f7df6]" : "border-line"} ${key === "Enterprise" ? "cursor-default" : "hover:border-ink-soft/50"}`}
+              className={`rounded-2xl border bg-white p-5 text-left transition ${isSelected ? "border-accent ring-1 ring-accent" : "border-line"} ${key === "Enterprise" ? "cursor-default" : "hover:border-ink-soft/50"}`}
             >
               <span
                 className="flex h-11 w-11 items-center justify-center rounded-xl text-lg font-bold text-white"
@@ -164,7 +169,7 @@ export default function PlanSelectorClient(props: {
                 ✦ {plan.monthlyCredits > 0 ? `${fmtCredits(plan.monthlyCredits)} data credits/mo` : "Custom"}
               </span>
               {key === "Enterprise" && (
-                <span className="mt-4 block text-sm font-medium text-[#0b5fff]">Contact sales</span>
+                <span className="mt-4 block text-sm font-medium text-accent">Contact sales</span>
               )}
             </button>
           );
@@ -181,7 +186,7 @@ export default function PlanSelectorClient(props: {
           <button
             onClick={() => setReviewing(true)}
             disabled={!changed}
-            className="rounded-lg bg-[#0b5fff] px-4 py-2 text-sm font-semibold text-white disabled:opacity-40"
+            className="rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-white disabled:opacity-40"
           >
             Review changes
           </button>
@@ -197,24 +202,21 @@ export default function PlanSelectorClient(props: {
               <div className="flex justify-between"><dt className="text-ink-soft">Billing period</dt><dd className="font-medium">{period === "annual" ? "Annual" : "Monthly"}</dd></div>
               <div className="flex justify-between"><dt className="text-ink-soft">Price</dt><dd className="font-medium">{chosenPrice == null ? "Custom" : chosenPrice === 0 ? "Free" : `${fmtUsdWhole(chosenPrice)}/mo`}</dd></div>
               <div className="flex justify-between"><dt className="text-ink-soft">Monthly credits</dt><dd className="font-medium">{fmtCredits(chosen.monthlyCredits)} credits/mo</dd></div>
-              {selected !== props.currentPlan && chosen.monthlyCredits > 0 && selected !== "Free" && (
-                <div className="flex justify-between"><dt className="text-ink-soft">Granted now</dt><dd className="font-medium">{fmtCredits(chosen.monthlyCredits)} credits</dd></div>
-              )}
             </dl>
-            {needsPaymentNote && (
-              <div className="mt-4 rounded-xl bg-[#fdf6e0] px-4 py-3 text-[13px] leading-relaxed">
-                No payment method is saved for this workspace, so no charge will be made.
-                The plan changes now; add a payment method under Plan &amp; billing to complete billing.
-              </div>
+            {selected !== props.currentPlan && selected !== "Free" && (
+              <p className="mt-4 text-[13px] leading-relaxed text-ink-soft">
+                You&apos;ll continue to secure checkout to pay for the {selected} plan.
+                Your plan and its monthly credits start as soon as the payment goes through.
+              </p>
             )}
-            {!needsPaymentNote && selected !== "Free" && (
-              <p className="mt-4 text-[13px] text-ink-soft">
-                Card payments are not processed yet, so no charge will be made for this change.
+            {selected === "Free" && selected !== props.currentPlan && (
+              <p className="mt-4 text-[13px] leading-relaxed text-ink-soft">
+                No charge — your workspace moves to the Free plan right away.
               </p>
             )}
             <div className="mt-6 flex justify-end gap-2">
               <button onClick={() => setReviewing(false)} className="rounded-lg border border-line bg-white px-4 py-2 text-sm font-medium hover:bg-cream">Back</button>
-              <button onClick={confirm} disabled={saving} className="rounded-lg bg-[#0b5fff] px-4 py-2 text-sm font-semibold text-white disabled:opacity-40">
+              <button onClick={confirm} disabled={saving} className="rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-white disabled:opacity-40">
                 {saving ? "Applying…" : "Confirm change"}
               </button>
             </div>

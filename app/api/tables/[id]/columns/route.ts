@@ -10,7 +10,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   const { actionKey } = await req.json().catch(() => ({}));
   const def = ACTIONS[actionKey as ActionKey];
   if (!def) return NextResponse.json({ error: "unknown action" }, { status: 400 });
-  if (!def.sellable) return NextResponse.json({ error: "action not sellable yet" }, { status: 400 });
+  if (!def.sellable) return NextResponse.json({ error: "This action is not available yet" }, { status: 400 });
   const table = await prisma.dataTable.findFirst({ where: { id, workspaceId: ctx.workspace.id } });
   if (!table) return NextResponse.json({ error: "table not found" }, { status: 404 });
   const column = await prisma.tableColumn.create({

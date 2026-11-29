@@ -32,7 +32,7 @@ export default function TopupPacks() {
     const j = await res.json().catch(() => ({}));
     if (!res.ok || !j.url) {
       setBusy(null);
-      push("Checkout failed", j.message || j.error || "Payments are not configured yet.");
+      push("Checkout failed", j.message || j.error || "Checkout is not available yet.");
       return;
     }
     window.location.href = j.url as string;
@@ -44,7 +44,7 @@ export default function TopupPacks() {
         {TOPUP_PACKS.map(({ credits, usd }) => (
           <div key={credits} className="rounded-2xl bg-cream p-4 ring-1 ring-line">
             <div className="font-bold">{fmtCredits(credits)} credits</div>
-            <div className="mt-0.5 text-xs text-ink-soft">Top-up pack - {fmtUsd(usd)} at 1 credit = $0.10 · top-up credits do not expire</div>
+            <div className="mt-0.5 text-xs text-ink-soft">{fmtUsd(usd)} one-time · credits never expire</div>
             <button
               onClick={() => buy(credits)}
               disabled={busy !== null || configured !== true}
@@ -55,13 +55,9 @@ export default function TopupPacks() {
           </div>
         ))}
       </div>
-      {configured === false ? (
-        <p className="mt-2 text-xs font-medium text-[#9a6a00]">
-          Payments are not configured yet - checkout is disabled until Stripe keys are added. No payment can be taken and no credits are sold in this state.
-        </p>
-      ) : (
+      {configured === true && (
         <p className="mt-2 text-xs text-ink-soft">
-          Secure checkout by Stripe. Credits are added when payment completes and written to your credit list. 1 credit = $0.10.
+          Secure checkout. Your credits are added as soon as the payment completes. 1 credit = $0.10.
         </p>
       )}
     </div>

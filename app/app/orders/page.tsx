@@ -23,8 +23,9 @@ export default async function OrdersPage() {
     <div>
       <h1 className="text-2xl font-bold">Upgrade orders</h1>
       <p className="mt-1 max-w-2xl text-sm text-ink-soft">
-        Booked discovery calls and held meetings are fulfilled by suppliers behind the scenes.
-        Status only changes when a verified supplier report comes in - booked ≠ held, and your credits are only final once a meeting is Held.
+        Booked discovery calls and held meetings, arranged for you. A call counts as booked when the other
+        side confirms a time, and as held only when the meeting actually happens - booked is not held, and
+        your credits are only final once a meeting is held.
       </p>
       <div className="mt-5 overflow-hidden rounded-[24px] bg-white ring-1 ring-line">
         {orders.length === 0 ? (

@@ -59,7 +59,7 @@ export default async function UsagePage() {
     <div>
       <h1 className="text-2xl font-bold">Usage</h1>
       <p className="mt-1 text-sm text-ink-soft">
-        {ctx.workspace.name} · <b>{fmtCredits(balance)} credits available</b> · every credit movement is recorded in this ledger (1 credit = $0.10).
+        {ctx.workspace.name} · <b>{fmtCredits(balance)} credits available</b> · 1 credit = $0.10 · every credit in and out is listed in your credit history below.
       </p>
 
       {lowBalance && (
@@ -80,7 +80,7 @@ export default async function UsagePage() {
       {/* Spend by action type */}
       <div className="mt-5 rounded-[24px] bg-white p-6 ring-1 ring-line">
         <div className="font-bold">Spend by action</div>
-        <p className="mt-1 text-sm text-ink-soft">Totals per action type, from the credit ledger (charges only - refunds and grants are not spend).</p>
+        <p className="mt-1 text-sm text-ink-soft">What you have spent on each kind of action. Credits added and refunds are not counted as spend.</p>
         {spendRows.length === 0 ? (
           <div className="py-8 text-center text-sm text-ink-soft">No spend yet</div>
         ) : (
@@ -117,7 +117,7 @@ export default async function UsagePage() {
       {/* Runs by table */}
       <div className="mt-5 rounded-[24px] bg-white p-6 ring-1 ring-line">
         <div className="font-bold">Runs by table</div>
-        <p className="mt-1 text-sm text-ink-soft">Job-queue activity per table - every column run enqueues one job per row.</p>
+        <p className="mt-1 text-sm text-ink-soft">How much each of your tables has run. Running one column on a table counts as one run per row.</p>
         {tableRows.length === 0 ? (
           <div className="py-8 text-center text-sm text-ink-soft">No runs yet</div>
         ) : (
@@ -141,15 +141,15 @@ export default async function UsagePage() {
         )}
       </div>
 
-      {/* Raw ledger */}
-      <h2 className="mt-8 text-lg font-bold">Credit ledger</h2>
+      {/* Full credit history */}
+      <h2 className="mt-8 text-lg font-bold">Credit history</h2>
       <div className="mt-3 overflow-hidden rounded-[24px] bg-white ring-1 ring-line">
         {ledger.length === 0 ? (
           <div className="py-16 text-center text-sm text-ink-soft">No results</div>
         ) : (
           <table className="w-full text-sm">
             <thead><tr className="border-b border-line text-left text-xs uppercase tracking-wide text-ink-soft">
-              <th className="px-5 py-3">When</th><th className="px-5 py-3">Reason</th><th className="px-5 py-3 text-right">Amount</th><th className="px-5 py-3 text-right">Balance after</th>
+              <th className="px-5 py-3">When</th><th className="px-5 py-3">What</th><th className="px-5 py-3 text-right">Amount</th><th className="px-5 py-3 text-right">Balance after</th>
             </tr></thead>
             <tbody>
               {ledger.slice(0, 200).map((l) => (

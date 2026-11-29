@@ -1,0 +1,94 @@
+import { NextResponse } from "next/server";
+import { prisma } from "@/lib/prisma";
+import { getCurrentWorkspace } from "@/lib/auth";
+
+// Row-level CRUD for one table (Clay parity: rows are real, editable
+// data - add a row, edit a cell inline, delete a row from its menu).
+// Only base fields are writable here; `col_<id>` run results are owned
+// by the run route and are stripped from anything the client sends.
+
+function cleanData(input: unknown): Record<string, string> {
+  const out: Record<string, string> = {};
+  if (!input || typeof input !== "object") return out;
+  for (const [k, v] of Object.entries(input as Record<string, unknown>)) {
+    if (k.startsWith("col_")) continue;
+    if (typeof v === "string") out[k] = v;
+    else if (typeof v === "number" || typeof v === "boolean") out[k] = String(v);
+  }
+  return out;
+}
+
+async function ownTable(wsId: string, tableId: string) {
+  return prisma.dataTable.findFirst({ where: { id: tableId, workspaceId: wsId } });
+}
+
+// Add a row (optionally with base-field values). Appended at the end.
+export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
+  const ctx = await getCurrentWorkspace();
+  if (!ctx) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  const { id: tableId } = await params;
+  const table = await ownTable(ctx.workspace.id, tableId);
+  if (!table) return NextResponse.json({ error: "table not found" }, { status: 404 });
+  const body = await req.json().catch(() => ({}));
+  const last = await prisma.tableRow.findFirst({
+    where: { tableId },
+    orderBy: { position: "desc" },
+    select: { position: true },
+  });
+  const row = await prisma.tableRow.create({
+    data: {
+      tableId,
+      position: (last?.position ?? -1) + 1,
+      data: JSON.stringify(cleanData(body?.data)),
+    },
+  });
+  return NextResponse.json({ row: { id: row.id, position: row.position, data: JSON.parse(row.data) } });
+}
+
+// Edit a row's base fields (inline cell editing sends one field at a
+// time; the merge keeps every other field and all run results intact).
+export async function PATCH(req: Request, { params }: { params: Promise<{ id: string }> }) {
+  const ctx = await getCurrentWorkspace();
+  if (!ctx) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  const { id: tableId } = await params;
+  const table = await ownTable(ctx.workspace.id, tableId);
+  if (!table) return NextResponse.json({ error: "table not found" }, { status: 404 });
+  const body = await req.json().catch(() => ({}));
+  const rowId = String(body?.rowId ?? "");
+  const row = await prisma.tableRow.findFirst({ where: { id: rowId, tableId } });
+  if (!row) return NextResponse.json({ error: "row not found" }, { status: 404 });
+  const merged = { ...(JSON.parse(row.data) as Record<string, any>), ...cleanData(body?.data) };
+  const updated = await prisma.tableRow.update({
+    where: { id: row.id },
+    data: { data: JSON.stringify(merged) },
+  });
+  return NextResponse.json({ row: { id: updated.id, position: updated.position, data: JSON.parse(updated.data) } });
+}
+
+// Delete a row, then renumber the remaining rows so positions stay
+// contiguous (the grid numbers rows by position).
+export async function DELETE(req: Request, { params }: { params: Promise<{ id: string }> }) {
+  const ctx = await getCurrentWorkspace();
+  if (!ctx) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  const { id: tableId } = await params;
+  const table = await ownTable(ctx.workspace.id, tableId);
+  if (!table) return NextResponse.json({ error: "table not found" }, { status: 404 });
+  const body = await req.json().catch(() => ({}));
+  const rowId = String(body?.rowId ?? "");
+  const row = await prisma.tableRow.findFirst({ where: { id: rowId, tableId } });
+  if (!row) return NextResponse.json({ error: "row not found" }, { status: 404 });
+  await prisma.$transaction(async (tx) => {
+    await tx.tableRow.delete({ where: { id: row.id } });
+    const rest = await tx.tableRow.findMany({
+      where: { tableId },
+      orderBy: { position: "asc" },
+      select: { id: true, position: true },
+    });
+    for (let i = 0; i < rest.length; i++) {
+      if (rest[i].position !== i) {
+        await tx.tableRow.update({ where: { id: rest[i].id }, data: { position: i } });
+      }
+    }
+  });
+  return NextResponse.json({ ok: true });
+}

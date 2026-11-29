@@ -2,7 +2,7 @@ import type Stripe from "stripe";
 import type { Prisma } from "@prisma/client";
 import { prisma } from "./prisma";
 import { applyCredits } from "./credits";
-import { PLANS, SIGNUP_GRANT, planMonthlyPrice, topupPack, type PlanKey } from "./pricing";
+import { PLANS, SIGNUP_GRANT, PLAN_GRANT_REASON, REFERRAL_REWARD, REFERRAL_REWARD_REASON, planMonthlyPrice, topupPack, type PlanKey } from "./pricing";
 import {
   getStripe,
   invoiceSubscriptionId,
@@ -76,8 +76,35 @@ async function upsertSubscriptionRow(
   }
 }
 
-export async function processStripeEvent(event: Stripe.Event): Promise<ProcessResult> {
-  // Fast-path duplicate check (the in-transaction create below is the
+// Referral reward: when a workspace that signed up through a referral
+// link pays for its FIRST subscription, the referring workspace gets
+// REFERRAL_REWARD credits. Runs inside the invoice.paid transaction,
+// right after the plan grant - so "first" means this grant is the
+// workspace's only plan-grant ledger row (renewals have earlier ones,
+// and a rolled-back attempt leaves none). Exactly once per referred
+// workspace; self-referral and unknown codes pay nothing.
+async function maybeReferralReward(
+  tx: Prisma.TransactionClient,
+  referredWorkspaceId: string,
+): Promise<void> {
+  const grants = await tx.creditLedger.count({
+    where: { workspaceId: referredWorkspaceId, reason: PLAN_GRANT_REASON },
+  });
+  if (grants !== 1) return;
+  const referred = await tx.workspace.findUnique({
+    where: { id: referredWorkspaceId },
+    select: { referredByCode: true },
+  });
+  if (!referred?.referredByCode) return;
+  const referrer = await tx.workspace.findUnique({
+    where: { referralCode: referred.referredByCode },
+    select: { id: true },
+  });
+  if (!referrer || referrer.id === referredWorkspaceId) return;
+  await applyCredits(tx, referrer.id, REFERRAL_REWARD, REFERRAL_REWARD_REASON);
+}
+
+export async function processStripeEvent(event: Stripe.Event): Promise<ProcessResult> {  // Fast-path duplicate check (the in-transaction create below is the
   // race-safe guard).
   const seen = await prisma.stripeEvent.findUnique({ where: { id: event.id } });
   if (seen) return { handled: true, duplicate: true };
@@ -100,7 +127,7 @@ export async function processStripeEvent(event: Stripe.Event): Promise<ProcessRe
             await tx.stripeEvent.create({
               data: { id: event.id, type: event.type, ref: session.id, workspaceId },
             });
-            await applyCredits(tx, workspaceId, pack.credits, "Top-up credits");
+            await applyCredits(tx, workspaceId, pack.credits, "Top-up");
           });
         } catch (e) {
           if (isUniqueViolation(e)) return { handled: true, duplicate: true };
@@ -166,7 +193,8 @@ export async function processStripeEvent(event: Stripe.Event): Promise<ProcessRe
           await tx.stripeEvent.create({
             data: { id: event.id, type: event.type, ref: invoice.id, workspaceId: row.workspaceId },
           });
-          await applyCredits(tx, row.workspaceId, plan.monthlyCredits, `${planName} plan grant`);
+          await applyCredits(tx, row.workspaceId, plan.monthlyCredits, PLAN_GRANT_REASON);
+          await maybeReferralReward(tx, row.workspaceId);
           await tx.subscription.update({
             where: { workspaceId: row.workspaceId },
             data: {
