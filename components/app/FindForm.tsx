@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
-import { previewCount, fmtUniverse, demoCompanyRows, demoPeopleRows } from "@/lib/demo";
+import { previewCount, fmtUniverse, filterPreviewRows } from "@/lib/demo";
 import { ACTIONS, fmtCredits } from "@/lib/pricing";
 import { useToasts } from "./Toasts";
 
@@ -131,10 +131,23 @@ export default function FindForm({ kind, variant = "standard" }: { kind: "compan
   );
   const seed = useMemo(() => JSON.stringify(filters), [filters]);
   const count = useMemo(() => previewCount(seed, universe), [seed, universe]);
+  // Preview rows are the sample dataset filtered by the selected criteria -
+  // the visible subset changes as filters change (and can be empty).
   const previewRows = useMemo(
-    () => (kind === "people" ? demoPeopleRows(seed) : demoCompanyRows(seed)),
-    [seed, kind],
+    () => filterPreviewRows(kind, filters),
+    [kind, filters],
   );
+  // The </> view: the real query for this tab - the search kind plus every
+  // criterion currently in effect (blank fields are not part of the query).
+  const query = useMemo(() => {
+    const q: Record<string, unknown> = { find: kind };
+    if (variant !== "standard") q.variant = variant;
+    for (const [k, v] of Object.entries(f)) {
+      if (typeof v === "string" && v.trim() !== "") q[k] = v;
+    }
+    if (kind === "people" && seniority.length > 0) q.seniority = seniority;
+    return q;
+  }, [f, seniority, kind, variant]);
 
   // "Search filters" in the Criteria panel hides fields whose label doesn't match.
   const showField = (label: string) => !criteriaQuery || label.toLowerCase().includes(criteriaQuery.toLowerCase());
@@ -180,7 +193,7 @@ export default function FindForm({ kind, variant = "standard" }: { kind: "compan
       </div>
 
       {queryOpen && (
-        <pre className="mt-3 overflow-x-auto rounded-2xl bg-ink p-4 text-xs leading-relaxed text-white">{JSON.stringify(filters, null, 2)}</pre>
+        <pre className="mt-3 overflow-x-auto rounded-2xl bg-ink p-4 text-xs leading-relaxed text-white">{JSON.stringify(query, null, 2)}</pre>
       )}
 
       <div className="mt-4 flex items-start gap-4">
@@ -390,6 +403,13 @@ export default function FindForm({ kind, variant = "standard" }: { kind: "compan
                 )}
               </thead>
               <tbody>
+                {previewRows.length === 0 && (
+                  <tr>
+                    <td colSpan={kind === "companies" ? 6 : 5} className="px-4 py-12 text-center text-ink-soft">
+                      No sample rows match these filters - try removing a filter to see more.
+                    </td>
+                  </tr>
+                )}
                 {previewRows.map((r, i) => (
                   kind === "companies" ? (
                     <tr key={i} className="border-b border-line/60 hover:bg-cream/60">

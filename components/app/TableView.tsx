@@ -569,7 +569,7 @@ export default function TableView({
               ["Source", table.sourceType === "demo" ? "Sample data" : table.sourceType],
               ["Rows", String(rows.length)],
               ["Enrichment columns", String(columns.length)],
-              ["Completed", `${pct}% of cells`],
+              ["Enrichment", `${pct}% of cells filled`],
             ].map(([k, v]) => (
               <div key={k} className="rounded-lg border border-line bg-[#f9f8f6] p-3.5">
                 <div className="text-xs font-bold uppercase tracking-wider text-ink-soft">{k}</div>
