@@ -22,18 +22,11 @@ type IconName =
   | "find"
   | "people"
   | "companies"
-  | "signals"
-  | "ads"
-  | "sequencer"
-  | "agents"
-  | "workflows"
-  | "agentUsers"
   | "api"
   | "orders"
   | "exports"
-  | "trash"
+  | "usage"
   | "settings"
-  | "aiContext"
   | "help"
   | "admin"
   | "key"
@@ -67,41 +60,6 @@ const ICON_PATHS: Record<IconName, React.ReactNode> = {
       <path d="M8 7h2M8 11h2M8 15h2M12 7h1M12 11h1M12 15h1" />
     </>
   ),
-  signals: <path d="M13 2 4 14h6l-1 8 9-12h-6l1-8z" />,
-  ads: (
-    <>
-      <path d="m3 11 18-6-4 14-6-4-3 5v-6l-5-3z" />
-      <path d="M11 15l-3 5" />
-    </>
-  ),
-  sequencer: (
-    <>
-      <path d="M4 6h13M4 12h13M4 18h9" />
-      <path d="m15 15 3 3-3 3" />
-    </>
-  ),
-  agents: (
-    <>
-      <path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3z" />
-      <path d="M19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9L19 15z" />
-    </>
-  ),
-  workflows: (
-    <>
-      <circle cx="6" cy="6" r="2.5" />
-      <circle cx="6" cy="18" r="2.5" />
-      <circle cx="18" cy="9" r="2.5" />
-      <path d="M6 8.5v7M18 11.5c0 3-5 2-8 3.5" />
-    </>
-  ),
-  agentUsers: (
-    <>
-      <circle cx="9" cy="8" r="3.5" />
-      <path d="M2.5 20c0-3.5 3-5.5 6.5-5.5s6.5 2 6.5 5.5" />
-      <circle cx="17.5" cy="9" r="2.5" />
-      <path d="M16 14.7c3 .3 5.5 2 5.5 5.3" />
-    </>
-  ),
   api: (
     <>
       <path d="m8 6-6 6 6 6M16 6l6 6-6 6" />
@@ -121,22 +79,15 @@ const ICON_PATHS: Record<IconName, React.ReactNode> = {
       <path d="M4 19h16v2H4z" />
     </>
   ),
-  trash: (
+  usage: (
     <>
-      <path d="M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14" />
-      <path d="M10 11v6M14 11v6" />
+      <path d="M4 20V10M10 20V4M16 20v-8M22 20H2" />
     </>
   ),
   settings: (
     <>
       <circle cx="12" cy="12" r="3" />
       <path d="M19 12a7 7 0 0 0-.1-1.2l2-1.6-2-3.4-2.4 1a7 7 0 0 0-2-1.2L14 3h-4l-.5 2.6a7 7 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6A7 7 0 0 0 5 12c0 .4 0 .8.1 1.2l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 2 1.2L10 21h4l.5-2.6a7 7 0 0 0 2-1.2l2.4 1 2-3.4-2-1.6c.1-.4.1-.8.1-1.2z" />
-    </>
-  ),
-  aiContext: (
-    <>
-      <path d="M6 2h9l5 5v15H6z" />
-      <path d="M14 2v6h6M9 13h6M9 17h6" />
     </>
   ),
   help: (
@@ -251,7 +202,7 @@ export default function AppShell({ data, children }: { data: ShellData; children
     { href: "/app/api-cli", label: "API and CLI", icon: "api", active: pathname === "/app/api-cli" },
     { href: "/app/orders", label: "Upgrade orders", icon: "orders", active: pathname === "/app/orders" },
     { href: "/app/exports", label: "Exports", icon: "exports", active: pathname === "/app/exports" },
-    { href: "/app/usage", label: "Usage", icon: "exports", active: pathname === "/app/usage" },
+    { href: "/app/usage", label: "Usage", icon: "usage", active: pathname === "/app/usage" },
     { href: "/app/settings", label: "Settings", icon: "settings", active: pathname === "/app/settings" },
     ...(data.role === "admin" ? [{ href: "/admin", label: "Admin", icon: "admin" as IconName }] : []),
   ];
@@ -352,7 +303,7 @@ export default function AppShell({ data, children }: { data: ShellData; children
             <NavItem href="/app/orders" label="Upgrade orders" icon="orders" active={pathname === "/app/orders"} />
             <NavItem href="/app/exports" label="Exports" icon="exports" active={pathname === "/app/exports"} />
             <NavItem href="/app/api-cli" label="API and CLI" icon="api" active={pathname === "/app/api-cli"} />
-            <NavItem href="/app/usage" label="Usage" icon="exports" active={pathname === "/app/usage"} />
+            <NavItem href="/app/usage" label="Usage" icon="usage" active={pathname === "/app/usage"} />
             <NavItem href="/app/settings" label="Settings" icon="settings" active={pathname === "/app/settings"} />
             <button onClick={() => setGuideOpen(true)} className="flex w-full items-center gap-2 rounded-lg px-3 py-1.5 text-left text-sm hover:bg-[#f4f4f0]">
               <Icon name="help" />

@@ -135,18 +135,17 @@ export const UPGRADES = {
 
 export type UpgradeKey = keyof typeof UPGRADES;
 
-// Subscription: price NOT set yet (Ivy decision - see credit-price-book.csv).
-// Shape mirrors Clay's pricing mechanics (actions + data credits selectors)
-// but no price is invented.
+// Subscription: no price is shown anywhere in the product until Ivy sets
+// one (decision pending - see credit-price-book.csv). The shape mirrors
+// Clay's pricing mechanics (actions + data credits) without inventing a price.
 export const SUBSCRIPTION = {
   priceSet: false as boolean,
-  placeholder: "Not set yet",
   monthlyGrantDemo: 50000,
   competitorAnchor: "Clay Launch $185/mo = 2,500 data credits + 15,000 actions (in-dashboard, 29 Nov 2026)",
 };
 
 export const DEMO_GRANT = 50000;
-export const DEMO_GRANT_REASON = "Demo grant - this month's subscription (demo)";
+export const DEMO_GRANT_REASON = "Demo grant on sign-up";
 
 // ---- Credit policy (settled - keep every mention in the product consistent
 // with this block and with the pricing-page FAQ):

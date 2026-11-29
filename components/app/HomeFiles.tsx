@@ -9,11 +9,27 @@ export interface FileRow {
   rows: number; created: string; updated: string; ownerName: string;
 }
 
-const CARDS: Array<[string, string, string, string]> = [
-  ["🔍", "Find leads", "Search people, companies, or jobs.", "/app/find/companies"],
-  ["📥", "Import data", "Add a list from your CRM or a CSV file.", "/app/import"],
-  ["🧩", "Build a segment", "Group and enrich people or companies.", "/app/companies"],
-  ["📤", "Export a table", "Download any table as a CSV file.", "/app/exports"],
+type CardIconName = "find" | "import" | "segment" | "export";
+
+function CardIcon({ name }: { name: CardIconName }) {
+  const paths: Record<CardIconName, React.ReactNode> = {
+    find: (<><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></>),
+    import: (<><path d="M12 3v10" /><path d="m7 9 5 5 5-5" /><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" /></>),
+    segment: (<><rect x="3" y="3" width="8" height="8" rx="2" /><rect x="13" y="3" width="8" height="8" rx="2" /><rect x="3" y="13" width="8" height="8" rx="2" /><rect x="13" y="13" width="8" height="8" rx="2" /></>),
+    export: (<><path d="M12 13V3" /><path d="m7 7 5-5 5 5" /><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" /></>),
+  };
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" className="h-7 w-7 text-accent" aria-hidden="true">
+      {paths[name]}
+    </svg>
+  );
+}
+
+const CARDS: Array<[CardIconName, string, string, string]> = [
+  ["find", "Find leads", "Search people, companies, or jobs.", "/app/find/companies"],
+  ["import", "Import data", "Add a list from your CRM or a CSV file.", "/app/import"],
+  ["segment", "Build a segment", "Group and enrich people or companies.", "/app/companies"],
+  ["export", "Export a table", "Download any table as a CSV file.", "/app/exports"],
 ];
 
 export default function HomeFiles({ firstName, files }: { firstName: string; files: FileRow[] }) {
@@ -78,7 +94,14 @@ export default function HomeFiles({ firstName, files }: { firstName: string; fil
         <>
           {/* AI ask bar */}
           <div className="mt-4 flex max-w-xl items-center gap-2 rounded-full bg-white p-2 shadow-sm ring-1 ring-line">
-            <span>🌈</span>
+            <svg viewBox="0 0 24 24" className="ml-1 h-5 w-5 shrink-0" aria-hidden="true">
+              <defs>
+                <linearGradient id="askSwirl" x1="0" y1="0" x2="24" y2="24" gradientUnits="userSpaceOnUse">
+                  <stop offset="0" stopColor="#f59e0b" /><stop offset=".5" stopColor="#0a7a44" /><stop offset="1" stopColor="#2563eb" />
+                </linearGradient>
+              </defs>
+              <circle cx="12" cy="12" r="9" fill="none" stroke="url(#askSwirl)" strokeWidth="3" />
+            </svg>
             <input
               value={ask}
               onChange={(e) => setAsk(e.target.value)}
@@ -91,7 +114,7 @@ export default function HomeFiles({ firstName, files }: { firstName: string; fil
           <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             {CARDS.map(([icon, title, body, href]) => (
               <Link key={title} href={href} className="rounded-[24px] bg-[#f7f7f4] p-5 ring-1 ring-line transition hover:shadow-md hover:ring-accent">
-                <div className="text-2xl">{icon}</div>
+                <CardIcon name={icon} />
                 <div className="mt-2 font-bold">{title}</div>
                 <p className="mt-1 text-sm text-ink-soft">{body}</p>
               </Link>
@@ -167,7 +190,10 @@ export default function HomeFiles({ firstName, files }: { firstName: string; fil
               {visible.map((t) => (
                 <tr key={t.id} className="border-b border-line/60 hover:bg-cream/60">
                   <td className="px-5 py-2">
-                    <Link href={`/app/tables/${t.id}`} className="font-medium hover:underline">🗂 {t.name}</Link>
+                    <Link href={`/app/tables/${t.id}`} className="font-medium hover:underline">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} className="mr-1.5 inline h-4 w-4 align-[-2px] text-ink-soft" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M3 10h18M9 10v10M15 10v10" /></svg>
+                      {t.name}
+                    </Link>
                     {t.sourceType === "demo" && <span className="tag-beta ml-2">DEMO</span>}
                     <span className="ml-2 text-xs text-ink-soft">{t.rows} rows</span>
                   </td>
