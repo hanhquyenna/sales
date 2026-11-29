@@ -490,7 +490,7 @@ function Infrastructure() {
           {BLOCKS.map((b) => (
             <Link key={b.title} href={b.href} className="group block cursor-pointer overflow-hidden rounded-[24px] bg-white ring-1 ring-black/5 transition-[background-color] duration-300 [transition-timing-function:cubic-bezier(0.075,0.82,0.165,1)] hover:bg-[#faf7ee] focus-visible:bg-[#faf7ee] focus-visible:outline-2 focus-visible:outline-dashed focus-visible:outline-offset-[3px] focus-visible:outline-ink">
               <div className="relative aspect-[16/10] overflow-hidden">
-                <Image src={b.art} alt="" fill className="object-cover transition-transform duration-300 [transition-timing-function:cubic-bezier(0.075,0.82,0.165,1)] group-hover:scale-[1.04] group-focus-visible:scale-[1.04]" sizes="(max-width: 768px) 50vw, 300px" />
+                <Image src={b.art} alt="" fill className="object-contain px-4 pb-1.5 pt-4 transition-transform duration-300 [transition-timing-function:cubic-bezier(0.075,0.82,0.165,1)] group-hover:scale-[1.04] group-focus-visible:scale-[1.04] sm:px-5 sm:pb-2 sm:pt-5" sizes="(max-width: 768px) 50vw, 300px" />
               </div>
               <div className="p-5">
                 <h3 className="flex items-center gap-1.5 text-[16.5px] font-semibold">
