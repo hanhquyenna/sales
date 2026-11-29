@@ -19,6 +19,18 @@ export interface ConnectionView {
 const SPEND_PERIODS = ["Last 30 days", "Last 7 days", "Last 90 days"] as const;
 
 function Tile({ provider, size = 34 }: { provider: ProviderDef; size?: number }) {
+  if (provider.logo) {
+    return (
+      <span
+        className="inline-flex shrink-0 items-center justify-center overflow-hidden rounded-lg bg-white ring-1 ring-line"
+        style={{ width: size, height: size, padding: Math.max(3, Math.round(size * 0.14)) }}
+        aria-hidden
+      >
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={provider.logo} alt="" className="max-h-full max-w-full object-contain" draggable={false} />
+      </span>
+    );
+  }
   return (
     <span
       className="inline-flex shrink-0 items-center justify-center rounded-lg font-bold text-white"
