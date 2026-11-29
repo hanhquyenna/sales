@@ -229,7 +229,7 @@ export default function Directory() {
         {shown.length === 0 ? (
           <div className="rounded-[12px] bg-white px-6 py-16 text-center ring-1 ring-line">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/art/spot.png" alt="" className="mx-auto h-28 w-28 rounded-[12px] object-cover" />
+            <img src="/art/spot.png" alt="" className="mx-auto h-28 w-28 object-contain" />
             <div className="mt-5 text-lg font-bold">Nothing matches that search</div>
             <p className="mx-auto mt-2 max-w-sm text-[14.5px] text-ink-soft">Try a shorter name, or clear the filters. Generic webhooks can still connect most tools.</p>
             <button type="button" onClick={clearAll} className="mt-5 rounded-full bg-ink px-5 py-2.5 text-[13.5px] font-semibold text-white">Clear search and filters</button>
@@ -237,7 +237,7 @@ export default function Directory() {
         ) : (
           <div className={`grid gap-px overflow-hidden rounded-[12px] bg-line ring-1 ring-line ${shown.length === 1 ? "grid-cols-1" : shown.length === 2 ? "sm:grid-cols-2" : "sm:grid-cols-2 xl:grid-cols-3"}`}>
             {shown.map((e) => (
-              <Link key={e.name} href={connectHref(e.name)} className="group flex flex-col bg-white p-6 transition hover:bg-panel">
+              <Link key={e.name} href={connectHref(e.name)} className="group flex flex-col bg-white p-6 transition duration-300 [transition-timing-function:cubic-bezier(0.075,0.82,0.165,1)] hover:bg-panel">
                 <div className="flex items-start justify-between">
                   {e.logo ? (
                     <span className="flex h-11 w-11 items-center justify-center overflow-hidden rounded-[8px] bg-white ring-1 ring-line">

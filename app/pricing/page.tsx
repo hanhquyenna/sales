@@ -154,10 +154,10 @@ export default function PricingPage() {
         <Reveal>
           <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-4">
             {PLANS.map((p) => (
-              <article key={p.name} className="relative flex flex-col rounded-[28px] bg-white ring-1 ring-black/5 transition duration-300">
+              <article key={p.name} className="relative flex flex-col rounded-[28px] bg-white ring-1 ring-black/5 transition duration-300 [transition-timing-function:cubic-bezier(0.075,0.82,0.165,1)]">
                 <div className={`relative mx-3 mt-3 h-[164px] shrink-0 rounded-[22px] ${p.band}`}>
                   <span className="absolute -top-7 left-6 block h-14 w-14 overflow-hidden rounded-[16px] bg-cream ring-1 ring-black/5">
-                    <Image src={p.icon} alt="" fill className="object-cover" sizes="56px" />
+                    <Image src={p.icon} alt="" fill className="object-contain p-1.5" sizes="56px" />
                   </span>
                   {p.recommended && (
                     <span className="absolute right-5 top-5 rounded-full bg-white px-3 py-1 text-[11.5px] font-bold uppercase tracking-[0.08em] text-[#CC089E]">Recommended</span>
@@ -178,7 +178,7 @@ export default function PricingPage() {
                       </>
                     )}
                   </div>
-                  <Link href={p.name === "Enterprise" ? "/contact" : "/signup"} className={`mt-5 rounded-full py-3 text-center text-[15.5px] font-semibold transition duration-200 ${p.dark ? "bg-ink text-white hover:bg-black" : "bg-white ring-1 ring-black/15 hover:bg-cream"}`}>
+                  <Link href={p.name === "Enterprise" ? "/contact" : "/signup"} className={`mt-5 rounded-full py-3 text-center text-[15.5px] font-semibold transition duration-300 [transition-timing-function:cubic-bezier(0.075,0.82,0.165,1)] ${p.dark ? "bg-ink text-white hover:bg-black" : "bg-white ring-1 ring-black/15 hover:bg-cream"}`}>
                     {p.cta}
                   </Link>
                   {(p.name === "Launch" || p.name === "Growth") && (
@@ -356,9 +356,9 @@ export default function PricingPage() {
         <Reveal>
           <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
             {TRUST.map(([title, line]) => (
-              <div key={title} className="rounded-[24px] bg-tint-blue/60 p-6 ring-1 ring-black/5 transition duration-300">
+              <div key={title} className="rounded-[24px] bg-tint-blue/60 p-6 ring-1 ring-black/5 transition duration-300 [transition-timing-function:cubic-bezier(0.075,0.82,0.165,1)]">
                 <span className="relative block h-11 w-11 overflow-hidden rounded-[13px] bg-cream ring-1 ring-black/5">
-                  <Image src="/art/icon-trust-shield.webp" alt="" fill className="object-cover" sizes="44px" />
+                  <Image src="/art/icon-trust-shield.webp" alt="" fill className="object-contain p-1" sizes="44px" />
                 </span>
                 <h3 className="mt-4 text-[16.5px] font-semibold leading-snug">{title}</h3>
                 <p className="mt-1.5 text-[14px] leading-snug text-ink-soft">{line}</p>
@@ -408,9 +408,9 @@ export default function PricingPage() {
           </p>
           <div className="mt-10 grid gap-4 md:grid-cols-2 lg:grid-cols-4">
             {SECURITY.map(([title, line]) => (
-              <div key={title} className="rounded-[24px] bg-[#F9F8F6] p-6 ring-1 ring-black/5 transition duration-300">
+              <div key={title} className="rounded-[24px] bg-[#F9F8F6] p-6 ring-1 ring-black/5 transition duration-300 [transition-timing-function:cubic-bezier(0.075,0.82,0.165,1)]">
                 <span className="relative block h-11 w-11 overflow-hidden rounded-[13px] bg-cream ring-1 ring-black/5">
-                  <Image src="/art/icon-trust-shield.webp" alt="" fill className="object-cover" sizes="44px" />
+                  <Image src="/art/icon-trust-shield.webp" alt="" fill className="object-contain p-1" sizes="44px" />
                 </span>
                 <h3 className="mt-4 text-[16.5px] font-semibold leading-snug">{title}</h3>
                 <p className="mt-1.5 text-[14px] leading-snug text-ink-soft">{line}</p>

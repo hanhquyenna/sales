@@ -19,9 +19,9 @@ function fmtDate(iso: string): string {
 
 function Card({ p }: { p: PostCard }) {
   return (
-    <Link href={`/blog/${p.slug}`} className="overflow-hidden rounded-[24px] bg-white ring-1 ring-line transition hover:ring-accent">
-      <div className="relative h-44">
-        <Image src={p.image} alt={p.title} fill className="object-cover" sizes="(max-width: 768px) 100vw, 33vw" />
+    <Link href={`/blog/${p.slug}`} className="group overflow-hidden rounded-[24px] bg-white ring-1 ring-line transition duration-300 [transition-timing-function:cubic-bezier(0.075,0.82,0.165,1)] hover:ring-accent">
+      <div className="relative h-44 overflow-hidden">
+        <Image src={p.image} alt={p.title} fill className="object-cover transition-transform duration-300 [transition-timing-function:cubic-bezier(0.075,0.82,0.165,1)] group-hover:scale-[1.04]" sizes="(max-width: 768px) 100vw, 33vw" />
       </div>
       <div className="p-5">
         <div className="flex items-center gap-2 text-xs text-ink-soft">
@@ -47,9 +47,9 @@ export default function BlogIndexClient({ posts, featuredSlug, featuredImage }: 
       {/* Featured post */}
       {featured && (
         <section className="mx-auto w-full max-w-[1328px] px-4 sm:px-6">
-          <Link href={`/blog/${featured.slug}`} className="group grid overflow-hidden rounded-[32px] bg-white ring-1 ring-line transition hover:ring-accent md:grid-cols-2">
-            <div className="relative h-64 md:h-auto md:min-h-[340px]">
-              <Image src={featuredImage ?? featured.image} alt={featured.title} fill className="object-cover" sizes="(max-width: 768px) 100vw, 50vw" priority />
+          <Link href={`/blog/${featured.slug}`} className="group grid overflow-hidden rounded-[32px] bg-white ring-1 ring-line transition duration-300 [transition-timing-function:cubic-bezier(0.075,0.82,0.165,1)] hover:ring-accent md:grid-cols-2">
+            <div className="relative h-64 overflow-hidden md:h-auto md:min-h-[340px]">
+              <Image src={featuredImage ?? featured.image} alt={featured.title} fill className="object-cover transition-transform duration-300 [transition-timing-function:cubic-bezier(0.075,0.82,0.165,1)] group-hover:scale-[1.04]" sizes="(max-width: 768px) 100vw, 50vw" priority />
             </div>
             <div className="flex flex-col justify-center p-8 md:p-10">
               <div className="flex items-center gap-2 text-xs text-ink-soft">

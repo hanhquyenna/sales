@@ -98,7 +98,7 @@ export default function AgentPluginPage() {
                 {FOUNDATION.map(([icon, title, body]) => (
                   <div key={title} className="rounded-[24px] bg-white p-7 ring-1 ring-line">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={icon} alt="" className="h-14 w-14 rounded-[12px] object-cover" />
+                    <img src={icon} alt="" className="h-14 w-14 object-contain" />
                     <div className="mt-5 text-[22px] font-bold tracking-tight">{title}</div>
                     <p className="mt-2.5 text-[15px] leading-relaxed text-ink-soft">{body}</p>
                   </div>

@@ -451,7 +451,7 @@ function FeatureCards() {
     <section className={`${WRAP} space-y-5 pt-24`}>
       {FEATURES.map((f) => (
         <Reveal key={f.eyebrow}>
-          <article className={`grid items-center gap-8 rounded-[36px] p-7 transition duration-300 md:grid-cols-2 md:p-12 ${f.tint}`}>
+          <article className={`grid items-center gap-8 rounded-[36px] p-7 transition duration-300 [transition-timing-function:cubic-bezier(0.075,0.82,0.165,1)] md:grid-cols-2 md:p-12 ${f.tint}`}>
             <div>
               <span className="inline-flex items-center rounded-full bg-white px-3.5 py-1.5 text-[11px] font-semibold uppercase tracking-[0.13em] text-ink">
                 {f.eyebrow}
@@ -467,16 +467,16 @@ function FeatureCards() {
                 <span className="text-[13.5px] text-ink/60">{f.proof}</span>
               </div>
               <div className="mt-7 flex flex-wrap gap-3">
-                <Link href={f.cta[1]} className="rounded-full bg-ink px-5 py-2.5 text-[15px] font-semibold text-white transition duration-200 hover:bg-black">
+                <Link href={f.cta[1]} className="rounded-full bg-ink px-5 py-2.5 text-[15px] font-semibold text-white transition duration-300 [transition-timing-function:cubic-bezier(0.075,0.82,0.165,1)] hover:bg-black">
                   {f.cta[0]}
                 </Link>
-                <Link href={f.alt[1]} className="rounded-full bg-white px-5 py-2.5 text-[15px] font-semibold ring-1 ring-black/10 transition duration-200">
+                <Link href={f.alt[1]} className="rounded-full bg-white px-5 py-2.5 text-[15px] font-semibold ring-1 ring-black/10 transition duration-300 [transition-timing-function:cubic-bezier(0.075,0.82,0.165,1)]">
                   {f.alt[0]}
                 </Link>
               </div>
             </div>
             <div className="group relative h-[280px] overflow-hidden rounded-[28px] bg-cream md:h-[340px]">
-              <Image src={f.art} alt="" fill className="object-cover" sizes="(max-width: 768px) 100vw, 560px" />
+              <Image src={f.art} alt="" fill className="object-contain p-6 transition-transform duration-300 [transition-timing-function:cubic-bezier(0.075,0.82,0.165,1)] group-hover:scale-[1.04] md:p-10" sizes="(max-width: 768px) 100vw, 560px" />
             </div>
           </article>
         </Reveal>
@@ -595,15 +595,15 @@ function Testimonials() {
 /* ================================ LEARN =============================== */
 const LEARN = [
   {
-    img: "/art/spot.png", tag: "Compare", title: "Quarry vs Clay: one credit balance vs actions plus data credits", href: "/blog/quarry-vs-clay",
+    img: "/art/blog/quarry-vs-clay.webp", tag: "Compare", title: "Quarry vs Clay: one credit balance vs actions plus data credits", href: "/blog/quarry-vs-clay",
     excerpt: "Clay splits its bill into actions and data credits and charges per seat. Quarry runs everything, searches, emails, even held meetings, from a single credit balance, priced per result.",
   },
   {
-    img: "/art/icon-find-people.webp", tag: "How it works", title: "How checking source after source works", href: "/blog/how-waterfall-enrichment-works",
+    img: "/art/blog/waterfall.webp", tag: "How it works", title: "How checking source after source works", href: "/blog/how-waterfall-enrichment-works",
     excerpt: "One column, many sources in sequence, stop at the first hit. Why source-by-source checks find more emails than any single provider, and why you should only pay for the hit.",
   },
   {
-    img: "/art/icon-credits.webp", tag: "Pricing", title: "Pay per result, not per seat", href: "/blog/pay-per-result-not-per-seat",
+    img: "/art/blog/pay-per-result.webp", tag: "Pricing", title: "Pay per result, not per seat", href: "/blog/pay-per-result-not-per-seat",
     excerpt: "Seat pricing charges you for the people on your team. Result pricing charges you for the thing you actually wanted: a verified email, a booked call, a meeting that happened.",
   },
 ];
@@ -617,9 +617,9 @@ function Learn() {
           <h2 className="text-[40px] font-semibold tracking-[-0.02em] md:text-[48px]">Learn</h2>
           <Link href="/blog" className="pb-1 text-[15.5px] font-semibold text-green hover:underline">View all articles</Link>
         </div>
-        <Link href={featured.href} className="group mt-8 grid overflow-hidden rounded-[26px] bg-white ring-1 ring-black/5 transition duration-300 md:grid-cols-2">
+        <Link href={featured.href} className="group mt-8 grid overflow-hidden rounded-[26px] bg-white ring-1 ring-black/5 transition duration-300 [transition-timing-function:cubic-bezier(0.075,0.82,0.165,1)] md:grid-cols-2">
           <div className="relative h-[240px] overflow-hidden bg-cream md:h-[320px]">
-            <Image src={featured.img} alt="" fill className="object-cover" sizes="(max-width: 768px) 100vw, 640px" />
+            <Image src={featured.img} alt="" fill className="object-cover transition-transform duration-300 [transition-timing-function:cubic-bezier(0.075,0.82,0.165,1)] group-hover:scale-[1.04]" sizes="(max-width: 768px) 100vw, 640px" />
           </div>
           <div className="flex flex-col justify-center p-7 md:p-10">
             <span className="text-[11px] font-semibold uppercase tracking-[0.13em] text-green">{featured.tag}</span>
@@ -630,9 +630,9 @@ function Learn() {
         </Link>
         <div className="mt-5 grid gap-5 md:grid-cols-3">
           {rest.map((l) => (
-            <Link key={l.href} href={l.href} className="group flex flex-col overflow-hidden rounded-[26px] bg-white ring-1 ring-black/5 transition duration-300">
+            <Link key={l.href} href={l.href} className="group flex flex-col overflow-hidden rounded-[26px] bg-white ring-1 ring-black/5 transition duration-300 [transition-timing-function:cubic-bezier(0.075,0.82,0.165,1)]">
               <div className="relative h-[170px] overflow-hidden bg-cream">
-                <Image src={l.img} alt="" fill className="object-cover" sizes="420px" />
+                <Image src={l.img} alt="" fill className="object-cover transition-transform duration-300 [transition-timing-function:cubic-bezier(0.075,0.82,0.165,1)] group-hover:scale-[1.04]" sizes="420px" />
               </div>
               <div className="flex flex-1 flex-col p-6">
                 <span className="text-[11px] font-semibold uppercase tracking-[0.13em] text-green">{l.tag}</span>
@@ -641,9 +641,9 @@ function Learn() {
               </div>
             </Link>
           ))}
-          <Link href="/docs" className="group flex flex-col overflow-hidden rounded-[26px] bg-white ring-1 ring-black/5 transition duration-300">
+          <Link href="/docs" className="group flex flex-col overflow-hidden rounded-[26px] bg-white ring-1 ring-black/5 transition duration-300 [transition-timing-function:cubic-bezier(0.075,0.82,0.165,1)]">
             <div className="relative h-[170px] overflow-hidden bg-cream">
-              <Image src="/art/icon-trust-shield.webp" alt="" fill className="object-cover" sizes="420px" />
+              <Image src="/art/icon-trust-shield.webp" alt="" fill className="object-contain p-5 transition-transform duration-300 [transition-timing-function:cubic-bezier(0.075,0.82,0.165,1)] group-hover:scale-[1.04]" sizes="420px" />
             </div>
             <div className="flex flex-1 flex-col p-6">
               <span className="text-[11px] font-semibold uppercase tracking-[0.13em] text-green">Docs</span>
