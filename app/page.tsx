@@ -15,39 +15,40 @@ import Reveal from "@/components/site/Reveal";
 const WRAP = "mx-auto w-full max-w-[1328px] px-4 sm:px-6";
 
 /* ---------- Trusted mosaic tiles (customer logos are placeholders by
-   Ivy's decision, rendered as proper tiles in one consistent treatment:
-   white tile, 22px radius, soft shadow, same hover lift everywhere). */
-const WORDMARKS: Array<[string, string]> = [
-  ["Uber", "font-semibold tracking-tight"],
-  ["Stripe", "font-semibold"],
-  ["OpenAI", "font-semibold tracking-tight"],
-  ["Figma", "font-bold"],
-  ["Cursor", "font-semibold italic"],
-  ["Intercom", "font-bold tracking-tight"],
-  ["HubSpot", "font-semibold"],
-  ["Vanta", "font-semibold"],
-  ["Canva", "font-serif italic font-bold"],
-  ["Datadog", "font-semibold tracking-tight"],
-  ["Anthropic", "font-serif font-semibold"],
-  ["Notion", "font-semibold"],
-  ["Google", "font-semibold"],
-  ["Rippling", "font-bold tracking-tight"],
-  ["Okta", "font-semibold"],
-  ["Verkada", "font-semibold tracking-tight"],
-  ["Workday", "font-bold"],
-  ["ElevenLabs", "font-serif font-bold"],
-  ["eBay", "font-semibold italic"],
-  ["Ramp", "font-semibold tracking-tight"],
-  ["Snapchat", "font-bold"],
-  ["Siemens", "font-semibold"],
-];
+   Ivy's decision — the REAL brand logos, self-hosted under
+   public/logos/marquee/, in one consistent treatment: white tile, 22px
+   radius, same hover behaviour everywhere. Each logo's display
+   height is tuned so every mark carries the same optical weight: wide
+   wordmarks sit lower, compact glyphs sit taller. */
+const LOGOS: Record<string, { src: string; h: number }> = {
+  Vanta: { src: "/logos/marquee/vanta.svg", h: 44 },
+  Datadog: { src: "/logos/marquee/datadog.svg", h: 58 },
+  Notion: { src: "/logos/marquee/notion.svg", h: 38 },
+  Google: { src: "/logos/marquee/google.svg", h: 28 },
+  Uber: { src: "/logos/marquee/uber.svg", h: 29 },
+  Stripe: { src: "/logos/marquee/stripe.svg", h: 26 },
+  Cursor: { src: "/logos/marquee/cursor.svg", h: 25 },
+  HubSpot: { src: "/logos/marquee/hubspot.svg", h: 26 },
+  Intercom: { src: "/logos/marquee/intercom.svg", h: 36 },
+  Canva: { src: "/logos/marquee/canva.svg", h: 31 },
+  Anthropic: { src: "/logos/marquee/anthropic.svg", h: 23 },
+  Okta: { src: "/logos/marquee/okta.svg", h: 27 },
+};
 
-function LogoTile({ name, wide = false }: { name: string; cls?: string; wide?: boolean }) {
+function LogoTile({ name, wide = false }: { name: string; wide?: boolean }) {
+  const logo = LOGOS[name];
   return (
     <div
       className={`flex h-[104px] shrink-0 items-center justify-center rounded-[22px] bg-white px-6 transition duration-300 ${wide ? "w-[300px]" : "w-[196px]"}`}
     >
-      <span className="whitespace-nowrap text-[21px] font-semibold tracking-[-0.01em] text-ink/55">{name}</span>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        src={logo.src}
+        alt={name}
+        draggable={false}
+        style={{ height: logo.h }}
+        className={`w-auto object-contain ${wide ? "max-w-[236px]" : "max-w-[148px]"}`}
+      />
     </div>
   );
 }
@@ -173,24 +174,24 @@ function Hero() {
 /* =============================== MOSAIC =============================== */
 function Mosaic() {
   const rowA: React.ReactNode[] = [
-    <LogoTile key="a1" name="Vanta" cls={WORDMARKS[7][1]} />,
+    <LogoTile key="a1" name="Vanta" />,
     <StatTile key="a2" big="0.1" label="Credits per search row" />,
-    <LogoTile key="a3" name="Datadog" cls={WORDMARKS[9][1]} wide />,
-    <LogoTile key="a4" name="Notion" cls={WORDMARKS[11][1]} />,
-    <LogoTile key="a5" name="Google" cls={WORDMARKS[12][1]} />,
+    <LogoTile key="a3" name="Datadog" wide />,
+    <LogoTile key="a4" name="Notion" />,
+    <LogoTile key="a5" name="Google" />,
     <StatTile key="a6" big="£99" label="25 verified leads, UK pack" wide />,
-    <LogoTile key="a7" name="Uber" cls={WORDMARKS[0][1]} />,
-    <LogoTile key="a8" name="Stripe" cls={WORDMARKS[1][1]} />,
+    <LogoTile key="a7" name="Uber" />,
+    <LogoTile key="a8" name="Stripe" />,
   ];
   const rowB: React.ReactNode[] = [
-    <LogoTile key="b1" name="Cursor" cls={WORDMARKS[4][1]} />,
-    <LogoTile key="b2" name="HubSpot" cls={WORDMARKS[6][1]} />,
+    <LogoTile key="b1" name="Cursor" />,
+    <LogoTile key="b2" name="HubSpot" />,
     <StatTile key="b3" big="0" label="Charged when nothing is found" wide />,
-    <LogoTile key="b4" name="Intercom" cls={WORDMARKS[5][1]} wide />,
-    <LogoTile key="b5" name="Canva" cls={WORDMARKS[8][1]} />,
-    <LogoTile key="b6" name="Anthropic" cls={WORDMARKS[10][1]} wide />,
+    <LogoTile key="b4" name="Intercom" wide />,
+    <LogoTile key="b5" name="Canva" />,
+    <LogoTile key="b6" name="Anthropic" wide />,
     <StatTile key="b7" big="1" label="Balance for everything" />,
-    <LogoTile key="b8" name="Okta" cls={WORDMARKS[14][1]} />,
+    <LogoTile key="b8" name="Okta" />,
   ];
   return (
     <section className={`${WRAP} relative z-10 -mt-32`}>
