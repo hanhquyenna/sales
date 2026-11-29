@@ -8,7 +8,9 @@ import Faq from "@/components/site/product/Faq";
 
 /* Audiences - Clay's structure translated to Quarry: hero, an
    input -> table -> output connector diagram over a textured green panel,
-   a segment-builder mock, capability sections, steps, FAQ, CTA. */
+   a segment-builder mock, steps, a Capabilities section built like Clay's
+   (three deep alternating cards over textured orange panels), testimonials,
+   FAQ, CTA. */
 
 function ConnectorDiagram() {
   return (
@@ -245,6 +247,265 @@ const STEPS: Array<[string, string, string]> = [
   ["3", "Work the table", "The audience is a table like any other: add find and verify columns, export a CSV, or select rows and upgrade them to booked calls and held meetings."],
 ];
 
+/* ---------- Capabilities (Clay's structure: a plain 44px H2, then three
+   deep white cards, each with a textured orange visual panel on one side
+   and eyebrow / H3 / paragraph / text link on the other, alternating).
+   Every mock below is built from Quarry's real features only. ---------- */
+
+const AUD_ORANGE = "#F07010";
+
+function HubMark({ className = "h-14 w-14" }: { className?: string }) {
+  return (
+    <span className={`flex ${className} items-center justify-center rounded-full bg-white shadow-[0_12px_28px_rgba(0,0,0,0.25)] ring-1 ring-black/5`} aria-hidden>
+      <span className="inline-block h-6 w-6 rounded-[6px] bg-[linear-gradient(180deg,#7a9a01_0_33%,#e8913a_33%_66%,#065231_66%)]" />
+    </span>
+  );
+}
+
+function OrangePanel({ children }: { children: React.ReactNode }) {
+  return (
+    <div
+      className="relative flex min-h-[540px] flex-col overflow-hidden rounded-[24px] p-5 md:p-6 lg:h-[584px]"
+      style={{
+        backgroundColor: AUD_ORANGE,
+        backgroundImage: `${contourTexture("rgba(255,255,255,0.10)")}, radial-gradient(ellipse 85% 55% at 50% 0%, rgba(255,255,255,0.20), transparent 62%)`,
+        backgroundSize: "560px 560px, 100% 100%",
+      }}
+    >
+      {children}
+    </div>
+  );
+}
+
+/* Card 1 visual: every way a list enters Quarry, drawn into one table. */
+function SourcesVisual() {
+  const sources: Array<[string, string]> = [
+    ["CSV import", "Your existing lists, uploaded as a file"],
+    ["Find people", "Job title, level, country, languages"],
+    ["Find companies", "Industry, size, revenue, founded year"],
+  ];
+  const rows: Array<[string, string, string]> = [
+    ["Amelia Hart", "Northgate Engineering", "Find people"],
+    ["Jonas Berg", "Berg Logistics", "CSV import"],
+    ["Priya Nair", "Nair and Co", "Saved search"],
+    ["Tom Ellery", "Ellery Builds", "Find companies"],
+    ["Hannah Cole", "Cole Interiors", "CSV import"],
+  ];
+  return (
+    <OrangePanel>
+      <div className="grid gap-3 sm:grid-cols-3">
+        {sources.map(([t, s]) => (
+          <div key={t} className="rounded-[14px] bg-white p-3.5 shadow-[0_10px_24px_rgba(120,45,0,0.25)]">
+            <div className="flex items-start justify-between gap-2">
+              <span className="text-[13.5px] font-bold leading-tight">{t}</span>
+              <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-cream text-[13px] font-bold ring-1 ring-line" aria-hidden>+</span>
+            </div>
+            <p className="mt-1.5 text-[11.5px] leading-snug text-ink-soft">{s}</p>
+          </div>
+        ))}
+      </div>
+      <div className="relative h-[104px] shrink-0" aria-hidden>
+        <svg className="absolute inset-0 h-full w-full" viewBox="0 0 600 104" preserveAspectRatio="none">
+          <path d="M100 0 C 100 62, 268 58, 300 96" fill="none" stroke="rgba(255,255,255,0.9)" strokeWidth="2" />
+          <path d="M300 0 C 300 40, 300 60, 300 96" fill="none" stroke="rgba(255,255,255,0.9)" strokeWidth="2" />
+          <path d="M500 0 C 500 62, 332 58, 300 96" fill="none" stroke="rgba(255,255,255,0.9)" strokeWidth="2" />
+        </svg>
+        <span className="absolute bottom-0 left-1/2 -translate-x-1/2 translate-y-1/2">
+          <HubMark />
+        </span>
+      </div>
+      <div className="relative z-10 mt-7 flex-1 overflow-hidden rounded-[16px] bg-white shadow-[0_16px_36px_rgba(120,45,0,0.28)]">
+        <div className="flex items-center gap-2 border-b border-line px-5 py-3">
+          <span className="text-[13px] font-bold">People</span>
+          <span className="rounded-full bg-tint-peach px-2.5 py-0.5 text-[11px] font-bold text-pop-peach">One table</span>
+          <span className="ml-auto text-[12px] text-ink-soft">Deduped on arrival</span>
+        </div>
+        <table className="w-full text-left text-[13px]">
+          <thead>
+            <tr className="border-b border-line text-[11px] uppercase tracking-wide text-ink-soft">
+              <th className="px-5 py-2.5 font-semibold">Name</th>
+              <th className="px-5 py-2.5 font-semibold">Company</th>
+              <th className="hidden px-5 py-2.5 font-semibold sm:table-cell">Source</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map(([n, c, s]) => (
+              <tr key={n} className="border-b border-line/60 last:border-0">
+                <td className="px-5 py-3 font-semibold">{n}</td>
+                <td className="px-5 py-3 text-ink-soft">{c}</td>
+                <td className="hidden px-5 py-3 text-ink-soft sm:table-cell">{s}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </OrangePanel>
+  );
+}
+
+/* Card 2 visual: filter chips flowing into a live records panel. */
+function FiltersVisual() {
+  const chips: Array<[string, string]> = [
+    ["Job title", "contains 'Hiring Manager'"],
+    ["Industry", "contains 'Engineering'"],
+    ["Company size", "11 to 200"],
+    ["Region", "North West"],
+    ["Work email", "is not empty"],
+  ];
+  const rows: Array<[string, string]> = [
+    ["Amelia Hart", "Northgate Engineering"],
+    ["Tom Ellery", "Ellery Builds"],
+    ["Hannah Cole", "Cole Interiors"],
+    ["Jonas Berg", "Berg Logistics"],
+  ];
+  return (
+    <OrangePanel>
+      <div className="flex flex-1 flex-col gap-5 sm:flex-row">
+        <div className="flex flex-col justify-center gap-3 sm:w-[46%]">
+          {chips.map(([a, b], i) => (
+            <div key={a} className={`flex items-center gap-2 self-start rounded-full bg-white py-2 pl-4 pr-3 shadow-[0_8px_20px_rgba(120,45,0,0.22)] ${i === chips.length - 1 ? "opacity-60" : ""}`}>
+              <span className="whitespace-nowrap text-[12.5px] font-bold">{a}</span>
+              <span className="whitespace-nowrap rounded-full bg-cream px-2.5 py-1 text-[11.5px] font-semibold text-ink-soft ring-1 ring-line/70">{b}</span>
+            </div>
+          ))}
+          <div className="mt-2 hidden items-center gap-3 sm:flex" aria-hidden>
+            <span className="h-px flex-1 bg-white/70" />
+            <HubMark className="h-11 w-11" />
+            <span className="h-px flex-1 bg-white/70" />
+          </div>
+          <p className="text-[12.5px] font-semibold leading-snug text-white/90">
+            Saved once. A refresh lands in this same table, never a new one.
+          </p>
+        </div>
+        <div className="flex flex-1 flex-col overflow-hidden rounded-[16px] bg-white shadow-[0_16px_36px_rgba(120,45,0,0.28)]">
+          <div className="flex items-center gap-4 border-b border-line px-5 py-3 text-[12.5px] font-semibold">
+            <span className="border-b-2 border-ink pb-0.5">Records</span>
+            <span className="text-ink-soft">Sources</span>
+            <span className="text-ink-soft">Exports</span>
+          </div>
+          <div className="flex items-end justify-between px-5 pt-4">
+            <div>
+              <div className="text-[11px] font-semibold uppercase tracking-wide text-ink-soft">Total matches</div>
+              <div className="mt-0.5 text-[26px] font-extrabold leading-none">1,284</div>
+            </div>
+            <div className="text-right">
+              <div className="text-[11px] font-semibold uppercase tracking-wide text-ink-soft">Last refreshed</div>
+              <div className="mt-0.5 text-[14px] font-bold">Today</div>
+            </div>
+          </div>
+          <div className="px-5 pt-3">
+            <span className="inline-flex rounded-full bg-ink px-3.5 py-1.5 text-[12px] font-semibold text-white">Filters</span>
+          </div>
+          <table className="mt-3 w-full text-left text-[13px]">
+            <thead>
+              <tr className="border-y border-line text-[11px] uppercase tracking-wide text-ink-soft">
+                <th className="px-5 py-2.5 font-semibold">Name</th>
+                <th className="px-5 py-2.5 font-semibold">Company</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map(([n, c]) => (
+                <tr key={n} className="border-b border-line/60 last:border-0">
+                  <td className="px-5 py-3 font-semibold">{n}</td>
+                  <td className="px-5 py-3 text-ink-soft">{c}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <div className="mt-auto border-t border-line px-5 py-3 text-[12px] text-ink-soft">Count shown before a single credit is spent</div>
+        </div>
+      </div>
+    </OrangePanel>
+  );
+}
+
+/* Card 3 visual: the actions one row can run, over the deduped table. */
+function ActionsVisual() {
+  const actions: Array<[string, string]> = [
+    ["Find work emails", "1 credit per row"],
+    ["Verify emails", "0.1 credits per row"],
+    ["Enrich people", "5 credits per row"],
+    ["Export CSV", "Free"],
+    ["Book discovery calls", "2,250 credits per person"],
+    ["Book held meetings", "3,990 credits per person"],
+  ];
+  const chips: Array<[string, boolean]> = [
+    ["Matched on LinkedIn URL", false],
+    ["Already owned: not charged", false],
+    ["Deduped on email + domain", true],
+  ];
+  return (
+    <OrangePanel>
+      <div className="flex flex-1 gap-4">
+        <div className="hidden w-[196px] shrink-0 flex-col justify-center gap-3 lg:flex" aria-hidden>
+          {chips.map(([c, lime]) => (
+            <span key={c} className={`self-start whitespace-nowrap rounded-full px-3.5 py-2 text-[11px] font-bold shadow-[0_10px_24px_rgba(120,45,0,0.28)] ${lime ? "bg-lime text-ink" : "bg-white"}`}>
+              {c}
+            </span>
+          ))}
+        </div>
+        <div className="flex min-w-0 flex-1 flex-col">
+          <div className="overflow-hidden rounded-[18px] bg-white shadow-[0_20px_44px_rgba(120,45,0,0.32)]">
+            <div className="flex items-center justify-between border-b border-line px-5 py-3.5">
+              <span className="text-[13.5px] font-bold">Actions</span>
+              <span className="text-[12px] font-semibold text-ink-soft">1 row selected</span>
+            </div>
+            <ul className="divide-y divide-line/60 px-5">
+              {actions.map(([a, b]) => (
+                <li key={a} className="flex items-center justify-between gap-3 py-3 text-[13px]">
+                  <span className="font-semibold">{a}</span>
+                  <span className="whitespace-nowrap text-ink-soft">{b}</span>
+                </li>
+              ))}
+            </ul>
+            <div className="border-t border-line px-5 py-4">
+              <span className="flex items-center justify-center rounded-full bg-ink py-2.5 text-[13.5px] font-semibold text-white">Run action</span>
+            </div>
+          </div>
+          <div className="mt-auto overflow-hidden rounded-[16px] bg-white shadow-[0_16px_36px_rgba(120,45,0,0.28)]">
+            <table className="w-full text-left text-[13px]">
+              <tbody>
+                <tr className="border-b border-line/60">
+                  <td className="px-5 py-3 font-semibold">Jonas Berg</td>
+                  <td className="px-5 py-3 text-ink-soft">Berg Logistics</td>
+                  <td className="px-5 py-3 text-right"><span className="pill pill-green">Merged</span></td>
+                </tr>
+                <tr>
+                  <td className="px-5 py-3 font-semibold">Priya Nair</td>
+                  <td className="px-5 py-3 text-ink-soft">Nair and Co</td>
+                  <td className="px-5 py-3 text-right"><span className="pill pill-grey">1 row</span></td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </OrangePanel>
+  );
+}
+
+function CapabilityCard({ eyebrow, title, body, linkLabel, linkHref, flip = false, visual }: {
+  eyebrow: string; title: string; body: string; linkLabel: string; linkHref: string; flip?: boolean; visual: React.ReactNode;
+}) {
+  return (
+    <Reveal>
+      <div className="grid items-stretch gap-6 rounded-[32px] bg-white p-5 shadow-[0_20px_44px_rgba(22,21,15,0.07)] ring-1 ring-line md:p-6 lg:grid-cols-[1.12fr_0.88fr] lg:gap-12">
+        <div className={flip ? "lg:order-2" : ""}>{visual}</div>
+        <div className="flex flex-col px-1 py-3 md:px-3 lg:py-8">
+          <span className="text-[11px] font-bold uppercase tracking-[0.18em] text-ink">{eyebrow}</span>
+          <h3 className="mt-4 text-[34px] font-extrabold leading-[1.06] tracking-[-0.02em] md:text-[40px]">{title}</h3>
+          <div className="mt-auto pt-10">
+            <p className="max-w-[46ch] text-[17px] leading-relaxed text-ink-soft">{body}</p>
+            <Link href={linkHref} className="mt-5 inline-flex items-center gap-1.5 text-[15.5px] font-semibold text-ink underline decoration-2 underline-offset-[6px] transition hover:gap-2.5">
+              {linkLabel} <span aria-hidden>→</span>
+            </Link>
+          </div>
+        </div>
+      </div>
+    </Reveal>
+  );
+}
+
 export default function AudiencesPage() {
   return (
     <div className="min-h-screen bg-cream">
@@ -315,53 +576,38 @@ export default function AudiencesPage() {
           </div>
         </section>
 
-        {/* Capability rows */}
-        <section className={`${WRAP} space-y-6 pb-20 md:pb-24`}>
+        {/* Capabilities: Clay's three deep alternating cards */}
+        <section className={`${WRAP} pb-20 md:pb-24`}>
           <Reveal>
-            <div className="grid items-center gap-10 rounded-[32px] bg-tint-lime p-7 md:grid-cols-2 md:p-12">
-              <div>
-                <Eyebrow tone="text-pop-lime">Always a table</Eyebrow>
-                <h3 className="mt-5 text-3xl font-extrabold leading-[1.12] tracking-[-0.02em] md:text-4xl">An audience is not a report. It is a table you keep working.</h3>
-                <p className="mt-4 text-[16.5px] leading-relaxed text-ink-soft">
-                  Add columns that fill in emails, check emails, download a CSV file, or turn selected people into calls and meetings. The audience stays saved, so next month you refresh it instead of starting over.
-                </p>
-                <Link href="/use-cases/tam-sourcing" className="mt-7 inline-flex rounded-full bg-ink px-6 py-3 text-[15px] font-semibold text-white transition hover:-translate-y-0.5">
-                  See TAM sourcing <span aria-hidden className="ml-1">→</span>
-                </Link>
-              </div>
-              <div className="overflow-hidden rounded-[20px] bg-white shadow-[0_16px_36px_rgba(22,21,15,0.10)]">
-                <div className="border-b border-line px-5 py-3.5 text-[13px] font-bold">What you can do with an audience</div>
-                <ul className="divide-y divide-line/60 px-5">
-                  {[
-                    ["Find work emails", "1 credit per found email"],
-                    ["Verify emails", "0.1 credits per check"],
-                    ["Export CSV", "Free, any time"],
-                    ["Book discovery calls", "2,250 credits per person"],
-                    ["Book held meetings", "3,990 credits per person"],
-                  ].map(([a, b]) => (
-                    <li key={a} className="flex items-center justify-between py-3.5 text-[14px]">
-                      <span className="font-semibold">{a}</span>
-                      <span className="text-ink-soft">{b}</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            </div>
+            <h2 className="text-[44px] font-semibold leading-[1.1] tracking-[-0.02em]">Capabilities</h2>
           </Reveal>
-          <Reveal>
-            <div className="grid gap-4 md:grid-cols-3">
-              {[
-                ["Saved lists of people", "Filter by job title, job level, country and languages. See how many people match before you spend a credit, then save the list as an audience."],
-                ["Saved lists of companies", "Filter by industry, country, company size, company type, yearly revenue, year founded and location type, the full company form."],
-                ["Never bought twice", "Rows are checked against your workspace on email, company domain and LinkedIn URL before any paid action, so an audience never charges you for a contact you already own."],
-              ].map(([t, b]) => (
-                <div key={t} className="rounded-[24px] bg-white p-7 ring-1 ring-line">
-                  <div className="text-lg font-bold">{t}</div>
-                  <p className="mt-2 text-[15px] leading-relaxed text-ink-soft">{b}</p>
-                </div>
-              ))}
-            </div>
-          </Reveal>
+          <div className="mt-10 space-y-6">
+            <CapabilityCard
+              eyebrow="Unified context"
+              title="Access all your market data in one place"
+              body="Import a CSV of the accounts you already work, run a Find search, or reopen a saved search. Everything lands in the same table and is checked against your workspace as it arrives, so you get one unified view of every company and contact, not five spreadsheets and three inboxes."
+              linkLabel="Bring in your first list"
+              linkHref="/signup"
+              visual={<SourcesVisual />}
+            />
+            <CapabilityCard
+              eyebrow="Dynamic audiences"
+              title="Build dynamic, reusable audiences"
+              body="Create audiences like North West hiring managers or West Midlands site managers with simple filters, for people and for companies. The match count is shown before you spend anything, and a saved audience refreshes into the same table, so there are no manual exports and no outdated prospect lists."
+              linkLabel="Build an audience"
+              linkHref="/signup"
+              flip
+              visual={<FiltersVisual />}
+            />
+            <CapabilityCard
+              eyebrow="One row per person"
+              title="The same person, once, ready for every next step"
+              body="Rows are unified on email, company domain and LinkedIn URL before any paid action runs, so a duplicate never becomes a second charge. Build the audience once, then work that single row everywhere: find and verify emails in place, export a clean CSV for your sequencer, or upgrade it to booked calls and held meetings."
+              linkLabel="See what a row can do"
+              linkHref="/pricing"
+              visual={<ActionsVisual />}
+            />
+          </div>
         </section>
 
         {/* Testimonials */}
