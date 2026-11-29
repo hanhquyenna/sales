@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { createSession, generateApiKey, hashPassword } from "@/lib/auth";
 import { applyCredits } from "@/lib/credits";
-import { DEMO_GRANT, DEMO_GRANT_REASON } from "@/lib/pricing";
+import { SIGNUP_GRANT, SIGNUP_GRANT_REASON } from "@/lib/pricing";
 import { demoEmployerRows } from "@/lib/demo";
 
 export async function POST(req: Request) {
@@ -35,10 +35,10 @@ export async function POST(req: Request) {
     },
   });
   await prisma.subscription.create({
-    data: { workspaceId: workspace.id, planName: "Demo", monthlyGrant: DEMO_GRANT, priceUsdPerMonth: null },
+    data: { workspaceId: workspace.id, planName: "Free", monthlyGrant: SIGNUP_GRANT, priceUsdPerMonth: null },
   });
   await prisma.$transaction(async (tx) => {
-    await applyCredits(tx, workspace.id, DEMO_GRANT, DEMO_GRANT_REASON);
+    await applyCredits(tx, workspace.id, SIGNUP_GRANT, SIGNUP_GRANT_REASON);
   });
   const table = await prisma.dataTable.create({
     data: {

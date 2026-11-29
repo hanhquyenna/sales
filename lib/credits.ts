@@ -1,5 +1,11 @@
 import { prisma } from "./prisma";
 import type { Prisma } from "@prisma/client";
+import {
+  LEGACY_SIGNUP_GRANT_REASON,
+  SIGNUP_GRANT_EXPIRED_REASON,
+  SIGNUP_GRANT_REASON,
+  SIGNUP_GRANT_TTL_DAYS,
+} from "./pricing";
 
 type Tx = Prisma.TransactionClient;
 
@@ -10,7 +16,46 @@ type Tx = Prisma.TransactionClient;
 // negative - applyCredits throws rather than writing a negative balance,
 // which rolls back the caller's transaction.
 
+const SIGNUP_GRANT_TTL_MS = SIGNUP_GRANT_TTL_DAYS * 24 * 60 * 60 * 1000;
+
+// Lazy sign-up grant expiry. The grant is identified by its ledger reason
+// (grants written before 29 Nov 2026 carry the legacy reason and expire on
+// the same rule). On the first balance read after the TTL, the unused part
+// of the grant - grant amount minus all spend recorded after the grant,
+// floored at 0 - is removed with a "Sign-up grant expired" entry. The
+// existence of that entry is the guard against ever posting it twice; it
+// is re-checked inside the posting transaction.
+async function expireSignupGrantIfDue(workspaceId: string): Promise<void> {
+  const grant = await prisma.creditLedger.findFirst({
+    where: { workspaceId, reason: { in: [SIGNUP_GRANT_REASON, LEGACY_SIGNUP_GRANT_REASON] } },
+    orderBy: { createdAt: "asc" },
+  });
+  if (!grant) return;
+  if (Date.now() - grant.createdAt.getTime() < SIGNUP_GRANT_TTL_MS) return;
+  const already = await prisma.creditLedger.findFirst({
+    where: { workspaceId, reason: SIGNUP_GRANT_EXPIRED_REASON },
+    select: { id: true },
+  });
+  if (already) return;
+  const spend = await prisma.creditLedger.aggregate({
+    where: { workspaceId, amount: { lt: 0 }, createdAt: { gt: grant.createdAt } },
+    _sum: { amount: true },
+  });
+  const spentAfterGrant = -(spend._sum.amount ?? 0);
+  const unused = Math.max(0, grant.amount - spentAfterGrant);
+  if (unused <= 0) return;
+  await prisma.$transaction(async (tx) => {
+    const dup = await tx.creditLedger.findFirst({
+      where: { workspaceId, reason: SIGNUP_GRANT_EXPIRED_REASON },
+      select: { id: true },
+    });
+    if (dup) return;
+    await applyCredits(tx, workspaceId, -unused, SIGNUP_GRANT_EXPIRED_REASON);
+  });
+}
+
 export async function getBalance(workspaceId: string): Promise<number> {
+  await expireSignupGrantIfDue(workspaceId);
   const last = await prisma.creditLedger.findFirst({
     where: { workspaceId },
     orderBy: { createdAt: "desc" },

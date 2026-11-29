@@ -41,7 +41,7 @@ function StatusPill({ result, running, progress }: { result?: any; running?: boo
       {pill}
       {result.cached && <span className="pill pill-cache">CACHE</span>}
       {result.sandbox && <span className="tag-beta">SANDBOX</span>}
-      {result.demo && <span className="tag-beta">DEMO</span>}
+      {result.demo && <span className="tag-beta">SAMPLE</span>}
     </span>
   );
 }
@@ -424,7 +424,7 @@ export default function TableView({
             </span>
           )}
         </span>
-        {table.sourceType === "demo" && <span className="tag-beta">DEMO DATA</span>}
+        {table.sourceType === "demo" && <span className="tag-beta">SAMPLE DATA</span>}
         {sandbox && <span className="tag-beta">SANDBOX</span>}
         <span className="ml-auto flex gap-2">
           <button
@@ -512,7 +512,7 @@ export default function TableView({
           <div className="text-lg font-bold">Overview - {table.name}</div>
           <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             {[
-              ["Source", table.sourceType],
+              ["Source", table.sourceType === "demo" ? "Sample data" : table.sourceType],
               ["Rows", String(rows.length)],
               ["Enrichment columns", String(columns.length)],
               ["Completed", `${pct}% of cells`],
@@ -567,7 +567,7 @@ export default function TableView({
                 <span className="flex items-center gap-2 text-xs">
                   <span className="font-semibold text-accent">✓ Up to date</span>
                   <span className="rounded-full bg-cream-dark px-2 py-0.5 font-medium">{rows.length} rows</span>
-                  <span className="text-ink-soft">Source: {table.sourceType}</span>
+                  <span className="text-ink-soft">Source: {table.sourceType === "demo" ? "Sample data" : table.sourceType}</span>
                   {sandbox && <span className="tag-beta">SANDBOX MODE</span>}
                 </span>
               </td>

@@ -49,8 +49,8 @@ model Subscription {
   id               String    @id @default(cuid())
   workspaceId      String    @unique
   workspace        Workspace @relation(fields: [workspaceId], references: [id])
-  planName         String    @default("Demo")
-  monthlyGrant     Int       @default(50000)
+  planName         String    @default("Free")
+  monthlyGrant     Int       @default(1500)
   priceUsdPerMonth Float?
   createdAt        DateTime  @default(now())
 }

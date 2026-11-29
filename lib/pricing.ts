@@ -135,17 +135,26 @@ export const UPGRADES = {
 
 export type UpgradeKey = keyof typeof UPGRADES;
 
+// Sign-up grant (Free plan): 1,500 credits, valid for 30 days. Approved by
+// Ivy 29 Nov 2026 (replaces the old, much larger grant). Expiry is lazy:
+// the unused part is removed by a "Sign-up grant expired" ledger entry the
+// first time the balance is read after day 30 (lib/credits.ts).
+export const SIGNUP_GRANT = 1500;
+export const SIGNUP_GRANT_REASON = "Sign-up grant";
+export const SIGNUP_GRANT_EXPIRED_REASON = "Sign-up grant expired";
+export const SIGNUP_GRANT_TTL_DAYS = 30;
+// Ledger reason written for the same grant before 29 Nov 2026; the expiry
+// check matches it too so older workspaces expire on the same rule.
+export const LEGACY_SIGNUP_GRANT_REASON = "Demo grant on sign-up";
+
 // Subscription: no price is shown anywhere in the product until Ivy sets
 // one (decision pending - see credit-price-book.csv). The shape mirrors
 // Clay's pricing mechanics (actions + data credits) without inventing a price.
 export const SUBSCRIPTION = {
   priceSet: false as boolean,
-  monthlyGrantDemo: 50000,
+  signupGrant: SIGNUP_GRANT,
   competitorAnchor: "Clay Launch $185/mo = 2,500 data credits + 15,000 actions (in-dashboard, 29 Nov 2026)",
 };
-
-export const DEMO_GRANT = 50000;
-export const DEMO_GRANT_REASON = "Demo grant on sign-up";
 
 // ---- Credit policy (settled - keep every mention in the product consistent
 // with this block and with the pricing-page FAQ):
@@ -154,7 +163,9 @@ export const DEMO_GRANT_REASON = "Demo grant on sign-up";
 //  - Rollover: subscription credits roll over up to 1 month's worth. This
 //    activates when the subscription price is set (SUBSCRIPTION.priceSet) -
 //    no subscription price is shown anywhere in the product, so no rollover is applied yet.
-//  - Top-up credits do not expire.
+//  - Top-up credits do not expire. The sign-up grant (1,500 credits) is
+//    valid for 30 days; any unused part is then removed by a "Sign-up
+//    grant expired" ledger entry so the balance still explains itself.
 //  - No charge when a lookup/enrichment returns no result; cached repeats
 //    are charged the action's cached price and tagged CACHE.
 //  - The balance can never go negative: charges are pre-checked per row and

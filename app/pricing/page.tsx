@@ -3,16 +3,16 @@ import Link from "next/link";
 import { useState } from "react";
 import Nav from "@/components/site/Nav";
 import Footer from "@/components/site/Footer";
-import { ACTIONS, COLUMN_ACTIONS, UPGRADES, fmtCredits } from "@/lib/pricing";
+import { ACTIONS, COLUMN_ACTIONS, SIGNUP_GRANT, UPGRADES, fmtCredits } from "@/lib/pricing";
 
 const FAQS: Array<[string, string]> = [
-  ["How do I get started?", "Start on the free workspace: it comes with 50,000 credits so you can run every action and see exactly what each one costs. When you need more, top up a credit pack or buy a results package - every price is on this page."],
+  ["How do I get started?", "Start on the free workspace: it comes with 1,500 credits so you can run every action and see exactly what each one costs. When you need more, top up a credit pack or buy a results package - every price is on this page."],
   ["What are credits? How do they work?", "Credits are the single balance for everything on Quarry. Searches cost 1 credit per row returned, finding a work email costs 10, verifying one costs 1, filling in missing details costs 25–50, and upgrades (a booked discovery call, a held meeting) cost 22,500 and 39,900. 1 credit = $0.01."],
-  ["Do unused credits expire?", "Top-up credits do not expire. Every movement - credits added, top-ups, credits taken, refunds - is written in your list of credit movements, with its reason, so your balance always explains itself."],
+  ["Do unused credits expire?", "Top-up credits do not expire. The free sign-up grant is valid for 30 days; any unused part is then removed, and that removal is written in the same list. Every movement - credits added, top-ups, credits taken, refunds - is written in your list of credit movements, with its reason, so your balance always explains itself."],
   ["Why is there one balance instead of separate ones?", "Because the data is the cheap part and the result is the valuable part. One balance lets a table grow from 1-credit searches to a 39,900-credit held meeting without a second checkout."],
   ["Will I be charged when nothing is found?", "No. Like the tools this platform is modelled on, a check or a fill-in that returns no result is not charged. Repeats from a saved result are charged the lower price (5 credits) and tagged CACHE."],
   ["How do upgrades work?", "You select people in a table, set who counts as a good match (job titles, job level, area, people to exclude, and your calendar link) and pay in credits. A supplier then works on the order by hand. The status only changes when the supplier confirms it: received → supplier working → booked (invite sent and accepted, with proof) → held (the meeting actually happened). Booked is not held: your charge is only final at Held. If a booked meeting no-shows, you choose a free replacement booking or a full credit refund. A 7-day dispute window runs from the Held timestamp."],
-  ["Can I use my own API keys?", "Supplier keys are connected per workspace as they are set up (Icypeas and MillionVerifier first). When a live key is present, runs use the real supplier API; without one, runs use sample data and are marked DEMO in the table."],
+  ["Can I use my own API keys?", "Supplier keys are connected per workspace as they are set up (Icypeas and MillionVerifier first). When a live key is present, runs use the real supplier API; without one, runs use sample data and are marked as sample data in the table."],
 ];
 
 const PACKS: Array<[number, string]> = [
@@ -38,15 +38,15 @@ export default function Pricing() {
       <section className="mx-auto grid max-w-6xl gap-4 px-4 pt-10 md:grid-cols-3">
         <div className="overflow-hidden rounded-[24px] bg-white ring-1 ring-line">
           <div className="bg-[#dcebf5] p-5">
-            <div className="font-bold">Free - Demo workspace</div>
+            <div className="font-bold">Free</div>
             <div className="mt-1 text-3xl font-extrabold">$0</div>
             <p className="mt-1 text-sm text-ink-soft">Start building in Quarry for free. No strings attached.</p>
           </div>
           <div className="space-y-3 p-5 text-sm">
-            <div>{fmtCredits(50000)} credits on sign-up</div>
+            <div>{fmtCredits(SIGNUP_GRANT)} credits on sign-up</div>
             <div>Unlimited seats and tables</div>
             <div>We check many sources for you, one by one</div>
-            <div>Sample results, marked DEMO</div>
+            <div>Sample results, marked as sample data</div>
             <Link href="/signup" className="block rounded-full bg-ink py-2.5 text-center font-semibold text-white">Start free trial</Link>
           </div>
         </div>
@@ -137,7 +137,7 @@ export default function Pricing() {
       <section className="mx-auto max-w-6xl px-4 pt-14 text-center">
         <h2 className="text-2xl font-bold">Built in a simple way you can check</h2>
         <div className="mt-5 flex flex-wrap justify-center gap-3 text-sm">
-          {["A record of every credit movement", "No charge on no-result", "Sample data marked DEMO", "Source keys kept secret", "Passwords hashed"].map((b) => (
+          {["A record of every credit movement", "No charge on no-result", "Sample data clearly marked", "Source keys kept secret", "Passwords hashed"].map((b) => (
             <span key={b} className="rounded-full bg-white px-4 py-2 ring-1 ring-line">{b}</span>
           ))}
         </div>

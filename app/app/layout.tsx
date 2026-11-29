@@ -48,7 +48,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     role: user.role,
     workspaceName: workspace.name,
     balance,
-    planName: workspace.subscription?.planName ?? "Demo",
+    planName: workspace.subscription?.planName ?? "Free",
     notifications,
   };
   return (

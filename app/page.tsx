@@ -33,7 +33,7 @@ const SHOWCASE: Record<(typeof SHOWCASE_TABS)[number], Array<[string, string]>> 
   ],
   Security: [
     ["Passwords hashed, sessions in httpOnly cookies", "Supplier API keys live in environment variables, never in the repo."],
-    ["Demo data is labelled demo", "Test results from sources are marked as test results - never shown as real data."],
+    ["Sample data is labelled as sample data", "Sample results from sources are marked as sample data - never shown as real data."],
   ],
 };
 

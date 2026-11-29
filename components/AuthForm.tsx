@@ -39,7 +39,7 @@ export default function AuthForm({ mode }: { mode: "login" | "signup" }) {
         </div>
         <h1 className="text-center text-xl font-bold">{mode === "signup" ? "Create your workspace" : "Welcome back"}</h1>
         <p className="mt-1 text-center text-sm text-ink-soft">
-          {mode === "signup" ? "Start free. 50,000 demo credits included." : "Log in to your Quarry workspace."}
+          {mode === "signup" ? "Start free. 1,500 credits included." : "Log in to your Quarry workspace."}
         </p>
         <form onSubmit={submit} className="mt-6 space-y-3">
           {mode === "signup" && (

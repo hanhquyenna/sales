@@ -82,7 +82,7 @@ export function demoCompanyRows(seedText: string, n = 12): DemoRow[] {
       size: r.size,
       location: r.location,
       type: i % 3 === 0 ? "Private company" : "Private limited company",
-      description: `Demo company - ${r.industry.toLowerCase()} sector, ${r.location}.`,
+      description: `${r.industry} company based in ${r.location}.`,
     });
   }
   return out;

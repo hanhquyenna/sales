@@ -157,7 +157,7 @@ export default function HomeFiles({ firstName, files }: { firstName: string; fil
           <option value="all">Resource type · All</option>
           <option value="companies">Companies</option>
           <option value="people">People</option>
-          <option value="demo">Demo</option>
+          <option value="demo">Sample</option>
           <option value="import">Import</option>
         </select>
         <button onClick={() => setFiltersOpen((v) => !v)} className="rounded-full bg-white px-3 py-1.5 text-sm ring-1 ring-line">⧩ Filters</button>
@@ -194,7 +194,7 @@ export default function HomeFiles({ firstName, files }: { firstName: string; fil
                       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} className="mr-1.5 inline h-4 w-4 align-[-2px] text-ink-soft" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M3 10h18M9 10v10M15 10v10" /></svg>
                       {t.name}
                     </Link>
-                    {t.sourceType === "demo" && <span className="tag-beta ml-2">DEMO</span>}
+                    {t.sourceType === "demo" && <span className="tag-beta ml-2">SAMPLE</span>}
                     <span className="ml-2 text-xs text-ink-soft">{t.rows} rows</span>
                   </td>
                   <td className="px-5 py-2">

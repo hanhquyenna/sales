@@ -11,7 +11,7 @@ export default function AboutPage() {
       <FeatureCards cards={[
         ["We bring sources together - we do not resell files", "Quarry never buys data to keep in stock. Each run buys live from source APIs at low per-call prices and charges a higher price per result. Nothing sits in storage going out of date."],
         ["The result is the product", "The same balance that buys a 1-credit search also buys a held meeting. Lists, calls and meetings are one set of products, not three different sellers."],
-        ["Honest by default", "Sample data is marked DEMO. Every price on this site is a real, decided price. A status only changes when a supplier confirms it."],
+        ["Honest by default", "Sample data is clearly marked as sample data. Every price on this site is a real, decided price. A status only changes when a supplier confirms it."],
       ]} />
     </PageShell>
   );

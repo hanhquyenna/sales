@@ -2,8 +2,8 @@ import { PageShell } from "@/components/site/PageShell";
 
 // Honest status per supplier - what actually routes today vs what is planned.
 const INTEGRATIONS: Array<[string, string, string]> = [
-  ["Icypeas", "Live route", "Find-email waterfall step 1 and company/people search. Calls the real API when ICYPEAS_API_KEY is set; simulated (marked demo) otherwise. Icypeas expressly allows in-product use."],
-  ["MillionVerifier", "Live route", "Email verification. Calls the real API when MILLIONVERIFIER_API_KEY is set; simulated (marked demo) otherwise."],
+  ["Icypeas", "Live route", "Find-email waterfall step 1 and company/people search. Calls the real API when ICYPEAS_API_KEY is set; simulated (marked as sample) otherwise. Icypeas expressly allows in-product use."],
+  ["MillionVerifier", "Live route", "Email verification. Calls the real API when MILLIONVERIFIER_API_KEY is set; simulated (marked as sample) otherwise."],
   ["Findymail", "Stub", "Second waterfall step for find-email. Adapter interface is in place; the live account is not connected yet, so the stub returns no result and the waterfall moves on."],
   ["Prospeo", "Planned", "Email and mobile enrichment. Researched in-account (free plan = 100 credits/month); not yet wired into a waterfall."],
   ["Apollo", "Internal tooling only", "Apollo's licence forbids resale, so Apollo data is never resold through Quarry. It may be used as internal research tooling only."],

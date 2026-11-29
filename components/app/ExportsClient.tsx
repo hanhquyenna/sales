@@ -37,7 +37,7 @@ export default function ExportsClient({ tables }: { tables: ExportTable[] }) {
         <div key={t.id} className="flex flex-wrap items-center gap-3 rounded-[24px] bg-white px-5 py-4 ring-1 ring-line">
           <div className="min-w-0">
             <div className="font-semibold">{t.name}</div>
-            <div className="text-xs text-ink-soft">{t.rows.length} rows · {t.columns.length} enrichment columns{t.sourceType === "demo" ? " · DEMO" : ""}</div>
+            <div className="text-xs text-ink-soft">{t.rows.length} rows · {t.columns.length} enrichment columns{t.sourceType === "demo" ? " · SAMPLE" : ""}</div>
           </div>
           <span className="ml-auto flex gap-2">
             <button onClick={() => download(t, false)} className="rounded-full bg-ink px-4 py-1.5 text-sm font-semibold text-white">Export CSV</button>

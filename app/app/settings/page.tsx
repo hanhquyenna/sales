@@ -1,4 +1,5 @@
 import { getCurrentWorkspace } from "@/lib/auth";
+import { SIGNUP_GRANT } from "@/lib/pricing";
 import SettingsForm from "@/components/app/SettingsForm";
 
 export const dynamic = "force-dynamic";
@@ -15,8 +16,8 @@ export default async function SettingsPage() {
       <div className="mt-5">
         <SettingsForm
           workspaceName={ctx.workspace.name}
-          planName={sub?.planName ?? "Demo"}
-          monthlyGrant={sub?.monthlyGrant ?? 50000}
+          planName={sub?.planName ?? "Free"}
+          monthlyGrant={sub?.monthlyGrant ?? SIGNUP_GRANT}
           priceSet={sub?.priceUsdPerMonth != null}
         />
       </div>
