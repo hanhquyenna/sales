@@ -531,7 +531,13 @@ function Infrastructure() {
 /* ============================ TESTIMONIALS ============================ */
 /* PLACEHOLDER PEOPLE - Ivy's instruction (29 Nov 2026): stock photos, placeholder
    names and quotes fill the carousel until Ivy writes the real copy. Portraits are
-   graded toward the site palette with .photo-grade and .photo-veil (see globals.css). */
+   graded toward the site palette with .photo-grade and .photo-veil (see globals.css).
+   Layout cloned from Clay's "Hear from the teams" film strip (measured from the
+   29 Nov captures): centred 48px heading, one large 16:9 story card centred in a
+   full-bleed strip, neighbours peeking in from both screen edges, ~500ms slide.
+   HONESTY: there are no customer films, so there is no play button and nothing
+   pretends to be a video - the centre card's "Read story" control is real: it
+   opens that person's full quote in an overlay on the card. */
 const TESTIMONIALS = [
   { photo: "/art/portraits/women-44.jpg", quote: "We built our client list for the whole North West in one afternoon. The price was on screen before we ran anything.", name: "Emma Clarke", role: "Director, Engineering Recruitment" },
   { photo: "/art/portraits/men-32.jpg", quote: "One balance for data and meetings is the part I keep coming back to. No second bill, no second tool.", name: "Daniel Osei", role: "Head of Sales, B2B Software" },
@@ -541,51 +547,217 @@ const TESTIMONIALS = [
   { photo: "/art/portraits/men-85.jpg", quote: "Saved results cost half. Our second pass over any list is almost free, and the table just fills in.", name: "Jack Morrison", role: "Sales Director, Industrial Supplies" },
 ];
 
+const FILM_GAP = 20;
+
 function Testimonials() {
-  const [index, setIndex] = useState(0);
-  const [hover, setHover] = useState(false);
+  const count = TESTIMONIALS.length;
+  /* Track positions include one clone at each end ([last, ...all, first]) so a
+     neighbour peeks in from BOTH edges at every stop, like Clay's strip. `pos`
+     is the track position (1..count are the real slides); `index` is the real
+     testimonial the counter and captions talk about. */
+  const [pos, setPos] = useState(1);
+  const [snap, setSnap] = useState(false);
+  const [story, setStory] = useState<number | null>(null);
+  const [paused, setPaused] = useState(false);
+  const [dragX, setDragX] = useState<number | null>(null);
+  const [slideW, setSlideW] = useState(0);
+  const [ready, setReady] = useState(false);
+  const [reduced, setReduced] = useState(false);
+  const trackRef = useRef<HTMLDivElement>(null);
+  const dragStart = useRef<{ x: number; moved: boolean } | null>(null);
+  const snapTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const index = (((pos - 1) % count) + count) % count;
+  const slides = [TESTIMONIALS[count - 1], ...TESTIMONIALS, TESTIMONIALS[0]];
+  const realIndex = (p: number) => (((p - 1) % count) + count) % count;
+
+  const scheduleSnap = (clonePos: number) => {
+    snapTimer.current = setTimeout(() => {
+      setSnap(true);
+      setPos(clonePos === 0 ? count : 1);
+      requestAnimationFrame(() => requestAnimationFrame(() => setSnap(false)));
+    }, 560);
+  };
+  const step = (dir: 1 | -1) => {
+    setStory(null);
+    if (snapTimer.current) clearTimeout(snapTimer.current);
+    /* If a previous step is still sitting on a clone waiting to snap,
+       normalise first so rapid clicks can never run off the track. */
+    const from = pos === 0 ? count : pos === count + 1 ? 1 : pos;
+    if (from !== pos) {
+      setSnap(true);
+      setPos(from);
+      requestAnimationFrame(() => requestAnimationFrame(() => {
+        setSnap(false);
+        const next = from + dir;
+        setPos(next);
+        if (next === 0 || next === count + 1) scheduleSnap(next);
+      }));
+      return;
+    }
+    const next = from + dir;
+    setPos(next);
+    if (next === 0 || next === count + 1) scheduleSnap(next);
+  };
+  const goTo = (i: number) => { setStory(null); setSnap(false); setPos(i + 1); };
+
+  /* Measure the slide so the active card sits exactly in the middle of the
+     viewport-wide strip, neighbours peeking at both edges. */
   useEffect(() => {
-    if (hover) return;
-    const t = setInterval(() => setIndex((i) => (i + 1) % TESTIMONIALS.length), 5500);
+    const measure = () => {
+      const el = trackRef.current?.children[0] as HTMLElement | undefined;
+      if (el) setSlideW(el.offsetWidth);
+    };
+    measure();
+    const raf = requestAnimationFrame(() => setReady(true));
+    window.addEventListener("resize", measure);
+    return () => { cancelAnimationFrame(raf); window.removeEventListener("resize", measure); };
+  }, []);
+
+  useEffect(() => {
+    const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const apply = () => setReduced(mq.matches);
+    apply();
+    mq.addEventListener("change", apply);
+    return () => mq.removeEventListener("change", apply);
+  }, []);
+
+  /* Gentle auto-advance, Clay-calm: stops for hover, focus, drag, an open
+     story, and reduced motion. */
+  useEffect(() => {
+    if (paused || dragX !== null || story !== null || reduced) return;
+    const t = setInterval(() => step(1), 6500);
     return () => clearInterval(t);
-  }, [hover]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [paused, dragX, story, reduced, pos]);
+
+  useEffect(() => {
+    if (story === null) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setStory(null); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [story]);
+
+  const baseX = slideW ? (typeof window !== "undefined" ? window.innerWidth : 0) / 2 - slideW / 2 - pos * (slideW + FILM_GAP) : 0;
+  const x = baseX + (dragX ?? 0);
+  const animate = ready && !snap && dragX === null && !reduced;
+
+  const onPointerDown = (e: React.PointerEvent) => {
+    if ((e.target as HTMLElement).closest("button")) return;
+    dragStart.current = { x: e.clientX, moved: false };
+    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+  };
+  const onPointerMove = (e: React.PointerEvent) => {
+    if (!dragStart.current) return;
+    const dx = e.clientX - dragStart.current.x;
+    if (Math.abs(dx) > 4) dragStart.current.moved = true;
+    setDragX(dx);
+  };
+  const onPointerUp = () => {
+    if (!dragStart.current) return;
+    const dx = dragX ?? 0;
+    dragStart.current = null;
+    setDragX(null);
+    if (dx <= -60) step(1);
+    else if (dx >= 60) step(-1);
+  };
+
+  const active = TESTIMONIALS[index];
+
   return (
-    <section className={`${WRAP} pb-6 pt-28`} onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)}>
+    <section className="pb-6 pt-28" aria-roledescription="carousel" aria-label="Customer stories">
       <Reveal>
-        <div className="flex items-end justify-between gap-6">
+        <div className={`${WRAP} text-center`}>
           <h2 className="text-[40px] font-semibold tracking-[-0.02em] md:text-[48px]">
             Hear it from{" "}<span className="text-ink/45">the teams using it</span>
           </h2>
-          <div className="flex shrink-0 gap-2 pb-2">
-            <button aria-label="Previous" onClick={() => setIndex((index - 1 + TESTIMONIALS.length) % TESTIMONIALS.length)} className="flex h-11 w-11 items-center justify-center rounded-full bg-white ring-1 ring-line transition duration-200 hover:bg-cream-dark">
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" aria-hidden><path d="M19 12H5m6-6-6 6 6 6" /></svg>
-            </button>
-            <button aria-label="Next" onClick={() => setIndex((index + 1) % TESTIMONIALS.length)} className="flex h-11 w-11 items-center justify-center rounded-full bg-white ring-1 ring-line transition duration-200 hover:bg-cream-dark">
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" aria-hidden><path d="M5 12h14m-6-6 6 6-6 6" /></svg>
-            </button>
-          </div>
         </div>
-        <div className="mt-10 overflow-hidden">
-          <div className="carousel-track flex gap-5" style={{ transform: `translateX(calc(-${index} * (400px + 20px)))` }}>
-            {TESTIMONIALS.map((t) => (
-              <article key={t.name} className="w-[400px] max-w-[86vw] shrink-0 overflow-hidden rounded-[28px] bg-white ring-1 ring-black/5">
-                <div className="relative h-[300px]">
-                  <Image src={t.photo} alt="" fill className="photo-grade object-cover" sizes="400px" />
+
+        <div
+          className="relative mt-12 cursor-grab overflow-hidden active:cursor-grabbing"
+          tabIndex={0}
+          role="group"
+          aria-label="Story strip. Use the left and right arrow keys to move between stories."
+          onKeyDown={(e) => {
+            if (e.key === "ArrowRight") { e.preventDefault(); step(1); }
+            if (e.key === "ArrowLeft") { e.preventDefault(); step(-1); }
+          }}
+          onMouseEnter={() => setPaused(true)}
+          onMouseLeave={() => setPaused(false)}
+          onFocus={() => setPaused(true)}
+          onBlur={() => setPaused(false)}
+          onPointerDown={onPointerDown}
+          onPointerMove={onPointerMove}
+          onPointerUp={onPointerUp}
+          onPointerCancel={onPointerUp}
+        >
+          <div
+            ref={trackRef}
+            className="flex"
+            style={{
+              gap: FILM_GAP,
+              transform: `translateX(${x}px)`,
+              transition: animate ? "transform .5s cubic-bezier(.075,.82,.165,1)" : "none",
+            }}
+          >
+            {slides.map((t, p) => {
+              const ti = realIndex(p);
+              const isActive = p === pos;
+              return (
+                <article
+                  key={`${t.name}-${p}`}
+                  aria-hidden={!isActive}
+                  className="relative aspect-[3/2] w-[86vw] max-w-[1184px] shrink-0 select-none overflow-hidden rounded-[24px] ring-1 ring-black/5 min-[640px]:aspect-[16/9]"
+                >
+                  <Image src={t.photo} alt="" fill draggable={false} className="photo-grade object-cover object-[50%_18%]" sizes="(max-width: 640px) 86vw, 1184px" />
                   <div className="photo-veil absolute inset-0" />
-                </div>
-                <div className="p-8">
-                  <p className="text-[18px] leading-relaxed">&ldquo;{t.quote}&rdquo;</p>
-                  <div className="mt-6 text-[15px] font-semibold">{t.name}</div>
-                  <div className="text-[13.5px] text-ink-soft">{t.role}</div>
-                </div>
-              </article>
-            ))}
+                  <div className="absolute inset-x-0 bottom-0 h-2/5 bg-gradient-to-t from-black/45 to-transparent" />
+                  <div className="absolute bottom-0 left-0 p-6 text-white sm:p-8">
+                    <div className="text-[16px] font-semibold sm:text-[17px]">{t.name}</div>
+                    <div className="text-[13.5px] text-white/75">{t.role}</div>
+                  </div>
+                  {isActive && story !== ti && (
+                    <button
+                      onClick={() => setStory(ti)}
+                      aria-label={`Read ${t.name}'s story`}
+                      className="absolute left-1/2 top-1/2 flex h-12 -translate-x-1/2 -translate-y-1/2 items-center gap-2.5 rounded-[16px] bg-white/90 pl-4 pr-5 text-[15px] font-semibold text-ink shadow-[0_10px_36px_rgba(0,0,0,0.28)] backdrop-blur transition duration-300 [transition-timing-function:cubic-bezier(.075,.82,.165,1)] hover:bg-white"
+                    >
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden className="text-green">
+                        <path d="M4.5 6.5h5v5.2c0 3-1.9 5.1-4.4 6l-.8-1.6c1.3-.8 2-1.7 2.1-2.9H4.5v-6.7zm10 0h5v5.2c0 3-1.9 5.1-4.4 6l-.8-1.6c1.3-.8 2-1.7 2.1-2.9h-1.9V6.5z" />
+                      </svg>
+                      Read story
+                    </button>
+                  )}
+                  {isActive && story === ti && (
+                    <div role="dialog" aria-label={`${t.name}'s story`} className="absolute inset-0 flex flex-col justify-center bg-[#fffdf9]/[.97] p-7 sm:p-12">
+                      <button
+                        onClick={() => setStory(null)}
+                        aria-label="Close story"
+                        className="absolute right-5 top-5 flex h-10 w-10 items-center justify-center rounded-full bg-white ring-1 ring-line transition duration-200 hover:bg-cream-dark"
+                      >
+                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" aria-hidden><path d="M5 5l14 14M19 5L5 19" /></svg>
+                      </button>
+                      <p className="max-w-[620px] text-[22px] font-medium leading-snug tracking-[-0.01em] sm:text-[30px]">&ldquo;{t.quote}&rdquo;</p>
+                      <div className="mt-7 text-[15.5px] font-semibold">{t.name}</div>
+                      <div className="text-[14px] text-ink-soft">{t.role}</div>
+                    </div>
+                  )}
+                </article>
+              );
+            })}
           </div>
         </div>
-        <div className="mt-8 flex justify-center gap-1.5">
-          {TESTIMONIALS.map((t, i) => (
-            <button key={t.name} aria-label={`Go to testimonial ${i + 1}`} onClick={() => setIndex(i)} className={`h-2 rounded-full transition-all duration-300 ${i === index ? "w-7 bg-ink" : "w-2 bg-ink/25 hover:bg-ink/45"}`} />
-          ))}
+
+        <div className={`${WRAP} mt-8 flex items-center justify-center gap-4`}>
+          <button aria-label="Previous story" onClick={() => step(-1)} className="flex h-11 w-11 items-center justify-center rounded-full bg-white ring-1 ring-line transition duration-200 hover:bg-cream-dark">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" aria-hidden><path d="M19 12H5m6-6-6 6 6 6" /></svg>
+          </button>
+          <span className="min-w-[52px] text-center text-[14px] font-medium tabular-nums text-ink-soft" aria-live="polite">
+            {index + 1} / {count}
+          </span>
+          <button aria-label="Next story" onClick={() => step(1)} className="flex h-11 w-11 items-center justify-center rounded-full bg-white ring-1 ring-line transition duration-200 hover:bg-cream-dark">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" aria-hidden><path d="M5 12h14m-6-6 6 6-6 6" /></svg>
+          </button>
+          <span className="sr-only">{active.name}, {active.role}</span>
         </div>
       </Reveal>
     </section>
