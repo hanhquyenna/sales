@@ -395,7 +395,7 @@ export default function TableView({
 
   return (
     <div>
-      {/* Breadcrumb — Clay table view: Home / workbook ▾ / table ▾ */}
+      {/* Breadcrumb — reference table view: Home / workbook ▾ / table ▾ */}
       <div className="flex items-center gap-2 text-sm text-ink-soft">
         <Link href="/app" className="hover:underline">Home</Link> <span>/</span>
         <span className="relative">

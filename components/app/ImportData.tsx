@@ -91,7 +91,7 @@ export default function ImportData() {
         </button>
       </div>
 
-      {/* Quarry table — Clay "Clay table" row, renamed for our brand */}
+      {/* Quarry table — reference "table" source row, renamed for our brand */}
       <div className="mt-4 rounded-[24px] bg-white p-6 ring-1 ring-line">
         <div className="font-bold">Quarry table</div>
         <p className="mt-1 text-sm text-ink-soft">Pull rows from an existing table as a one-time import — the copy becomes its own table you can enrich independently.</p>
