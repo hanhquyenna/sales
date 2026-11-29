@@ -2,10 +2,11 @@
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { fmtCredits, LOW_BALANCE_THRESHOLD, UPGRADES } from "@/lib/pricing";
 import { GuideOverlay } from "./Guide";
 import { useToasts } from "./Toasts";
+import { usePopoverDismiss } from "./usePopoverDismiss";
 
 export interface ShellData {
   userName: string;
@@ -160,7 +161,19 @@ export default function AppShell({ data, children }: { data: ShellData; children
   const pathname = usePathname();
   const router = useRouter();
   const { push } = useToasts();
-  const [findOpen, setFindOpen] = useState(false);
+  // One shared piece of state for every shell popover (find-leads flyout,
+  // credits popover, profile menu, notifications panel, top-up modal):
+  // opening one closes the others by construction, and usePopoverDismiss
+  // gives all of them Escape + outside-click close.
+  type Panel = "find" | "billing" | "ws" | "notif" | "topup";
+  const [panel, setPanel] = useState<Panel | null>(null);
+  const togglePanel = (p: Panel) => setPanel((cur) => (cur === p ? null : p));
+  const findOpen = panel === "find";
+  const billingOpen = panel === "billing";
+  const wsOpen = panel === "ws";
+  const notifOpen = panel === "notif";
+  const topupOpen = panel === "topup";
+  usePopoverDismiss(panel !== null, () => setPanel(null));
   const [findPos, setFindPos] = useState<{ top: number; left: number }>({ top: 96, left: 248 });
   const findBtnRef = useRef<HTMLButtonElement>(null);
   function toggleFind() {
@@ -168,12 +181,8 @@ export default function AppShell({ data, children }: { data: ShellData; children
       const r = findBtnRef.current?.getBoundingClientRect();
       if (r) setFindPos({ top: r.top, left: r.right + 8 });
     }
-    setFindOpen((v) => !v);
+    togglePanel("find");
   }
-  const [billingOpen, setBillingOpen] = useState(false);
-  const [wsOpen, setWsOpen] = useState(false);
-  const [notifOpen, setNotifOpen] = useState(false);
-  const [topupOpen, setTopupOpen] = useState(false);
   const [guideOpen, setGuideOpen] = useState(false);
   const [balance, setBalance] = useState(data.balance);
 
@@ -188,6 +197,10 @@ export default function AppShell({ data, children }: { data: ShellData; children
   const isSettings = pathname === "/app/settings" || pathname.startsWith("/app/settings/");
   // The onboarding guide only auto-opens on the surfaces it teaches.
   const guideSurface = pathname === "/app" || pathname.startsWith("/app/tables/");
+
+  // Popovers never survive navigation - a panel left open on one page must
+  // not sit over the next page intercepting its clicks.
+  useEffect(() => { setPanel(null); }, [pathname ]);
 
   async function logout() {
     await fetch("/api/auth/logout", { method: "POST" });
@@ -204,7 +217,7 @@ export default function AppShell({ data, children }: { data: ShellData; children
     const j = await res.json().catch(() => ({}));
     if (res.ok) {
       setBalance(j.balance);
-      setTopupOpen(false);
+      setPanel(null);
       push("Credits added", `+${fmtCredits(amount)} credits. New balance: ${fmtCredits(j.balance)}.`);
       router.refresh();
     } else {
@@ -248,7 +261,7 @@ export default function AppShell({ data, children }: { data: ShellData; children
               </Link>
             ))}
             <button
-              onClick={() => setGuideOpen(true)}
+              onClick={() => { setPanel(null); setGuideOpen(true); }}
               title="Help"
               className="flex h-9 w-9 items-center justify-center rounded-md hover:bg-[#f4f4f0] dark:hover:bg-[#232322]"
             >
@@ -271,7 +284,7 @@ export default function AppShell({ data, children }: { data: ShellData; children
           </Link>
           <nav className="flex-1 space-y-0.5 overflow-y-auto">
             <NavItem href="/app" label="Home" icon="home" active={pathname === "/app"} />
-            <div>
+            <div data-popover>
               <button
                 ref={findBtnRef}
                 onClick={toggleFind}
@@ -290,7 +303,7 @@ export default function AppShell({ data, children }: { data: ShellData; children
             <NavItem href="/app/api-cli" label="API and CLI" icon="api" active={pathname === "/app/api-cli"} />
             <NavItem href="/app/usage" label="Usage" icon="usage" active={pathname === "/app/usage"} />
             <NavItem href="/app/settings" label="Settings" icon="settings" active={pathname === "/app/settings"} />
-            <button onClick={() => setGuideOpen(true)} className="flex w-full items-center gap-2 rounded-md px-3 py-1.5 text-left text-sm hover:bg-[#f4f4f0] dark:hover:bg-[#232322]">
+            <button onClick={() => { setPanel(null); setGuideOpen(true); }} className="flex w-full items-center gap-2 rounded-md px-3 py-1.5 text-left text-sm hover:bg-[#f4f4f0] dark:hover:bg-[#232322]">
               <Icon name="help" />
               <span className="flex-1">Help</span>
             </button>
@@ -298,28 +311,28 @@ export default function AppShell({ data, children }: { data: ShellData; children
           </nav>
 
           {/* Credits - compact balance line + popover (PROVISIONAL: Clay billing popover not yet captured) */}
-          <div className="relative mt-3 px-1">
-            <button onClick={() => setBillingOpen((v) => !v)} className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left hover:bg-[#f4f4f0] dark:hover:bg-[#232322]">
+          <div className="relative mt-3 px-1" data-popover>
+            <button onClick={() => togglePanel("billing")} className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left hover:bg-[#f4f4f0] dark:hover:bg-[#232322]">
               <span className="text-sm font-semibold">{fmtCredits(balance)} credits</span>
               {balance < LOW_BALANCE_THRESHOLD && <span className="text-[11px] font-semibold text-[#b3261e]">Low balance</span>}
               <span className="ml-auto text-ink-soft">⌄</span>
             </button>
             {billingOpen && (
-              <div className="animate-pop absolute bottom-full left-0 z-50 mb-2 w-64 rounded-3xl bg-white p-4 shadow-2xl ring-1 ring-line dark:bg-[#222221] dark:ring-[#2c2c2b]">
-                <div className="font-semibold">{data.workspaceName}</div>
+              <div className="animate-pop absolute bottom-full left-0 z-50 mb-2 w-72 rounded-3xl bg-white p-4 shadow-2xl ring-1 ring-line dark:bg-[#222221] dark:ring-[#2c2c2b]">
+                <div className="break-words font-semibold">{data.workspaceName}</div>
                 <div className="mt-1 text-sm text-ink-soft dark:text-[#a3a29b]">{fmtCredits(balance)} credits available</div>
                 <div className="mt-3 space-y-1">
-                  <button onClick={() => { setBillingOpen(false); setTopupOpen(true); }} className="block w-full rounded-xl px-2 py-1.5 text-left text-sm hover:bg-cream dark:hover:bg-[#2c2c2b]">Buy more credits</button>
-                  <Link href="/app/usage" onClick={() => setBillingOpen(false)} className="block rounded-xl px-2 py-1.5 text-sm hover:bg-cream dark:hover:bg-[#2c2c2b]">View usage</Link>
-                  <Link href="/pricing" onClick={() => setBillingOpen(false)} className="block rounded-xl px-2 py-1.5 text-sm hover:bg-cream dark:hover:bg-[#2c2c2b]">View plan options</Link>
+                  <button onClick={() => setPanel("topup")} className="block w-full rounded-xl px-2 py-1.5 text-left text-sm hover:bg-cream dark:hover:bg-[#2c2c2b]">Buy more credits</button>
+                  <Link href="/app/usage" onClick={() => setPanel(null)} className="block rounded-xl px-2 py-1.5 text-sm hover:bg-cream dark:hover:bg-[#2c2c2b]">View usage</Link>
+                  <Link href="/pricing" onClick={() => setPanel(null)} className="block rounded-xl px-2 py-1.5 text-sm hover:bg-cream dark:hover:bg-[#2c2c2b]">View plan options</Link>
                 </div>
               </div>
             )}
           </div>
 
           {/* Workspace switcher / user menu */}
-          <div className="relative mt-3">
-            <button onClick={() => setWsOpen((v) => !v)} className="flex w-full items-center gap-2.5 rounded-md px-2 py-2 hover:bg-[#f4f4f0] dark:hover:bg-[#232322]">
+          <div className="relative mt-3" data-popover>
+            <button onClick={() => togglePanel("ws")} className="flex w-full items-center gap-2.5 rounded-md px-2 py-2 hover:bg-[#f4f4f0] dark:hover:bg-[#232322]">
               <span className="flex h-8 w-8 items-center justify-center rounded-full bg-accent text-sm font-bold text-white">
                 {data.userName.charAt(0).toUpperCase()}
               </span>
@@ -330,16 +343,17 @@ export default function AppShell({ data, children }: { data: ShellData; children
               <span className="ml-auto text-ink-soft">⌄</span>
             </button>
             {wsOpen && (
-              <div className="animate-pop absolute bottom-full left-0 z-50 mb-2 w-60 rounded-3xl bg-white p-2 shadow-2xl ring-1 ring-line dark:bg-[#222221] dark:ring-[#2c2c2b]">
-                <div className="px-3 py-2">
-                  <div className="text-sm font-semibold">{data.userName}</div>
-                  <div className="text-xs text-ink-soft dark:text-[#a3a29b]">{data.userEmail}</div>
+              <div className="animate-pop absolute bottom-full left-0 z-50 mb-2 w-72 rounded-3xl bg-white p-2 shadow-2xl ring-1 ring-line dark:bg-[#222221] dark:ring-[#2c2c2b]">
+                <div className="min-w-0 px-3 py-2">
+                  <div className="break-words text-sm font-semibold">{data.userName}</div>
+                  <div className="break-all text-xs text-ink-soft dark:text-[#a3a29b]">{data.userEmail}</div>
+                  <div className="mt-0.5 break-words text-xs text-ink-soft dark:text-[#a3a29b]">{data.workspaceName}</div>
                 </div>
-                <Link href="/app/settings" onClick={() => setWsOpen(false)} className="block rounded-xl px-3 py-2 text-sm hover:bg-cream dark:hover:bg-[#2c2c2b]">Settings</Link>
-                <Link href="/app/usage" onClick={() => setWsOpen(false)} className="block rounded-xl px-3 py-2 text-sm hover:bg-cream dark:hover:bg-[#2c2c2b]">View usage</Link>
-                <Link href="/pricing" onClick={() => setWsOpen(false)} className="block rounded-xl px-3 py-2 text-sm hover:bg-cream dark:hover:bg-[#2c2c2b]">View plan options</Link>
+                <Link href="/app/settings" onClick={() => setPanel(null)} className="block rounded-xl px-3 py-2 text-sm hover:bg-cream dark:hover:bg-[#2c2c2b]">Settings</Link>
+                <Link href="/app/usage" onClick={() => setPanel(null)} className="block rounded-xl px-3 py-2 text-sm hover:bg-cream dark:hover:bg-[#2c2c2b]">View usage</Link>
+                <Link href="/pricing" onClick={() => setPanel(null)} className="block rounded-xl px-3 py-2 text-sm hover:bg-cream dark:hover:bg-[#2c2c2b]">View plan options</Link>
                 {data.role === "admin" && (
-                  <Link href="/admin" onClick={() => setWsOpen(false)} className="block rounded-xl px-3 py-2 text-sm hover:bg-cream dark:hover:bg-[#2c2c2b]">Admin</Link>
+                  <Link href="/admin" onClick={() => setPanel(null)} className="block rounded-xl px-3 py-2 text-sm hover:bg-cream dark:hover:bg-[#2c2c2b]">Admin</Link>
                 )}
                 <button onClick={logout} className="block w-full rounded-xl px-3 py-2 text-left text-sm hover:bg-cream dark:hover:bg-[#2c2c2b]">Log out</button>
               </div>
@@ -359,11 +373,11 @@ export default function AppShell({ data, children }: { data: ShellData; children
               <Link href="/app/api-cli" title="API and CLI" className="flex h-8 w-8 items-center justify-center rounded-md border border-line bg-white hover:bg-[#f7f7f5] dark:bg-[#222221] dark:border-[#2c2c2b] dark:hover:bg-[#2c2c2b]">
                 <Icon name="key" />
               </Link>
-              <button onClick={() => setNotifOpen(true)} title="Notifications" className="relative flex h-8 w-8 items-center justify-center rounded-md border border-line bg-white hover:bg-[#f7f7f5] dark:bg-[#222221] dark:border-[#2c2c2b] dark:hover:bg-[#2c2c2b]">
+              <button data-popover onClick={() => togglePanel("notif")} title="Notifications" className="relative flex h-8 w-8 items-center justify-center rounded-md border border-line bg-white hover:bg-[#f7f7f5] dark:bg-[#222221] dark:border-[#2c2c2b] dark:hover:bg-[#2c2c2b]">
                 <Icon name="bell" />
                 {data.notifications.length > 0 && <span className="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full bg-[#b3261e]" />}
               </button>
-              <button onClick={() => setGuideOpen(true)} title="Help - open the guide" className="flex h-8 w-8 items-center justify-center rounded-md border border-line bg-white hover:bg-[#f7f7f5] dark:bg-[#222221] dark:border-[#2c2c2b] dark:hover:bg-[#2c2c2b]">?</button>
+              <button onClick={() => { setPanel(null); setGuideOpen(true); }} title="Help - open the guide" className="flex h-8 w-8 items-center justify-center rounded-md border border-line bg-white hover:bg-[#f7f7f5] dark:bg-[#222221] dark:border-[#2c2c2b] dark:hover:bg-[#2c2c2b]">?</button>
             </div>
           </header>
         )}
@@ -373,11 +387,11 @@ export default function AppShell({ data, children }: { data: ShellData; children
       {/* Notifications panel - Clay chrome; content = real ledger + order events */}
       {notifOpen && (
         <div className="fixed inset-0 z-[70]">
-          <div className="absolute inset-0 bg-ink/30" onClick={() => setNotifOpen(false)} />
-          <div className="animate-slide-in absolute right-0 top-0 flex h-full w-96 flex-col bg-white shadow-2xl dark:bg-[#1d1d1c]">
+          <div className="absolute inset-0 bg-ink/30" onClick={() => setPanel(null)} />
+          <div data-popover className="animate-slide-in absolute right-0 top-0 flex h-full w-96 flex-col bg-white shadow-2xl dark:bg-[#1d1d1c]">
             <div className="flex items-center justify-between border-b border-line px-5 py-4 dark:border-[#2c2c2b]">
               <div className="font-bold">Notifications</div>
-              <button onClick={() => setNotifOpen(false)} className="rounded-md border border-line bg-white px-3 py-1 text-sm dark:bg-[#2c2c2b] dark:border-[#3a3a38]">Close</button>
+              <button onClick={() => setPanel(null)} className="rounded-md border border-line bg-white px-3 py-1 text-sm dark:bg-[#2c2c2b] dark:border-[#3a3a38]">Close</button>
             </div>
             <div className="flex-1 overflow-y-auto p-4">
               {data.notifications.length === 0 ? (
@@ -400,8 +414,9 @@ export default function AppShell({ data, children }: { data: ShellData; children
 
       {/* Top-up modal (demo - no payment) */}
       {topupOpen && (
-        <div className="fixed inset-0 z-[70] flex items-center justify-center bg-ink/40 p-4">
-          <div className="w-full max-w-sm rounded-[24px] bg-white p-6 shadow-2xl dark:bg-[#222221]">
+        <div className="fixed inset-0 z-[70] flex items-center justify-center p-4">
+          <div className="absolute inset-0 bg-ink/40" onClick={() => setPanel(null)} />
+          <div data-popover className="relative w-full max-w-sm rounded-[24px] bg-white p-6 shadow-2xl dark:bg-[#222221]">
             <div className="font-bold">Buy more credits</div>
             <p className="mt-1 text-sm text-ink-soft dark:text-[#a3a29b]">Credits are added to your balance right away. 1 credit = $0.10.</p>
             <div className="mt-4 grid grid-cols-3 gap-2">
@@ -411,7 +426,7 @@ export default function AppShell({ data, children }: { data: ShellData; children
                 </button>
               ))}
             </div>
-            <button onClick={() => setTopupOpen(false)} className="mt-4 w-full rounded-md border border-line bg-white py-1.5 text-sm font-medium dark:bg-[#2c2c2b] dark:border-[#3a3a38]">Close</button>
+            <button onClick={() => setPanel(null)} className="mt-4 w-full rounded-md border border-line bg-white py-1.5 text-sm font-medium dark:bg-[#2c2c2b] dark:border-[#3a3a38]">Close</button>
           </div>
         </div>
       )}
@@ -420,31 +435,32 @@ export default function AppShell({ data, children }: { data: ShellData; children
           positioning: inside the scrolling nav it would be clipped. */}
       {findOpen && (
         <>
-          <div className="fixed inset-0 z-40" onClick={() => setFindOpen(false)} />
+          <div className="fixed inset-0 z-40" onClick={() => setPanel(null)} />
           <div
+            data-popover
             className="animate-pop fixed z-50 w-80 rounded-3xl bg-white p-4 shadow-2xl ring-1 ring-line dark:bg-[#222221] dark:ring-[#2c2c2b]"
             style={{ top: findPos.top, left: findPos.left }}
           >
             <div className="text-xs font-bold uppercase tracking-wider text-ink-soft dark:text-[#a3a29b]">Get started with Audiences</div>
             <div className="mt-1 font-semibold">Find, add, or import data</div>
             <div className="mt-3 space-y-1">
-              <Link href="/app/find/companies" onClick={() => setFindOpen(false)} className="block rounded-2xl px-3 py-2 hover:bg-cream dark:hover:bg-[#2c2c2b]">
+              <Link href="/app/find/companies" onClick={() => setPanel(null)} className="block rounded-2xl px-3 py-2 hover:bg-cream dark:hover:bg-[#2c2c2b]">
                 <div className="text-sm font-semibold">Find companies</div>
                 <div className="text-xs text-ink-soft dark:text-[#a3a29b]">Build a one-time list of companies that match your filters.</div>
               </Link>
-              <Link href="/app/find/people" onClick={() => setFindOpen(false)} className="block rounded-2xl px-3 py-2 hover:bg-cream dark:hover:bg-[#2c2c2b]">
+              <Link href="/app/find/people" onClick={() => setPanel(null)} className="block rounded-2xl px-3 py-2 hover:bg-cream dark:hover:bg-[#2c2c2b]">
                 <div className="text-sm font-semibold">Find people</div>
                 <div className="text-xs text-ink-soft dark:text-[#a3a29b]">Build a one-time list of people that match your filters.</div>
               </Link>
-              <Link href="/app/import" onClick={() => setFindOpen(false)} className="block rounded-2xl px-3 py-2 hover:bg-cream dark:hover:bg-[#2c2c2b]">
+              <Link href="/app/import" onClick={() => setPanel(null)} className="block rounded-2xl px-3 py-2 hover:bg-cream dark:hover:bg-[#2c2c2b]">
                 <div className="text-sm font-semibold">CSV file</div>
                 <div className="text-xs text-ink-soft dark:text-[#a3a29b]">Upload a CSV of people or companies and turn it into a table.</div>
               </Link>
-              <Link href="/app/import" onClick={() => setFindOpen(false)} className="block rounded-2xl px-3 py-2 hover:bg-cream dark:hover:bg-[#2c2c2b]">
+              <Link href="/app/import" onClick={() => setPanel(null)} className="block rounded-2xl px-3 py-2 hover:bg-cream dark:hover:bg-[#2c2c2b]">
                 <div className="text-sm font-semibold">Quarry table</div>
                 <div className="text-xs text-ink-soft dark:text-[#a3a29b]">Pull rows from an existing table as a one-time import.</div>
               </Link>
-              <Link href="/integrations" onClick={() => setFindOpen(false)} className="block rounded-2xl px-3 py-2 hover:bg-cream dark:hover:bg-[#2c2c2b]">
+              <Link href="/integrations" onClick={() => setPanel(null)} className="block rounded-2xl px-3 py-2 hover:bg-cream dark:hover:bg-[#2c2c2b]">
                 <div className="text-sm font-semibold">Browse all sources</div>
                 <div className="text-xs text-ink-soft dark:text-[#a3a29b]">Every data source Quarry routes to, on the integrations page.</div>
               </Link>
@@ -452,11 +468,11 @@ export default function AppShell({ data, children }: { data: ShellData; children
             <div className="mt-3 border-t border-line pt-3 dark:border-[#2c2c2b]">
               <div className="text-xs font-bold uppercase tracking-wider text-ink-soft dark:text-[#a3a29b]">Search directly</div>
               <div className="mt-2 flex flex-wrap gap-1.5">
-                <Link href="/app/find/people" onClick={() => setFindOpen(false)} className="rounded-md bg-[#efede8] px-2.5 py-1 text-xs font-medium dark:bg-[#2c2c2b]">People</Link>
-                <Link href="/app/find/companies" onClick={() => setFindOpen(false)} className="rounded-md bg-[#efede8] px-2.5 py-1 text-xs font-medium dark:bg-[#2c2c2b]">Companies</Link>
-                <Link href="/app/find/companies?variant=jobs" onClick={() => setFindOpen(false)} className="rounded-md bg-[#efede8] px-2.5 py-1 text-xs font-medium dark:bg-[#2c2c2b]">Jobs</Link>
-                <Link href="/app/find/companies?variant=local" onClick={() => setFindOpen(false)} className="rounded-md bg-[#efede8] px-2.5 py-1 text-xs font-medium dark:bg-[#2c2c2b]">Local businesses</Link>
-                <Link href="/app/find/companies?variant=lookalikes" onClick={() => setFindOpen(false)} className="rounded-md bg-[#efede8] px-2.5 py-1 text-xs font-medium dark:bg-[#2c2c2b]">Company lookalikes</Link>
+                <Link href="/app/find/people" onClick={() => setPanel(null)} className="rounded-md bg-[#efede8] px-2.5 py-1 text-xs font-medium dark:bg-[#2c2c2b]">People</Link>
+                <Link href="/app/find/companies" onClick={() => setPanel(null)} className="rounded-md bg-[#efede8] px-2.5 py-1 text-xs font-medium dark:bg-[#2c2c2b]">Companies</Link>
+                <Link href="/app/find/companies?variant=jobs" onClick={() => setPanel(null)} className="rounded-md bg-[#efede8] px-2.5 py-1 text-xs font-medium dark:bg-[#2c2c2b]">Jobs</Link>
+                <Link href="/app/find/companies?variant=local" onClick={() => setPanel(null)} className="rounded-md bg-[#efede8] px-2.5 py-1 text-xs font-medium dark:bg-[#2c2c2b]">Local businesses</Link>
+                <Link href="/app/find/companies?variant=lookalikes" onClick={() => setPanel(null)} className="rounded-md bg-[#efede8] px-2.5 py-1 text-xs font-medium dark:bg-[#2c2c2b]">Company lookalikes</Link>
               </div>
             </div>
           </div>

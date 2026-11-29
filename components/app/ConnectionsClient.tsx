@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { PROVIDERS, providerMonogram, type ProviderDef } from "@/lib/connections";
 import { useToasts } from "./Toasts";
+import { usePopoverDismiss } from "./usePopoverDismiss";
 
 export interface ConnectionView {
   id: string;
@@ -67,7 +68,10 @@ export default function ConnectionsClient({ initial, autoConnect }: { initial: C
   const [formName, setFormName] = useState("");
   const [formSecret, setFormSecret] = useState("");
   const [saving, setSaving] = useState(false);
-  const menuRef = useRef<HTMLDivElement>(null);
+  // All dropdowns on this page (filter chips, Filters, row actions) share
+  // the one openMenu state; give them the app-wide popover behaviour too:
+  // Escape and outside clicks close an open menu instead of leaving it up.
+  usePopoverDismiss(openMenu !== null, () => setOpenMenu(null));
 
   const byProvider = useMemo(() => {
     const map = new Map<string, ConnectionView[]>();
@@ -207,7 +211,7 @@ export default function ConnectionsClient({ initial, autoConnect }: { initial: C
     set: (v: string) => void,
     id: string,
   ) => (
-    <div className="relative">
+    <div className="relative" data-popover>
       <button
         onClick={() => setOpenMenu(openMenu === id ? null : id)}
         className="flex items-center gap-2 rounded-lg border border-line bg-white px-3 py-1.5 text-[13px]"
@@ -244,7 +248,7 @@ export default function ConnectionsClient({ initial, autoConnect }: { initial: C
         {filterChip("Provider", providerFilter, ["All", ...PROVIDERS.map((p) => p.name).sort()], setProviderFilter, "provider")}
         {filterChip("Account type", accountFilter, ["All", "Personal account"], setAccountFilter, "account")}
         {filterChip("Spend period", spendPeriod, [...SPEND_PERIODS], setSpendPeriod, "spend")}
-        <div className="relative">
+        <div className="relative" data-popover>
           <button
             onClick={() => setOpenMenu(openMenu === "filters" ? null : "filters")}
             className="flex items-center gap-1.5 px-2 py-1.5 text-[13px] font-medium text-ink-soft hover:text-ink"
@@ -348,7 +352,7 @@ export default function ConnectionsClient({ initial, autoConnect }: { initial: C
                 <td className="py-3 pr-3 text-ink-soft">{connection ? connection.addedBy : "—"}</td>
                 <td className="py-3 text-right">
                   {connection ? (
-                    <div className="relative inline-block" ref={menuRef}>
+                    <div className="relative inline-block" data-popover>
                       <button
                         onClick={() => setOpenMenu(openMenu === connection.id ? null : connection.id)}
                         className="rounded-md px-2 py-1 text-ink-soft hover:bg-cream-dark"
@@ -357,7 +361,7 @@ export default function ConnectionsClient({ initial, autoConnect }: { initial: C
                         •••
                       </button>
                       {openMenu === connection.id && (
-                        <div className="animate-pop absolute right-0 top-full z-30 mt-1 w-44 rounded-xl bg-white p-1 text-left shadow-lg ring-1 ring-line">
+                        <div className="animate-pop absolute right-0 top-full z-50 mt-1 w-44 rounded-xl bg-white p-1 text-left shadow-lg ring-1 ring-line">
                           <button onClick={() => rowAction(connection, "default")} className="block w-full rounded-lg px-2.5 py-1.5 text-[13px] hover:bg-cream">Set as default</button>
                           <button onClick={() => openEdit(connection, provider)} className="block w-full rounded-lg px-2.5 py-1.5 text-[13px] hover:bg-cream">Edit</button>
                           <button onClick={() => rowAction(connection, "disconnect")} className="block w-full rounded-lg px-2.5 py-1.5 text-[13px] text-red-700 hover:bg-cream">Disconnect</button>
@@ -365,7 +369,7 @@ export default function ConnectionsClient({ initial, autoConnect }: { initial: C
                       )}
                     </div>
                   ) : (
-                    <div className="relative inline-block">
+                    <div className="relative inline-block" data-popover>
                       <button
                         onClick={() => setOpenMenu(openMenu === `new-${provider.key}` ? null : `new-${provider.key}`)}
                         className="rounded-md px-2 py-1 text-ink-soft hover:bg-cream-dark"
@@ -374,7 +378,7 @@ export default function ConnectionsClient({ initial, autoConnect }: { initial: C
                         •••
                       </button>
                       {openMenu === `new-${provider.key}` && (
-                        <div className="animate-pop absolute right-0 top-full z-30 mt-1 w-44 rounded-xl bg-white p-1 text-left shadow-lg ring-1 ring-line">
+                        <div className="animate-pop absolute right-0 top-full z-50 mt-1 w-44 rounded-xl bg-white p-1 text-left shadow-lg ring-1 ring-line">
                           <button
                             onClick={() => { setOpenMenu(null); setPickerOpen(true); openConnect(provider); }}
                             className="block w-full rounded-lg px-2.5 py-1.5 text-[13px] hover:bg-cream"

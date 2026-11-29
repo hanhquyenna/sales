@@ -18,5 +18,7 @@ export default async function AppHome() {
     id: t.id, name: t.name, sourceType: t.sourceType, favorite: t.favorite,
     rows: t._count.rows, created: fmt(t.createdAt), updated: fmt(t.updatedAt), ownerName: user.name,
   }));
-  return <HomeFiles firstName={user.name.split(" ")[0]} files={files} />;
+  // Greet by workspace name, not the account name's first token (an account
+  // called "Quarry Test" would otherwise be greeted as "Hey Quarry").
+  return <HomeFiles firstName={workspace.name} files={files} />;
 }

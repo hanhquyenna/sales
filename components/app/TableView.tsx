@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ACTIONS, COLUMN_ACTIONS, UPGRADES, fmtCredits, type ActionKey } from "@/lib/pricing";
 import { useToasts } from "./Toasts";
+import { usePopoverDismiss } from "./usePopoverDismiss";
 
 export interface RowData { id: string; position: number; data: Record<string, any> }
 interface ColDef { id: string; actionKey: string; label: string }
@@ -78,13 +79,38 @@ export default function TableView({
   const [searchOpen, setSearchOpen] = useState(false);
   const [filterOpen, setFilterOpen] = useState(false);
   const [statusFilter, setStatusFilter] = useState<"all" | "with" | "without">("all");
-  const [sortOpen, setSortOpen] = useState(false);
   const [sortKey, setSortKey] = useState<"default" | "company" | "person">("default");
   const [sculptorOpen, setSculptorOpen] = useState(false);
-  const [wbOpen, setWbOpen] = useState(false);
-  const [switchOpen, setSwitchOpen] = useState(false);
-  const [nameMenuOpen, setNameMenuOpen] = useState(false);
-  const [gearOpen, setGearOpen] = useState(false);
+  // One shared state for every dropdown menu in the table chrome (Workbook,
+  // table name, Sort, table switcher, Table settings): opening one closes
+  // the others by construction. usePopoverDismiss (below, once all state
+  // exists) adds Escape + outside-click close for the menus, the row menu
+  // and the filter/search bar.
+  type TableMenu = "wb" | "name" | "sort" | "switch" | "gear";
+  const [menu, setMenuState] = useState<TableMenu | null>(null);
+  const wbOpen = menu === "wb";
+  const switchOpen = menu === "switch";
+  const nameMenuOpen = menu === "name";
+  const sortOpen = menu === "sort";
+  const gearOpen = menu === "gear";
+  function toggleMenu(m: TableMenu) {
+    setRowMenuId(null);
+    setFilterOpen(false);
+    setSearchOpen(false);
+    setMenuState((cur) => (cur === m ? null : m));
+  }
+  function toggleBar(which: "filter" | "search") {
+    setMenuState(null);
+    setRowMenuId(null);
+    if (which === "filter") setFilterOpen((v) => !v);
+    else setSearchOpen((v) => !v);
+  }
+  function closeMenus() {
+    setMenuState(null);
+    setRowMenuId(null);
+    setFilterOpen(false);
+    setSearchOpen(false);
+  }
   const [bottomTab, setBottomTab] = useState<"table" | "overview">("table");
   const [tablesList, setTablesList] = useState<Array<{ id: string; name: string; favorite: boolean }>>([]);
   const [dragId, setDragId] = useState<string | null>(null);
@@ -200,7 +226,7 @@ export default function TableView({
   }
 
   async function renameTable() {
-    setGearOpen(false); setNameMenuOpen(false);
+    setMenuState(null);
     const name = prompt("Rename table", table.name);
     if (!name || name === table.name) return;
     const res = await fetch(`/api/tables/${table.id}`, {
@@ -212,7 +238,7 @@ export default function TableView({
   }
 
   async function toggleTableFavorite() {
-    setGearOpen(false);
+    setMenuState(null);
     const current = tablesList.find((t) => t.id === table.id);
     const next = !(current?.favorite ?? false);
     await fetch(`/api/tables/${table.id}`, {
@@ -224,7 +250,7 @@ export default function TableView({
   }
 
   async function deleteTable() {
-    setGearOpen(false); setNameMenuOpen(false);
+    setMenuState(null);
     if (!confirm(`Delete “${table.name}”? The table and its rows will be deleted.`)) return;
     const res = await fetch(`/api/tables/${table.id}`, { method: "DELETE" });
     if (res.ok) { push("Table deleted", table.name); router.push("/app"); router.refresh(); }
@@ -363,6 +389,24 @@ export default function TableView({
   }
 
   const [upgradeType, setUpgradeType] = useState<"call" | "meeting" | null>(null);
+  // Shared menu behaviour: outside click / Escape closes whichever of the
+  // dropdown menus, the row menu or the filter/search bar is open - they
+  // are mutually exclusive, so exactly one group is active at a time.
+  const activeMenuGroup = menu ?? (rowMenuId !== null ? "row" : filterOpen || searchOpen ? "toolbar" : null);
+  usePopoverDismiss(activeMenuGroup !== null, closeMenus, activeMenuGroup);
+  // Escape closes the topmost panel/modal first, one per press.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      if (runConfirm) setRunConfirm(null);
+      else if (upgradeType) setUpgradeType(null);
+      else if (toolsOpen) setToolsOpen(false);
+      else if (sculptorOpen) setSculptorOpen(false);
+      else if (historyOpen) setHistoryOpen(false);
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [runConfirm, upgradeType, toolsOpen, sculptorOpen, historyOpen]);
   const [defForm, setDefForm] = useState({ titles: "", seniority: [] as string[], companySize: "", industry: "", geography: "", exclusions: "", calendarLink: "" });
   const [rejections, setRejections] = useState<Array<{ person: string; reason: string }>>([]);
 
@@ -449,8 +493,8 @@ export default function TableView({
       {/* Breadcrumb - reference table view: Home / workbook ▾ / table ▾ */}
       <div className="flex items-center gap-2 text-sm text-ink-soft">
         <Link href="/app" className="hover:underline">Home</Link> <span>/</span>
-        <span className="relative">
-          <button onClick={() => setWbOpen((v) => !v)} className="rounded-md px-1.5 py-0.5 hover:bg-cream-dark">
+        <span className="relative" data-popover="wb">
+          <button onClick={() => toggleMenu("wb")} className="rounded-md px-1.5 py-0.5 hover:bg-cream-dark">
             Workbook ▾
           </button>
           {wbOpen && (
@@ -458,7 +502,7 @@ export default function TableView({
               <span className="block px-3 py-1.5 text-xs font-bold uppercase tracking-wider text-ink-soft">Tables in this workbook</span>
               {tablesList.length === 0 && <span className="block px-3 py-2 text-sm">No tables</span>}
               {tablesList.map((t) => (
-                <Link key={t.id} href={`/app/tables/${t.id}`} onClick={() => setWbOpen(false)}
+                <Link key={t.id} href={`/app/tables/${t.id}`} onClick={() => setMenuState(null)}
                   className={`block rounded-md px-3 py-2 text-sm hover:bg-cream ${t.id === table.id ? "font-semibold" : ""}`}>
                   {t.name}{t.id === table.id ? " · current" : ""}
                 </Link>
@@ -466,8 +510,8 @@ export default function TableView({
             </span>
           )}
         </span> <span>/</span>
-        <span className="relative">
-          <button onClick={() => setNameMenuOpen((v) => !v)} className="rounded-md px-1.5 py-0.5 font-semibold text-ink hover:bg-cream-dark">
+        <span className="relative" data-popover="name">
+          <button onClick={() => toggleMenu("name")} className="rounded-md px-1.5 py-0.5 font-semibold text-ink hover:bg-cream-dark">
             {table.name} ▾
           </button>
           {nameMenuOpen && (
@@ -500,15 +544,15 @@ export default function TableView({
         <span className="rounded-md border border-line bg-white px-2.5 py-1">{baseKeys.length + columns.length}/{baseKeys.length + columns.length} columns</span>
         <span className="rounded-md border border-line bg-white px-2.5 py-1">{displayRows.length}/{rows.length} rows</span>
         <span className="ml-auto flex gap-1.5">
-          <button onClick={() => setFilterOpen((v) => !v)} title="Filter rows"
+          <button data-popover="toolbar" onClick={() => toggleBar("filter")} title="Filter rows"
             className={`flex h-8 w-8 items-center justify-center rounded-md border border-line ${filterOpen || statusFilter !== "all" ? "bg-ink text-white" : "bg-white"}`}>⧩</button>
-          <span className="relative">
-            <button onClick={() => setSortOpen((v) => !v)} title="Sort rows"
+          <span className="relative" data-popover="sort">
+            <button onClick={() => toggleMenu("sort")} title="Sort rows"
               className={`flex h-8 w-8 items-center justify-center rounded-md border border-line ${sortOpen || sortKey !== "default" ? "bg-ink text-white" : "bg-white"}`}>⇅</button>
             {sortOpen && (
               <span className="absolute right-0 top-10 z-50 block w-48 rounded-3xl bg-white p-1.5 shadow-2xl ring-1 ring-line">
                 {([["default", "Default order"], ["company", "Company A–Z"], ["person", "Name A–Z"]] as const).map(([k, label]) => (
-                  <button key={k} onClick={() => { setSortKey(k); setSortOpen(false); }}
+                  <button key={k} onClick={() => { setSortKey(k); setMenuState(null); }}
                     className={`block w-full rounded-md px-3 py-2 text-left text-sm hover:bg-cream ${sortKey === k ? "font-semibold" : ""}`}>
                     {label}{sortKey === k ? " ✓" : ""}
                   </button>
@@ -516,12 +560,12 @@ export default function TableView({
               </span>
             )}
           </span>
-          <button onClick={() => setSearchOpen((v) => !v)} title="Search rows"
+          <button data-popover="toolbar" onClick={() => toggleBar("search")} title="Search rows"
             className={`flex h-8 w-8 items-center justify-center rounded-md border border-line ${searchOpen ? "bg-ink text-white" : "bg-white"}`}>🔍</button>
         </span>
       </div>
       {(filterOpen || searchOpen) && (
-        <div className="mt-2 flex flex-wrap items-center gap-2 rounded-lg border border-line bg-white px-3 py-2 text-sm">
+        <div className="mt-2 flex flex-wrap items-center gap-2 rounded-lg border border-line bg-white px-3 py-2 text-sm" data-popover="toolbar">
           {searchOpen && (
             <input autoFocus value={rowQuery} onChange={(e) => setRowQuery(e.target.value)} placeholder="Search rows…"
               className="w-56 rounded-md border border-line bg-white px-2.5 py-1.5 text-sm outline-none" />
@@ -609,6 +653,7 @@ export default function TableView({
                 <button
                   onClick={() => { setToolsOpen(true); setToolsTab("Enrich"); }}
                   title="Add column"
+                  aria-label="Add column"
                   className="flex h-7 w-7 items-center justify-center rounded-md bg-ink text-base font-bold text-white"
                 >+</button>
               </th>
@@ -642,12 +687,13 @@ export default function TableView({
                     <span title="Drag to reorder" className="cursor-grab text-ink-soft">⠿</span>
                     <input type="checkbox" checked={selected.has(r.id)} onChange={() => toggleRow(r.id)} className="accent-[#0a7a44]" />
                     <button
-                      onClick={() => setRowMenuId((m) => (m === r.id ? null : r.id))}
+                      data-popover="row"
+                      onClick={() => { setMenuState(null); setFilterOpen(false); setSearchOpen(false); setRowMenuId((m) => (m === r.id ? null : r.id)); }}
                       title="Row actions"
                       className={`rounded px-0.5 text-ink-soft hover:text-ink ${rowMenuId === r.id ? "opacity-100" : "opacity-0 group-hover:opacity-100"}`}
                     >⋯</button>
                     {rowMenuId === r.id && (
-                      <span className="absolute left-8 top-6 z-50 block w-40 rounded-2xl bg-white p-1.5 shadow-2xl ring-1 ring-line">
+                      <span data-popover="row" className="absolute left-8 top-6 z-50 block w-40 rounded-2xl bg-white p-1.5 shadow-2xl ring-1 ring-line">
                         <button onClick={() => { setRowMenuId(null); if (baseKeys.length > 0) startEdit(r, baseKeys[0]); }}
                           className="block w-full rounded-xl px-3 py-2 text-left text-sm hover:bg-cream">Edit row</button>
                         <button onClick={() => deleteRow(r)}
@@ -707,15 +753,15 @@ export default function TableView({
             className={`rounded-md px-3 py-1.5 font-medium ${bottomTab === "overview" ? "bg-ink text-white" : "border border-line bg-white"}`}>
             Overview
           </button>
-          <span className="relative">
-            <button onClick={() => { setBottomTab("table"); setSwitchOpen((v) => !v); }} className={`rounded-md px-3 py-1.5 font-medium ${bottomTab === "table" ? "bg-ink text-white" : "border border-line bg-white"}`}>
+          <span className="relative" data-popover="switch">
+            <button onClick={() => { setBottomTab("table"); toggleMenu("switch"); }} className={`rounded-md px-3 py-1.5 font-medium ${bottomTab === "table" ? "bg-ink text-white" : "border border-line bg-white"}`}>
               {table.name} ▾
             </button>
             {switchOpen && (
               <span className="absolute bottom-10 left-0 z-50 block w-64 rounded-3xl bg-white p-2 shadow-2xl ring-1 ring-line">
                 <span className="block px-3 py-1.5 text-xs font-bold uppercase tracking-wider text-ink-soft">Switch table</span>
                 {tablesList.map((t) => (
-                  <Link key={t.id} href={`/app/tables/${t.id}`} onClick={() => setSwitchOpen(false)}
+                  <Link key={t.id} href={`/app/tables/${t.id}`} onClick={() => setMenuState(null)}
                     className={`block rounded-md px-3 py-2 text-sm hover:bg-cream ${t.id === table.id ? "font-semibold" : ""}`}>
                     {t.name}{t.id === table.id ? " · current" : ""}
                   </Link>
@@ -736,8 +782,8 @@ export default function TableView({
             className="rounded-md border border-line bg-white px-3.5 py-1.5 font-medium disabled:opacity-50"
           >Stop</button>
           <button onClick={openHistory} className="rounded-md border border-line bg-white px-3.5 py-1.5 font-medium">History</button>
-          <span className="relative">
-            <button onClick={() => setGearOpen((v) => !v)} title="Table settings"
+          <span className="relative" data-popover="gear">
+            <button onClick={() => toggleMenu("gear")} title="Table settings"
               className="flex h-8 w-8 items-center justify-center rounded-md border border-line bg-white">⚙</button>
             {gearOpen && (
               <span className="absolute bottom-10 right-0 z-50 block w-52 rounded-3xl bg-white p-1.5 shadow-2xl ring-1 ring-line">
@@ -746,7 +792,7 @@ export default function TableView({
                 <button onClick={toggleTableFavorite} className="block w-full rounded-md px-3 py-2 text-left text-sm hover:bg-cream">
                   {tablesList.find((t) => t.id === table.id)?.favorite ? "Remove from favorites" : "Add to favorites"}
                 </button>
-                <button onClick={() => { setGearOpen(false); toggleSandbox(); }} className="block w-full rounded-md px-3 py-2 text-left text-sm hover:bg-cream">
+                <button onClick={() => { setMenuState(null); toggleSandbox(); }} className="block w-full rounded-md px-3 py-2 text-left text-sm hover:bg-cream">
                   Sandbox Mode: {sandbox ? "On" : "Off"}
                 </button>
                 <button onClick={deleteTable} className="block w-full rounded-md px-3 py-2 text-left text-sm text-[#b3261e] hover:bg-cream">Delete table</button>
