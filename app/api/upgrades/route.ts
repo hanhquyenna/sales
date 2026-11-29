@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getCurrentWorkspace } from "@/lib/auth";
-import { applyCredits, getBalance } from "@/lib/credits";
+import { getBalance } from "@/lib/credits";
 import { UPGRADES, type UpgradeKey } from "@/lib/pricing";
 import { createJob, finishJob } from "@/lib/vendors";
 import {
@@ -25,8 +25,11 @@ export async function GET() {
 //  - exclusion list is enforced per row - excluded rows are rejected with a reason;
 //  - duplicate protection: no second OPEN order for the same contact + type,
 //    and a contact already delivered as a HELD meeting cannot be re-sold one.
-// Credits are charged per accepted order; the charge is only FINAL at "held"
-// (no-show → replace/refund, failed → auto-refund; see report/resolve routes).
+// Charge timing (ONE story, matching the modal + orders copy): placing an
+// order requires the full amount to be AVAILABLE as an affordability check
+// but deducts NOTHING. Credits are deducted only when the meeting is marked
+// "held" (see report route). A no-show or a failed order therefore never
+// costs anything and needs no refund (see resolve route).
 export async function POST(req: Request) {
   const ctx = await getCurrentWorkspace();
   if (!ctx) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
@@ -75,6 +78,9 @@ export async function POST(req: Request) {
   }
 
   const total = def.credits * accepted.length;
+  // Affordability check ONLY: the full amount must be available to place
+  // the order, but nothing is deducted at placement. The deduction happens
+  // when the meeting is marked held (report route).
   const balance = await getBalance(wsId);
   if (balance < total) return NextResponse.json({ error: "insufficient_credits", balance, rejected }, { status: 402 });
 
@@ -100,15 +106,14 @@ export async function POST(req: Request) {
             contactKey: contactKeyOf(person, company),
             slaDueAt: new Date(Date.now() + 5 * 24 * 60 * 60 * 1000),
             statusHistory: JSON.stringify([
-              { status: "received", at: new Date().toISOString(), note: "Order created - we are arranging it now and will confirm the result here. Charge becomes final only at Held.", actor: "Quarry" },
+              { status: "received", at: new Date().toISOString(), note: "Order created - we are arranging it now and will confirm the result here. Nothing is charged yet: credits are deducted only when the meeting is held.", actor: "Quarry" },
             ]),
           },
         }),
       );
     }
-    await applyCredits(tx, wsId, -total, `${def.label} × ${accepted.length}`);
     return out;
   });
   await finishJob(jobId, { status: "done", vendor: "Supplier (manual fulfilment)", costUsd: 0 });
-  return NextResponse.json({ orders: created, charged: total, rejected, jobId });
+  return NextResponse.json({ orders: created, charged: 0, requiredAvailable: total, rejected, jobId });
 }

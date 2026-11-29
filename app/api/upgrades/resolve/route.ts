@@ -1,12 +1,13 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getCurrentWorkspace } from "@/lib/auth";
-import { applyCredits } from "@/lib/credits";
 import { appendHistory } from "@/lib/monitor";
 
 // Customer resolution of a no-show order: the customer chooses
 // "replace" (supplier re-books - order returns to in_progress with a fresh
-// SLA) or "refund" (credits go back to the wallet; order becomes refunded).
+// SLA) or "refund" (order is closed out). Nothing was charged for the
+// order (credits move only when a meeting is held), so closing a no-show
+// moves no credits - the "refund" choice name is kept for compatibility.
 export async function POST(req: Request) {
   const ctx = await getCurrentWorkspace();
   if (!ctx) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
@@ -36,15 +37,11 @@ export async function POST(req: Request) {
           at: now.toISOString(),
           note: choice === "replace"
             ? "Customer chose REPLACEMENT booking after no-show - we will re-book."
-            : "Customer chose REFUND after no-show - credits returned to wallet.",
+            : "Customer chose to CLOSE the order after no-show - nothing was charged for it, so nothing to refund.",
           actor: ctx.user.name,
         }),
       },
     });
-    if (choice === "refund") {
-      await applyCredits(tx, order.workspaceId, order.credits,
-        `Refund - no-show ${order.type === "call" ? "discovery call" : "held meeting"} (${order.personName})`);
-    }
     return o;
   });
   return NextResponse.json({ order: updated });

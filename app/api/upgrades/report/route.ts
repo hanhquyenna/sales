@@ -18,7 +18,9 @@ import {
 //   received → in_progress → booked (evidence validated vs row + definition)
 //   booked → held (time passed + attendance confirmed; charge becomes final)
 //   booked → no_show (customer then chooses replace / refund)
-//   open → failed (reason required; credits auto-refunded)
+//   open → failed (reason required; nothing was charged, so nothing is refunded)
+//   booked → held is also the moment credits are deducted (placement
+//   deducted nothing - see app/api/upgrades/route.ts).
 export async function POST(req: Request) {
   const user = await getCurrentUser();
   if (!user) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
@@ -97,33 +99,52 @@ export async function POST(req: Request) {
 
   if (nextStatus === "failed") {
     if (!note) return NextResponse.json({ error: "Marking failed requires a reason." }, { status: 400 });
-    refundNow = true; // charge was never final (never held) → credits go back
+    // Nothing was charged at placement, so a failed order refunds nothing.
+    refundNow = false;
   }
 
-  const updated = await prisma.$transaction(async (tx) => {
-    const o = await tx.upgradeOrder.update({
-      where: { id: order.id },
-      data: {
-        status: nextStatus,
-        assignedTo: assignedTo ?? order.assignedTo,
-        evidence: JSON.stringify(mergedEvidence),
-        lastUpdateAt: now,
-        bookedAt,
-        heldAt,
-        deliveredAt,
-        refundedAt: refundNow ? now : order.refundedAt,
-        statusHistory: appendHistory(order.statusHistory, {
+  // The ONLY deduction in the upgrade lifecycle: the transition INTO held.
+  // Placement charged nothing, so this is where credits actually move. If
+  // the workspace no longer has the credits, the charge (and with it the
+  // held transition) fails cleanly instead of overdrawing the wallet.
+  const chargeNow = nextStatus === "held" && order.status !== "held" ? order.credits : 0;
+
+  let updated;
+  try {
+    updated = await prisma.$transaction(async (tx) => {
+      const o = await tx.upgradeOrder.update({
+        where: { id: order.id },
+        data: {
           status: nextStatus,
-          at: now.toISOString(),
-          note: note ?? (nextStatus === "held" ? "Held confirmed - charge is now final. 7-day dispute window starts now." : ""),
-          actor: user.name,
-        }),
-      },
+          assignedTo: assignedTo ?? order.assignedTo,
+          evidence: JSON.stringify(mergedEvidence),
+          lastUpdateAt: now,
+          bookedAt,
+          heldAt,
+          deliveredAt,
+          refundedAt: refundNow ? now : order.refundedAt,
+          statusHistory: appendHistory(order.statusHistory, {
+            status: nextStatus,
+            at: now.toISOString(),
+            note: note ?? (nextStatus === "held" ? "Held confirmed - credits charged now, as agreed. 7-day dispute window starts now." : ""),
+            actor: user.name,
+          }),
+        },
+      });
+      if (chargeNow > 0) {
+        await applyCredits(tx, order.workspaceId, -chargeNow,
+          `${order.type === "call" ? "Book discovery call" : "Book held meeting"} - held (${order.personName})`);
+      }
+      return o;
     });
-    if (refundNow) {
-      await applyCredits(tx, order.workspaceId, order.credits, `Refund - upgrade order failed (${order.type === "call" ? "discovery call" : "held meeting"}, ${order.personName})`);
+  } catch (e) {
+    if (e instanceof Error && e.message.startsWith("insufficient_credits")) {
+      return NextResponse.json(
+        { error: "insufficient_credits: the workspace no longer has the credits this order requires, so it cannot be marked held yet." },
+        { status: 402 },
+      );
     }
-    return o;
-  });
-  return NextResponse.json({ order: updated, refunded: refundNow ? order.credits : 0 });
+    throw e;
+  }
+  return NextResponse.json({ order: updated, refunded: 0, charged: chargeNow });
 }
