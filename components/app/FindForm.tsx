@@ -37,7 +37,21 @@ function GatedChip({ label }: { label: string }) {
   );
 }
 
-function QuickChip({ label, target }: { label: string; target: string }) {
+function ChipIcon({ name }: { name: "industry" | "country" | "size" | "description" }) {
+  const common = "h-3.5 w-3.5 shrink-0";
+  if (name === "industry") {
+    return (<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} className={common} aria-hidden="true"><circle cx="12" cy="12" r="8" /><circle cx="12" cy="12" r="2.4" fill="currentColor" stroke="none" /></svg>);
+  }
+  if (name === "country") {
+    return (<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" className={common} aria-hidden="true"><path d="M12 21s-6.5-5.3-6.5-10.3a6.5 6.5 0 0 1 13 0C18.5 15.7 12 21 12 21z" /><circle cx="12" cy="10.6" r="2.3" /></svg>);
+  }
+  if (name === "size") {
+    return (<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" className={common} aria-hidden="true"><path d="M9.5 4L7.5 20M16.5 4l-2 16M4.5 9h16M3.5 15h16" /></svg>);
+  }
+  return (<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" className={common} aria-hidden="true"><path d="M5 6h14M12 6v13" /></svg>);
+}
+
+function QuickChip({ label, target, icon }: { label: string; target: string; icon?: "industry" | "country" | "size" | "description" }) {
   function go() {
     const el = document.getElementById(`f-${target}`);
     if (!el) return;
@@ -46,9 +60,47 @@ function QuickChip({ label, target }: { label: string; target: string }) {
     input?.focus();
   }
   return (
-    <button type="button" onClick={go} className="rounded-full bg-[#e9effc] px-3.5 py-1.5 text-sm text-[#31579f] hover:bg-[#dbe6fb]">
+    <button type="button" onClick={go} className="flex items-center gap-1.5 rounded-full bg-[#e9effc] px-3.5 py-1.5 text-sm text-[#31579f] hover:bg-[#dbe6fb]">
+      {icon && <ChipIcon name={icon} />}
       {label}
     </button>
+  );
+}
+
+function Chevron({ open }: { open: boolean }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round"
+      className={`h-3 w-3 shrink-0 transition-transform ${open ? "rotate-90" : ""}`} aria-hidden="true">
+      <path d="M9 5l7 7-7 7" />
+    </svg>
+  );
+}
+
+// Collapsible filter group, Clay shots 07/08: chevron + bold label row,
+// optional Upgrade pill on the right, body revealed when expanded.
+function FilterGroup({ title, pill, forceOpen, children }: {
+  title: string;
+  pill?: boolean;
+  forceOpen?: boolean;
+  children: React.ReactNode;
+}) {
+  const [open, setOpen] = useState(false);
+  const isOpen = open || !!forceOpen;
+  return (
+    <div>
+      <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={isOpen}
+        className="flex w-full items-center gap-2 py-3 text-left">
+        <Chevron open={isOpen} />
+        <span className="text-sm font-bold">{title}</span>
+        {pill && (
+          <span className="ml-auto flex items-center gap-1 rounded-full bg-[#fdf0cd] px-2 py-0.5 text-[11px] font-semibold text-[#8a6d00]">
+            <svg viewBox="0 0 24 24" fill="currentColor" className="h-3 w-3" aria-hidden="true"><path d="M11 4l.95 4.05L16 9l-4.05.95L11 14l-.95-4.05L6 9l4.05-.95L11 4zM18.5 13l.6 2.4L21.5 16l-2.4.6-.6 2.4-.6-2.4-2.4-.6 2.4-.6.6-2.4z" /></svg>
+            Upgrade
+          </span>
+        )}
+      </button>
+      {isOpen && <div className="space-y-4 pb-3 pt-1">{children}</div>}
+    </div>
   );
 }
 
@@ -65,6 +117,8 @@ export default function FindForm({ kind, variant = "standard" }: { kind: "compan
   const [seniority, setSeniority] = useState<string[]>([]);
   const [creating, setCreating] = useState(false);
   const [criteriaOpen, setCriteriaOpen] = useState(true);
+  const [criteriaBodyOpen, setCriteriaBodyOpen] = useState(true);
+  const [suggestedHidden, setSuggestedHidden] = useState(false);
   const [queryOpen, setQueryOpen] = useState(false);
   const [criteriaQuery, setCriteriaQuery] = useState("");
   const set = (k: string) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setF({ ...f, [k]: e.target.value });
@@ -133,7 +187,13 @@ export default function FindForm({ kind, variant = "standard" }: { kind: "compan
         {/* Criteria panel - left */}
         {criteriaOpen && (
           <div className="w-[360px] shrink-0 border-r border-line pr-5">
-            <div className="text-sm font-bold">Criteria</div>
+            <button type="button" onClick={() => setCriteriaBodyOpen((v) => !v)} aria-expanded={criteriaBodyOpen}
+              className="flex items-center gap-1.5 text-left">
+              <Chevron open={criteriaBodyOpen} />
+              <span className="text-sm font-bold">Criteria</span>
+            </button>
+            {criteriaBodyOpen && (
+              <>
             <input
               value={criteriaQuery}
               onChange={(e) => setCriteriaQuery(e.target.value)}
@@ -145,17 +205,24 @@ export default function FindForm({ kind, variant = "standard" }: { kind: "compan
               <>
                 <div className="mt-4 flex items-center justify-between">
                   <span className="text-xs font-bold text-ink-soft">Suggested filters</span>
+                  <button type="button" onClick={() => setSuggestedHidden((v) => !v)} className="text-xs font-medium text-ink-soft hover:text-ink">
+                    {suggestedHidden ? "Show" : "Hide"}
+                  </button>
                 </div>
-                <div className="mt-2 flex flex-wrap gap-1.5">
-                  <QuickChip label="Industry" target="industry" />
-                  <QuickChip label="Country" target="country" />
-                  <QuickChip label="Company size" target="size" />
-                  <QuickChip label="Description" target="description" />
-                </div>
-                <div className="mt-2.5 flex flex-wrap gap-1.5">
-                  <GatedChip label="Department headcount ≥ 10" />
-                  <GatedChip label="Hiring for ≥ 5 roles" />
-                </div>
+                {!suggestedHidden && (
+                  <>
+                    <div className="mt-2 flex flex-wrap gap-1.5">
+                      <QuickChip label="Industry" target="industry" icon="industry" />
+                      <QuickChip label="Country" target="country" icon="country" />
+                      <QuickChip label="Company size" target="size" icon="size" />
+                      <QuickChip label="Description" target="description" icon="description" />
+                    </div>
+                    <div className="mt-2.5 flex flex-wrap gap-1.5">
+                      <GatedChip label="Department headcount ≥ 10" />
+                      <GatedChip label="Hiring for ≥ 5 roles" />
+                    </div>
+                  </>
+                )}
               </>
             )}
             {kind === "people" && (
@@ -283,6 +350,25 @@ export default function FindForm({ kind, variant = "standard" }: { kind: "compan
                 </>
               )}
             </div>
+
+            {kind === "companies" && variant === "standard" && (
+              <div className="mt-2">
+                {(showField("Company name") || showField("Domain") || showField("LinkedIn URL")) && (
+                  <FilterGroup title="Company identifiers" forceOpen={!!criteriaQuery}>
+                    {showField("Company name") && <Field id="companyName" label="Company name"><input value={f.companyName ?? ""} onChange={set("companyName")} placeholder="e.g. Tata Consultancy Services" className={inputCls} /></Field>}
+                    {showField("Domain") && <Field id="domain" label="Domain"><input value={f.domain ?? ""} onChange={set("domain")} placeholder="e.g. acme.co.uk" className={inputCls} /></Field>}
+                    {showField("LinkedIn URL") && <Field id="linkedin" label="LinkedIn URL"><input value={f.linkedin ?? ""} onChange={set("linkedin")} placeholder="e.g. linkedin.com/company/acme" className={inputCls} /></Field>}
+                  </FilterGroup>
+                )}
+                {showField("Excluded companies") && (
+                  <FilterGroup title="Excluded companies" pill forceOpen={!!criteriaQuery}>
+                    <input aria-label="Excluded companies" value={f.excludedCompanies ?? ""} onChange={set("excludedCompanies")} placeholder="Company names or domains, comma-separated" className={inputCls} />
+                  </FilterGroup>
+                )}
+              </div>
+            )}
+              </>
+            )}
           </div>
         )}
 
