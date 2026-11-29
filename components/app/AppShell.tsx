@@ -2,7 +2,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { fmtCredits, LOW_BALANCE_THRESHOLD, UPGRADES } from "@/lib/pricing";
 import { GuideOverlay } from "./Guide";
 import { useToasts } from "./Toasts";
@@ -160,6 +160,15 @@ export default function AppShell({ data, children }: { data: ShellData; children
   const router = useRouter();
   const { push } = useToasts();
   const [findOpen, setFindOpen] = useState(false);
+  const [findPos, setFindPos] = useState<{ top: number; left: number }>({ top: 96, left: 248 });
+  const findBtnRef = useRef<HTMLButtonElement>(null);
+  function toggleFind() {
+    if (!findOpen) {
+      const r = findBtnRef.current?.getBoundingClientRect();
+      if (r) setFindPos({ top: r.top, left: r.right + 8 });
+    }
+    setFindOpen((v) => !v);
+  }
   const [billingOpen, setBillingOpen] = useState(false);
   const [wsOpen, setWsOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
@@ -251,52 +260,15 @@ export default function AppShell({ data, children }: { data: ShellData; children
           </Link>
           <nav className="flex-1 space-y-0.5 overflow-y-auto">
             <NavItem href="/app" label="Home" icon="home" active={pathname === "/app"} />
-            <div className="relative">
+            <div>
               <button
-                onClick={() => setFindOpen((v) => !v)}
+                ref={findBtnRef}
+                onClick={toggleFind}
                 className="flex w-full items-center gap-2 rounded-lg px-3 py-1.5 text-left text-sm hover:bg-[#f4f4f0]"
               >
                 <Icon name="find" />
                 <span className="flex-1">Find leads</span><span>▾</span>
               </button>
-              {findOpen && (
-                <div className="animate-pop absolute left-full top-0 z-50 ml-2 w-80 rounded-3xl bg-white p-4 shadow-2xl ring-1 ring-line">
-                  <div className="text-xs font-bold uppercase tracking-wider text-ink-soft">Get started with Audiences</div>
-                  <div className="mt-1 font-semibold">Find, add, or import data</div>
-                  <div className="mt-3 space-y-1">
-                    <Link href="/app/find/companies" onClick={() => setFindOpen(false)} className="block rounded-2xl px-3 py-2 hover:bg-cream">
-                      <div className="text-sm font-semibold">Find companies</div>
-                      <div className="text-xs text-ink-soft">Build a one-time list of companies that match your filters.</div>
-                    </Link>
-                    <Link href="/app/find/people" onClick={() => setFindOpen(false)} className="block rounded-2xl px-3 py-2 hover:bg-cream">
-                      <div className="text-sm font-semibold">Find people</div>
-                      <div className="text-xs text-ink-soft">Build a one-time list of people that match your filters.</div>
-                    </Link>
-                    <Link href="/app/import" onClick={() => setFindOpen(false)} className="block rounded-2xl px-3 py-2 hover:bg-cream">
-                      <div className="text-sm font-semibold">CSV file</div>
-                      <div className="text-xs text-ink-soft">Upload a CSV of people or companies and turn it into a table.</div>
-                    </Link>
-                    <Link href="/app/import" onClick={() => setFindOpen(false)} className="block rounded-2xl px-3 py-2 hover:bg-cream">
-                      <div className="text-sm font-semibold">Quarry table</div>
-                      <div className="text-xs text-ink-soft">Pull rows from an existing table as a one-time import.</div>
-                    </Link>
-                    <Link href="/integrations" onClick={() => setFindOpen(false)} className="block rounded-2xl px-3 py-2 hover:bg-cream">
-                      <div className="text-sm font-semibold">Browse all sources</div>
-                      <div className="text-xs text-ink-soft">Every data source Quarry routes to, on the integrations page.</div>
-                    </Link>
-                  </div>
-                  <div className="mt-3 border-t border-line pt-3">
-                    <div className="text-xs font-bold uppercase tracking-wider text-ink-soft">Search directly</div>
-                    <div className="mt-2 flex flex-wrap gap-1.5">
-                      <Link href="/app/find/people" onClick={() => setFindOpen(false)} className="rounded-full bg-cream-dark px-3 py-1 text-xs font-medium">People</Link>
-                      <Link href="/app/find/companies" onClick={() => setFindOpen(false)} className="rounded-full bg-cream-dark px-3 py-1 text-xs font-medium">Companies</Link>
-                      <Link href="/app/find/companies?variant=jobs" onClick={() => setFindOpen(false)} className="rounded-full bg-cream-dark px-3 py-1 text-xs font-medium">Jobs</Link>
-                      <Link href="/app/find/companies?variant=local" onClick={() => setFindOpen(false)} className="rounded-full bg-cream-dark px-3 py-1 text-xs font-medium">Local businesses</Link>
-                      <Link href="/app/find/companies?variant=lookalikes" onClick={() => setFindOpen(false)} className="rounded-full bg-cream-dark px-3 py-1 text-xs font-medium">Company lookalikes</Link>
-                    </div>
-                  </div>
-                </div>
-              )}
             </div>
             <div className="px-3 pb-1 pt-4 text-[11px] font-bold text-ink-soft">Audiences</div>
             <NavItem href="/app/people" label="People" icon="people" active={pathname === "/app/people"} />
@@ -431,6 +403,53 @@ export default function AppShell({ data, children }: { data: ShellData; children
             <button onClick={() => setTopupOpen(false)} className="mt-4 w-full rounded-full bg-cream-dark py-2 text-sm font-semibold">Close</button>
           </div>
         </div>
+      )}
+
+      {/* Find leads flyout - Clay shot 06. Rendered at root level with fixed
+          positioning: inside the scrolling nav it would be clipped. */}
+      {findOpen && (
+        <>
+          <div className="fixed inset-0 z-40" onClick={() => setFindOpen(false)} />
+          <div
+            className="animate-pop fixed z-50 w-80 rounded-3xl bg-white p-4 shadow-2xl ring-1 ring-line"
+            style={{ top: findPos.top, left: findPos.left }}
+          >
+            <div className="text-xs font-bold uppercase tracking-wider text-ink-soft">Get started with Audiences</div>
+            <div className="mt-1 font-semibold">Find, add, or import data</div>
+            <div className="mt-3 space-y-1">
+              <Link href="/app/find/companies" onClick={() => setFindOpen(false)} className="block rounded-2xl px-3 py-2 hover:bg-cream">
+                <div className="text-sm font-semibold">Find companies</div>
+                <div className="text-xs text-ink-soft">Build a one-time list of companies that match your filters.</div>
+              </Link>
+              <Link href="/app/find/people" onClick={() => setFindOpen(false)} className="block rounded-2xl px-3 py-2 hover:bg-cream">
+                <div className="text-sm font-semibold">Find people</div>
+                <div className="text-xs text-ink-soft">Build a one-time list of people that match your filters.</div>
+              </Link>
+              <Link href="/app/import" onClick={() => setFindOpen(false)} className="block rounded-2xl px-3 py-2 hover:bg-cream">
+                <div className="text-sm font-semibold">CSV file</div>
+                <div className="text-xs text-ink-soft">Upload a CSV of people or companies and turn it into a table.</div>
+              </Link>
+              <Link href="/app/import" onClick={() => setFindOpen(false)} className="block rounded-2xl px-3 py-2 hover:bg-cream">
+                <div className="text-sm font-semibold">Quarry table</div>
+                <div className="text-xs text-ink-soft">Pull rows from an existing table as a one-time import.</div>
+              </Link>
+              <Link href="/integrations" onClick={() => setFindOpen(false)} className="block rounded-2xl px-3 py-2 hover:bg-cream">
+                <div className="text-sm font-semibold">Browse all sources</div>
+                <div className="text-xs text-ink-soft">Every data source Quarry routes to, on the integrations page.</div>
+              </Link>
+            </div>
+            <div className="mt-3 border-t border-line pt-3">
+              <div className="text-xs font-bold uppercase tracking-wider text-ink-soft">Search directly</div>
+              <div className="mt-2 flex flex-wrap gap-1.5">
+                <Link href="/app/find/people" onClick={() => setFindOpen(false)} className="rounded-full bg-cream-dark px-3 py-1 text-xs font-medium">People</Link>
+                <Link href="/app/find/companies" onClick={() => setFindOpen(false)} className="rounded-full bg-cream-dark px-3 py-1 text-xs font-medium">Companies</Link>
+                <Link href="/app/find/companies?variant=jobs" onClick={() => setFindOpen(false)} className="rounded-full bg-cream-dark px-3 py-1 text-xs font-medium">Jobs</Link>
+                <Link href="/app/find/companies?variant=local" onClick={() => setFindOpen(false)} className="rounded-full bg-cream-dark px-3 py-1 text-xs font-medium">Local businesses</Link>
+                <Link href="/app/find/companies?variant=lookalikes" onClick={() => setFindOpen(false)} className="rounded-full bg-cream-dark px-3 py-1 text-xs font-medium">Company lookalikes</Link>
+              </div>
+            </div>
+          </div>
+        </>
       )}
 
       <GuideOverlay forceOpen={guideOpen} onClose={() => setGuideOpen(false)} />
