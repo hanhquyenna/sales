@@ -25,7 +25,7 @@ const PRODUCT_GROUPS: Group[] = [
     title: "Organise & act",
     items: [
       { label: "Audiences", desc: "Your saved lists of people and companies", href: "/audiences", icon: "/art/icon-find-people.webp" },
-      { label: "Upgrade orders", desc: "Turn rows into booked calls and held meetings", href: "/pricing", icon: "/art/icon-booked-meeting.webp" },
+      { label: "Upgrade orders", desc: "Turn rows into booked calls and held meetings", href: "/use-cases/booked-discovery-calls", icon: "/art/icon-booked-meeting.webp" },
       { label: "Integrations", desc: "The sources behind the table", href: "/integrations", icon: "/art/icon-trust-shield.webp" },
     ],
   },
@@ -41,8 +41,8 @@ const PRODUCT_GROUPS: Group[] = [
 
 const SOLUTIONS_MENU: Item[] = [
   { label: "Finding your whole market", desc: "Build the full list of companies you could sell to", href: "/use-cases/tam-sourcing" },
-  { label: "Recruitment agencies", desc: "Leads and meetings with hiring managers", href: "/use-cases/tam-sourcing" },
-  { label: "Booked meetings", desc: "Pay per held meeting, not per seat", href: "/pricing" },
+  { label: "Recruitment agencies", desc: "Leads and meetings with hiring managers", href: "/use-cases/recruitment-agencies" },
+  { label: "Booked meetings", desc: "Pay per held meeting, not per seat", href: "/use-cases/booked-discovery-calls" },
 ];
 
 const RESOURCES_MENU: Item[] = [
@@ -184,7 +184,7 @@ export default function Nav() {
                   </ul>
                 </div>
               ))}
-              <Link href="/pricing" onClick={() => setMenu(null)} className="group block overflow-hidden rounded-[22px] bg-cream ring-1 ring-black/5 transition-shadow duration-200 hover:shadow-[0_14px_32px_rgba(22,21,15,0.14)]">
+              <Link href="/use-cases/booked-discovery-calls" onClick={() => setMenu(null)} className="group block overflow-hidden rounded-[22px] bg-cream ring-1 ring-black/5 transition-shadow duration-200 hover:shadow-[0_14px_32px_rgba(22,21,15,0.14)]">
                 <span className="relative block h-[132px] overflow-hidden">
                   <Image src="/art/hero-landscape.png" alt="" fill className="object-cover object-[50%_62%] transition-transform duration-500 group-hover:scale-[1.04]" sizes="320px" />
                 </span>

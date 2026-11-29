@@ -6,9 +6,9 @@ import Link from "next/link";
 const COLS: Array<[string, Array<[string, string]>]> = [
   ["Use cases", [
     ["Finding your whole market", "/use-cases/tam-sourcing"],
-    ["Recruitment agencies", "/use-cases/tam-sourcing"],
-    ["Booked discovery calls", "/pricing"],
-    ["Held qualified meetings", "/pricing"],
+    ["Recruitment agencies", "/use-cases/recruitment-agencies"],
+    ["Booked discovery calls", "/use-cases/booked-discovery-calls"],
+    ["Held qualified meetings", "/use-cases/held-qualified-meetings"],
   ]],
   ["Product", [
     ["Tables", "/tables"],
@@ -39,9 +39,9 @@ const COLS: Array<[string, Array<[string, string]>]> = [
     ["Blog", "/blog"],
   ]],
   ["Customers", [
-    ["Recruitment agencies", "/use-cases/tam-sourcing"],
-    ["Business services", "/audiences"],
-    ["SaaS teams", "/audiences"],
+    ["Recruitment agencies", "/use-cases/recruitment-agencies"],
+    ["Business services", "/use-cases/business-services"],
+    ["SaaS teams", "/use-cases/saas-teams"],
   ]],
   ["Legal", [
     ["Privacy policy", "/privacy"],
