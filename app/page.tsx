@@ -106,6 +106,58 @@ function TableMock({ title, badge, rows }: { title: string; badge: string; rows:
   );
 }
 
+/* ---------- Mid-page scene band: a living clay scene in the rhythm Clay
+   sets with its wide mid-page band (1184x533 inside the 1280 container).
+   The still sits underneath as poster / fallback (and is what
+   reduced-motion visitors get); the video plays only while the band is
+   on screen, like Clay's below-fold loops. */
+function SceneBand({ poster, webm, mp4, alt, frameClass }: { poster: string; webm: string; mp4: string; alt: string; frameClass: string }) {
+  const ref = useRef<HTMLVideoElement>(null);
+  useEffect(() => {
+    const v = ref.current;
+    if (!v) return;
+    const io = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) {
+          v.play().catch(() => {});
+        } else {
+          v.pause();
+        }
+      },
+      { threshold: 0.1 }
+    );
+    io.observe(v);
+    return () => io.disconnect();
+  }, []);
+  return (
+    <div className={`overflow-hidden ${frameClass}`}>
+      <Image src={poster} alt={alt} fill className="object-cover" sizes="1280px" />
+      <video ref={ref} className="band-video absolute inset-0 h-full w-full object-cover" autoPlay muted loop playsInline poster={poster} preload="metadata" aria-hidden="true">
+        <source src={webm} type="video/webm" />
+        <source src={mp4} type="video/mp4" />
+      </video>
+    </div>
+  );
+}
+
+function WaterfallBand() {
+  return (
+    <section className={`${WRAP} pt-24`}>
+      <Reveal>
+        <div className="mx-auto max-w-[1184px]">
+          <SceneBand
+            poster="/art/band-waterfall.webp"
+            webm="/art/band-waterfall.webm"
+            mp4="/art/band-waterfall.mp4"
+            alt="Clay tiles stream down terraced strata channels and land as rows in one big table"
+            frameClass="relative aspect-[1184/533] rounded-[36px] bg-cream ring-1 ring-black/5"
+          />
+        </div>
+      </Reveal>
+    </section>
+  );
+}
+
 export default function Home() {
   return (
     <div className="site-page min-h-screen bg-white">
@@ -114,6 +166,7 @@ export default function Home() {
       <Mosaic />
       <Showcase />
       <PromptBlock />
+      <WaterfallBand />
       <FeatureCards />
       <Infrastructure />
       <Testimonials />
@@ -505,7 +558,13 @@ function Infrastructure() {
           Start with what{" "}<span className="text-ink/45">you need today</span>
         </h2>
         <div className="group relative mt-10 h-[280px] overflow-hidden rounded-[36px] md:h-[380px]">
-          <Image src="/art/hero-grid.webp" alt="A clay quarry of layered strata terraces arranged like the rows of a table, seen from above" fill className="object-cover" sizes="1280px" />
+          <SceneBand
+            poster="/art/band-meeting.webp"
+            webm="/art/band-meeting.webm"
+            mp4="/art/band-meeting.mp4"
+            alt="Tiny clay people meet around a long grid table on a strata terrace, a small lime flag at its head"
+            frameClass="absolute inset-0"
+          />
         </div>
         <div className="mt-5 grid grid-cols-2 gap-4 lg:grid-cols-4">
           {BLOCKS.map((b) => (
