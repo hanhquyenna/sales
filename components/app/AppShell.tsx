@@ -452,11 +452,11 @@ export default function AppShell({ data, children }: { data: ShellData; children
             <div className="mt-3 border-t border-line pt-3 dark:border-[#2c2c2b]">
               <div className="text-xs font-bold uppercase tracking-wider text-ink-soft dark:text-[#a3a29b]">Search directly</div>
               <div className="mt-2 flex flex-wrap gap-1.5">
-                <Link href="/app/find/people" onClick={() => setFindOpen(false)} className="rounded-full bg-cream-dark px-3 py-1 text-xs font-medium dark:bg-[#2c2c2b]">People</Link>
-                <Link href="/app/find/companies" onClick={() => setFindOpen(false)} className="rounded-full bg-cream-dark px-3 py-1 text-xs font-medium dark:bg-[#2c2c2b]">Companies</Link>
-                <Link href="/app/find/companies?variant=jobs" onClick={() => setFindOpen(false)} className="rounded-full bg-cream-dark px-3 py-1 text-xs font-medium dark:bg-[#2c2c2b]">Jobs</Link>
-                <Link href="/app/find/companies?variant=local" onClick={() => setFindOpen(false)} className="rounded-full bg-cream-dark px-3 py-1 text-xs font-medium dark:bg-[#2c2c2b]">Local businesses</Link>
-                <Link href="/app/find/companies?variant=lookalikes" onClick={() => setFindOpen(false)} className="rounded-full bg-cream-dark px-3 py-1 text-xs font-medium dark:bg-[#2c2c2b]">Company lookalikes</Link>
+                <Link href="/app/find/people" onClick={() => setFindOpen(false)} className="rounded-md bg-[#efede8] px-2.5 py-1 text-xs font-medium dark:bg-[#2c2c2b]">People</Link>
+                <Link href="/app/find/companies" onClick={() => setFindOpen(false)} className="rounded-md bg-[#efede8] px-2.5 py-1 text-xs font-medium dark:bg-[#2c2c2b]">Companies</Link>
+                <Link href="/app/find/companies?variant=jobs" onClick={() => setFindOpen(false)} className="rounded-md bg-[#efede8] px-2.5 py-1 text-xs font-medium dark:bg-[#2c2c2b]">Jobs</Link>
+                <Link href="/app/find/companies?variant=local" onClick={() => setFindOpen(false)} className="rounded-md bg-[#efede8] px-2.5 py-1 text-xs font-medium dark:bg-[#2c2c2b]">Local businesses</Link>
+                <Link href="/app/find/companies?variant=lookalikes" onClick={() => setFindOpen(false)} className="rounded-md bg-[#efede8] px-2.5 py-1 text-xs font-medium dark:bg-[#2c2c2b]">Company lookalikes</Link>
               </div>
             </div>
           </div>

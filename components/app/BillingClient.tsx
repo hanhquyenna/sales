@@ -26,7 +26,7 @@ const COUNTRIES = [
   "Slovenia", "Bulgaria", "Iceland", "Malta", "Cyprus", "Other",
 ];
 
-const inputCls = "mt-1.5 w-full rounded-lg border border-line bg-cream px-3.5 py-2.5 text-sm outline-none";
+const inputCls = "mt-1.5 h-8 w-full rounded-md border border-line bg-white px-2.5 text-sm outline-none focus:border-[#b9b7b0]";
 const labelCls = "text-sm font-semibold";
 
 export default function BillingClient(props: {

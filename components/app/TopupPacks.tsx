@@ -48,7 +48,7 @@ export default function TopupPacks() {
             <button
               onClick={() => buy(credits)}
               disabled={busy !== null || configured !== true}
-              className="mt-3 w-full rounded-full bg-ink py-2 text-sm font-semibold text-white disabled:opacity-50"
+              className="mt-3 flex h-9 w-full items-center justify-center rounded-md bg-ink text-sm font-medium text-white disabled:opacity-50"
             >
               {busy === credits ? "Opening checkout…" : "Add pack"}
             </button>

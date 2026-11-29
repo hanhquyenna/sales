@@ -282,7 +282,7 @@ export default function ConnectionsClient({ initial, autoConnect }: { initial: C
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search"
-              className="w-56 rounded-lg border border-line bg-white py-2 pl-9 pr-3 text-sm outline-none placeholder:text-ink-soft/70"
+              className="h-8 w-56 rounded-md border border-line bg-white pl-9 pr-3 text-sm outline-none placeholder:text-ink-soft/70 focus:border-[#b9b7b0]"
             />
           </div>
           <button
@@ -336,7 +336,7 @@ export default function ConnectionsClient({ initial, autoConnect }: { initial: C
                   )}
                 </td>
                 <td className="py-3 pr-3">
-                  <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-line bg-cream px-2 py-0.5 text-xs text-ink-soft">
+                  <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-md border border-line bg-[#f9f8f6] px-2 py-0.5 text-xs text-ink-soft">
                     <svg width="11" height="11" viewBox="0 0 24 24" fill="none" aria-hidden>
                       <circle cx="12" cy="12" r="8.5" stroke="currentColor" strokeWidth="2" />
                       <circle cx="12" cy="12" r="3.5" stroke="currentColor" strokeWidth="2" />
@@ -418,7 +418,7 @@ export default function ConnectionsClient({ initial, autoConnect }: { initial: C
                   value={pickerSearch}
                   onChange={(e) => setPickerSearch(e.target.value)}
                   placeholder="Search"
-                  className="mt-4 w-full rounded-lg border border-line bg-cream px-3.5 py-2.5 text-sm outline-none"
+                  className="mt-4 h-8 w-full rounded-md border border-line bg-white px-2.5 text-sm outline-none focus:border-[#b9b7b0]"
                 />
                 <div className="mt-3 max-h-[46vh] overflow-auto">
                   {pickerProviders.map((p) => (
@@ -449,7 +449,7 @@ export default function ConnectionsClient({ initial, autoConnect }: { initial: C
                     <input
                       value={formName}
                       onChange={(e) => setFormName(e.target.value)}
-                      className="mt-1.5 w-full rounded-lg border border-line bg-cream px-3.5 py-2.5 text-sm outline-none"
+                      className="mt-1.5 h-8 w-full rounded-md border border-line bg-white px-2.5 text-sm outline-none focus:border-[#b9b7b0]"
                     />
                   </label>
                   <label className="block">
@@ -460,7 +460,7 @@ export default function ConnectionsClient({ initial, autoConnect }: { initial: C
                       value={formSecret}
                       onChange={(e) => setFormSecret(e.target.value)}
                       placeholder={editing ? `Current key: ${editing.secretMask}. Leave blank to keep it.` : `Paste your ${selected.name} ${selected.keyLabel.toLowerCase()}`}
-                      className="mt-1.5 w-full rounded-lg border border-line bg-cream px-3.5 py-2.5 text-sm outline-none"
+                      className="mt-1.5 h-8 w-full rounded-md border border-line bg-white px-2.5 text-sm outline-none focus:border-[#b9b7b0]"
                     />
                     <span className="mt-1.5 block text-[13px] text-ink-soft">{selected.hint}</span>
                   </label>

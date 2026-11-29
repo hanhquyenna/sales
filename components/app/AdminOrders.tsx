@@ -13,7 +13,7 @@ const PILL: Record<string, string> = {
   received: "pill-grey", in_progress: "pill-yellow", booked: "pill-yellow",
   held: "pill-green", no_show: "pill-red", refunded: "pill-grey", failed: "pill-red",
 };
-const inputCls = "w-full rounded-xl border border-line bg-cream px-3 py-2 text-sm outline-none";
+const inputCls = "h-8 w-full rounded-md border border-line bg-white px-2.5 text-sm outline-none focus:border-[#b9b7b0]";
 
 export default function AdminOrders({ orders }: { orders: OrderRow[] }) {
   const router = useRouter();
@@ -79,7 +79,7 @@ export default function AdminOrders({ orders }: { orders: OrderRow[] }) {
       <div className="flex flex-wrap gap-1.5">
         {["all", "received", "in_progress", "booked", "held", "no_show", "refunded", "failed", "stale"].map((s) => (
           <button key={s} onClick={() => setFilter(s)}
-            className={`rounded-full px-3.5 py-1.5 text-sm font-medium ${filter === s ? "bg-ink text-white" : "bg-white ring-1 ring-line"} ${(s === "stale" || s === "no_show") && (counts[s] ?? 0) > 0 ? "text-[#b3261e]" : ""}`}>
+            className={`rounded-md px-3 py-1 text-xs font-medium ${filter === s ? "bg-ink text-white" : "bg-white ring-1 ring-line"} ${(s === "stale" || s === "no_show") && (counts[s] ?? 0) > 0 ? "text-[#b3261e]" : ""}`}>
             {s} ({counts[s] ?? 0})
           </button>
         ))}
@@ -87,7 +87,7 @@ export default function AdminOrders({ orders }: { orders: OrderRow[] }) {
       {Object.keys(tallies).length > 0 && (
         <div className="mt-3 flex flex-wrap gap-2 text-xs text-ink-soft">
           {Object.entries(tallies).map(([a, t]) => (
-            <span key={a} className="rounded-full bg-white px-3 py-1 ring-1 ring-line">{a}: ✓ {t.held} held · no-show {t.noShow} · ✕ {t.failed} failed</span>
+            <span key={a} className="rounded-md border border-line bg-white px-2.5 py-1">{a}: ✓ {t.held} held · no-show {t.noShow} · ✕ {t.failed} failed</span>
           ))}
         </div>
       )}
@@ -162,7 +162,7 @@ export default function AdminOrders({ orders }: { orders: OrderRow[] }) {
             </div>
           )}
           {error && <div className="mt-3 rounded-2xl bg-red-50 px-4 py-3 text-sm font-medium text-[#b3261e] ring-1 ring-red-200">{error}</div>}
-          <button onClick={submitReport} className="mt-4 rounded-full bg-accent px-5 py-2 text-sm font-semibold text-white">Submit report</button>
+          <button onClick={submitReport} className="mt-4 inline-flex h-8 items-center rounded-md bg-accent px-4 text-sm font-medium text-white">Submit report</button>
         </div>
       )}
     </div>

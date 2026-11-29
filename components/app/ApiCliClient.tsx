@@ -75,7 +75,7 @@ export default function ApiCliClient({ apiKeyPrefix, searchUsed, jobs }: {
           </p>
           <div className="mt-3 flex items-start gap-2">
             <code className="min-w-0 flex-1 rounded-2xl bg-cream p-4 text-xs leading-relaxed ring-1 ring-line">{AGENT_PROMPT}</code>
-            <button onClick={() => copy(AGENT_PROMPT, "Agent prompt")} className="rounded-full bg-white px-3 py-1.5 text-sm ring-1 ring-line">Copy prompt</button>
+            <button onClick={() => copy(AGENT_PROMPT, "Agent prompt")} className="inline-flex h-8 items-center rounded-md border border-line bg-white px-3 text-sm">Copy prompt</button>
           </div>
         </div>
         <div className="col-span-2 rounded-[24px] bg-white p-6 ring-1 ring-line">
@@ -106,7 +106,7 @@ export default function ApiCliClient({ apiKeyPrefix, searchUsed, jobs }: {
             <div className="relative flex flex-wrap items-center gap-2">
               <span className="rounded-full bg-cream-dark px-3 py-1.5 text-xs font-medium">Mode: Batch</span>
               <span className="rounded-full bg-cream-dark px-3 py-1.5 text-xs font-medium">Created by: user</span>
-              <button onClick={() => setFiltersOpen((v) => !v)} className="rounded-full bg-white px-3 py-1.5 text-xs font-medium ring-1 ring-line">⧩ Filters</button>
+              <button onClick={() => setFiltersOpen((v) => !v)} className="inline-flex h-7 items-center rounded-md border border-line bg-white px-2.5 text-xs font-medium">⧩ Filters</button>
               {filtersOpen && (
                 <div className="absolute left-0 top-9 z-40 w-56 rounded-3xl bg-white p-4 shadow-2xl ring-1 ring-line">
                   <div className="text-xs font-bold uppercase tracking-wider text-ink-soft">Status</div>
@@ -171,8 +171,8 @@ export default function ApiCliClient({ apiKeyPrefix, searchUsed, jobs }: {
                 <div className="mt-3 flex items-center gap-3 text-sm text-ink-soft">
                   <span>{PAGE_SIZE} rows per page · Page {safePage} of {pageCount}</span>
                   <span className="ml-auto flex gap-2">
-                    <button onClick={() => setPage((p) => Math.max(1, p - 1))} disabled={safePage <= 1} className="rounded-full bg-white px-3.5 py-1.5 font-medium ring-1 ring-line disabled:opacity-50">Previous</button>
-                    <button onClick={() => setPage((p) => Math.min(pageCount, p + 1))} disabled={safePage >= pageCount} className="rounded-full bg-white px-3.5 py-1.5 font-medium ring-1 ring-line disabled:opacity-50">Next</button>
+                    <button onClick={() => setPage((p) => Math.max(1, p - 1))} disabled={safePage <= 1} className="inline-flex h-8 items-center rounded-md border border-line bg-white px-3.5 text-sm font-medium disabled:opacity-50">Previous</button>
+                    <button onClick={() => setPage((p) => Math.min(pageCount, p + 1))} disabled={safePage >= pageCount} className="inline-flex h-8 items-center rounded-md border border-line bg-white px-3.5 text-sm font-medium disabled:opacity-50">Next</button>
                   </span>
                 </div>
               </>
@@ -187,12 +187,12 @@ export default function ApiCliClient({ apiKeyPrefix, searchUsed, jobs }: {
               <div className="mt-3 rounded-2xl bg-cream p-4 ring-1 ring-line">
                 <div className="text-xs font-bold uppercase tracking-wider text-ink-soft">Your new key - shown once</div>
                 <code className="mt-1 block break-all text-sm font-semibold">{rawKey}</code>
-                <button onClick={() => copy(rawKey, "API key")} className="mt-2 rounded-full bg-ink px-4 py-1.5 text-sm font-semibold text-white">Copy key</button>
+                <button onClick={() => copy(rawKey, "API key")} className="mt-2 inline-flex h-8 items-center rounded-md bg-ink px-3.5 text-sm font-medium text-white">Copy key</button>
               </div>
             ) : (
               <div className="mt-3 flex items-center gap-3">
                 <code className="rounded-xl bg-cream px-3.5 py-2 text-sm ring-1 ring-line">{prefix ? `${prefix}••••••••••••` : "No key yet"}</code>
-                <button onClick={regenerate} className="rounded-full bg-accent px-4 py-2 text-sm font-semibold text-white">Regenerate key</button>
+                <button onClick={regenerate} className="inline-flex h-8 items-center rounded-md bg-accent px-3.5 text-sm font-medium text-white">Regenerate key</button>
               </div>
             )}
           </div>

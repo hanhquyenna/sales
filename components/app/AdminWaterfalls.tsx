@@ -37,16 +37,16 @@ export default function AdminWaterfalls({ configs, allVendors }: {
               <div key={v} className="flex items-center gap-2 rounded-2xl bg-cream px-4 py-2.5 ring-1 ring-line">
                 <span className="text-sm font-semibold text-ink-soft">{i + 1}.</span>
                 <span className="flex-1 text-sm font-medium">{v}</span>
-                <button onClick={() => move(actionKey, i, -1)} disabled={i === 0} className="rounded-full bg-white px-2.5 py-1 text-xs font-bold ring-1 ring-line disabled:opacity-40">↑</button>
-                <button onClick={() => move(actionKey, i, 1)} disabled={i === vendors.length - 1} className="rounded-full bg-white px-2.5 py-1 text-xs font-bold ring-1 ring-line disabled:opacity-40">↓</button>
-                <button onClick={() => save(actionKey, vendors.filter((x) => x !== v))} className="rounded-full bg-white px-2.5 py-1 text-xs font-bold text-[#b3261e] ring-1 ring-line">✕</button>
+                <button onClick={() => move(actionKey, i, -1)} disabled={i === 0} className="rounded-md border border-line bg-white px-2 py-1 text-xs font-bold disabled:opacity-40">↑</button>
+                <button onClick={() => move(actionKey, i, 1)} disabled={i === vendors.length - 1} className="rounded-md border border-line bg-white px-2 py-1 text-xs font-bold disabled:opacity-40">↓</button>
+                <button onClick={() => save(actionKey, vendors.filter((x) => x !== v))} className="rounded-md border border-line bg-white px-2 py-1 text-xs font-bold text-[#b3261e]">✕</button>
               </div>
             ))}
             {vendors.length === 0 && <div className="text-sm text-ink-soft">No vendors - this action falls back to the sample adapter.</div>}
           </div>
           <div className="mt-3 flex flex-wrap gap-1.5">
             {allVendors.filter((v) => !vendors.includes(v)).map((v) => (
-              <button key={v} onClick={() => save(actionKey, [...vendors, v])} className="rounded-full bg-cream-dark px-3 py-1 text-xs font-semibold">+ {v}</button>
+              <button key={v} onClick={() => save(actionKey, [...vendors, v])} className="rounded-md bg-[#efede8] px-2.5 py-1 text-xs font-medium">+ {v}</button>
             ))}
           </div>
         </div>
