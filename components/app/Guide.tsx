@@ -53,9 +53,9 @@ export function GuideOverlay({
               <button onClick={() => setStep(step - 1)} className="rounded-full bg-cream-dark px-4 py-2 text-sm font-semibold dark:bg-[#2c2c2b]">← Back</button>
             )}
             {last ? (
-              <button onClick={close} className="rounded-full bg-ink px-5 py-2 text-sm font-semibold text-white dark:bg-white dark:text-[#16150f]">Get started</button>
+              <button onClick={close} className="inline-flex h-8 items-center rounded-md bg-ink px-4 text-sm font-medium text-white dark:bg-white dark:text-[#16150f]">Get started</button>
             ) : (
-              <button onClick={() => setStep(step + 1)} className="rounded-full bg-ink px-5 py-2 text-sm font-semibold text-white dark:bg-white dark:text-[#16150f]">Next →</button>
+              <button onClick={() => setStep(step + 1)} className="inline-flex h-8 items-center rounded-md bg-ink px-4 text-sm font-medium text-white dark:bg-white dark:text-[#16150f]">Next →</button>
             )}
           </div>
         </div>

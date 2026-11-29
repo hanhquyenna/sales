@@ -25,7 +25,7 @@ export default function ResolveButtons({ orderId, credits }: { orderId: string; 
   }
   return (
     <div className="flex flex-wrap gap-2">
-      <button onClick={() => choose("replace")} disabled={busy} className="rounded-full bg-accent px-5 py-2 text-sm font-semibold text-white disabled:opacity-50">
+      <button onClick={() => choose("replace")} disabled={busy} className="inline-flex h-8 items-center rounded-md bg-accent px-4 text-sm font-medium text-white disabled:opacity-50">
         Book a replacement
       </button>
       <button onClick={() => choose("refund")} disabled={busy} className="rounded-full bg-white px-5 py-2 text-sm font-semibold ring-1 ring-line disabled:opacity-50">

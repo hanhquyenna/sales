@@ -40,8 +40,8 @@ export default function ExportsClient({ tables }: { tables: ExportTable[] }) {
             <div className="text-xs text-ink-soft">{t.rows.length} rows · {t.columns.length} enrichment columns{t.sourceType === "demo" ? " · SAMPLE" : ""}</div>
           </div>
           <span className="ml-auto flex gap-2">
-            <button onClick={() => download(t, false)} className="rounded-full bg-ink px-4 py-1.5 text-sm font-semibold text-white">Export CSV</button>
-            <button onClick={() => download(t, true)} className="rounded-full bg-white px-4 py-1.5 text-sm font-semibold ring-1 ring-line">Verified emails only</button>
+            <button onClick={() => download(t, false)} className="inline-flex h-8 items-center rounded-md bg-ink px-3.5 text-sm font-medium text-white">Export CSV</button>
+            <button onClick={() => download(t, true)} className="inline-flex h-8 items-center rounded-md border border-line bg-white px-3.5 text-sm font-medium">Verified emails only</button>
           </span>
         </div>
       ))}

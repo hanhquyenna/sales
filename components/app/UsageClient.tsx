@@ -285,9 +285,9 @@ export default function UsageClient(props: {
 
   const customRangeInputs = when === "Custom range" ? (
     <span className="flex items-center gap-2 text-sm">
-      <input type="date" value={customStart} onChange={(e) => setCustomStart(e.target.value)} className="rounded-lg border border-line bg-white px-2 py-1.5 text-[13px]" />
+      <input type="date" value={customStart} onChange={(e) => setCustomStart(e.target.value)} className="h-8 rounded-md border border-line bg-white px-2 text-[13px]" />
       <span className="text-ink-soft">to</span>
-      <input type="date" value={customEnd} onChange={(e) => setCustomEnd(e.target.value)} className="rounded-lg border border-line bg-white px-2 py-1.5 text-[13px]" />
+      <input type="date" value={customEnd} onChange={(e) => setCustomEnd(e.target.value)} className="h-8 rounded-md border border-line bg-white px-2 text-[13px]" />
     </span>
   ) : null;
 

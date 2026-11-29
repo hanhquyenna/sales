@@ -72,7 +72,7 @@ export default function ImportData() {
         <div className="font-bold">CSV file</div>
         <p className="mt-1 text-sm text-ink-soft">Upload a CSV of people or companies. The first row must be headers - Company, Domain, Name, Title, LinkedIn URL and Email are recognised automatically.</p>
         <div className="mt-4 flex flex-wrap items-center gap-3">
-          <button onClick={() => fileRef.current?.click()} className="rounded-full bg-ink px-5 py-2 text-sm font-semibold text-white">Choose CSV file</button>
+          <button onClick={() => fileRef.current?.click()} className="inline-flex h-8 items-center rounded-md bg-ink px-4 text-sm font-medium text-white">Choose CSV file</button>
           <input ref={fileRef} type="file" accept=".csv,text/csv" onChange={onFile} className="hidden" />
           <span className="text-sm text-ink-soft">{csvFileName ?? "No file chosen"}</span>
         </div>
@@ -84,9 +84,9 @@ export default function ImportData() {
         </label>
         <label className="mt-3 block">
           <span className="text-sm font-semibold">Table name</span>
-          <input value={csvName} onChange={(e) => setCsvName(e.target.value)} className="mt-1.5 w-full rounded-xl border border-line bg-white px-3.5 py-2.5 text-sm outline-none" />
+          <input value={csvName} onChange={(e) => setCsvName(e.target.value)} className="mt-1.5 h-8 w-full rounded-md border border-line bg-white px-2.5 text-sm outline-none focus:border-[#b9b7b0]" />
         </label>
-        <button onClick={submitCsv} disabled={busy} className="mt-4 rounded-full bg-accent px-6 py-2.5 font-semibold text-white disabled:opacity-50">
+        <button onClick={submitCsv} disabled={busy} className="mt-4 inline-flex h-8 items-center rounded-md bg-accent px-4 text-sm font-medium text-white disabled:opacity-50">
           {busy ? "Importing…" : "Import CSV - create table"}
         </button>
       </div>
@@ -101,7 +101,7 @@ export default function ImportData() {
           <>
             <label className="mt-4 block">
               <span className="text-sm font-semibold">Source table</span>
-              <select value={sourceId} onChange={(e) => setSourceId(e.target.value)} className="mt-1.5 w-full rounded-xl border border-line bg-white px-3.5 py-2.5 text-sm outline-none">
+              <select value={sourceId} onChange={(e) => setSourceId(e.target.value)} className="mt-1.5 h-8 w-full rounded-md border border-line bg-white px-2.5 text-sm outline-none focus:border-[#b9b7b0]">
                 {tables.map((t) => <option key={t.id} value={t.id}>{t.name} - {t._count.rows} rows</option>)}
               </select>
             </label>
@@ -109,7 +109,7 @@ export default function ImportData() {
               <span className="text-sm font-semibold">New table name (optional)</span>
               <input value={copyName} onChange={(e) => setCopyName(e.target.value)} placeholder="Defaults to “<source> (import)”" className="mt-1.5 w-full rounded-xl border border-line bg-white px-3.5 py-2.5 text-sm outline-none" />
             </label>
-            <button onClick={submitCopy} disabled={busy} className="mt-4 rounded-full bg-accent px-6 py-2.5 font-semibold text-white disabled:opacity-50">
+            <button onClick={submitCopy} disabled={busy} className="mt-4 inline-flex h-8 items-center rounded-md bg-accent px-4 text-sm font-medium text-white disabled:opacity-50">
               {busy ? "Copying…" : "Copy rows - create table"}
             </button>
           </>

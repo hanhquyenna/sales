@@ -129,7 +129,7 @@ export default function AudiencesShell({
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search segments"
-            className="mt-2 w-full rounded-lg border border-line bg-white px-3 py-1.5 text-sm outline-none focus:ring-2 focus:ring-accent/40"
+            className="mt-2 h-8 w-full rounded-md border border-line bg-white px-2.5 text-sm outline-none focus:border-[#b9b7b0]"
           />
         )}
         {segmentGroup("Created by me", filtered)}

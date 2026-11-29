@@ -35,7 +35,7 @@ export default function AdminVendors({ vendors }: { vendors: VendorRow[] }) {
               <td className="px-5 py-3">
                 <span className="flex items-center gap-2">
                   <input value={balances[v.vendor]} onChange={(e) => setBalances({ ...balances, [v.vendor]: e.target.value })}
-                    inputMode="numeric" placeholder="unknown" className="w-24 rounded-lg border border-line bg-cream px-2 py-1 text-sm outline-none" />
+                    inputMode="numeric" placeholder="unknown" className="h-7 w-24 rounded-md border border-line bg-white px-2 text-sm outline-none focus:border-[#b9b7b0]" />
                   <button onClick={() => patch(v.vendor, { monthlyCreditsBalance: balances[v.vendor] === "" ? null : Number(balances[v.vendor]) }, `${v.vendor} balance saved`)}
                     className="rounded-full bg-cream-dark px-3 py-1 text-xs font-semibold">Save</button>
                 </span>

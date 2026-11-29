@@ -27,9 +27,9 @@ export default function SettingsForm({ workspaceName, planName, monthlyGrant, pr
         <div className="font-bold">Workspace</div>
         <label className="mt-3 block">
           <span className="text-sm font-semibold">Workspace name</span>
-          <input value={name} onChange={(e) => setName(e.target.value)} className="mt-1.5 w-full max-w-md rounded-xl border border-line bg-cream px-3.5 py-2.5 text-sm outline-none" />
+          <input value={name} onChange={(e) => setName(e.target.value)} className="mt-1.5 h-8 w-full max-w-md rounded-md border border-line bg-white px-2.5 text-sm outline-none focus:border-[#b9b7b0]" />
         </label>
-        <button onClick={save} disabled={saving} className="mt-4 rounded-full bg-ink px-5 py-2 text-sm font-semibold text-white disabled:opacity-50">
+        <button onClick={save} disabled={saving} className="mt-4 inline-flex h-8 items-center rounded-md bg-ink px-4 text-sm font-medium text-white disabled:opacity-50">
           {saving ? "Saving…" : "Save changes"}
         </button>
       </div>

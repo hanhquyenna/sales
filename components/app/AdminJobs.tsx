@@ -54,7 +54,7 @@ export default function AdminJobs({ jobs }: { jobs: JobRow[] }) {
       <div className="flex flex-wrap gap-1.5">
         {["all", "queued", "running", "done", "failed", "stale"].map((s) => (
           <button key={s} onClick={() => setFilter(s)}
-            className={`rounded-full px-3.5 py-1.5 text-sm font-medium ${filter === s ? "bg-ink text-white" : "bg-white ring-1 ring-line"} ${s === "stale" && (counts.stale ?? 0) > 0 ? "text-[#b3261e]" : ""}`}>
+            className={`rounded-md px-3 py-1 text-xs font-medium ${filter === s ? "bg-ink text-white" : "bg-white ring-1 ring-line"} ${s === "stale" && (counts.stale ?? 0) > 0 ? "text-[#b3261e]" : ""}`}>
             {s} ({counts[s] ?? 0})
           </button>
         ))}
@@ -62,7 +62,7 @@ export default function AdminJobs({ jobs }: { jobs: JobRow[] }) {
       {Object.keys(tallies).length > 0 && (
         <div className="mt-3 flex flex-wrap gap-2 text-xs text-ink-soft">
           {Object.entries(tallies).map(([a, t]) => (
-            <span key={a} className="rounded-full bg-white px-3 py-1 ring-1 ring-line">{a}: ✓ {t.done} done · ✕ {t.failed} failed</span>
+            <span key={a} className="rounded-md border border-line bg-white px-2.5 py-1">{a}: ✓ {t.done} done · ✕ {t.failed} failed</span>
           ))}
         </div>
       )}
@@ -100,13 +100,13 @@ export default function AdminJobs({ jobs }: { jobs: JobRow[] }) {
         <div className="mt-4 rounded-[24px] bg-white p-5 ring-1 ring-line">
           <div className="font-bold">Report result - job {reportId.slice(0, 8)}…</div>
           <div className="mt-3 grid gap-3 sm:grid-cols-3">
-            <select value={status} onChange={(e) => setStatus(e.target.value)} className="rounded-xl border border-line bg-cream px-3 py-2 text-sm outline-none">
+            <select value={status} onChange={(e) => setStatus(e.target.value)} className="h-8 rounded-md border border-line bg-white px-2.5 text-sm outline-none focus:border-[#b9b7b0]">
               {["running", "done", "failed"].map((s) => <option key={s}>{s}</option>)}
             </select>
-            <input value={assignee} onChange={(e) => setAssignee(e.target.value)} placeholder="Assigned to (agent/operator)" className="rounded-xl border border-line bg-cream px-3 py-2 text-sm outline-none" />
-            <input value={note} onChange={(e) => setNote(e.target.value)} placeholder="Note (required for failed)" className="rounded-xl border border-line bg-cream px-3 py-2 text-sm outline-none" />
+            <input value={assignee} onChange={(e) => setAssignee(e.target.value)} placeholder="Assigned to (agent/operator)" className="h-8 rounded-md border border-line bg-white px-2.5 text-sm outline-none focus:border-[#b9b7b0]" />
+            <input value={note} onChange={(e) => setNote(e.target.value)} placeholder="Note (required for failed)" className="h-8 rounded-md border border-line bg-white px-2.5 text-sm outline-none focus:border-[#b9b7b0]" />
           </div>
-          <button onClick={submitReport} className="mt-3 rounded-full bg-accent px-5 py-2 text-sm font-semibold text-white">Submit report</button>
+          <button onClick={submitReport} className="mt-3 inline-flex h-8 items-center rounded-md bg-accent px-4 text-sm font-medium text-white">Submit report</button>
         </div>
       )}
     </div>
