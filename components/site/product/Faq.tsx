@@ -1,0 +1,33 @@
+"use client";
+import { useState } from "react";
+
+/* FAQ accordion in Clay's style: white cards, hairline ring, plus/minus
+   toggle, one open at a time. Copy is customer-facing only. */
+export default function Faq({ items }: { items: Array<[string, string]> }) {
+  const [open, setOpen] = useState(0);
+  return (
+    <div className="mx-auto max-w-3xl space-y-3">
+      {items.map(([q, a], i) => {
+        const isOpen = open === i;
+        return (
+          <div key={q} className="overflow-hidden rounded-[20px] bg-white ring-1 ring-line">
+            <button
+              type="button"
+              onClick={() => setOpen(isOpen ? -1 : i)}
+              className="flex w-full items-center justify-between gap-4 px-6 py-5 text-left"
+              aria-expanded={isOpen}
+            >
+              <span className="text-[16px] font-bold">{q}</span>
+              <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-lg leading-none ring-1 ring-line transition ${isOpen ? "rotate-45 bg-ink text-white" : "bg-cream"}`} aria-hidden>
+                +
+              </span>
+            </button>
+            {isOpen && (
+              <div className="tab-in px-6 pb-6 text-[15px] leading-relaxed text-ink-soft">{a}</div>
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
+}

@@ -1,0 +1,109 @@
+import Link from "next/link";
+import type { ReactNode } from "react";
+import Nav from "../Nav";
+import Footer from "../Footer";
+import Reveal from "../Reveal";
+
+/* Shared chrome for the product pages (waterfall, audiences, integrations,
+   agent plugin, changelog). Mirrors Clay's product-page rhythm: centred
+   hero, bespoke section visuals, FAQ, final CTA over the landscape art,
+   then the floating footer card. Type scale per the asset brief (C11):
+   H1 56-72px tight, section H2 44-48px two-tone, eyebrow 12px caps. */
+
+export const WRAP = "mx-auto w-full max-w-[1280px] px-4 sm:px-6";
+
+export function Eyebrow({ children, tone = "text-accent" }: { children: ReactNode; tone?: string }) {
+  return (
+    <span className={`inline-flex items-center gap-2 rounded-full bg-white px-3.5 py-1.5 text-[11px] font-bold uppercase tracking-[0.14em] ring-1 ring-line ${tone}`}>
+      <span className="h-1.5 w-1.5 rounded-full bg-current" />
+      {children}
+    </span>
+  );
+}
+
+export function HeroCtas({ primary = "Start building for free", secondary = "See pricing" }: { primary?: string; secondary?: string }) {
+  return (
+    <div className="mt-8 flex flex-wrap justify-center gap-3">
+      <Link href="/signup" className="rounded-full bg-ink px-6 py-3 text-[15px] font-semibold text-white transition hover:-translate-y-0.5 hover:shadow-[0_10px_24px_rgba(22,21,15,0.22)]">
+        {primary} <span aria-hidden>→</span>
+      </Link>
+      <Link href="/pricing" className="rounded-full bg-white px-6 py-3 text-[15px] font-semibold ring-1 ring-line transition hover:-translate-y-0.5 hover:shadow-[0_10px_24px_rgba(22,21,15,0.12)]">
+        {secondary}
+      </Link>
+    </div>
+  );
+}
+
+export function ProductShell({ children }: { children: ReactNode }) {
+  return (
+    <div className="min-h-screen bg-cream">
+      <Nav />
+      <main>{children}</main>
+      <FinalCta />
+      <Footer />
+    </div>
+  );
+}
+
+/* Final CTA over the quarry landscape art (style-test hero scene), the same
+   closing block Clay puts above the footer on every page. */
+export function FinalCta() {
+  return (
+    <section className={`${WRAP} pb-14 pt-6`}>
+      <Reveal>
+        <div className="relative overflow-hidden rounded-[32px] shadow-[0_24px_60px_rgba(4,61,36,0.28)]">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/art/hero-landscape.png" alt="" className="absolute inset-0 h-full w-full object-cover" />
+          <div className="cta-gradient absolute inset-0" />
+          <div className="relative px-6 py-16 text-center md:py-20">
+            <h2 className="mx-auto max-w-2xl text-4xl font-extrabold leading-[1.05] tracking-[-0.02em] text-white md:text-5xl">
+              Every source. <span className="text-lime">One table.</span>
+            </h2>
+            <p className="mx-auto mt-4 max-w-xl text-[17px] leading-relaxed text-white/85">
+              Start with 150 free credits. Find your first companies and people, fill in the emails, and pay only for what lands.
+            </p>
+            <div className="mt-8 flex flex-wrap justify-center gap-3">
+              <Link href="/signup" className="rounded-full bg-lime px-6 py-3 text-[15px] font-bold text-ink transition hover:-translate-y-0.5 hover:shadow-[0_10px_24px_rgba(0,0,0,0.3)]">
+                Start free <span aria-hidden>→</span>
+              </Link>
+              <Link href="/pricing" className="rounded-full bg-white px-6 py-3 text-[15px] font-semibold text-ink transition hover:-translate-y-0.5">
+                See pricing
+              </Link>
+            </div>
+          </div>
+        </div>
+      </Reveal>
+    </section>
+  );
+}
+
+export function SectionHead({ eyebrow, title, sub, tone }: {
+  eyebrow: string; title: ReactNode; sub?: string; tone?: string;
+}) {
+  return (
+    <Reveal>
+      <div className="mx-auto max-w-3xl text-center">
+        <Eyebrow tone={tone}>{eyebrow}</Eyebrow>
+        <h2 className="mt-5 text-4xl font-extrabold leading-[1.08] tracking-[-0.02em] md:text-[44px]">{title}</h2>
+        {sub && <p className="mx-auto mt-4 max-w-2xl text-[17px] leading-relaxed text-ink-soft">{sub}</p>}
+      </div>
+    </Reveal>
+  );
+}
+
+export function Check({ className = "text-accent" }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 20 20" className={`h-5 w-5 shrink-0 ${className}`} fill="none" aria-hidden>
+      <circle cx="10" cy="10" r="9" stroke="currentColor" strokeWidth="1.6" />
+      <path d="M6.2 10.4l2.4 2.4 5-5.4" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+export function Cross({ className = "text-ink-soft/60" }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 20 20" className={`h-4 w-4 shrink-0 ${className}`} fill="none" aria-hidden>
+      <path d="M5 5l10 10M15 5L5 15" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
+    </svg>
+  );
+}
