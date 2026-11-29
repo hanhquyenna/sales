@@ -72,6 +72,16 @@ const PACKS: Array<[string, string, string]> = [
   ["10,000 credits", "$1,000", "For high-volume searches and upgrades."],
 ];
 
+/* Same three facts for every pack, all stated elsewhere on this page:
+   top-up credits do not expire (FAQ), upgrade orders are paid from
+   top-up credits (plan-comparison fence line + FAQ), and packs are
+   one-off for any workspace (section intro above). */
+const PACK_FEATURES = [
+  "Credits never expire",
+  "Also pays for booked calls and held meetings",
+  "No subscription needed",
+];
+
 const TRUST = [
   ["Every credit movement recorded", "Adds, spends and refunds are written down with their reason."],
   ["No charge on a miss", "A check that finds nothing is never charged."],
@@ -338,8 +348,11 @@ export default function PricingPage() {
           </p>
           <div className="mx-auto mt-8 grid max-w-[920px] gap-5 md:grid-cols-3">
             {PACKS.map(([credits, price, line]) => (
-              <article key={credits} className="relative flex flex-col rounded-[28px] bg-white ring-1 ring-black/5 transition duration-300">
+              <article key={credits} className="relative flex flex-col rounded-[28px] bg-white ring-1 ring-black/5 transition duration-300 [transition-timing-function:cubic-bezier(0.075,0.82,0.165,1)]">
                 <div className="relative mx-3 mt-3 h-[164px] shrink-0 rounded-[22px] bg-[#035D44]">
+                  <span className="absolute -top-7 left-6 block h-14 w-14 overflow-hidden rounded-[16px] bg-cream ring-1 ring-black/5">
+                    <Image src="/art/icon-credits.webp" alt="" fill className="object-contain p-1.5" sizes="56px" />
+                  </span>
                   <div className="absolute inset-x-0 bottom-0 px-6 pb-5">
                     <h3 className="text-[20px] font-semibold text-white">{credits}</h3>
                     <p className="mt-1 text-[14px] leading-snug text-white/85">Credits never expire.</p>
@@ -350,9 +363,17 @@ export default function PricingPage() {
                     <span className="text-[34px] font-semibold tracking-tight">{price}</span>
                   </div>
                   <p className="mt-2 text-[13.5px] leading-snug text-ink-soft">{line}</p>
-                  <Link href="/signup" className="mt-5 rounded-full bg-white py-3 text-center text-[15.5px] font-semibold ring-1 ring-black/15 transition duration-200 hover:bg-cream">
+                  <Link href="/signup" className="mt-5 rounded-full bg-white py-3 text-center text-[15.5px] font-semibold ring-1 ring-black/15 transition duration-300 [transition-timing-function:cubic-bezier(0.075,0.82,0.165,1)] hover:bg-cream">
                     Add credits
                   </Link>
+                  <ul className="mt-6 space-y-2.5 border-t border-line pt-5">
+                    {PACK_FEATURES.map((f) => (
+                      <li key={f} className="flex gap-2.5 text-[14.5px] leading-snug">
+                        <svg className="mt-0.5 shrink-0 text-green" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" aria-hidden><path d="M4 12.5 9.5 18 20 6.5" /></svg>
+                        <span>{f}</span>
+                      </li>
+                    ))}
+                  </ul>
                 </div>
               </article>
             ))}
