@@ -11,7 +11,7 @@ export interface FileRow {
 
 const CARDS: Array<[string, string, string, string]> = [
   ["🔍", "Find leads", "Search people, companies, or jobs.", "/app/find/companies"],
-  ["📥", "Import data", "Add a list from your CRM or a CSV file.", "/app/exports"],
+  ["📥", "Import data", "Add a list from your CRM or a CSV file.", "/app/import"],
   ["🧩", "Build a segment", "Group and enrich people or companies.", "/app/companies"],
   ["📋", "Try a template", "Choose from prebuilt workflows.", "/app/section/workflows"],
 ];

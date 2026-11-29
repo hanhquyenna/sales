@@ -38,6 +38,10 @@ export async function POST(req: Request) {
   }
   const definition: AcceptanceDefinition = parseDefinition(JSON.stringify(body.definition ?? {}));
   const wsId = ctx.workspace.id;
+  // The table must belong to the caller's workspace — never accept orders
+  // against another workspace's table/rows.
+  const table = await prisma.dataTable.findFirst({ where: { id: tableId, workspaceId: wsId } });
+  if (!table) return NextResponse.json({ error: "table not found" }, { status: 404 });
   const rows = await prisma.tableRow.findMany({ where: { id: { in: rowIds }, tableId } });
   if (rows.length === 0) return NextResponse.json({ error: "No matching rows." }, { status: 400 });
 

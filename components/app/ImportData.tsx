@@ -1,0 +1,120 @@
+"use client";
+import { useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { useToasts } from "./Toasts";
+
+interface TableOption { id: string; name: string; sourceType: string; _count: { rows: number } }
+
+export default function ImportData() {
+  const router = useRouter();
+  const { push } = useToasts();
+  const fileRef = useRef<HTMLInputElement>(null);
+  const [csvName, setCsvName] = useState("CSV import");
+  const [csvText, setCsvText] = useState("");
+  const [csvFileName, setCsvFileName] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const [tables, setTables] = useState<TableOption[]>([]);
+  const [sourceId, setSourceId] = useState("");
+  const [copyName, setCopyName] = useState("");
+
+  useEffect(() => {
+    fetch("/api/tables").then((r) => r.json()).then((j) => {
+      setTables(j.tables ?? []);
+      if (j.tables?.[0]) setSourceId(j.tables[0].id);
+    }).catch(() => {});
+  }, []);
+
+  async function onFile(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const text = await file.text();
+    setCsvText(text);
+    setCsvFileName(file.name);
+    setCsvName(file.name.replace(/\.csv$/i, ""));
+  }
+
+  async function submitCsv() {
+    if (!csvText.trim()) { push("Chưa có dữ liệu CSV", "Chọn một file .csv hoặc dán nội dung CSV vào ô bên dưới."); return; }
+    setBusy(true);
+    const res = await fetch("/api/tables/import", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name: csvName, csv: csvText }),
+    });
+    const j = await res.json().catch(() => ({}));
+    setBusy(false);
+    if (!res.ok) { push("Import thất bại", j.error || ""); return; }
+    push("Đã import CSV", `Tạo bảng “${csvName}” với ${j.rows} dòng — không tốn credits.`);
+    router.push(`/app/tables/${j.tableId}`);
+  }
+
+  async function submitCopy() {
+    if (!sourceId) { push("Chưa chọn bảng nguồn", "Workspace chưa có bảng nào để sao chép."); return; }
+    setBusy(true);
+    const res = await fetch("/api/tables/import", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ sourceTableId: sourceId, name: copyName || undefined }),
+    });
+    const j = await res.json().catch(() => ({}));
+    setBusy(false);
+    if (!res.ok) { push("Sao chép thất bại", j.error || ""); return; }
+    push("Đã sao chép bảng", `${j.rows} dòng đã được đưa vào bảng mới.`);
+    router.push(`/app/tables/${j.tableId}`);
+  }
+
+  return (
+    <div className="mx-auto max-w-3xl">
+      <h1 className="text-2xl font-bold">Import data</h1>
+      <p className="mt-1 text-sm text-ink-soft">Add a list from your CRM or a CSV file, or pull rows from an existing Quarry table. Importing is free — credits are charged only when you run columns on the rows.</p>
+
+      {/* CSV file — Clay "CSV file" row */}
+      <div className="mt-6 rounded-[24px] bg-white p-6 ring-1 ring-line">
+        <div className="font-bold">CSV file</div>
+        <p className="mt-1 text-sm text-ink-soft">Upload a CSV of people or companies. The first row must be headers — Company, Domain, Name, Title, LinkedIn URL and Email are recognised automatically.</p>
+        <div className="mt-4 flex flex-wrap items-center gap-3">
+          <button onClick={() => fileRef.current?.click()} className="rounded-full bg-ink px-5 py-2 text-sm font-semibold text-white">Choose CSV file</button>
+          <input ref={fileRef} type="file" accept=".csv,text/csv" onChange={onFile} className="hidden" />
+          <span className="text-sm text-ink-soft">{csvFileName ?? "No file chosen"}</span>
+        </div>
+        <label className="mt-4 block">
+          <span className="text-sm font-semibold">…or paste CSV</span>
+          <textarea value={csvText} onChange={(e) => setCsvText(e.target.value)} rows={6} spellCheck={false}
+            placeholder={"Company,Domain,Name,Title\nAcme Ltd,acme.co.uk,Jane Smith,HR Director"}
+            className="mt-1.5 w-full rounded-2xl border border-line bg-cream px-3.5 py-2.5 font-mono text-xs outline-none" />
+        </label>
+        <label className="mt-3 block">
+          <span className="text-sm font-semibold">Table name</span>
+          <input value={csvName} onChange={(e) => setCsvName(e.target.value)} className="mt-1.5 w-full rounded-xl border border-line bg-white px-3.5 py-2.5 text-sm outline-none" />
+        </label>
+        <button onClick={submitCsv} disabled={busy} className="mt-4 rounded-full bg-accent px-6 py-2.5 font-semibold text-white disabled:opacity-50">
+          {busy ? "Importing…" : "Import CSV — create table"}
+        </button>
+      </div>
+
+      {/* Quarry table — Clay "Clay table" row, renamed for our brand */}
+      <div className="mt-4 rounded-[24px] bg-white p-6 ring-1 ring-line">
+        <div className="font-bold">Quarry table</div>
+        <p className="mt-1 text-sm text-ink-soft">Pull rows from an existing table as a one-time import — the copy becomes its own table you can enrich independently.</p>
+        {tables.length === 0 ? (
+          <p className="mt-3 text-sm text-ink-soft">No tables yet — create one from Find companies / Find people first.</p>
+        ) : (
+          <>
+            <label className="mt-4 block">
+              <span className="text-sm font-semibold">Source table</span>
+              <select value={sourceId} onChange={(e) => setSourceId(e.target.value)} className="mt-1.5 w-full rounded-xl border border-line bg-white px-3.5 py-2.5 text-sm outline-none">
+                {tables.map((t) => <option key={t.id} value={t.id}>{t.name} — {t._count.rows} rows</option>)}
+              </select>
+            </label>
+            <label className="mt-3 block">
+              <span className="text-sm font-semibold">New table name (optional)</span>
+              <input value={copyName} onChange={(e) => setCopyName(e.target.value)} placeholder="Defaults to “<source> (import)”" className="mt-1.5 w-full rounded-xl border border-line bg-white px-3.5 py-2.5 text-sm outline-none" />
+            </label>
+            <button onClick={submitCopy} disabled={busy} className="mt-4 rounded-full bg-accent px-6 py-2.5 font-semibold text-white disabled:opacity-50">
+              {busy ? "Copying…" : "Copy rows — create table"}
+            </button>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}

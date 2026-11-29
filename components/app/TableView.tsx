@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ACTIONS, COLUMN_ACTIONS, UPGRADES, fmtCredits, type ActionKey } from "@/lib/pricing";
 import { useToasts } from "./Toasts";
 
@@ -14,6 +14,17 @@ const BASE_LABELS: Record<string, string> = {
   type: "Type", description: "Description", person: "Name", title: "Title", seniority: "Seniority", linkedin: "LinkedIn URL",
 };
 const TOOLS_TABS = ["For you", "Sources", "Enrich", "Signals", "Exports"] as const;
+
+// Provider grouping for the Enrich tab's "Browse by provider" section —
+// provider names come from the action descriptions in lib/pricing.ts.
+const PROVIDER_GROUPS: Array<[string, ActionKey[]]> = [
+  ["Icypeas", ["find_email"]],
+  ["Findymail", ["find_email"]],
+  ["MillionVerifier", ["verify_email"]],
+  ["People Data Labs", ["enrich_person", "enrich_company"]],
+  ["Companies House", ["enrich_company"]],
+  ["More providers", ["find_mobile"]],
+];
 
 function StatusPill({ result, running, progress }: { result?: any; running?: boolean; progress?: number }) {
   if (running) return <span className="pill pill-yellow">Đang chạy · {progress ?? 0}%</span>;
@@ -29,6 +40,7 @@ function StatusPill({ result, running, progress }: { result?: any; running?: boo
       <span className="flex items-center gap-1.5">
         {pill}
         {result.cached && <span className="pill pill-cache">CACHE</span>}
+        {result.sandbox && <span className="tag-beta">SANDBOX</span>}
         {result.demo && <span className="tag-beta">DEMO</span>}
       </span>
       {result.value && <span className="text-xs text-ink-soft">{result.value}</span>}
@@ -56,6 +68,127 @@ export default function TableView({
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [historyOpen, setHistoryOpen] = useState(false);
   const [history, setHistory] = useState<any[]>([]);
+  // Tools panel (F6): working search, sub-tabs, favorites, enrich sections.
+  const [toolsQuery, setToolsQuery] = useState("");
+  const [toolsSubTab, setToolsSubTab] = useState<"Suggested" | "Favorites" | "Created by you">("Suggested");
+  const [enrichSection, setEnrichSection] = useState<"popular" | "provider" | "connections" | "favorites" | "all">("popular");
+  const [favorites, setFavorites] = useState<string[]>([]);
+  // Sandbox mode (F6): real toggle — sandbox runs are free, bypass the
+  // cache, and their jobs/results are marked sandbox.
+  const [sandbox, setSandbox] = useState(false);
+  // Toolbar (F7): filter / sort / search + Sculptor + bottom-bar tabs + gear.
+  const [rowQuery, setRowQuery] = useState("");
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [filterOpen, setFilterOpen] = useState(false);
+  const [statusFilter, setStatusFilter] = useState<"all" | "with" | "without">("all");
+  const [sortOpen, setSortOpen] = useState(false);
+  const [sortKey, setSortKey] = useState<"default" | "company" | "person">("default");
+  const [sculptorOpen, setSculptorOpen] = useState(false);
+  const [wbOpen, setWbOpen] = useState(false);
+  const [switchOpen, setSwitchOpen] = useState(false);
+  const [nameMenuOpen, setNameMenuOpen] = useState(false);
+  const [gearOpen, setGearOpen] = useState(false);
+  const [bottomTab, setBottomTab] = useState<"table" | "overview">("table");
+  const [tablesList, setTablesList] = useState<Array<{ id: string; name: string; favorite: boolean }>>([]);
+  const [dragId, setDragId] = useState<string | null>(null);
+  // Credit system (F11): live balance + cost-preview confirmation before a run.
+  const [balance, setBalance] = useState<number | null>(null);
+  const [runConfirm, setRunConfirm] = useState<{ col: ColDef; pending: number; est: number } | null>(null);
+
+  async function refreshBalance() {
+    try {
+      const res = await fetch("/api/workspace");
+      const j = await res.json();
+      if (res.ok) setBalance(j.balance);
+    } catch { /* balance stays as-is */ }
+  }
+
+  useEffect(() => {
+    try {
+      setSandbox(localStorage.getItem(`quarry:sandbox:${table.id}`) === "1");
+      setFavorites(JSON.parse(localStorage.getItem("quarry:fav-actions") ?? "[]"));
+    } catch { /* storage unavailable */ }
+    fetch("/api/tables").then((r) => r.json()).then((j) => {
+      setTablesList((j.tables ?? []).map((t: any) => ({ id: t.id, name: t.name, favorite: t.favorite })));
+    }).catch(() => {});
+    refreshBalance();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  function toggleSandbox() {
+    setSandbox((v) => {
+      const next = !v;
+      try { localStorage.setItem(`quarry:sandbox:${table.id}`, next ? "1" : "0"); } catch { /* ignore */ }
+      push(next ? "Sandbox Mode: ON" : "Sandbox Mode: OFF",
+        next ? "Runs in this table are now sandbox runs — no credits charged, cache bypassed, results marked SANDBOX."
+             : "Runs in this table charge credits and use the cache again.");
+      return next;
+    });
+  }
+
+  function toggleFavoriteAction(key: string) {
+    setFavorites((favs) => {
+      const next = favs.includes(key) ? favs.filter((k) => k !== key) : [...favs, key];
+      try { localStorage.setItem("quarry:fav-actions", JSON.stringify(next)); } catch { /* ignore */ }
+      return next;
+    });
+  }
+
+  function reorderRows(targetId: string) {
+    if (!dragId || dragId === targetId) return;
+    setRows((rs) => {
+      const from = rs.findIndex((r) => r.id === dragId);
+      const to = rs.findIndex((r) => r.id === targetId);
+      if (from < 0 || to < 0) return rs;
+      const next = [...rs];
+      const [moved] = next.splice(from, 1);
+      next.splice(to, 0, moved);
+      return next;
+    });
+    setDragId(null);
+  }
+
+  async function renameTable() {
+    setGearOpen(false); setNameMenuOpen(false);
+    const name = prompt("Rename table", table.name);
+    if (!name || name === table.name) return;
+    const res = await fetch(`/api/tables/${table.id}`, {
+      method: "PATCH", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name }),
+    });
+    if (res.ok) { push("Đã đổi tên bảng", name); router.refresh(); }
+    else push("Đổi tên thất bại", "");
+  }
+
+  async function toggleTableFavorite() {
+    setGearOpen(false);
+    const current = tablesList.find((t) => t.id === table.id);
+    const next = !(current?.favorite ?? false);
+    await fetch(`/api/tables/${table.id}`, {
+      method: "PATCH", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ favorite: next }),
+    });
+    setTablesList((ts) => ts.map((t) => (t.id === table.id ? { ...t, favorite: next } : t)));
+    push(next ? "Đã thêm vào Favorites" : "Đã bỏ khỏi Favorites", table.name);
+  }
+
+  async function deleteTable() {
+    setGearOpen(false); setNameMenuOpen(false);
+    if (!confirm(`Delete “${table.name}”? The table and its rows will be deleted.`)) return;
+    const res = await fetch(`/api/tables/${table.id}`, { method: "DELETE" });
+    if (res.ok) { push("Đã xoá bảng", table.name); router.push("/app"); router.refresh(); }
+    else push("Xoá thất bại", "");
+  }
+
+  async function addTable() {
+    const res = await fetch("/api/tables", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name: "Untitled table", sourceType: "import" }),
+    });
+    const j = await res.json().catch(() => ({}));
+    if (res.ok && j.table?.id) router.push(`/app/tables/${j.table.id}`);
+    else push("Tạo bảng thất bại", j.error || "");
+  }
 
   const baseKeys = useMemo(() => {
     const keys = new Set<string>();
@@ -71,6 +204,36 @@ export default function TableView({
   }, [rows, columns]);
   const pct = columns.length === 0 ? 0 : Math.round((doneCells / totalCells) * 100);
 
+  // Toolbar view of the rows (search / filter / sort) — `rows` itself stays
+  // untouched so runs and selections always see the full table.
+  const displayRows = useMemo(() => {
+    let out = [...rows];
+    if (rowQuery) {
+      const q = rowQuery.toLowerCase();
+      out = out.filter((r) => baseKeys.some((k) => String(r.data[k] ?? "").toLowerCase().includes(q)));
+    }
+    if (statusFilter !== "all") {
+      out = out.filter((r) => {
+        const has = columns.some((c) => r.data[`col_${c.id}`]);
+        return statusFilter === "with" ? has : !has;
+      });
+    }
+    if (sortKey === "company") out.sort((a, b) => String(a.data.company ?? "").localeCompare(String(b.data.company ?? "")));
+    if (sortKey === "person") out.sort((a, b) => String(a.data.person ?? "").localeCompare(String(b.data.person ?? "")));
+    return out;
+  }, [rows, rowQuery, statusFilter, sortKey, baseKeys, columns]);
+
+  // Tools panel lists, filtered by the panel search box.
+  const matchesQuery = (k: ActionKey) => {
+    if (!toolsQuery) return true;
+    const a = ACTIONS[k];
+    const q = toolsQuery.toLowerCase();
+    return a.label.toLowerCase().includes(q) || a.typeLine.toLowerCase().includes(q) || a.description.toLowerCase().includes(q);
+  };
+  const suggestedActions = COLUMN_ACTIONS.filter(matchesQuery);
+  const favoriteActions = COLUMN_ACTIONS.filter((k) => favorites.includes(k) && matchesQuery(k));
+  const createdActions = COLUMN_ACTIONS.filter((k) => columns.some((c) => c.actionKey === k) && matchesQuery(k));
+
   async function addColumn(actionKey: ActionKey) {
     const def = ACTIONS[actionKey];
     if (!def.sellable) { push(def.label, "Action này chưa mở bán — xem ghi chú trong bảng giá."); return; }
@@ -82,6 +245,19 @@ export default function TableView({
     if (!res.ok) { push("Thêm cột thất bại", j.error || ""); return; }
     setColumns((c) => [...c, { id: j.column.id, actionKey, label: def.label }]);
     push(`Đã thêm cột “${def.label}”`, `Giá ${fmtCredits(def.credits)} credits/dòng. Bấm ▶ trên đầu cột để chạy.`);
+  }
+
+  // Cost preview first (F11): per-row price + estimated total for the rows
+  // that still need running, shown before anything is charged.
+  function requestRun(col: ColDef) {
+    if (runningCol) return;
+    const pending = rows.filter((r) => !r.data[`col_${col.id}`]).length;
+    if (pending === 0) {
+      push("Cột đã hoàn thành", "Mọi dòng đã có kết quả — không còn gì để chạy.");
+      return;
+    }
+    const def = ACTIONS[col.actionKey as ActionKey];
+    setRunConfirm({ col, pending, est: sandbox ? 0 : pending * def.credits });
   }
 
   async function runColumn(col: ColDef) {
@@ -99,11 +275,11 @@ export default function TableView({
       }
       const res = await fetch(`/api/tables/${table.id}/run`, {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ columnId: col.id, rowId: row.id }),
+        body: JSON.stringify({ columnId: col.id, rowId: row.id, sandbox }),
       });
       const j = await res.json().catch(() => ({}));
       if (res.status === 402) {
-        push("Hết credits", "Số dư không đủ để chạy tiếp. Nạp thêm credits ở cột trái.");
+        push("Hết credits — đã dừng an toàn", "Chỉ những dòng đã chạy xong mới bị trừ credits; số dư không bao giờ âm. Nạp thêm credits ở ví cột trái hoặc trang Usage rồi chạy tiếp.");
         break;
       }
       if (!res.ok) { push("Chạy thất bại", j.error || ""); break; }
@@ -114,9 +290,12 @@ export default function TableView({
     }
     setRunningCell(null);
     setRunningCol(null);
+    refreshBalance();
     push(
       `Hoàn thành cột “${col.label}”`,
-      `${done}/${rows.length} dòng · trừ ${fmtCredits(charged)} credits${cachedCount ? ` · ${cachedCount} dòng từ CACHE` : ""}.`,
+      sandbox
+        ? `${done}/${rows.length} dòng · SANDBOX — không trừ credits, không dùng cache.`
+        : `${done}/${rows.length} dòng · trừ ${fmtCredits(charged)} credits${cachedCount ? ` · ${cachedCount} dòng từ CACHE` : ""}.`,
     );
     router.refresh();
   }
@@ -216,25 +395,103 @@ export default function TableView({
 
   return (
     <div>
-      {/* Breadcrumb — Clay table view */}
+      {/* Breadcrumb — Clay table view: Home / workbook ▾ / table ▾ */}
       <div className="flex items-center gap-2 text-sm text-ink-soft">
         <Link href="/app" className="hover:underline">Home</Link> <span>/</span>
-        <span className="font-semibold text-ink">{table.name}</span>
+        <span className="relative">
+          <button onClick={() => setWbOpen((v) => !v)} className="rounded-lg px-1.5 py-0.5 hover:bg-cream-dark">
+            Workbook ▾
+          </button>
+          {wbOpen && (
+            <span className="absolute left-0 top-7 z-50 block w-64 rounded-3xl bg-white p-2 shadow-2xl ring-1 ring-line">
+              <span className="block px-3 py-1.5 text-xs font-bold uppercase tracking-wider text-ink-soft">Tables in this workbook</span>
+              {tablesList.length === 0 && <span className="block px-3 py-2 text-sm">No tables</span>}
+              {tablesList.map((t) => (
+                <Link key={t.id} href={`/app/tables/${t.id}`} onClick={() => setWbOpen(false)}
+                  className={`block rounded-xl px-3 py-2 text-sm hover:bg-cream ${t.id === table.id ? "font-semibold" : ""}`}>
+                  {t.name}{t.id === table.id ? " · current" : ""}
+                </Link>
+              ))}
+            </span>
+          )}
+        </span> <span>/</span>
+        <span className="relative">
+          <button onClick={() => setNameMenuOpen((v) => !v)} className="rounded-lg px-1.5 py-0.5 font-semibold text-ink hover:bg-cream-dark">
+            {table.name} ▾
+          </button>
+          {nameMenuOpen && (
+            <span className="absolute left-0 top-7 z-50 block w-48 rounded-3xl bg-white p-1.5 shadow-2xl ring-1 ring-line">
+              <button onClick={renameTable} className="block w-full rounded-xl px-3 py-2 text-left text-sm hover:bg-cream">Rename table</button>
+              <button onClick={toggleTableFavorite} className="block w-full rounded-xl px-3 py-2 text-left text-sm hover:bg-cream">Toggle favorite</button>
+              <button onClick={deleteTable} className="block w-full rounded-xl px-3 py-2 text-left text-sm text-[#b3261e] hover:bg-cream">Delete table</button>
+            </span>
+          )}
+        </span>
         {table.sourceType === "demo" && <span className="tag-beta">DEMO DATA</span>}
+        {sandbox && <span className="tag-beta">SANDBOX</span>}
         <span className="ml-auto flex gap-2">
-          <span className="rounded-full bg-white px-3 py-1 text-xs ring-1 ring-line">Sandbox Mode</span>
+          <button
+            onClick={toggleSandbox}
+            title="Sandbox runs are free, bypass the cache and are marked SANDBOX"
+            className={`rounded-full px-3 py-1 text-xs font-semibold ring-1 ${sandbox ? "bg-[#ffd479] text-ink ring-[#d9a514]" : "bg-white ring-line"}`}
+          >
+            Sandbox Mode{sandbox ? " · ON" : ""}
+          </button>
+          <button onClick={() => setSculptorOpen(true)} className="rounded-full bg-white px-3 py-1 text-xs font-semibold ring-1 ring-line hover:bg-cream-dark">Sculptor</button>
           <button onClick={() => setToolsOpen(true)} className="rounded-full bg-accent px-3 py-1 text-xs font-semibold text-white">Tools</button>
         </span>
       </div>
 
-      {/* Toolbar */}
-      <div className="mt-3 flex flex-wrap items-center gap-2 text-sm">
+      {/* Toolbar — Clay shot 02 */}
+      <div className="relative mt-3 flex flex-wrap items-center gap-2 text-sm">
         <span className="rounded-lg bg-white px-3 py-1.5 ring-1 ring-line">↻ Manual ▾</span>
         <span className="rounded-lg bg-white px-3 py-1.5 ring-1 ring-line">Default view</span>
         <span className="rounded-lg bg-white px-3 py-1.5 ring-1 ring-line">{baseKeys.length + columns.length}/{baseKeys.length + columns.length} columns</span>
-        <span className="rounded-lg bg-white px-3 py-1.5 ring-1 ring-line">{rows.length}/{rows.length} rows</span>
-        <span className="ml-auto text-xs text-ink-soft">✓ Up to date</span>
+        <span className="rounded-lg bg-white px-3 py-1.5 ring-1 ring-line">{displayRows.length}/{rows.length} rows</span>
+        <span className="ml-auto flex gap-1.5">
+          <button onClick={() => setFilterOpen((v) => !v)} title="Filter rows"
+            className={`flex h-8 w-8 items-center justify-center rounded-lg ring-1 ring-line ${filterOpen || statusFilter !== "all" ? "bg-ink text-white" : "bg-white"}`}>⧩</button>
+          <span className="relative">
+            <button onClick={() => setSortOpen((v) => !v)} title="Sort rows"
+              className={`flex h-8 w-8 items-center justify-center rounded-lg ring-1 ring-line ${sortOpen || sortKey !== "default" ? "bg-ink text-white" : "bg-white"}`}>⇅</button>
+            {sortOpen && (
+              <span className="absolute right-0 top-10 z-50 block w-48 rounded-3xl bg-white p-1.5 shadow-2xl ring-1 ring-line">
+                {([["default", "Default order"], ["company", "Company A–Z"], ["person", "Name A–Z"]] as const).map(([k, label]) => (
+                  <button key={k} onClick={() => { setSortKey(k); setSortOpen(false); }}
+                    className={`block w-full rounded-xl px-3 py-2 text-left text-sm hover:bg-cream ${sortKey === k ? "font-semibold" : ""}`}>
+                    {label}{sortKey === k ? " ✓" : ""}
+                  </button>
+                ))}
+              </span>
+            )}
+          </span>
+          <button onClick={() => setSearchOpen((v) => !v)} title="Search rows"
+            className={`flex h-8 w-8 items-center justify-center rounded-lg ring-1 ring-line ${searchOpen ? "bg-ink text-white" : "bg-white"}`}>🔍</button>
+        </span>
       </div>
+      {(filterOpen || searchOpen) && (
+        <div className="mt-2 flex flex-wrap items-center gap-2 rounded-2xl bg-white px-4 py-2.5 text-sm ring-1 ring-line">
+          {searchOpen && (
+            <input autoFocus value={rowQuery} onChange={(e) => setRowQuery(e.target.value)} placeholder="Search rows…"
+              className="w-56 rounded-full bg-cream px-3.5 py-1.5 text-sm outline-none ring-1 ring-line" />
+          )}
+          {filterOpen && (
+            <>
+              <span className="text-xs font-bold uppercase tracking-wider text-ink-soft">Filter</span>
+              {([["all", "All rows"], ["with", "With results"], ["without", "Without results"]] as const).map(([k, label]) => (
+                <button key={k} onClick={() => setStatusFilter(k)}
+                  className={`rounded-full px-3 py-1 text-xs font-medium ring-1 ring-line ${statusFilter === k ? "bg-ink text-white" : "bg-white"}`}>
+                  {label}
+                </button>
+              ))}
+            </>
+          )}
+          {(rowQuery || statusFilter !== "all") && (
+            <button onClick={() => { setRowQuery(""); setStatusFilter("all"); }} className="text-xs font-medium text-accent">Clear</button>
+          )}
+          <span className="ml-auto text-xs text-ink-soft">{displayRows.length} of {rows.length} rows shown</span>
+        </div>
+      )}
 
       {/* Legend — every status colour explained, always visible */}
       <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 rounded-2xl bg-white px-4 py-2.5 text-xs ring-1 ring-line">
@@ -261,7 +518,29 @@ export default function TableView({
         </div>
       )}
 
-      {/* Grid */}
+      {/* Grid (or the workbook Overview tab) */}
+      {bottomTab === "overview" ? (
+        <div className="mt-3 rounded-[24px] bg-white p-6 ring-1 ring-line">
+          <div className="text-lg font-bold">Overview — {table.name}</div>
+          <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            {[
+              ["Source", table.sourceType],
+              ["Rows", String(rows.length)],
+              ["Enrichment columns", String(columns.length)],
+              ["Completed", `${pct}% of cells`],
+            ].map(([k, v]) => (
+              <div key={k} className="rounded-2xl bg-cream p-4 ring-1 ring-line">
+                <div className="text-xs font-bold uppercase tracking-wider text-ink-soft">{k}</div>
+                <div className="mt-1 font-semibold capitalize">{v}</div>
+              </div>
+            ))}
+          </div>
+          <p className="mt-4 text-sm text-ink-soft">
+            Columns: {columns.length ? columns.map((c) => c.label).join(" · ") : "none yet — open Tools to add one."}
+          </p>
+          <button onClick={() => setBottomTab("table")} className="mt-4 rounded-full bg-ink px-5 py-2 text-sm font-semibold text-white">Back to table</button>
+        </div>
+      ) : (
       <div className="mt-3 overflow-x-auto rounded-[24px] bg-white ring-1 ring-line">
         <table className="w-full min-w-[900px] text-sm">
           <thead>
@@ -276,7 +555,7 @@ export default function TableView({
                   <span className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-ink-soft">
                     {c.label} · {fmtCredits(ACTIONS[c.actionKey as ActionKey]?.credits ?? 0)} credits
                     <button
-                      onClick={() => runColumn(c)}
+                      onClick={() => requestRun(c)}
                       disabled={runningCol === c.id}
                       title="Run column"
                       className="flex h-6 w-6 items-center justify-center rounded-full bg-accent text-[10px] text-white disabled:opacity-50"
@@ -294,14 +573,31 @@ export default function TableView({
             </tr>
           </thead>
           <tbody>
-            {rows.length === 0 && (
+            {/* Group header row — Clay shot 02 */}
+            <tr className="border-b border-line bg-cream/70">
+              <td colSpan={baseKeys.length + columns.length + 3} className="px-3 py-2">
+                <span className="flex items-center gap-2 text-xs">
+                  <span className="font-semibold text-accent">✓ Up to date</span>
+                  <span className="rounded-full bg-cream-dark px-2 py-0.5 font-medium">{rows.length} rows</span>
+                  <span className="text-ink-soft">Source: {table.sourceType}</span>
+                  {sandbox && <span className="tag-beta">SANDBOX MODE</span>}
+                </span>
+              </td>
+            </tr>
+            {displayRows.length === 0 && (
               <tr><td colSpan={baseKeys.length + columns.length + 3} className="py-16 text-center text-ink-soft">No results</td></tr>
             )}
-            {rows.map((r) => (
-              <tr key={r.id} className="group border-b border-line/60 hover:bg-cream/60">
+            {displayRows.map((r) => (
+              <tr key={r.id}
+                draggable
+                onDragStart={() => setDragId(r.id)}
+                onDragOver={(e) => e.preventDefault()}
+                onDrop={() => reorderRows(r.id)}
+                className="group border-b border-line/60 hover:bg-cream/60">
                 <td className="px-3 py-2.5 text-xs text-ink-soft">{r.position + 1}</td>
                 <td className="px-2 py-2.5">
                   <span className="flex items-center gap-1">
+                    <span title="Drag to reorder" className="cursor-grab text-ink-soft">⠿</span>
                     <input type="checkbox" checked={selected.has(r.id)} onChange={() => toggleRow(r.id)} className="accent-[#0a7a44]" />
                     <span className="text-ink-soft opacity-0 group-hover:opacity-100">▶</span>
                   </span>
@@ -323,22 +619,115 @@ export default function TableView({
             ))}
           </tbody>
         </table>
-        {/* Footer — Clay: % completed · Stop · History */}
-        <div className="flex items-center gap-3 border-t border-line px-4 py-2.5 text-sm">
+      </div>
+      )}
+
+      {/* Bottom bar — Clay shot 02: table tabs left · % completed · Stop · History · gear right */}
+      <div className="mt-3 flex flex-wrap items-center gap-2 text-sm">
+        <span className="flex items-center gap-1">
+          <button onClick={() => setBottomTab("overview")}
+            className={`rounded-full px-3.5 py-1.5 font-medium ${bottomTab === "overview" ? "bg-ink text-white" : "bg-white ring-1 ring-line"}`}>
+            Overview
+          </button>
+          <span className="relative">
+            <button onClick={() => { setBottomTab("table"); setSwitchOpen((v) => !v); }} className={`rounded-full px-3.5 py-1.5 font-medium ${bottomTab === "table" ? "bg-ink text-white" : "bg-white ring-1 ring-line"}`}>
+              {table.name} ▾
+            </button>
+            {switchOpen && (
+              <span className="absolute bottom-10 left-0 z-50 block w-64 rounded-3xl bg-white p-2 shadow-2xl ring-1 ring-line">
+                <span className="block px-3 py-1.5 text-xs font-bold uppercase tracking-wider text-ink-soft">Switch table</span>
+                {tablesList.map((t) => (
+                  <Link key={t.id} href={`/app/tables/${t.id}`} onClick={() => setSwitchOpen(false)}
+                    className={`block rounded-xl px-3 py-2 text-sm hover:bg-cream ${t.id === table.id ? "font-semibold" : ""}`}>
+                    {t.name}{t.id === table.id ? " · current" : ""}
+                  </Link>
+                ))}
+              </span>
+            )}
+          </span>
+          <button onClick={addTable} title="Add a new table" className="rounded-full bg-white px-3.5 py-1.5 font-medium ring-1 ring-line hover:bg-cream-dark">+ Add</button>
+        </span>
+        <span className="ml-auto flex items-center gap-2.5">
           <span className="text-ink-soft">{pct}% of table completed</span>
-          <span className="h-2 w-40 overflow-hidden rounded-full bg-cream-dark">
+          <span className="h-2 w-32 overflow-hidden rounded-full bg-cream-dark">
             <span className="block h-full bg-accent" style={{ width: `${pct}%` }} />
           </span>
-          <span className="ml-auto flex gap-2">
-            <button
-              onClick={() => { stopRef.current = true; push("Đã dừng", "Việc chạy cột sẽ dừng sau dòng hiện tại."); }}
-              disabled={!runningCol}
-              className="rounded-full bg-white px-4 py-1.5 font-medium ring-1 ring-line disabled:opacity-50"
-            >Stop</button>
-            <button onClick={openHistory} className="rounded-full bg-white px-4 py-1.5 font-medium ring-1 ring-line">History</button>
+          <button
+            onClick={() => { stopRef.current = true; push("Đã dừng", "Việc chạy cột sẽ dừng sau dòng hiện tại."); }}
+            disabled={!runningCol}
+            className="rounded-full bg-white px-4 py-1.5 font-medium ring-1 ring-line disabled:opacity-50"
+          >Stop</button>
+          <button onClick={openHistory} className="rounded-full bg-white px-4 py-1.5 font-medium ring-1 ring-line">History</button>
+          <span className="relative">
+            <button onClick={() => setGearOpen((v) => !v)} title="Table settings"
+              className="flex h-8 w-8 items-center justify-center rounded-full bg-white ring-1 ring-line">⚙</button>
+            {gearOpen && (
+              <span className="absolute bottom-10 right-0 z-50 block w-52 rounded-3xl bg-white p-1.5 shadow-2xl ring-1 ring-line">
+                <span className="block px-3 py-1.5 text-xs font-bold uppercase tracking-wider text-ink-soft">Table settings</span>
+                <button onClick={renameTable} className="block w-full rounded-xl px-3 py-2 text-left text-sm hover:bg-cream">Rename table</button>
+                <button onClick={toggleTableFavorite} className="block w-full rounded-xl px-3 py-2 text-left text-sm hover:bg-cream">
+                  {tablesList.find((t) => t.id === table.id)?.favorite ? "Remove from favorites" : "Add to favorites"}
+                </button>
+                <button onClick={() => { setGearOpen(false); toggleSandbox(); }} className="block w-full rounded-xl px-3 py-2 text-left text-sm hover:bg-cream">
+                  Sandbox Mode: {sandbox ? "On" : "Off"}
+                </button>
+                <button onClick={deleteTable} className="block w-full rounded-xl px-3 py-2 text-left text-sm text-[#b3261e] hover:bg-cream">Delete table</button>
+              </span>
+            )}
           </span>
-        </div>
+        </span>
       </div>
+
+      {/* Cost preview — shown before any column run charges credits (F11) */}
+      {runConfirm && (
+        <div className="fixed inset-0 z-[80] flex items-center justify-center p-4">
+          <div className="absolute inset-0 bg-ink/40" onClick={() => setRunConfirm(null)} />
+          <div className="relative w-full max-w-md rounded-[24px] bg-white p-6 shadow-2xl">
+            <div className="text-lg font-bold">Run “{runConfirm.col.label}”?</div>
+            {(() => {
+              const def = ACTIONS[runConfirm.col.actionKey as ActionKey];
+              const overBalance = !sandbox && balance !== null && runConfirm.est > balance;
+              return (
+                <>
+                  <div className="mt-4 space-y-2 text-sm">
+                    <div className="flex justify-between"><span className="text-ink-soft">Price per row</span><b>{fmtCredits(def.credits)} credits</b></div>
+                    {def.cachedCredits !== undefined && (
+                      <div className="flex justify-between"><span className="text-ink-soft">Cached rows</span><b>{fmtCredits(def.cachedCredits)} credits</b></div>
+                    )}
+                    <div className="flex justify-between"><span className="text-ink-soft">Rows to run</span><b>{runConfirm.pending} of {rows.length}</b></div>
+                    <div className="flex justify-between border-t border-line pt-2"><span className="text-ink-soft">Estimated total</span><b>~{fmtCredits(runConfirm.est)} credits</b></div>
+                    <div className="flex justify-between"><span className="text-ink-soft">Your balance</span><b>{balance === null ? "…" : `${fmtCredits(balance)} credits`}</b></div>
+                  </div>
+                  <p className="mt-3 text-xs leading-relaxed text-ink-soft">
+                    Estimate at full price — cached rows cost less and rows with no result are never charged, so the real total is usually lower.
+                  </p>
+                  {sandbox && (
+                    <div className="mt-3 rounded-2xl bg-[#fdf3d7] px-4 py-3 text-sm ring-1 ring-[#d9a514]">
+                      SANDBOX MODE is on — this run is free, bypasses the cache, and results are marked SANDBOX.
+                    </div>
+                  )}
+                  {overBalance && (
+                    <div className="mt-3 rounded-2xl bg-[#fdf3d7] px-4 py-3 text-sm ring-1 ring-[#d9a514]">
+                      ⚠ The estimate exceeds your balance. The run will <b>stop gracefully</b> when credits run out —
+                      you are only charged for completed rows and the balance never goes negative.
+                      Top up from the wallet (left sidebar) or the Usage page to run everything.
+                    </div>
+                  )}
+                  <div className="mt-5 flex gap-2">
+                    <button
+                      onClick={() => { const col = runConfirm.col; setRunConfirm(null); runColumn(col); }}
+                      className="flex-1 rounded-full bg-accent px-5 py-2.5 font-semibold text-white"
+                    >
+                      {sandbox ? "Run (sandbox — free)" : `Run — ~${fmtCredits(runConfirm.est)} credits`}
+                    </button>
+                    <button onClick={() => setRunConfirm(null)} className="rounded-full bg-cream-dark px-5 py-2.5 font-medium">Cancel</button>
+                  </div>
+                </>
+              );
+            })()}
+          </div>
+        </div>
+      )}
 
       {/* Upgrade intake modal — acceptance definition (mirrors what suppliers need) */}
       {upgradeType && (
@@ -449,7 +838,12 @@ export default function TableView({
               <button onClick={() => setToolsOpen(false)} className="rounded-full bg-cream-dark px-3 py-1 text-sm">Close</button>
             </div>
             <div className="border-b border-line px-5 py-3">
-              <input disabled placeholder="Search providers, enrichments, owners…" className="w-full rounded-xl border border-line bg-cream px-3.5 py-2 text-sm outline-none" />
+              <input
+                value={toolsQuery}
+                onChange={(e) => setToolsQuery(e.target.value)}
+                placeholder="Search providers, enrichments, owners…"
+                className="w-full rounded-xl border border-line bg-cream px-3.5 py-2 text-sm outline-none focus:ring-2 focus:ring-accent/40"
+              />
               <div className="mt-3 flex gap-1">
                 {TOOLS_TABS.map((t) => (
                   <button key={t} onClick={() => setToolsTab(t)}
@@ -470,11 +864,22 @@ export default function TableView({
                     ))}
                   </div>
                   <div className="mt-5 flex gap-1 text-sm">
-                    <span className="rounded-full bg-ink px-3 py-1 font-medium text-white">Suggested</span>
-                    <span className="rounded-full px-3 py-1 text-ink-soft">Favorites</span>
-                    <span className="rounded-full px-3 py-1 text-ink-soft">Created by you</span>
+                    {(["Suggested", "Favorites", "Created by you"] as const).map((t) => (
+                      <button key={t} onClick={() => setToolsSubTab(t)}
+                        className={`rounded-full px-3 py-1 font-medium ${toolsSubTab === t ? "bg-ink text-white" : "text-ink-soft hover:bg-cream-dark"}`}>
+                        {t}
+                      </button>
+                    ))}
                   </div>
-                  <ActionList onAdd={addColumn} />
+                  {toolsSubTab === "Suggested" && (
+                    <ActionList actions={suggestedActions} onAdd={addColumn} favorites={favorites} onToggleFav={toggleFavoriteAction} emptyText="No enrichments match your search." />
+                  )}
+                  {toolsSubTab === "Favorites" && (
+                    <ActionList actions={favoriteActions} onAdd={addColumn} favorites={favorites} onToggleFav={toggleFavoriteAction} emptyText="No favorites yet — tap ☆ on an enrichment to pin it here." />
+                  )}
+                  {toolsSubTab === "Created by you" && (
+                    <ActionList actions={createdActions} onAdd={addColumn} favorites={favorites} onToggleFav={toggleFavoriteAction} emptyText="No columns added yet — actions you add to this table appear here." />
+                  )}
                 </>
               )}
               {toolsTab === "Sources" && (
@@ -494,14 +899,59 @@ export default function TableView({
               )}
               {toolsTab === "Enrich" && (
                 <>
-                  <div className="flex gap-3 text-sm font-medium">
-                    <span className="text-accent">Most popular in Quarry</span>
-                    <span className="text-ink-soft">Browse by provider</span>
-                    <span className="text-ink-soft">Connections</span>
-                    <span className="text-ink-soft">Favorites</span>
+                  <div className="flex flex-wrap gap-3 text-sm font-medium">
+                    {([["popular", "Most popular in Quarry"], ["provider", "Browse by provider"], ["connections", "Connections"], ["favorites", "Favorites"]] as const).map(([k, label]) => (
+                      <button key={k} onClick={() => setEnrichSection(k)} className={enrichSection === k ? "text-accent" : "text-ink-soft hover:text-ink"}>
+                        {label}
+                      </button>
+                    ))}
                   </div>
-                  <ActionList onAdd={addColumn} />
-                  <div className="mt-3 text-center text-sm font-medium text-ink-soft">View all enrichments</div>
+                  {enrichSection === "popular" && (
+                    <ActionList actions={suggestedActions} onAdd={addColumn} favorites={favorites} onToggleFav={toggleFavoriteAction} emptyText="No enrichments match your search." />
+                  )}
+                  {enrichSection === "all" && (
+                    <ActionList actions={COLUMN_ACTIONS.filter(matchesQuery)} onAdd={addColumn} favorites={favorites} onToggleFav={toggleFavoriteAction} emptyText="No enrichments match your search." />
+                  )}
+                  {enrichSection === "favorites" && (
+                    <ActionList actions={favoriteActions} onAdd={addColumn} favorites={favorites} onToggleFav={toggleFavoriteAction} emptyText="No favorites yet — tap ☆ on an enrichment to pin it here." />
+                  )}
+                  {enrichSection === "provider" && (
+                    <div className="space-y-2">
+                      {PROVIDER_GROUPS.map(([provider, keys]) => {
+                        const acts = keys.filter(matchesQuery);
+                        if (acts.length === 0) return null;
+                        return (
+                          <div key={provider}>
+                            <div className="mt-3 text-xs font-bold uppercase tracking-wider text-ink-soft">{provider}</div>
+                            <ActionList actions={acts} onAdd={addColumn} favorites={favorites} onToggleFav={toggleFavoriteAction} />
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                  {enrichSection === "connections" && (
+                    <div className="mt-3 space-y-1">
+                      <Link href="/app/find/companies" className="block rounded-2xl px-3 py-2.5 hover:bg-cream">
+                        <div className="text-sm font-semibold">Find companies</div>
+                        <div className="text-xs text-ink-soft">Connected source · By Quarry</div>
+                      </Link>
+                      <Link href="/app/find/people" className="block rounded-2xl px-3 py-2.5 hover:bg-cream">
+                        <div className="text-sm font-semibold">Find people</div>
+                        <div className="text-xs text-ink-soft">Connected source · By Quarry</div>
+                      </Link>
+                      <Link href="/app/import" className="block rounded-2xl px-3 py-2.5 hover:bg-cream">
+                        <div className="text-sm font-semibold">Import data</div>
+                        <div className="text-xs text-ink-soft">Connection · CSV file or Quarry table</div>
+                      </Link>
+                      <Link href="/app/api-cli" className="block rounded-2xl px-3 py-2.5 hover:bg-cream">
+                        <div className="text-sm font-semibold">API and CLI</div>
+                        <div className="text-xs text-ink-soft">Connection · workspace API key</div>
+                      </Link>
+                    </div>
+                  )}
+                  <button onClick={() => { setEnrichSection("all"); setToolsQuery(""); }} className="mt-3 w-full text-center text-sm font-medium text-ink-soft hover:text-ink">
+                    View all enrichments
+                  </button>
                 </>
               )}
               {toolsTab === "Signals" && (
@@ -531,33 +981,108 @@ export default function TableView({
           </div>
         </div>
       )}
+
+      {/* Sculptor — AI-assist panel: a real column-suggestion list (the
+          suggestions are rule-based in v1 and labelled as such). */}
+      {sculptorOpen && (
+        <div className="fixed inset-0 z-[70]">
+          <div className="absolute inset-0 bg-ink/30" onClick={() => setSculptorOpen(false)} />
+          <div className="absolute right-0 top-0 flex h-full w-[420px] flex-col bg-white shadow-2xl">
+            <div className="flex items-center justify-between border-b border-line px-5 py-4">
+              <div>
+                <div className="font-bold">Sculptor</div>
+                <div className="text-xs text-ink-soft">AI column suggestions — rule-based in v1</div>
+              </div>
+              <button onClick={() => setSculptorOpen(false)} className="rounded-full bg-cream-dark px-3 py-1 text-sm">Close</button>
+            </div>
+            <div className="flex-1 overflow-y-auto p-5">
+              <p className="text-sm text-ink-soft">
+                Based on this table ({rows.length} rows, {columns.length} enrichment column{columns.length === 1 ? "" : "s"}), Sculptor suggests:
+              </p>
+              <div className="mt-4 space-y-2">
+                {COLUMN_ACTIONS.filter((k) => !columns.some((c) => c.actionKey === k)).map((k) => {
+                  const a = ACTIONS[k];
+                  const reason: Record<string, string> = {
+                    find_email: "Start here: find a work email for every person before anything else can run.",
+                    verify_email: "Verify found emails before outreach — dead addresses hurt deliverability and waste upgrade credits.",
+                    enrich_person: "Fill in titles, seniority and profiles so you can target the right people.",
+                    enrich_company: "Add firmographics (size, industry, revenue) to segment this list.",
+                    find_mobile: "Direct dials for call-first outreach.",
+                  };
+                  return (
+                    <div key={k} className="rounded-2xl bg-cream p-4 ring-1 ring-line">
+                      <div className="flex items-center gap-2 text-sm font-semibold">
+                        {a.label}
+                        {!a.sellable && <span className="tag-locked">{a.lockedNote}</span>}
+                        <span className="ml-auto text-sm font-medium">~{fmtCredits(a.credits)} / row</span>
+                      </div>
+                      <p className="mt-1 text-xs leading-relaxed text-ink-soft">{reason[k]}</p>
+                      <button
+                        onClick={() => { if (a.sellable) { addColumn(k); setSculptorOpen(false); setToolsOpen(true); setToolsTab("Enrich"); } }}
+                        disabled={!a.sellable}
+                        className="mt-2.5 rounded-full bg-ink px-4 py-1.5 text-xs font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"
+                      >
+                        {a.sellable ? `Add “${a.label}” column` : "Not available yet"}
+                      </button>
+                    </div>
+                  );
+                })}
+                {COLUMN_ACTIONS.every((k) => columns.some((c) => c.actionKey === k)) && (
+                  <div className="py-10 text-center text-sm text-ink-soft">Every enrichment column is already on this table — nothing left to suggest.</div>
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
 
-function ActionList({ onAdd }: { onAdd: (k: ActionKey) => void }) {
+function ActionList({ actions, onAdd, favorites, onToggleFav, emptyText }: {
+  actions: ActionKey[];
+  onAdd: (k: ActionKey) => void;
+  favorites: string[];
+  onToggleFav: (k: string) => void;
+  emptyText?: string;
+}) {
+  if (actions.length === 0) {
+    return <div className="mt-4 py-8 text-center text-sm text-ink-soft">{emptyText ?? "No results"}</div>;
+  }
   return (
     <div className="mt-4 space-y-1">
-      {COLUMN_ACTIONS.map((k) => {
+      {actions.map((k) => {
         const a = ACTIONS[k];
+        const fav = favorites.includes(k);
         return (
-          <button
+          <div
             key={k}
-            onClick={() => a.sellable && onAdd(k)}
-            disabled={!a.sellable}
-            className={`flex w-full items-center gap-3 rounded-2xl px-3 py-2.5 text-left ${a.sellable ? "hover:bg-cream" : "cursor-not-allowed opacity-60"}`}
+            className={`flex w-full items-center gap-2 rounded-2xl px-3 py-2.5 ${a.sellable ? "hover:bg-cream" : "opacity-60"}`}
           >
-            <span className="min-w-0 flex-1">
-              <span className="flex items-center gap-2 text-sm font-semibold">
-                {a.label}
-                {!a.sellable && <span className="tag-locked">{a.lockedNote}</span>}
-                {!a.sellable && <span>🔒</span>}
+            <button
+              onClick={() => a.sellable && onAdd(k)}
+              disabled={!a.sellable}
+              className={`flex min-w-0 flex-1 items-center gap-3 text-left ${a.sellable ? "" : "cursor-not-allowed"}`}
+            >
+              <span className="min-w-0 flex-1">
+                <span className="flex items-center gap-2 text-sm font-semibold">
+                  {a.label}
+                  {!a.sellable && <span className="tag-locked">{a.lockedNote}</span>}
+                  {!a.sellable && <span>🔒</span>}
+                </span>
+                <span className="block truncate text-xs text-ink-soft">{a.typeLine}</span>
               </span>
-              <span className="block truncate text-xs text-ink-soft">{a.typeLine}</span>
-            </span>
-            {a.providers && <span className="rounded-full bg-cream-dark px-2 py-0.5 text-xs">{a.providers}</span>}
-            <span className="text-sm font-medium">~{fmtCredits(a.credits)} / row</span>
-          </button>
+              {a.providers && <span className="rounded-full bg-cream-dark px-2 py-0.5 text-xs">{a.providers}</span>}
+              <span className="text-sm font-medium">~{fmtCredits(a.credits)} / row</span>
+            </button>
+            <button
+              onClick={() => onToggleFav(k)}
+              title={fav ? "Remove from favorites" : "Add to favorites"}
+              className="shrink-0 rounded-full px-1.5 text-base leading-none hover:bg-cream-dark"
+            >
+              {fav ? "★" : "☆"}
+            </button>
+          </div>
         );
       })}
     </div>

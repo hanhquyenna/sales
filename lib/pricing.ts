@@ -148,6 +148,22 @@ export const SUBSCRIPTION = {
 export const DEMO_GRANT = 50000;
 export const DEMO_GRANT_REASON = "Demo grant — subscription tháng này (demo)";
 
+// ---- Credit policy (settled — keep every mention in the product consistent
+// with this block and with the pricing-page FAQ):
+//  - ONE balance for everything (searches, enrichments, upgrades). We mirror
+//    Clay's mechanics quality, NOT its two-balance split.
+//  - Rollover: subscription credits roll over up to 1 month's worth. This
+//    activates when the subscription price is set (SUBSCRIPTION.priceSet) —
+//    today the price is chưa chốt, so no rollover is applied yet.
+//  - Top-up credits do not expire in v1.
+//  - No charge when a lookup/enrichment returns no result; cached repeats
+//    are charged the action's cached price and tagged CACHE.
+//  - The balance can never go negative: charges are pre-checked per row and
+//    applyCredits (lib/credits.ts) refuses a negative balance.
+// Low-balance warning threshold: below the cost of one upgrade action the
+// wallet warns and a notification is raised (app layout + AppShell).
+export const LOW_BALANCE_THRESHOLD = UPGRADES.call.credits;
+
 export function fmtCredits(n: number): string {
   return n.toLocaleString("en-US");
 }

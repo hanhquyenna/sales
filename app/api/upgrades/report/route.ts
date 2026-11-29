@@ -10,8 +10,11 @@ import {
 
 // Structured "report result" endpoint — the ONLY way an upgrade order's
 // status moves (customer-facing status is derived from these verified
-// reports, never from the initial dispatch). Enforces the guarantee state
-// machine in lib/guarantee.ts:
+// reports, never from the initial dispatch). ADMIN/OPERATOR-ONLY: the
+// workspace owner must never report on their own order (they could mark it
+// "failed" and self-refund, or self-report booked/held). Owners can only
+// create orders and POST /api/upgrades/resolve for a no-show.
+// Enforces the guarantee state machine in lib/guarantee.ts:
 //   received → in_progress → booked (evidence validated vs row + definition)
 //   booked → held (time passed + attendance confirmed; charge becomes final)
 //   booked → no_show (customer then chooses replace / refund)
@@ -26,9 +29,10 @@ export async function POST(req: Request) {
   if (!orderId) return NextResponse.json({ error: "orderId required" }, { status: 400 });
   const order = await prisma.upgradeOrder.findUnique({ where: { id: orderId } });
   if (!order) return NextResponse.json({ error: "order not found" }, { status: 404 });
-  if (user.role !== "admin") {
-    const ws = await prisma.workspace.findUnique({ where: { id: order.workspaceId } });
-    if (!ws || ws.ownerId !== user.id) return NextResponse.json({ error: "forbidden" }, { status: 403 });
+  // Operator reporting is admin/operator-only — workspace owners get 403
+  // even on their own orders (no self-report, no self-refund).
+  if (user.role !== "admin" && user.role !== "operator") {
+    return NextResponse.json({ error: "forbidden — operator reports are admin/operator only" }, { status: 403 });
   }
 
   const nextStatus = status ?? order.status;

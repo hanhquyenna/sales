@@ -1,27 +1,149 @@
+import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { getCurrentWorkspace } from "@/lib/auth";
-import { fmtCredits } from "@/lib/pricing";
+import { fmtCredits, LOW_BALANCE_THRESHOLD, UPGRADES } from "@/lib/pricing";
+import TopupPacks from "@/components/app/TopupPacks";
 
 export const dynamic = "force-dynamic";
 
-// "View usage" target (billing popover) — built from prose capture, pending
-// screenshot reconciliation. Shows the full credit ledger.
+// "View usage" target (billing popover) — Clay-style usage visibility:
+// balance, low-balance warning, top-up packs, spend breakdown by action
+// type and runs by table, then the full raw credit ledger.
 export default async function UsagePage() {
   const ctx = await getCurrentWorkspace();
   if (!ctx) return null;
-  const ledger = await prisma.creditLedger.findMany({
-    where: { workspaceId: ctx.workspace.id },
-    orderBy: { createdAt: "desc" },
-    take: 200,
-  });
+  const wsId = ctx.workspace.id;
+  const [ledger, jobs] = await Promise.all([
+    prisma.creditLedger.findMany({ where: { workspaceId: wsId }, orderBy: { createdAt: "desc" }, take: 500 }),
+    prisma.job.findMany({ where: { workspaceId: wsId }, orderBy: { createdAt: "desc" }, take: 200 }),
+  ]);
   const balance = ledger[0]?.balanceAfter ?? 0;
+  const lowBalance = balance < LOW_BALANCE_THRESHOLD;
+
+  // ---- Spend by action type (from the ledger; charges only) ----
+  const labelOf = (reason: string) => reason.split(" — ")[0].split(" (")[0].split(" × ")[0].trim();
+  const spend = new Map<string, { total: number; count: number }>();
+  for (const l of ledger) {
+    if (l.amount >= 0) continue;
+    const key = labelOf(l.reason);
+    const cur = spend.get(key) ?? { total: 0, count: 0 };
+    cur.total += -l.amount;
+    cur.count += 1;
+    spend.set(key, cur);
+  }
+  const spendRows = [...spend.entries()].sort((a, b) => b[1].total - a[1].total);
+  const totalSpend = spendRows.reduce((s, [, v]) => s + v.total, 0);
+
+  // ---- Runs by table (from the job queue) ----
+  const tableIds = [...new Set(jobs.map((j) => {
+    try { return JSON.parse(j.payload).tableId as string | undefined; } catch { return undefined; }
+  }).filter(Boolean) as string[])];
+  const tables = tableIds.length
+    ? await prisma.dataTable.findMany({ where: { id: { in: tableIds } }, select: { id: true, name: true } })
+    : [];
+  const tableNames = Object.fromEntries(tables.map((t) => [t.id, t.name]));
+  const byTable = new Map<string, { runs: number; done: number; last: Date }>();
+  for (const j of jobs) {
+    let tid: string | undefined;
+    try { tid = JSON.parse(j.payload).tableId; } catch { /* opaque payload */ }
+    if (!tid) continue;
+    const cur = byTable.get(tid) ?? { runs: 0, done: 0, last: j.createdAt };
+    cur.runs += 1;
+    if (j.status === "done") cur.done += 1;
+    if (j.createdAt > cur.last) cur.last = j.createdAt;
+    byTable.set(tid, cur);
+  }
+  const tableRows = [...byTable.entries()].sort((a, b) => b[1].runs - a[1].runs);
+
   return (
     <div>
       <h1 className="text-2xl font-bold">Usage</h1>
       <p className="mt-1 text-sm text-ink-soft">
         {ctx.workspace.name} · <b>{fmtCredits(balance)} credits available</b> · every credit movement is recorded in this ledger (1 credit = $0.01).
       </p>
-      <div className="mt-5 overflow-hidden rounded-[24px] bg-white ring-1 ring-line">
+
+      {lowBalance && (
+        <div className="mt-4 rounded-2xl bg-[#fdf3d7] px-5 py-4 text-sm ring-1 ring-[#d9a514]">
+          <b>⚠ Low balance.</b> Your balance is below {fmtCredits(LOW_BALANCE_THRESHOLD)} credits — the cost of one{" "}
+          {UPGRADES.call.label}. Runs stop gracefully when credits run out (you are only ever charged for
+          completed rows), so top up below to avoid interruptions.
+        </div>
+      )}
+
+      {/* Top-up packs (pricing page packs, demo flow) */}
+      <div className="mt-5 rounded-[24px] bg-white p-6 ring-1 ring-line">
+        <div className="font-bold">Top up credits</div>
+        <p className="mt-1 text-sm text-ink-soft">The same packs as the <Link href="/pricing" className="font-medium text-accent hover:underline">pricing page</Link>. Subscription credits roll over up to 1 month once the subscription price is set; top-up credits do not expire in v1.</p>
+        <div className="mt-4"><TopupPacks /></div>
+      </div>
+
+      {/* Spend by action type */}
+      <div className="mt-5 rounded-[24px] bg-white p-6 ring-1 ring-line">
+        <div className="font-bold">Spend by action</div>
+        <p className="mt-1 text-sm text-ink-soft">Totals per action type, from the credit ledger (charges only — refunds and grants are not spend).</p>
+        {spendRows.length === 0 ? (
+          <div className="py-8 text-center text-sm text-ink-soft">No spend yet</div>
+        ) : (
+          <table className="mt-3 w-full text-sm">
+            <thead><tr className="border-b border-line text-left text-xs uppercase tracking-wide text-ink-soft">
+              <th className="px-3 py-2.5">Action</th><th className="px-3 py-2.5">Charges</th>
+              <th className="px-3 py-2.5">Share</th><th className="px-3 py-2.5 text-right">Credits</th>
+            </tr></thead>
+            <tbody>
+              {spendRows.map(([label, v]) => (
+                <tr key={label} className="border-b border-line/60">
+                  <td className="px-3 py-2.5 font-medium">{label}</td>
+                  <td className="px-3 py-2.5">{v.count}</td>
+                  <td className="px-3 py-2.5">
+                    <span className="flex items-center gap-2">
+                      <span className="h-1.5 w-28 overflow-hidden rounded-full bg-cream-dark">
+                        <span className="block h-full bg-accent" style={{ width: `${totalSpend ? Math.round((v.total / totalSpend) * 100) : 0}%` }} />
+                      </span>
+                      {totalSpend ? Math.round((v.total / totalSpend) * 100) : 0}%
+                    </span>
+                  </td>
+                  <td className="px-3 py-2.5 text-right font-medium">−{fmtCredits(v.total)}</td>
+                </tr>
+              ))}
+              <tr>
+                <td className="px-3 py-2.5 font-bold">Total spend</td><td></td><td></td>
+                <td className="px-3 py-2.5 text-right font-bold">−{fmtCredits(totalSpend)}</td>
+              </tr>
+            </tbody>
+          </table>
+        )}
+      </div>
+
+      {/* Runs by table */}
+      <div className="mt-5 rounded-[24px] bg-white p-6 ring-1 ring-line">
+        <div className="font-bold">Runs by table</div>
+        <p className="mt-1 text-sm text-ink-soft">Job-queue activity per table — every column run enqueues one job per row.</p>
+        {tableRows.length === 0 ? (
+          <div className="py-8 text-center text-sm text-ink-soft">No runs yet</div>
+        ) : (
+          <table className="mt-3 w-full text-sm">
+            <thead><tr className="border-b border-line text-left text-xs uppercase tracking-wide text-ink-soft">
+              <th className="px-3 py-2.5">Table</th><th className="px-3 py-2.5">Runs</th>
+              <th className="px-3 py-2.5">Completed</th><th className="px-3 py-2.5">Last run</th><th className="px-3 py-2.5"></th>
+            </tr></thead>
+            <tbody>
+              {tableRows.map(([tid, v]) => (
+                <tr key={tid} className="border-b border-line/60">
+                  <td className="px-3 py-2.5 font-medium">{tableNames[tid] ?? tid}</td>
+                  <td className="px-3 py-2.5">{v.runs}</td>
+                  <td className="px-3 py-2.5">{v.done}</td>
+                  <td className="px-3 py-2.5">{v.last.toLocaleString("en-GB")}</td>
+                  <td className="px-3 py-2.5"><Link href={`/app/tables/${tid}`} className="font-medium text-accent hover:underline">Open</Link></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </div>
+
+      {/* Raw ledger */}
+      <h2 className="mt-8 text-lg font-bold">Credit ledger</h2>
+      <div className="mt-3 overflow-hidden rounded-[24px] bg-white ring-1 ring-line">
         {ledger.length === 0 ? (
           <div className="py-16 text-center text-sm text-ink-soft">No results</div>
         ) : (
@@ -30,7 +152,7 @@ export default async function UsagePage() {
               <th className="px-5 py-3">When</th><th className="px-5 py-3">Reason</th><th className="px-5 py-3 text-right">Amount</th><th className="px-5 py-3 text-right">Balance after</th>
             </tr></thead>
             <tbody>
-              {ledger.map((l) => (
+              {ledger.slice(0, 200).map((l) => (
                 <tr key={l.id} className="border-b border-line/60">
                   <td className="px-5 py-3">{l.createdAt.toLocaleString("en-GB")}</td>
                   <td className="px-5 py-3">{l.reason}</td>

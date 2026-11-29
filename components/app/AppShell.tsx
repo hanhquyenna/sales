@@ -3,7 +3,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useState } from "react";
-import { fmtCredits } from "@/lib/pricing";
+import { fmtCredits, LOW_BALANCE_THRESHOLD, UPGRADES } from "@/lib/pricing";
 import { GuideOverlay } from "./Guide";
 import { useToasts } from "./Toasts";
 
@@ -97,9 +97,17 @@ export default function AppShell({ data, children }: { data: ShellData; children
                     <div className="text-sm font-semibold">Find people</div>
                     <div className="text-xs text-ink-soft">Build a one-time list of people that match your filters.</div>
                   </Link>
-                  <Link href="/app" onClick={() => setFindOpen(false)} className="block rounded-2xl px-3 py-2 hover:bg-cream">
-                    <div className="text-sm font-semibold">Clay table</div>
+                  <Link href="/app/import" onClick={() => setFindOpen(false)} className="block rounded-2xl px-3 py-2 hover:bg-cream">
+                    <div className="text-sm font-semibold">CSV file</div>
+                    <div className="text-xs text-ink-soft">Upload a CSV of people or companies and turn it into a table.</div>
+                  </Link>
+                  <Link href="/app/import" onClick={() => setFindOpen(false)} className="block rounded-2xl px-3 py-2 hover:bg-cream">
+                    <div className="text-sm font-semibold">Quarry table</div>
                     <div className="text-xs text-ink-soft">Pull rows from an existing table as a one-time import.</div>
+                  </Link>
+                  <Link href="/integrations" onClick={() => setFindOpen(false)} className="block rounded-2xl px-3 py-2 hover:bg-cream">
+                    <div className="text-sm font-semibold">Browse all sources</div>
+                    <div className="text-xs text-ink-soft">Every data source Quarry routes to, on the integrations page.</div>
                   </Link>
                 </div>
                 <div className="mt-3 border-t border-line pt-3">
@@ -107,9 +115,9 @@ export default function AppShell({ data, children }: { data: ShellData; children
                   <div className="mt-2 flex flex-wrap gap-1.5">
                     <Link href="/app/find/people" onClick={() => setFindOpen(false)} className="rounded-full bg-cream-dark px-3 py-1 text-xs font-medium">People</Link>
                     <Link href="/app/find/companies" onClick={() => setFindOpen(false)} className="rounded-full bg-cream-dark px-3 py-1 text-xs font-medium">Companies</Link>
-                    <Link href="/app/find/companies" onClick={() => setFindOpen(false)} className="rounded-full bg-cream-dark px-3 py-1 text-xs font-medium">Jobs</Link>
-                    <Link href="/app/find/companies" onClick={() => setFindOpen(false)} className="rounded-full bg-cream-dark px-3 py-1 text-xs font-medium">Local businesses</Link>
-                    <Link href="/app/find/companies" onClick={() => setFindOpen(false)} className="rounded-full bg-cream-dark px-3 py-1 text-xs font-medium">Company lookalikes</Link>
+                    <Link href="/app/find/companies?variant=jobs" onClick={() => setFindOpen(false)} className="rounded-full bg-cream-dark px-3 py-1 text-xs font-medium">Jobs</Link>
+                    <Link href="/app/find/companies?variant=local" onClick={() => setFindOpen(false)} className="rounded-full bg-cream-dark px-3 py-1 text-xs font-medium">Local businesses</Link>
+                    <Link href="/app/find/companies?variant=lookalikes" onClick={() => setFindOpen(false)} className="rounded-full bg-cream-dark px-3 py-1 text-xs font-medium">Company lookalikes</Link>
                   </div>
                 </div>
               </div>
@@ -122,7 +130,7 @@ export default function AppShell({ data, children }: { data: ShellData; children
           <NavItem href="/app/section/signals" label="Signals" tag="Upgrade" />
           <NavItem href="/app/section/ads" label="Ads" tag="Upgrade" />
           <NavItem href="/app/section/sequencer" label="Sequencer" tag="Upgrade" />
-          <NavItem href="/app/section/claygents" label="Claygents" />
+          <NavItem href="/app/section/agents" label="Agents" />
           <NavItem href="/app/section/workflows" label="Workflows" tag="Beta" />
           <NavItem href="/app/section/agent-users" label="Agent users" />
           <NavItem href="/app/api-cli" label="API and CLI" active={pathname === "/app/api-cli"} />
@@ -149,6 +157,11 @@ export default function AppShell({ data, children }: { data: ShellData; children
             Đến từ: subscription tháng này +{fmtCredits(50000)} credits (demo).
             <br />Hết thì bấm “Mua thêm credits” để nạp thêm.
           </div>
+          {balance < LOW_BALANCE_THRESHOLD && (
+            <div className="mt-2 rounded-xl bg-[#fdf3d7] px-2.5 py-2 text-[11px] font-medium leading-snug text-ink ring-1 ring-[#d9a514]">
+              ⚠ Số dư thấp — dưới {fmtCredits(LOW_BALANCE_THRESHOLD)} credits, tức dưới giá một “{UPGRADES.call.label}”. Nạp thêm để tránh gián đoạn.
+            </div>
+          )}
           <button onClick={() => setTopupOpen(true)} className="mt-2.5 w-full rounded-full bg-ink py-2 text-sm font-semibold text-white">
             Mua thêm credits
           </button>

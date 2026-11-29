@@ -12,9 +12,9 @@ export async function POST(req: Request) {
   if (!jobId) return NextResponse.json({ error: "jobId required" }, { status: 400 });
   const job = await prisma.job.findUnique({ where: { id: jobId } });
   if (!job) return NextResponse.json({ error: "job not found" }, { status: 404 });
-  if (user.role !== "admin") {
-    const ws = await prisma.workspace.findUnique({ where: { id: job.workspaceId } });
-    if (!ws || ws.ownerId !== user.id) return NextResponse.json({ error: "forbidden" }, { status: 403 });
+  // Same rule as upgrade reports: operator reporting is admin/operator-only.
+  if (user.role !== "admin" && user.role !== "operator") {
+    return NextResponse.json({ error: "forbidden — operator reports are admin/operator only" }, { status: 403 });
   }
   const now = new Date();
   const updated = await prisma.job.update({

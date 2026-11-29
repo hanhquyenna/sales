@@ -8,7 +8,7 @@ import { ACTIONS, COLUMN_ACTIONS, UPGRADES, SUBSCRIPTION, fmtCredits } from "@/l
 const FAQS: Array<[string, string]> = [
   ["How do I pick a plan?", "Start on the free demo workspace: it comes with a 50,000-credit demo grant so you can run every action and see exactly what each one costs. The paid subscription price is chưa chốt — it has not been set yet, and this page will not invent one."],
   ["What are credits? How do they work?", "Credits are the single balance for everything on Quarry. Searches cost 1 credit per row returned, finding a work email costs 10, verifying one costs 1, enrichment costs 25–50, and upgrades (a booked discovery call, a held meeting) cost 22,500 and 39,900. 1 credit = $0.01."],
-  ["Do unused credits roll over?", "Subscription credits follow the plan terms once pricing is set. Top-up credits do not expire in v1. Every movement — grant, top-up, deduction — is written in your credit ledger with its reason."],
+  ["Do unused credits roll over?", "Subscription credits roll over up to one month's worth — this activates when the subscription price is set (it is chưa chốt today, so no rollover is applied yet). Top-up credits do not expire in v1. Every movement — grant, top-up, deduction, refund — is written in your credit ledger with its reason."],
   ["Why is there one balance instead of separate ones?", "Because the data is the cheap part and the outcome is the valuable part. One balance lets a table grow from 1-credit searches to a 39,900-credit held meeting without a second checkout."],
   ["Will I be charged when nothing is found?", "No. Like the tools this platform is modelled on, an enrichment or lookup that returns no result is not charged. Cached repeats are charged the lower cached price (5 credits) and tagged CACHE."],
   ["How do upgrades work?", "You select people in a table, set your acceptance definition (titles, seniority, geography, exclusion list, calendar link) and pay in credits. A supplier then works the order manually. Status moves only on verified supplier reports: received → supplier working → booked (invite sent and accepted, with evidence) → held (the meeting actually happened). Booked is not held: your charge is only final at Held. If a booked meeting no-shows, you choose a free replacement booking or a full credit refund. A 7-day dispute window runs from the Held timestamp."],
@@ -149,7 +149,9 @@ export default function Pricing() {
           {PACKS.map(([credits, price]) => (
             <div key={credits} className="rounded-[24px] bg-white p-5 ring-1 ring-line">
               <div className="text-lg font-bold">{fmtCredits(credits)} credits</div>
-              <div className="text-sm text-ink-soft">Top-up pack — {price} at 1 credit = $0.01</div>
+              <div className="text-sm text-ink-soft">Top-up pack — {price} at 1 credit = $0.01 · top-up credits do not expire in v1</div>
+              <Link href="/app/usage" className="mt-3 block rounded-full bg-ink py-2 text-center text-sm font-semibold text-white">Top up in the app</Link>
+              <div className="mt-2 text-center text-xs text-ink-soft">Demo top-up in v1 — no real payment until Stripe lands.</div>
             </div>
           ))}
         </div>

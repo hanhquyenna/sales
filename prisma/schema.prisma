@@ -12,7 +12,7 @@ datasource db {
 model User {
   id           String      @id @default(cuid())
   email        String      @unique
-  role         String      @default("user") // user | admin
+  role         String      @default("user") // user | admin | operator
   name         String
   passwordHash String
   createdAt    DateTime    @default(now())

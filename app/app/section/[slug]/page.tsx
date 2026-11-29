@@ -5,7 +5,7 @@ const SECTIONS: Record<string, { title: string; tag?: string; body: string }> = 
   signals: { title: "Signals", tag: "Upgrade", body: "Buying signals (job changes, company news, web intent) are gated on paid plans." },
   ads: { title: "Ads", tag: "Upgrade", body: "Audience sync to ad platforms is gated on paid plans." },
   sequencer: { title: "Sequencer", tag: "Upgrade", body: "Outreach sequences are gated on paid plans." },
-  claygents: { title: "Claygents", body: "AI research agents live here. In v1, use the table Tools panel — it runs the same enrichments." },
+  agents: { title: "Agents", body: "AI research agents live here. In v1, use the table Tools panel — it runs the same enrichments." },
   workflows: { title: "Workflows", tag: "Beta", body: "Prebuilt workflows and templates live here. Start from Find leads or open a table to run one." },
   "agent-users": { title: "Agent users", body: "Agent users connect through the API and CLI page with your workspace API key." },
   trash: { title: "Trash", body: "Deleted tables are removed permanently in v1 — nothing is kept here." },

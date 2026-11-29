@@ -19,7 +19,8 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   const ctx = await getCurrentWorkspace();
   if (!ctx) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   const { id: tableId } = await params;
-  const { columnId, rowId } = await req.json().catch(() => ({}));
+  const { columnId, rowId, sandbox } = await req.json().catch(() => ({}));
+  const isSandbox = sandbox === true;
   const wsId = ctx.workspace.id;
 
   const table = await prisma.dataTable.findFirst({ where: { id: tableId, workspaceId: wsId } });
@@ -39,16 +40,23 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     company: data.company,
     linkedinUrl: data.linkedin,
   };
+  // For verify_email the cache MUST be keyed on the email being verified —
+  // i.e. the address found for THIS row (base field or another column's
+  // result). Keying on the verify column's own (empty) cell made every row
+  // share the key "verify_email:email:" and return row 1's result.
+  const emailToVerify =
+    column.actionKey === "verify_email" ? (data.email || findFirstEmail(data)) : undefined;
   const identityKey =
     column.actionKey === "enrich_company"
       ? `company:${data.domain || data.company || row.id}`
       : column.actionKey === "verify_email"
-        ? `email:${data.email || (data[`col_${columnId}`]?.value ?? "")}`
+        ? `email:${emailToVerify ?? `row:${row.id}`}`
         : `person:${(identity.fullName || "").toLowerCase()}@${data.domain || ""}`;
   const cacheKey = `${column.actionKey}:${identityKey}`;
 
   // 1) Cache first — cached rows are charged the cached price and tagged CACHE.
-  const cached = await prisma.lookupCache.findUnique({
+  // Sandbox runs bypass the cache entirely (fresh result, no charge, no write).
+  const cached = isSandbox ? null : await prisma.lookupCache.findUnique({
     where: { workspaceId_cacheKey: { workspaceId: wsId, cacheKey } },
   });
   if (cached) {
@@ -70,7 +78,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   const jobId = await createJob({
     workspaceId: wsId,
     type: column.actionKey,
-    payload: { tableId, columnId, rowId },
+    payload: { tableId, columnId, rowId, sandbox: isSandbox },
   });
   await prisma.job.update({ where: { id: jobId }, data: { status: "running" } });
   let result: SupplierResult;
@@ -80,7 +88,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
       result = await findEmailWaterfallOrdered(order, identity);
       break;
     case "verify_email": {
-      const email = data.email || findFirstEmail(data);
+      const email = emailToVerify;
       if (!email) {
         result = { status: "not_found", payload: {}, supplier: "—", demo: false, costUsd: 0 };
         break;
@@ -105,8 +113,10 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
 
   // Charge only on a billable outcome (Clay rule: no charge when an
   // enrichment returns no result — pricing FAQ in website-inventory.md).
+  // Sandbox runs are never charged.
   const billable = result.status === "found" || result.status === "verified" || result.status === "invalid" || result.status === "done";
-  const price = billable ? def.credits : 0;
+  const price = isSandbox ? 0 : billable ? def.credits : 0;
+  if (isSandbox) result = { ...result, sandbox: true };
   const balance = await getBalance(wsId);
   if (price > 0 && balance < price) {
     return NextResponse.json({ error: "insufficient_credits", balance }, { status: 402 });
@@ -119,7 +129,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     }
     data[`col_${columnId}`] = result;
     await tx.tableRow.update({ where: { id: row.id }, data: { data: JSON.stringify(data) } });
-    if (billable) {
+    if (billable && !isSandbox) {
       await tx.lookupCache.upsert({
         where: { workspaceId_cacheKey: { workspaceId: wsId, cacheKey } },
         create: {

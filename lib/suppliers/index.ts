@@ -20,6 +20,8 @@ export interface SupplierResult {
   supplier: string; // adapter that produced it
   demo: boolean; // true when simulated (no env key)
   costUsd: number; // our true cost per credit-price-book.csv
+  cached?: boolean; // set by the runner when served from LookupCache
+  sandbox?: boolean; // set by the runner for sandbox runs (no charge, no cache)
 }
 
 export interface SupplierAdapter {
