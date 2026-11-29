@@ -9,7 +9,7 @@
 //
 // Run once against the production DATABASE_URL (same pattern as
 // migrate-div10.mjs):  node scripts/normalise-ledger-reasons.mjs
-const { PrismaClient } = require("@prisma/client");
+import { PrismaClient } from "@prisma/client";
 
 const VIETNAMESE = /[àáâãèéêìíòóôõùúýăđĩũơưạảấầẩẫậắằẳẵặẹẻẽếềểễệỉịọỏốồổỗộớờởỡợụủứừửữựỳỵỷỹ]/i;
 
