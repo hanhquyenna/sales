@@ -11,16 +11,17 @@ import Faq from "@/components/site/product/Faq";
    set). No entry claims a live connection: connecting happens per user,
    in Settings > Connections, with their own key. */
 
-const BLUEPRINT_TILES: Array<[number, number, string, string]> = [
-  // [col, row, saturated tile colour, glyph] scattered on the blueprint
-  // grid, Clay-style: full-colour tiles carrying a bold white glyph, never
-  // empty boxes.
-  [1, 1, "bg-pop-peach text-white", "bolt"],
-  [5, 0, "bg-pop-blue text-white", "plug"],
-  [9, 1, "bg-pop-purple text-white", "layers"],
-  [12, 0, "bg-accent text-white", "db"],
-  [3, 2, "bg-pop-pink text-white", "link"],
-  [11, 2, "bg-lime text-ink", "chat"],
+const BLUEPRINT_TILES: Array<{ side: "left" | "right"; top: number; tint: string; glyph: string }> = [
+  // Saturated tiles anchored in the side gutters OUTSIDE the centred
+  // search card, Clay-style: full-colour tiles carrying a bold white
+  // glyph. They used to be scattered across the whole hero on a 92px
+  // grid, so the opaque card cut several of them in half.
+  { side: "left", top: 108, tint: "bg-pop-peach text-white", glyph: "bolt" },
+  { side: "left", top: 298, tint: "bg-pop-pink text-white", glyph: "link" },
+  { side: "left", top: 488, tint: "bg-pop-purple text-white", glyph: "layers" },
+  { side: "right", top: 108, tint: "bg-pop-blue text-white", glyph: "plug" },
+  { side: "right", top: 298, tint: "bg-accent text-white", glyph: "db" },
+  { side: "right", top: 488, tint: "bg-lime text-ink", glyph: "chat" },
 ];
 
 const GLYPHS: Record<string, React.ReactNode> = {
@@ -39,10 +40,16 @@ export default function IntegrationsPage() {
       <main>
         {/* Blueprint hero */}
         <section className="relative overflow-hidden" style={{ backgroundColor: "#efe9db", backgroundImage: "linear-gradient(rgba(22,21,15,0.085) 1px, transparent 1px), linear-gradient(90deg, rgba(22,21,15,0.085) 1px, transparent 1px)", backgroundSize: "92px 92px" }}>
-          <div className="pointer-events-none absolute inset-0 hidden lg:block" aria-hidden>
-            {BLUEPRINT_TILES.map(([c, r, tint, glyph], i) => (
-              <span key={i} className={`absolute flex h-[92px] w-[92px] items-center justify-center ${tint}`} style={{ left: `calc(${c} * 92px + (100vw - 1280px) / 2 - 180px)`, top: r * 92 }}>
-                <svg viewBox="0 0 20 20" className="h-9 w-9" fill="none" aria-hidden>{GLYPHS[glyph]}</svg>
+          <div className="pointer-events-none absolute inset-0 hidden xl:block" aria-hidden>
+            {BLUEPRINT_TILES.map((t, i) => (
+              <span
+                key={i}
+                className={`absolute flex h-[92px] w-[92px] items-center justify-center ${t.tint}`}
+                style={t.side === "left"
+                  ? { left: "calc((100vw - 1280px) / 2 + 28px)", top: t.top }
+                  : { right: "calc((100vw - 1280px) / 2 + 28px)", top: t.top }}
+              >
+                <svg viewBox="0 0 20 20" className="h-9 w-9" fill="none" aria-hidden>{GLYPHS[t.glyph]}</svg>
               </span>
             ))}
           </div>
@@ -74,7 +81,7 @@ export default function IntegrationsPage() {
         <section className={`${WRAP} pb-20 md:pb-24`}>
           <SectionHead
             eyebrow="Bring your own account"
-            title={<>Your keys, <span className="text-ink-soft">your accounts, your bills</span></>}
+            title={<>Your keys,{" "}<span className="text-ink-soft">your accounts, your bills</span></>}
             sub="When you connect a tool here, it is your account and your credits that run inside your tables. Connections are always your own keys, under your own account."
           />
           <div className="mt-12 grid gap-4 md:grid-cols-3">

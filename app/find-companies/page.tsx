@@ -25,7 +25,7 @@ function FilterChips({ rows }: { rows: Array<[string, string]> }) {
 
 function HeroSearchMock() {
   return (
-    <div className="relative rounded-[32px] bg-[#065231] px-5 py-10 md:px-10" style={{ backgroundImage: `${contourTexture("rgba(255,255,255,0.09)")}`, backgroundSize: "560px 560px" }}>
+    <div aria-hidden className="relative rounded-[32px] bg-[#065231] px-5 py-10 md:px-10 pointer-events-none" style={{ backgroundImage: `${contourTexture("rgba(255,255,255,0.09)")}`, backgroundSize: "560px 560px" }}>
       <div className="relative grid items-start gap-6 lg:grid-cols-[340px_1fr]">
         <div className="rounded-[12px] bg-white p-5">
           <div className="flex items-center gap-2">
@@ -84,7 +84,7 @@ function HeroSearchMock() {
 
 function RegisterMock() {
   return (
-    <div className="overflow-hidden rounded-[12px] bg-white ring-1 ring-black/5">
+    <div aria-hidden className="overflow-hidden rounded-[12px] bg-white ring-1 ring-black/5 pointer-events-none">
       <div className="flex items-center gap-2.5 border-b border-line px-5 py-3.5">
         <span className="text-[13px] font-bold">Northgate Engineering Ltd</span>
         <span className="pill pill-green ml-auto">Active</span>
@@ -111,7 +111,7 @@ function RegisterMock() {
 
 function PeopleNextMock() {
   return (
-    <div className="overflow-hidden rounded-[12px] bg-white ring-1 ring-black/5">
+    <div aria-hidden className="overflow-hidden rounded-[12px] bg-white ring-1 ring-black/5 pointer-events-none">
       <div className="border-b border-line px-5 py-3.5 text-[13px] font-bold">Northgate Engineering · people</div>
       <table className="w-full text-left text-[13px]">
         <thead>
@@ -287,7 +287,7 @@ export default function FindCompaniesPage() {
         <section className={`${WRAP} py-20 md:py-24`}>
           <SectionHead
             eyebrow="Why start with companies"
-            title={<>The list is the market, <span className="text-ink-soft">defined once</span></>}
+            title={<>The list is the market,{" "}<span className="text-ink-soft">defined once</span></>}
             sub="Define the companies once and every later step, people, emails, calls, meetings, works from the same definition instead of a fresh guess each time."
           />
           <div className="mt-12 grid gap-4 md:grid-cols-2 lg:grid-cols-3">

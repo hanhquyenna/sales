@@ -2,7 +2,7 @@
 title: Pay per result, not per seat
 date: 2026-11-29
 excerpt: Seat pricing charges you for the people on your team. Result pricing charges you for the thing you actually wanted: a verified email, a booked call, a meeting that happened.
-image: https://images.unsplash.com/photo-1556761175-b413da4baf72?auto=format&fit=crop&w=1600&q=80
+image: /art/blog/pay-per-result.webp
 ---
 
 Most business software is priced per seat - per person on your team - because seats are easy to count. But nobody ever wanted a seat. They wanted the list finished, the email checked, the meeting in the calendar.

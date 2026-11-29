@@ -16,8 +16,8 @@ const CRITERIA: Array<[string, string]> = [
 
 function MeetingPanel() {
   return (
-    <div
-      className="relative rounded-[32px] bg-[#065231] px-5 py-10 md:px-10 lg:py-14"
+    <div aria-hidden
+      className="relative rounded-[32px] bg-[#065231] px-5 py-10 md:px-10 lg:py-14 pointer-events-none"
       style={{ backgroundImage: `${contourTexture("rgba(255,255,255,0.09)")}`, backgroundSize: "560px 560px" }}
     >
       <div className="mx-auto grid max-w-4xl gap-5 lg:grid-cols-[0.95fr_1.05fr]">
@@ -66,7 +66,7 @@ export default function HeldQualifiedMeetingsPage() {
     <UseCaseShell>
       <HeroBlock
         eyebrow="Use case · Upgrade orders"
-        title={<>Held qualified meetings, <span className="text-ink-soft">or you do not pay</span></>}
+        title={<>Held qualified meetings,{" "}<span className="text-ink-soft">or you do not pay</span></>}
         sub="The strictest way to buy a conversation: you define what qualified means before anything is charged, and the full price is paid only when the meeting actually happens and the person who attends matches your definition."
       >
         <MeetingPanel />
@@ -78,7 +78,7 @@ export default function HeldQualifiedMeetingsPage() {
           <Reveal>
             <div>
               <Eyebrow>What qualified means</Eyebrow>
-              <h2 className="mt-5 text-4xl font-semibold leading-[1.08] tracking-[-0.02em] md:text-[44px]">Your definition, <span className="text-ink-soft">checked line by line</span></h2>
+              <h2 className="mt-5 text-4xl font-semibold leading-[1.08] tracking-[-0.02em] md:text-[44px]">Your definition,{" "}<span className="text-ink-soft">checked line by line</span></h2>
               <p className="mt-5 text-[17px] leading-relaxed text-ink-soft">
                 Qualified is not our word, it is yours. Before an order starts, you set the job titles and seniority that count, the company fit you need, and an exclusion list of people and companies never to approach. Those lines are saved on the order.
               </p>
@@ -106,7 +106,7 @@ export default function HeldQualifiedMeetingsPage() {
       <section className={`${WRAP} pb-20 md:pb-24`}>
         <SectionHead
           eyebrow="How it works"
-          title={<>Define it once, <span className="text-ink-soft">pay when it happens</span></>}
+          title={<>Define it once,{" "}<span className="text-ink-soft">pay when it happens</span></>}
         />
         <StepsGrid steps={[
           ["1", "Set the criteria", "From any table, select rows and define who counts: job titles, seniority, area, company fit, your typical deal value, proof points, calendar link, and an exclusion list. One form, filled in once."],
@@ -121,7 +121,7 @@ export default function HeldQualifiedMeetingsPage() {
           <div className="grid gap-10 lg:grid-cols-2">
             <Reveal>
               <div>
-                <h2 className="text-4xl font-semibold leading-[1.08] tracking-[-0.02em] md:text-[44px]">The guarantee is <span className="text-lime">the product</span></h2>
+                <h2 className="text-4xl font-semibold leading-[1.08] tracking-[-0.02em] md:text-[44px]">The guarantee is{" "}<span className="text-lime">the product</span></h2>
                 <p className="mt-5 text-[17px] leading-relaxed text-white/75">
                   Most outreach is paid for whether it works or not: seats, sends, attempts. A held qualified meeting is paid for at the one moment it has demonstrably worked, when the right person sat in the meeting you asked for.
                 </p>
@@ -147,7 +147,7 @@ export default function HeldQualifiedMeetingsPage() {
 
       <PricingStrip
         eyebrow="Pricing"
-        title={<>One price, <span className="text-ink-soft">settled at held</span></>}
+        title={<>One price,{" "}<span className="text-ink-soft">settled at held</span></>}
         sub="The same product in credits or as a fixed-price package in both markets. Upgrades are paid from top-up credits or packages, never from subscription credits."
         cards={[
           { label: "In credits", price: "3,990", per: "credits per meeting", desc: "Settles only when the meeting is held and the attendee matches your criteria.", featured: true },

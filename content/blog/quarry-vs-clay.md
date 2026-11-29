@@ -2,7 +2,7 @@
 title: Quarry vs Clay: one credit balance vs actions + data credits
 date: 2026-11-29
 excerpt: Clay splits its bill into actions and data credits and charges per seat. Quarry runs everything - searches, emails, even held meetings - from a single credit balance, priced per result.
-image: https://images.unsplash.com/photo-1460925895917-afdab827c52f?auto=format&fit=crop&w=1600&q=80
+image: /art/blog/quarry-vs-clay.webp
 ---
 
 Clay is the tool Quarry's design is based on, so this comparison uses Clay's own published numbers and the numbers shown inside Clay itself, captured in November 2026. Facts first, opinions after.

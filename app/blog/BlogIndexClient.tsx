@@ -36,7 +36,7 @@ function Card({ p }: { p: PostCard }) {
   );
 }
 
-export default function BlogIndexClient({ posts, featuredSlug }: { posts: PostCard[]; featuredSlug: string }) {
+export default function BlogIndexClient({ posts, featuredSlug, featuredImage }: { posts: PostCard[]; featuredSlug: string; featuredImage?: string }) {
   const categories = ["All", ...Array.from(new Set(posts.map((p) => p.category)))];
   const [active, setActive] = useState("All");
   const featured = posts.find((p) => p.slug === featuredSlug) ?? posts[0];
@@ -49,7 +49,7 @@ export default function BlogIndexClient({ posts, featuredSlug }: { posts: PostCa
         <section className="mx-auto w-full max-w-[1328px] px-4 sm:px-6">
           <Link href={`/blog/${featured.slug}`} className="group grid overflow-hidden rounded-[32px] bg-white ring-1 ring-line transition hover:ring-accent md:grid-cols-2">
             <div className="relative h-64 md:h-auto md:min-h-[340px]">
-              <Image src={featured.image} alt={featured.title} fill className="object-cover" sizes="(max-width: 768px) 100vw, 50vw" priority />
+              <Image src={featuredImage ?? featured.image} alt={featured.title} fill className="object-cover" sizes="(max-width: 768px) 100vw, 50vw" priority />
             </div>
             <div className="flex flex-col justify-center p-8 md:p-10">
               <div className="flex items-center gap-2 text-xs text-ink-soft">
@@ -81,7 +81,7 @@ export default function BlogIndexClient({ posts, featuredSlug }: { posts: PostCa
             </button>
           ))}
           <span className="ml-1 text-sm text-ink-soft">
-            {visible.length} {visible.length === 1 ? "article" : "articles"}
+            {`${visible.length} ${visible.length === 1 ? "article" : "articles"}`}
           </span>
         </div>
         <div className="mt-6 grid gap-5 md:grid-cols-3">

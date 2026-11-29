@@ -23,8 +23,8 @@ const STATUSES: Array<[string, string, boolean]> = [
 
 function OrderPanel() {
   return (
-    <div
-      className="relative rounded-[32px] bg-[#065231] px-5 py-10 md:px-10 lg:py-14"
+    <div aria-hidden
+      className="relative rounded-[32px] bg-[#065231] px-5 py-10 md:px-10 lg:py-14 pointer-events-none"
       style={{ backgroundImage: `${contourTexture("rgba(255,255,255,0.09)")}`, backgroundSize: "560px 560px" }}
     >
       <div className="mx-auto grid max-w-4xl gap-5 lg:grid-cols-[1.1fr_0.9fr]">
@@ -74,7 +74,7 @@ export default function BookedDiscoveryCallsPage() {
     <UseCaseShell>
       <HeroBlock
         eyebrow="Use case · Upgrade orders"
-        title={<>Booked discovery calls, <span className="text-ink-soft">paid per result</span></>}
+        title={<>Booked discovery calls,{" "}<span className="text-ink-soft">paid per result</span></>}
         sub="Select the rows you want to talk to, fill in one short form, and order. You get a discovery call that has been invited and accepted, with proof, for one fixed price in credits. No seats, no retainers, no per-email charges."
       >
         <OrderPanel />
@@ -86,7 +86,7 @@ export default function BookedDiscoveryCallsPage() {
           <Reveal>
             <div>
               <Eyebrow>What booked means</Eyebrow>
-              <h2 className="mt-5 text-4xl font-semibold leading-[1.08] tracking-[-0.02em] md:text-[44px]">An accepted invite, <span className="text-ink-soft">with proof</span></h2>
+              <h2 className="mt-5 text-4xl font-semibold leading-[1.08] tracking-[-0.02em] md:text-[44px]">An accepted invite,{" "}<span className="text-ink-soft">with proof</span></h2>
               <p className="mt-5 text-[17px] leading-relaxed text-ink-soft">
                 Booked has a precise meaning on Quarry: an invitation was sent to the person you selected, and that person accepted it. The acceptance is recorded on the order, so you can see exactly what you paid for, and the call sits on your calendar at a time you opened.
               </p>
@@ -114,7 +114,7 @@ export default function BookedDiscoveryCallsPage() {
       <section className={`${WRAP} pb-20 md:pb-24`}>
         <SectionHead
           eyebrow="How ordering works"
-          title={<>One form, filled in <span className="text-ink-soft">once</span></>}
+          title={<>One form, filled in{" "}<span className="text-ink-soft">once</span></>}
           sub="The form is the whole briefing. It is asked once per order and reused for every call in it, so the tenth call is ordered exactly like the first."
         />
         <StepsGrid steps={[
@@ -136,7 +136,7 @@ export default function BookedDiscoveryCallsPage() {
 
       <PricingStrip
         eyebrow="Pricing"
-        title={<>One fixed price <span className="text-ink-soft">per booked call</span></>}
+        title={<>One fixed price{" "}<span className="text-ink-soft">per booked call</span></>}
         sub="The same product in credits or as a fixed-price package, in both markets. Subscription credits never pay for upgrades; calls are paid from top-up credits or packages."
         cards={[
           { label: "In credits", price: "2,250", per: "credits per call", desc: "Order from any table. The charge is only final when the call is held.", featured: true },

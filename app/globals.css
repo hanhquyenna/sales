@@ -87,12 +87,8 @@ html, body {
 
 .carousel-track { transition: transform .72s cubic-bezier(.22, .9, .28, 1); }
 
-/* Reveal on scroll: opacity + 14px rise, once, 0.7s ease-out. */
-.reveal { opacity: 0; transform: translateY(14px); transition: opacity .7s ease-out, transform .7s cubic-bezier(.22, .9, .28, 1); }
-.reveal.is-in { opacity: 1; transform: translateY(0); }
 @media (prefers-reduced-motion: reduce) {
   .marquee-track, .kenburns, .tab-in { animation: none; }
-  .reveal { opacity: 1; transform: none; transition: none; }
   .carousel-track { transition: none; }
 }
 

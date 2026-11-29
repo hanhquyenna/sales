@@ -41,17 +41,18 @@ export default function AboutPage() {
         </div>
       </section>
 
-      {/* Brand band */}
+      {/* Brand band: rich strata scene, caption on a solid deep-green strip
+          below the image (white text over the old pale image + gradient
+          was unreadable). */}
       <section className={`${WRAP} pt-14`}>
         <Reveal>
-          <div className="group relative overflow-hidden rounded-[40px]">
-            <div className="relative h-[380px] md:h-[460px]">
-              <Image src="/art/hero-landscape.png" alt="Layered clay strata terraces around a glowing table, the Quarry brand landscape" fill className="object-cover" sizes="1328px" priority />
-              <div className="cta-gradient absolute inset-0" />
-              <div className="absolute inset-x-0 bottom-0 p-8 text-white md:p-12">
-                <div className="max-w-xl text-[26px] font-semibold leading-snug tracking-[-0.02em] md:text-[32px]">
-                  One platform selling leads, run on sources we aggregate so you do not have to.
-                </div>
+          <div className="group relative overflow-hidden rounded-[40px] bg-band-deep">
+            <div className="relative h-[340px] md:h-[420px]">
+              <Image src="/art/hero-grid.webp" alt="Layered clay strata terraces in deep green, cream and ink, the Quarry brand landscape" fill className="object-cover" sizes="1328px" priority />
+            </div>
+            <div className="px-8 py-7 text-white md:px-12 md:py-9">
+              <div className="max-w-xl text-[24px] font-semibold leading-snug tracking-[-0.02em] md:text-[30px]">
+                One platform selling leads, run on sources we aggregate so you do not have to.
               </div>
             </div>
           </div>

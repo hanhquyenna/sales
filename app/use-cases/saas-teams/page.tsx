@@ -15,8 +15,8 @@ const ROWS: Array<[string, string, string]> = [
 
 function SaasPanel() {
   return (
-    <div
-      className="relative rounded-[32px] bg-[#065231] px-5 py-10 md:px-10 lg:py-14"
+    <div aria-hidden
+      className="relative rounded-[32px] bg-[#065231] px-5 py-10 md:px-10 lg:py-14 pointer-events-none"
       style={{ backgroundImage: `${contourTexture("rgba(255,255,255,0.09)")}`, backgroundSize: "560px 560px" }}
     >
       <div className="mx-auto max-w-3xl overflow-hidden rounded-[12px] bg-white">
@@ -53,7 +53,7 @@ export default function SaasTeamsPage() {
     <UseCaseShell>
       <HeroBlock
         eyebrow="Use case · SaaS teams"
-        title={<>Pipeline priced <span className="text-ink-soft">per result</span></>}
+        title={<>Pipeline priced{" "}<span className="text-ink-soft">per result</span></>}
         sub="For US SaaS teams: turn your ICP into one table of accounts and revenue leaders with verified work emails, then pay for booked calls and held meetings instead of seats your reps never open."
       >
         <SaasPanel />
@@ -62,7 +62,7 @@ export default function SaasTeamsPage() {
       <section className={`${WRAP} py-20 md:py-24`}>
         <SectionHead
           eyebrow="How it works"
-          title={<>From ICP to meetings <span className="text-ink-soft">in one balance</span></>}
+          title={<>From ICP to meetings{" "}<span className="text-ink-soft">in one balance</span></>}
           sub="Data and meetings usually live in three tools with three bills. On Quarry the table is the product, and everything after it, from an email check to a held meeting, spends from the same credits."
         />
         <StepsGrid steps={[
@@ -93,7 +93,7 @@ export default function SaasTeamsPage() {
 
       <PricingStrip
         eyebrow="US packages"
-        title={<>Dollar prices, <span className="text-ink-soft">no surprises</span></>}
+        title={<>Dollar prices,{" "}<span className="text-ink-soft">no surprises</span></>}
         sub="Lead packs and meetings at fixed US prices. Inside the app the same work runs on credits: 2,250 for a booked call, 3,990 for a held meeting."
         cards={[
           { label: "25 verified leads", price: "$129", per: "per pack", desc: "25 named revenue leaders at ICP accounts, each with a work email found and verified." },

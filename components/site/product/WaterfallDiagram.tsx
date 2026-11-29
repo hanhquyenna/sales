@@ -59,8 +59,8 @@ function ArrowLine({ head = false }: { head?: boolean }) {
 
 export default function WaterfallDiagram() {
   return (
-    <div
-      className="relative overflow-hidden rounded-[28px] bg-[#f3eee0] p-4 md:p-7"
+    <div aria-hidden
+      className="relative overflow-hidden rounded-[28px] bg-[#f3eee0] p-4 md:p-7 pointer-events-none"
       style={{ backgroundImage: contourTexture("rgba(22,21,15,0.055)"), backgroundSize: "560px 560px" }}
     >
       <div className="flex items-stretch gap-2 md:gap-2.5">

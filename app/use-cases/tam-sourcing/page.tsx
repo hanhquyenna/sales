@@ -16,8 +16,8 @@ const MARKET_ROWS: Array<[string, string, string]> = [
 
 function MarketPanel() {
   return (
-    <div
-      className="relative rounded-[32px] bg-[#065231] px-5 py-10 md:px-10 lg:py-14"
+    <div aria-hidden
+      className="relative rounded-[32px] bg-[#065231] px-5 py-10 md:px-10 lg:py-14 pointer-events-none"
       style={{ backgroundImage: `${contourTexture("rgba(255,255,255,0.09)")}`, backgroundSize: "560px 560px" }}
     >
       <div className="mx-auto max-w-3xl overflow-hidden rounded-[12px] bg-white">
@@ -54,7 +54,7 @@ export default function TamSourcingPage() {
     <UseCaseShell>
       <HeroBlock
         eyebrow="Use case · Finding your whole market"
-        title={<>Find everyone <span className="text-ink-soft">in your market</span></>}
+        title={<>Find everyone{" "}<span className="text-ink-soft">in your market</span></>}
         sub="Most teams sell to a sample of their market and call it the list. Quarry builds the whole thing: every company that matches your filters, in one table, counted before you spend, ready to fill with people, emails, calls and meetings."
       >
         <MarketPanel />
@@ -66,7 +66,7 @@ export default function TamSourcingPage() {
           <Reveal>
             <div>
               <Eyebrow>Why whole-market</Eyebrow>
-              <h2 className="mt-5 text-4xl font-semibold leading-[1.08] tracking-[-0.02em] md:text-[44px]">A partial list hides <span className="text-ink-soft">your best accounts</span></h2>
+              <h2 className="mt-5 text-4xl font-semibold leading-[1.08] tracking-[-0.02em] md:text-[44px]">A partial list hides{" "}<span className="text-ink-soft">your best accounts</span></h2>
               <p className="mt-5 text-[17px] leading-relaxed text-ink-soft">
                 Lists are usually built from whoever a search happened to surface: the first pages, the familiar names, the companies a rep already knew. The accounts you never saw never got a chance to buy, and nobody can say how big the gap is.
               </p>
@@ -94,7 +94,7 @@ export default function TamSourcingPage() {
       <section className={`${WRAP} pb-20 md:pb-24`}>
         <SectionHead
           eyebrow="How it works"
-          title={<>Define it, count it, <span className="text-ink-soft">build all of it</span></>}
+          title={<>Define it, count it,{" "}<span className="text-ink-soft">build all of it</span></>}
         />
         <StepsGrid steps={[
           ["1", "Define the market", "Use the Find companies filters: industry, country, company size, company type, yearly revenue, year founded and location type. Narrow or widen until the market on screen is the market you mean."],
@@ -109,7 +109,7 @@ export default function TamSourcingPage() {
           <div className="grid gap-10 lg:grid-cols-[0.9fr_1.1fr]">
             <Reveal>
               <div>
-                <h2 className="text-4xl font-semibold leading-[1.08] tracking-[-0.02em] md:text-[44px]">Complete, and kept <span className="text-ink-soft">complete</span></h2>
+                <h2 className="text-4xl font-semibold leading-[1.08] tracking-[-0.02em] md:text-[44px]">Complete, and kept{" "}<span className="text-ink-soft">complete</span></h2>
                 <p className="mt-5 text-[17px] leading-relaxed text-ink-soft">
                   A market list decays the day it is built: companies open, close, merge and move. A saved whole-market table refreshes into itself, so new matches arrive as new rows and the list stays the whole market, not a snapshot of it.
                 </p>
@@ -139,7 +139,7 @@ export default function TamSourcingPage() {
 
       <PricingStrip
         eyebrow="What it costs"
-        title={<>Priced per row, <span className="text-ink-soft">counted up front</span></>}
+        title={<>Priced per row,{" "}<span className="text-ink-soft">counted up front</span></>}
         sub="A whole market is affordable because the unit prices are small and known in advance. A 3,683-row market table costs 368.3 credits to create, before any optional fill-ins."
         cards={[
           { label: "Create the table", price: "0.1", per: "credits per row", desc: "Every matching company becomes a row. The count is shown first, so the total is never a surprise.", featured: true },

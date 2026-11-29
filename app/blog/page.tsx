@@ -46,7 +46,7 @@ export default async function BlogIndex() {
       </section>
 
       <div className="pt-12">
-        <BlogIndexClient posts={posts} featuredSlug={FEATURED_SLUG} />
+        <BlogIndexClient posts={posts} featuredSlug={FEATURED_SLUG} featuredImage="/art/blog/featured.webp" />
       </div>
 
       {/* Credits callout */}

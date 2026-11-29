@@ -112,7 +112,7 @@ export function TestimonialBand({ items, heading }: { items: Testimonial[]; head
       <div className={WRAP}>
         <Reveal>
           <h2 className="text-[40px] font-semibold tracking-[-0.02em] md:text-[48px]">
-            {heading ?? <>Hear it from <span className="text-ink/45">the teams using it</span></>}
+            {heading ?? <>Hear it from{" "}<span className="text-ink/45">the teams using it</span></>}
           </h2>
           <div className="mt-10 grid gap-5 md:grid-cols-3">
             {items.map((t) => (
@@ -120,11 +120,6 @@ export function TestimonialBand({ items, heading }: { items: Testimonial[]; head
                 <div className="relative h-[300px]">
                   <Image src={t.photo} alt="" fill className="photo-grade object-cover" sizes="400px" />
                   <div className="photo-veil absolute inset-0" />
-                  <span className="absolute inset-0 flex items-center justify-center">
-                    <span className="flex h-14 w-14 items-center justify-center rounded-full bg-white/95">
-                      <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden><path d="M8 5v14l11-7z" /></svg>
-                    </span>
-                  </span>
                 </div>
                 <div className="p-8">
                   <p className="text-[18px] leading-relaxed">&ldquo;{t.quote}&rdquo;</p>
