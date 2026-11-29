@@ -148,7 +148,7 @@ export default function Directory() {
             {shown.map((e) => (
               <article key={e.name} className="group flex flex-col bg-white p-6 transition hover:bg-panel">
                 <div className="flex items-start justify-between">
-                  <span className={`flex h-11 w-11 items-center justify-center rounded-[12px] text-[15px] font-extrabold text-white ${e.tint}`} aria-hidden>{initials(e.name)}</span>
+                  <span className={`flex h-11 w-11 items-center justify-center rounded-[12px] text-[15px] font-semibold text-white ${e.tint}`} aria-hidden>{initials(e.name)}</span>
                   <span className="flex items-center gap-1.5 text-[11.5px] font-semibold text-ink-soft">
                     <svg viewBox="0 0 20 20" className="h-3.5 w-3.5" fill="none" aria-hidden><circle cx="7.5" cy="7.5" r="4.5" stroke="currentColor" strokeWidth="1.6" /><path d="M11 11l5.5 5.5M14.5 14.5l2-2M12 12l1.8-1.8" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" /></svg>
                     {e.method}

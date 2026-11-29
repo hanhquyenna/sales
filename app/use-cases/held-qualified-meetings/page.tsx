@@ -17,11 +17,11 @@ const CRITERIA: Array<[string, string]> = [
 function MeetingPanel() {
   return (
     <div
-      className="relative rounded-[32px] bg-[#065231] px-5 py-10 shadow-[0_24px_60px_rgba(4,61,36,0.3)] md:px-10 lg:py-14"
+      className="relative rounded-[32px] bg-[#065231] px-5 py-10 md:px-10 lg:py-14"
       style={{ backgroundImage: `${contourTexture("rgba(255,255,255,0.09)")}, radial-gradient(ellipse 70% 55% at 50% 0%, rgba(215,233,79,0.16), transparent 65%)`, backgroundSize: "560px 560px, 100% 100%" }}
     >
       <div className="mx-auto grid max-w-4xl gap-5 lg:grid-cols-[0.95fr_1.05fr]">
-        <div className="rounded-[20px] bg-white p-6 shadow-[0_18px_40px_rgba(0,0,0,0.22)]">
+        <div className="rounded-[20px] bg-white p-6">
           <div className="text-[12px] font-bold uppercase tracking-[0.1em] text-ink-soft">Your qualification criteria</div>
           <div className="mt-4 space-y-3">
             {CRITERIA.map(([k, v]) => (
@@ -37,7 +37,7 @@ function MeetingPanel() {
           <p className="mt-4 text-[12.5px] leading-relaxed text-ink-soft">Set once, before anything is charged. The meeting is checked against exactly these lines.</p>
         </div>
         <div className="flex flex-col gap-5">
-          <div className="rounded-[20px] bg-white p-6 shadow-[0_18px_40px_rgba(0,0,0,0.22)]">
+          <div className="rounded-[20px] bg-white p-6">
             <div className="flex items-center gap-2">
               <span className="text-[14px] font-bold">Discovery meeting</span>
               <span className="ml-auto rounded-full bg-tint-lime px-2.5 py-1 text-[11px] font-bold text-pop-lime">Held</span>
@@ -49,7 +49,7 @@ function MeetingPanel() {
               <div className="flex justify-between gap-4"><span className="text-ink-soft">Dispute window</span><span className="font-semibold">7 days from the held time</span></div>
             </div>
           </div>
-          <div className="rounded-[20px] bg-ink p-6 text-white shadow-[0_18px_40px_rgba(0,0,0,0.22)]">
+          <div className="rounded-[20px] bg-ink p-6 text-white">
             <div className="text-[14px] font-bold">Not held, not qualified, not charged</div>
             <p className="mt-2 text-[13.5px] leading-relaxed text-white/75">
               The full price settles only when the meeting has taken place and the person who attended matches the criteria you set.
@@ -78,7 +78,7 @@ export default function HeldQualifiedMeetingsPage() {
           <Reveal>
             <div>
               <Eyebrow>What qualified means</Eyebrow>
-              <h2 className="mt-5 text-4xl font-extrabold leading-[1.08] tracking-[-0.02em] md:text-[44px]">Your definition, <span className="text-ink-soft">checked line by line</span></h2>
+              <h2 className="mt-5 text-4xl font-semibold leading-[1.08] tracking-[-0.02em] md:text-[44px]">Your definition, <span className="text-ink-soft">checked line by line</span></h2>
               <p className="mt-5 text-[17px] leading-relaxed text-ink-soft">
                 Qualified is not our word, it is yours. Before an order starts, you set the job titles and seniority that count, the company fit you need, and an exclusion list of people and companies never to approach. Those lines are saved on the order.
               </p>
@@ -121,7 +121,7 @@ export default function HeldQualifiedMeetingsPage() {
           <div className="grid gap-10 lg:grid-cols-2">
             <Reveal>
               <div>
-                <h2 className="text-4xl font-extrabold leading-[1.08] tracking-[-0.02em] md:text-[44px]">The guarantee is <span className="text-lime">the product</span></h2>
+                <h2 className="text-4xl font-semibold leading-[1.08] tracking-[-0.02em] md:text-[44px]">The guarantee is <span className="text-lime">the product</span></h2>
                 <p className="mt-5 text-[17px] leading-relaxed text-white/75">
                   Most outreach is paid for whether it works or not: seats, sends, attempts. A held qualified meeting is paid for at the one moment it has demonstrably worked, when the right person sat in the meeting you asked for.
                 </p>

@@ -14,12 +14,12 @@ import Faq from "@/components/site/product/Faq";
 
 function ConnectorDiagram() {
   return (
-    <div className="relative rounded-[32px] bg-[#065231] px-5 py-10 shadow-[0_24px_60px_rgba(4,61,36,0.3)] md:px-10 lg:pb-14 lg:pt-24" style={{ backgroundImage: `${contourTexture("rgba(255,255,255,0.09)")}, radial-gradient(ellipse 70% 55% at 50% 0%, rgba(215,233,79,0.16), transparent 65%)`, backgroundSize: "560px 560px, 100% 100%" }}>
+    <div className="relative rounded-[32px] bg-[#065231] px-5 py-10 md:px-10 lg:pb-14 lg:pt-24" style={{ backgroundImage: `${contourTexture("rgba(255,255,255,0.09)")}, radial-gradient(ellipse 70% 55% at 50% 0%, rgba(215,233,79,0.16), transparent 65%)`, backgroundSize: "560px 560px, 100% 100%" }}>
       {/* floating tags on the connector paths */}
-      <span className="absolute left-[10%] top-[7%] z-20 hidden items-center gap-1.5 rounded-full bg-lime px-3 py-1.5 text-[11px] font-bold text-ink shadow-[0_8px_20px_rgba(0,0,0,0.25)] lg:inline-flex" aria-hidden>
+      <span className="absolute left-[10%] top-[7%] z-20 hidden items-center gap-1.5 rounded-full bg-lime px-3 py-1.5 text-[11px] font-bold text-ink lg:inline-flex" aria-hidden>
         Saved searches <span className="h-1.5 w-1.5 rounded-full bg-ink" />
       </span>
-      <span className="absolute right-[6%] top-[7%] z-20 hidden items-center gap-1.5 rounded-full bg-lime px-3 py-1.5 text-[11px] font-bold text-ink shadow-[0_8px_20px_rgba(0,0,0,0.25)] lg:inline-flex" aria-hidden>
+      <span className="absolute right-[6%] top-[7%] z-20 hidden items-center gap-1.5 rounded-full bg-lime px-3 py-1.5 text-[11px] font-bold text-ink lg:inline-flex" aria-hidden>
         <span className="h-1.5 w-1.5 rounded-full bg-ink" /> Verified emails
       </span>
       {/* dashed connector paths */}
@@ -31,7 +31,7 @@ function ConnectorDiagram() {
       </svg>
       <div className="relative grid items-start gap-6 lg:grid-cols-[280px_1fr_280px]">
         {/* Input card */}
-        <div className="rounded-[20px] bg-white p-5 shadow-[0_18px_40px_rgba(0,0,0,0.22)] lg:mt-14">
+        <div className="rounded-[20px] bg-white p-5 lg:mt-14">
           <div className="text-[11px] font-bold uppercase tracking-[0.14em] text-ink-soft">Input</div>
           <div className="mt-3.5 space-y-2.5">
             {[
@@ -49,10 +49,10 @@ function ConnectorDiagram() {
         </div>
         {/* Table mock - straddles the panel's top edge, hub badge on its rim */}
         <div className="relative lg:-mt-36">
-          <span className="absolute -top-7 left-1/2 z-20 flex h-14 w-14 -translate-x-1/2 items-center justify-center rounded-full bg-white shadow-[0_12px_28px_rgba(0,0,0,0.28)] ring-1 ring-black/5" aria-hidden>
+          <span className="absolute -top-7 left-1/2 z-20 flex h-14 w-14 -translate-x-1/2 items-center justify-center rounded-full bg-white ring-1 ring-black/5" aria-hidden>
             <span className="inline-block h-6 w-6 rounded-[6px] bg-[linear-gradient(180deg,#7a9a01_0_33%,#e8913a_33%_66%,#065231_66%)]" />
           </span>
-          <div className="overflow-hidden rounded-[20px] bg-white shadow-[0_18px_40px_rgba(0,0,0,0.22)]">
+          <div className="overflow-hidden rounded-[20px] bg-white">
           <div className="flex items-center gap-2 border-b border-line px-5 py-3.5">
             <span className="text-[13.5px] font-bold">North West hiring managers</span>
             <span className="ml-auto rounded-full bg-tint-lime px-2.5 py-1 text-[11px] font-bold text-pop-lime">Audience</span>
@@ -84,7 +84,7 @@ function ConnectorDiagram() {
           </div>
         </div>
         {/* Output card */}
-        <div className="rounded-[20px] bg-white p-5 shadow-[0_18px_40px_rgba(0,0,0,0.22)] lg:mt-14">
+        <div className="rounded-[20px] bg-white p-5 lg:mt-14">
           <div className="text-[11px] font-bold uppercase tracking-[0.14em] text-ink-soft">Output</div>
           <div className="mt-3.5 space-y-2.5">
             {[
@@ -114,7 +114,7 @@ function SegmentBuilderMock() {
     ["Region", "North West, West Midlands"],
   ];
   return (
-    <div className="overflow-hidden rounded-[24px] bg-white shadow-[0_20px_44px_rgba(22,21,15,0.12)] ring-1 ring-black/5">
+    <div className="overflow-hidden rounded-[24px] bg-white ring-1 ring-black/5">
       <div className="flex flex-wrap items-center gap-2 border-b border-line px-6 py-4">
         <span className="text-[15px] font-bold">Build a segment</span>
         <span className="pill pill-grey">People</span>
@@ -141,7 +141,7 @@ function SegmentBuilderMock() {
    never invented customer numbers). ---------- */
 function LogoTile({ name, wide = false }: { name: string; wide?: boolean }) {
   return (
-    <div className={`flex h-[104px] shrink-0 items-center justify-center rounded-[22px] bg-white px-6 shadow-[0_2px_12px_rgba(22,21,15,0.05)] transition duration-300 hover:-translate-y-0.5 hover:shadow-[0_10px_24px_rgba(22,21,15,0.10)] ${wide ? "w-[300px]" : "w-[196px]"}`}>
+    <div className={`flex h-[104px] shrink-0 items-center justify-center rounded-[22px] bg-white px-6 transition duration-300 ${wide ? "w-[300px]" : "w-[196px]"}`}>
       <span className="whitespace-nowrap text-[21px] font-semibold tracking-[-0.01em] text-ink/55">{name}</span>
     </div>
   );
@@ -149,7 +149,7 @@ function LogoTile({ name, wide = false }: { name: string; wide?: boolean }) {
 
 function StatTile({ big, label, wide = false }: { big: string; label: string; wide?: boolean }) {
   return (
-    <div className={`flex h-[104px] shrink-0 flex-col items-start justify-center rounded-[22px] bg-white px-6 shadow-[0_2px_12px_rgba(22,21,15,0.05)] transition duration-300 hover:-translate-y-0.5 hover:shadow-[0_10px_24px_rgba(22,21,15,0.10)] ${wide ? "w-[300px]" : "w-[196px]"}`}>
+    <div className={`flex h-[104px] shrink-0 flex-col items-start justify-center rounded-[22px] bg-white px-6 transition duration-300 ${wide ? "w-[300px]" : "w-[196px]"}`}>
       <span className="text-[32px] font-semibold leading-none tracking-tight">{big}</span>
       <span className="mt-1.5 text-[10px] font-semibold uppercase leading-tight tracking-[0.12em] text-ink-soft">{label}</span>
     </div>
@@ -180,7 +180,7 @@ function TrustedMosaic() {
   return (
     <section className={`${WRAP} mt-16 md:mt-20`}>
       <Reveal>
-        <div className="marquee-paused overflow-hidden rounded-[40px] bg-[#f3efe3] px-0 py-10 shadow-[0_24px_56px_rgba(22,21,15,0.10)] ring-1 ring-black/5">
+        <div className="marquee-paused overflow-hidden rounded-[40px] bg-[#f3efe3] px-0 py-10 ring-1 ring-black/5">
           <p className="mx-auto max-w-[560px] px-6 text-center text-[24px] leading-snug text-ink/70 md:text-[26px]">
             Trusted by teams who build their market once. Inspired by our <span className="font-semibold text-ink">customers</span>. Built with love.
           </p>
@@ -217,12 +217,12 @@ function TestimonialBand() {
           </h2>
           <div className="mt-10 grid gap-5 md:grid-cols-3">
             {TESTIMONIALS.map((t) => (
-              <article key={t.name} className="overflow-hidden rounded-[28px] bg-white shadow-[0_14px_36px_rgba(22,21,15,0.08)] ring-1 ring-black/5">
+              <article key={t.name} className="overflow-hidden rounded-[28px] bg-white ring-1 ring-black/5">
                 <div className="relative h-[300px]">
                   <Image src={t.photo} alt="" fill className="photo-grade object-cover" sizes="400px" />
                   <div className="photo-veil absolute inset-0" />
                   <span className="absolute inset-0 flex items-center justify-center">
-                    <span className="flex h-14 w-14 items-center justify-center rounded-full bg-white/95 shadow-lg">
+                    <span className="flex h-14 w-14 items-center justify-center rounded-full bg-white/95">
                       <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden><path d="M8 5v14l11-7z" /></svg>
                     </span>
                   </span>
@@ -256,7 +256,7 @@ const AUD_ORANGE = "#F07010";
 
 function HubMark({ className = "h-14 w-14" }: { className?: string }) {
   return (
-    <span className={`flex ${className} items-center justify-center rounded-full bg-white shadow-[0_12px_28px_rgba(0,0,0,0.25)] ring-1 ring-black/5`} aria-hidden>
+    <span className={`flex ${className} items-center justify-center rounded-full bg-white ring-1 ring-black/5`} aria-hidden>
       <span className="inline-block h-6 w-6 rounded-[6px] bg-[linear-gradient(180deg,#7a9a01_0_33%,#e8913a_33%_66%,#065231_66%)]" />
     </span>
   );
@@ -295,7 +295,7 @@ function SourcesVisual() {
     <OrangePanel>
       <div className="grid gap-3 sm:grid-cols-3">
         {sources.map(([t, s]) => (
-          <div key={t} className="rounded-[14px] bg-white p-3.5 shadow-[0_10px_24px_rgba(120,45,0,0.25)]">
+          <div key={t} className="rounded-[14px] bg-white p-3.5">
             <div className="flex items-start justify-between gap-2">
               <span className="text-[13.5px] font-bold leading-tight">{t}</span>
               <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-cream text-[13px] font-bold ring-1 ring-line" aria-hidden>+</span>
@@ -314,7 +314,7 @@ function SourcesVisual() {
           <HubMark />
         </span>
       </div>
-      <div className="relative z-10 mt-7 flex-1 overflow-hidden rounded-[16px] bg-white shadow-[0_16px_36px_rgba(120,45,0,0.28)]">
+      <div className="relative z-10 mt-7 flex-1 overflow-hidden rounded-[16px] bg-white">
         <div className="flex items-center gap-2 border-b border-line px-5 py-3">
           <span className="text-[13px] font-bold">People</span>
           <span className="rounded-full bg-tint-peach px-2.5 py-0.5 text-[11px] font-bold text-pop-peach">One table</span>
@@ -363,7 +363,7 @@ function FiltersVisual() {
       <div className="flex flex-1 flex-col gap-5 sm:flex-row">
         <div className="flex flex-col justify-center gap-3 sm:w-[46%]">
           {chips.map(([a, b], i) => (
-            <div key={a} className={`flex items-center gap-2 self-start rounded-full bg-white py-2 pl-4 pr-3 shadow-[0_8px_20px_rgba(120,45,0,0.22)] ${i === chips.length - 1 ? "opacity-60" : ""}`}>
+            <div key={a} className={`flex items-center gap-2 self-start rounded-full bg-white py-2 pl-4 pr-3 ${i === chips.length - 1 ? "opacity-60" : ""}`}>
               <span className="whitespace-nowrap text-[12.5px] font-bold">{a}</span>
               <span className="whitespace-nowrap rounded-full bg-cream px-2.5 py-1 text-[11.5px] font-semibold text-ink-soft ring-1 ring-line/70">{b}</span>
             </div>
@@ -377,7 +377,7 @@ function FiltersVisual() {
             Saved once. A refresh lands in this same table, never a new one.
           </p>
         </div>
-        <div className="flex flex-1 flex-col overflow-hidden rounded-[16px] bg-white shadow-[0_16px_36px_rgba(120,45,0,0.28)]">
+        <div className="flex flex-1 flex-col overflow-hidden rounded-[16px] bg-white">
           <div className="flex items-center gap-4 border-b border-line px-5 py-3 text-[12.5px] font-semibold">
             <span className="border-b-2 border-ink pb-0.5">Records</span>
             <span className="text-ink-soft">Sources</span>
@@ -386,7 +386,7 @@ function FiltersVisual() {
           <div className="flex items-end justify-between px-5 pt-4">
             <div>
               <div className="text-[11px] font-semibold uppercase tracking-wide text-ink-soft">Total matches</div>
-              <div className="mt-0.5 text-[26px] font-extrabold leading-none">1,284</div>
+              <div className="mt-0.5 text-[26px] font-semibold leading-none">1,284</div>
             </div>
             <div className="text-right">
               <div className="text-[11px] font-semibold uppercase tracking-wide text-ink-soft">Last refreshed</div>
@@ -439,13 +439,13 @@ function ActionsVisual() {
       <div className="flex flex-1 gap-4">
         <div className="hidden w-[196px] shrink-0 flex-col justify-center gap-3 lg:flex" aria-hidden>
           {chips.map(([c, lime]) => (
-            <span key={c} className={`self-start whitespace-nowrap rounded-full px-3.5 py-2 text-[11px] font-bold shadow-[0_10px_24px_rgba(120,45,0,0.28)] ${lime ? "bg-lime text-ink" : "bg-white"}`}>
+            <span key={c} className={`self-start whitespace-nowrap rounded-full px-3.5 py-2 text-[11px] font-bold ${lime ? "bg-lime text-ink" : "bg-white"}`}>
               {c}
             </span>
           ))}
         </div>
         <div className="flex min-w-0 flex-1 flex-col">
-          <div className="overflow-hidden rounded-[18px] bg-white shadow-[0_20px_44px_rgba(120,45,0,0.32)]">
+          <div className="overflow-hidden rounded-[18px] bg-white">
             <div className="flex items-center justify-between border-b border-line px-5 py-3.5">
               <span className="text-[13.5px] font-bold">Actions</span>
               <span className="text-[12px] font-semibold text-ink-soft">1 row selected</span>
@@ -462,7 +462,7 @@ function ActionsVisual() {
               <span className="flex items-center justify-center rounded-full bg-ink py-2.5 text-[13.5px] font-semibold text-white">Run action</span>
             </div>
           </div>
-          <div className="mt-auto overflow-hidden rounded-[16px] bg-white shadow-[0_16px_36px_rgba(120,45,0,0.28)]">
+          <div className="mt-auto overflow-hidden rounded-[16px] bg-white">
             <table className="w-full text-left text-[13px]">
               <tbody>
                 <tr className="border-b border-line/60">
@@ -489,11 +489,11 @@ function CapabilityCard({ eyebrow, title, body, linkLabel, linkHref, flip = fals
 }) {
   return (
     <Reveal>
-      <div className="grid items-stretch gap-6 rounded-[32px] bg-white p-5 shadow-[0_20px_44px_rgba(22,21,15,0.07)] ring-1 ring-line md:p-6 lg:grid-cols-[1.12fr_0.88fr] lg:gap-12">
+      <div className="grid items-stretch gap-6 rounded-[32px] bg-white p-5 ring-1 ring-line md:p-6 lg:grid-cols-[1.12fr_0.88fr] lg:gap-12">
         <div className={flip ? "lg:order-2" : ""}>{visual}</div>
         <div className="flex flex-col px-1 py-3 md:px-3 lg:py-8">
           <span className="text-[11px] font-bold uppercase tracking-[0.18em] text-ink">{eyebrow}</span>
-          <h3 className="mt-4 text-[34px] font-extrabold leading-[1.06] tracking-[-0.02em] md:text-[40px]">{title}</h3>
+          <h3 className="mt-4 text-[34px] font-semibold leading-[1.06] tracking-[-0.02em] md:text-[40px]">{title}</h3>
           <div className="mt-auto pt-10">
             <p className="max-w-[46ch] text-[17px] leading-relaxed text-ink-soft">{body}</p>
             <Link href={linkHref} className="mt-5 inline-flex items-center gap-1.5 text-[15.5px] font-semibold text-ink underline decoration-2 underline-offset-[6px] transition hover:gap-2.5">
@@ -515,7 +515,7 @@ export default function AudiencesPage() {
         <section className={`${WRAP} pt-16 md:pt-20`}>
           <Reveal>
             <div className="text-center">
-              <h1 className="mx-auto max-w-5xl text-5xl font-extrabold leading-[1.03] tracking-[-0.025em] md:text-[80px]">
+              <h1 className="mx-auto max-w-5xl text-5xl font-semibold leading-[1.03] tracking-[-0.025em] md:text-[80px]">
                 Your whole market, saved as one audience
               </h1>
               <p className="mx-auto mt-6 max-w-2xl text-[18px] leading-relaxed text-ink-soft">
@@ -540,7 +540,7 @@ export default function AudiencesPage() {
             <Reveal>
               <div>
                 <Eyebrow tone="text-pop-peach">Segments</Eyebrow>
-                <h2 className="mt-5 text-4xl font-extrabold leading-[1.08] tracking-[-0.02em] md:text-[44px]">Filters in, <span className="text-ink-soft">a working list out</span></h2>
+                <h2 className="mt-5 text-4xl font-semibold leading-[1.08] tracking-[-0.02em] md:text-[44px]">Filters in, <span className="text-ink-soft">a working list out</span></h2>
                 <p className="mt-5 text-[17px] leading-relaxed text-ink-soft">
                   A segment is just a saved set of filters. For people: job title, job level from Board member to Manager, country and languages. For companies: industry, country, company size, company type, yearly revenue, year founded and location type.
                 </p>
@@ -566,8 +566,8 @@ export default function AudiencesPage() {
           <div className="mt-12 grid gap-4 md:grid-cols-3">
             {STEPS.map(([n, title, body]) => (
               <Reveal key={n}>
-                <div className="h-full rounded-[24px] bg-white p-7 ring-1 ring-line transition hover:-translate-y-1 hover:shadow-[0_16px_36px_rgba(22,21,15,0.10)]">
-                  <span className="flex h-10 w-10 items-center justify-center rounded-full bg-band text-[16px] font-extrabold text-white">{n}</span>
+                <div className="h-full rounded-[24px] bg-white p-7 ring-1 ring-line transition">
+                  <span className="flex h-10 w-10 items-center justify-center rounded-full bg-band text-[16px] font-semibold text-white">{n}</span>
                   <div className="mt-5 text-xl font-bold">{title}</div>
                   <p className="mt-2.5 text-[15px] leading-relaxed text-ink-soft">{body}</p>
                 </div>

@@ -24,11 +24,11 @@ const STATUSES: Array<[string, string, boolean]> = [
 function OrderPanel() {
   return (
     <div
-      className="relative rounded-[32px] bg-[#065231] px-5 py-10 shadow-[0_24px_60px_rgba(4,61,36,0.3)] md:px-10 lg:py-14"
+      className="relative rounded-[32px] bg-[#065231] px-5 py-10 md:px-10 lg:py-14"
       style={{ backgroundImage: `${contourTexture("rgba(255,255,255,0.09)")}, radial-gradient(ellipse 70% 55% at 50% 0%, rgba(215,233,79,0.16), transparent 65%)`, backgroundSize: "560px 560px, 100% 100%" }}
     >
       <div className="mx-auto grid max-w-4xl gap-5 lg:grid-cols-[1.1fr_0.9fr]">
-        <div className="rounded-[20px] bg-white p-6 shadow-[0_18px_40px_rgba(0,0,0,0.22)]">
+        <div className="rounded-[20px] bg-white p-6">
           <div className="flex items-center gap-2">
             <span className="text-[14px] font-bold">Book discovery calls</span>
             <span className="ml-auto rounded-full bg-tint-lime px-2.5 py-1 text-[11px] font-bold text-pop-lime">2,250 credits each</span>
@@ -43,7 +43,7 @@ function OrderPanel() {
           </div>
         </div>
         <div className="flex flex-col gap-5">
-          <div className="rounded-[20px] bg-white p-6 shadow-[0_18px_40px_rgba(0,0,0,0.22)]">
+          <div className="rounded-[20px] bg-white p-6">
             <div className="text-[12px] font-bold uppercase tracking-[0.1em] text-ink-soft">Order status</div>
             <div className="mt-4 space-y-3">
               {STATUSES.map(([s, d, done]) => (
@@ -57,7 +57,7 @@ function OrderPanel() {
               ))}
             </div>
           </div>
-          <div className="rounded-[20px] bg-ink p-6 text-white shadow-[0_18px_40px_rgba(0,0,0,0.22)]">
+          <div className="rounded-[20px] bg-ink p-6 text-white">
             <div className="text-[14px] font-bold">Booked is not held</div>
             <p className="mt-2 text-[13.5px] leading-relaxed text-white/75">
               If a booked call does not happen, you choose a free replacement booking or a full credit refund. The charge is only final when the call is held.
@@ -86,7 +86,7 @@ export default function BookedDiscoveryCallsPage() {
           <Reveal>
             <div>
               <Eyebrow>What booked means</Eyebrow>
-              <h2 className="mt-5 text-4xl font-extrabold leading-[1.08] tracking-[-0.02em] md:text-[44px]">An accepted invite, <span className="text-ink-soft">with proof</span></h2>
+              <h2 className="mt-5 text-4xl font-semibold leading-[1.08] tracking-[-0.02em] md:text-[44px]">An accepted invite, <span className="text-ink-soft">with proof</span></h2>
               <p className="mt-5 text-[17px] leading-relaxed text-ink-soft">
                 Booked has a precise meaning on Quarry: an invitation was sent to the person you selected, and that person accepted it. The acceptance is recorded on the order, so you can see exactly what you paid for, and the call sits on your calendar at a time you opened.
               </p>

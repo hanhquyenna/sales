@@ -14,7 +14,7 @@ function InstallPill() {
     <div className="relative mx-auto mt-9 w-fit max-w-full">
       {/* soft multi-colour glow behind the pill, like Clay's */}
       <span className="absolute -inset-2.5 rounded-full bg-[linear-gradient(90deg,rgba(232,145,58,0.32),rgba(46,107,230,0.28),rgba(122,154,1,0.32))] blur-xl" aria-hidden />
-      <div className="relative flex items-center gap-3 rounded-full bg-white py-2 pl-4 pr-2.5 shadow-[0_14px_34px_rgba(22,21,15,0.14)] ring-1 ring-line">
+      <div className="relative flex items-center gap-3 rounded-full bg-white py-2 pl-4 pr-2.5 ring-1 ring-line">
         <span className="flex -space-x-1.5" aria-hidden>
           <span className="flex h-6 w-6 items-center justify-center rounded-full bg-pop-peach text-white ring-2 ring-white">
             <svg viewBox="0 0 12 12" className="h-3.5 w-3.5" fill="currentColor"><path d="M6 1l1.2 3.2L10.5 5 7.2 6.2 6 9.5 4.8 6.2 1.5 5l3.3-.8L6 1z" transform="scale(1.09)" /></svg>
@@ -35,7 +35,7 @@ function InstallPill() {
 
 function Terminal({ lines }: { lines: Array<[string, string]> }) {
   return (
-    <div className="overflow-hidden rounded-[16px] bg-[#171713] shadow-[0_18px_40px_rgba(0,0,0,0.35)]">
+    <div className="overflow-hidden rounded-[16px] bg-[#171713]">
       <div className="flex items-center gap-1.5 border-b border-white/10 px-4 py-3">
         <span className="h-2.5 w-2.5 rounded-full bg-white/20" /><span className="h-2.5 w-2.5 rounded-full bg-white/20" /><span className="h-2.5 w-2.5 rounded-full bg-white/20" />
         <span className="ml-3 font-mono text-[11px] text-white/50">quarry · terminal</span>
@@ -55,7 +55,7 @@ function Terminal({ lines }: { lines: Array<[string, string]> }) {
 
 function Chip({ children, strong }: { children: React.ReactNode; strong?: boolean }) {
   return (
-    <span className={`inline-flex items-center gap-2 rounded-full px-4 py-2.5 text-[13.5px] shadow-[0_8px_20px_rgba(0,0,0,0.14)] ${strong ? "bg-white font-bold" : "bg-white/85 font-medium"}`}>
+    <span className={`inline-flex items-center gap-2 rounded-full px-4 py-2.5 text-[13.5px] ${strong ? "bg-white font-bold" : "bg-white/85 font-medium"}`}>
       <span className="flex h-5 w-5 items-center justify-center rounded-full bg-accent text-white">
         <svg viewBox="0 0 12 12" className="h-3 w-3" fill="none" aria-hidden><path d="M2.5 6.5l2.2 2.2L9.5 4" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
       </span>
@@ -80,7 +80,7 @@ export default function AgentPluginPage() {
           <Reveal>
             <div className="text-center">
               <Eyebrow beige>Agent plugin</Eyebrow>
-              <h1 className="mx-auto mt-6 max-w-5xl text-5xl font-extrabold leading-[1.04] tracking-[-0.025em] md:text-[76px]">
+              <h1 className="mx-auto mt-6 max-w-5xl text-5xl font-semibold leading-[1.04] tracking-[-0.025em] md:text-[76px]">
                 Build on Quarry with any <span className="text-ink-soft">coding agent</span>
               </h1>
               <p className="mx-auto mt-6 max-w-2xl text-[18px] leading-relaxed text-ink-soft">
@@ -95,12 +95,12 @@ export default function AgentPluginPage() {
         <section className={`${WRAP} py-20 md:py-24`}>
           <Reveal>
             <div className="rounded-[32px] bg-white p-7 ring-1 ring-black/5 md:p-12">
-              <h2 className="text-center text-4xl font-extrabold leading-[1.08] tracking-[-0.02em] md:text-[44px]">Build on a strong foundation</h2>
+              <h2 className="text-center text-4xl font-semibold leading-[1.08] tracking-[-0.02em] md:text-[44px]">Build on a strong foundation</h2>
               <div className="mt-10 grid gap-4 md:grid-cols-3">
                 {FOUNDATION.map(([icon, title, body]) => (
                   <div key={title} className="rounded-[24px] bg-cream p-7 ring-1 ring-line/70">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src={icon} alt="" className="h-14 w-14 rounded-[16px] object-cover shadow-[0_8px_18px_rgba(22,21,15,0.12)]" />
+                    <img src={icon} alt="" className="h-14 w-14 rounded-[16px] object-cover" />
                     <div className="mt-5 text-[22px] font-bold tracking-tight">{title}</div>
                     <p className="mt-2.5 text-[15px] leading-relaxed text-ink-soft">{body}</p>
                   </div>
@@ -116,7 +116,7 @@ export default function AgentPluginPage() {
             <div className="grid items-center gap-10 rounded-[32px] bg-white p-7 ring-1 ring-black/5 md:grid-cols-2 md:p-12">
               <div>
                 <div className="text-[11px] font-bold uppercase tracking-[0.16em] text-ink-soft">Use case 01 · TAM sourcing</div>
-                <h3 className="mt-4 text-4xl font-extrabold leading-[1.1] tracking-[-0.02em]">Instant TAM sourcing</h3>
+                <h3 className="mt-4 text-4xl font-semibold leading-[1.1] tracking-[-0.02em]">Instant TAM sourcing</h3>
                 <p className="mt-4 text-[16.5px] leading-relaxed text-ink-soft">
                   Use the API to source and enrich accounts and contacts across every connected source in one run, with waterfall logic validating emails as it goes. Your agent describes the market; Quarry returns the table.
                 </p>
@@ -125,7 +125,7 @@ export default function AgentPluginPage() {
                     <li key={t} className="flex items-start gap-2.5 text-[15.5px] font-medium"><Check />{t}</li>
                   ))}
                 </ul>
-                <Link href="/signup" className="mt-8 inline-flex rounded-full bg-ink px-6 py-3 text-[15px] font-semibold text-white transition hover:-translate-y-0.5">
+                <Link href="/signup" className="mt-8 inline-flex rounded-full bg-ink px-6 py-3 text-[15px] font-semibold text-white transition">
                   Get started <span aria-hidden className="ml-1">→</span>
                 </Link>
               </div>
@@ -158,7 +158,7 @@ export default function AgentPluginPage() {
           <Reveal>
             <div className="grid items-center gap-10 rounded-[32px] bg-white p-7 ring-1 ring-black/5 md:grid-cols-2 md:p-12">
               <div className="rounded-[24px] bg-tint-lime p-5 md:p-7">
-                <div className="overflow-hidden rounded-[18px] bg-white shadow-[0_16px_36px_rgba(22,21,15,0.10)]">
+                <div className="overflow-hidden rounded-[18px] bg-white">
                   <div className="border-b border-line px-5 py-3.5 text-[13px] font-bold">Enrichment run · job 412</div>
                   <ul className="divide-y divide-line/60 px-5 text-[14px]">
                     {[
@@ -178,7 +178,7 @@ export default function AgentPluginPage() {
               </div>
               <div>
                 <div className="text-[11px] font-bold uppercase tracking-[0.16em] text-ink-soft">Use case 02 · Enrichment</div>
-                <h3 className="mt-4 text-4xl font-extrabold leading-[1.1] tracking-[-0.02em]">Enrich a whole table from one prompt</h3>
+                <h3 className="mt-4 text-4xl font-semibold leading-[1.1] tracking-[-0.02em]">Enrich a whole table from one prompt</h3>
                 <p className="mt-4 text-[16.5px] leading-relaxed text-ink-soft">
                   Every run your agent makes creates a job with a visible history. Results are reported back and checked: work that is stuck or failed is flagged, never hidden, and you only pay for what lands.
                 </p>
@@ -198,16 +198,16 @@ export default function AgentPluginPage() {
             <div className="grid items-center gap-10 rounded-[32px] bg-white p-7 ring-1 ring-black/5 md:grid-cols-2 md:p-12">
               <div>
                 <div className="text-[11px] font-bold uppercase tracking-[0.16em] text-ink-soft">Use case 03 · Upgrades</div>
-                <h3 className="mt-4 text-4xl font-extrabold leading-[1.1] tracking-[-0.02em]">From rows to booked calls, by API</h3>
+                <h3 className="mt-4 text-4xl font-semibold leading-[1.1] tracking-[-0.02em]">From rows to booked calls, by API</h3>
                 <p className="mt-4 text-[16.5px] leading-relaxed text-ink-soft">
                   Select rows in a table, or send them by API, and place an upgrade order: a booked discovery call, or a held qualified meeting against the acceptance definition you wrote. The charge is final only when the result is reported and inside the dispute window.
                 </p>
-                <Link href="/pricing" className="mt-7 inline-flex rounded-full bg-white px-6 py-3 text-[15px] font-semibold ring-1 ring-line transition hover:-translate-y-0.5">
+                <Link href="/pricing" className="mt-7 inline-flex rounded-full bg-white px-6 py-3 text-[15px] font-semibold ring-1 ring-line transition">
                   See upgrade pricing <span aria-hidden className="ml-1">→</span>
                 </Link>
               </div>
               <div className="rounded-[24px] bg-tint-pink p-5 md:p-7">
-                <div className="mx-auto max-w-[420px] rounded-[18px] bg-white p-6 shadow-[0_16px_36px_rgba(22,21,15,0.10)]">
+                <div className="mx-auto max-w-[420px] rounded-[18px] bg-white p-6">
                   <div className="flex items-center justify-between">
                     <span className="text-[15px] font-bold">Book held meeting</span>
                     <span className="pill pill-yellow">In progress</span>
@@ -240,7 +240,7 @@ export default function AgentPluginPage() {
               ["3 · Watch it in Usage", "Every run appears as a job with its credit cost. Pause, audit or revoke the key whenever you like."],
             ].map(([t, b]) => (
               <Reveal key={t}>
-                <div className="h-full rounded-[24px] bg-white p-7 ring-1 ring-line transition hover:-translate-y-1 hover:shadow-[0_16px_36px_rgba(22,21,15,0.10)]">
+                <div className="h-full rounded-[24px] bg-white p-7 ring-1 ring-line transition">
                   <div className="text-lg font-bold">{t}</div>
                   <p className="mt-2 text-[15px] leading-relaxed text-ink-soft">{b}</p>
                 </div>

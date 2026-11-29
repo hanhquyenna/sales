@@ -32,7 +32,7 @@ export function HeroBlock({ eyebrow, title, sub, children }: {
       <Reveal>
         <div className="text-center">
           <Eyebrow>{eyebrow}</Eyebrow>
-          <h1 className="mx-auto mt-6 max-w-5xl text-5xl font-extrabold leading-[1.03] tracking-[-0.025em] md:text-[76px]">
+          <h1 className="mx-auto mt-6 max-w-5xl text-5xl font-semibold leading-[1.03] tracking-[-0.025em] md:text-[76px]">
             {title}
           </h1>
           <p className="mx-auto mt-6 max-w-2xl text-[18px] leading-relaxed text-ink-soft">{sub}</p>
@@ -53,8 +53,8 @@ export function StepsGrid({ steps }: { steps: Array<[string, string, string]> })
     <div className="mt-12 grid gap-4 md:grid-cols-3">
       {steps.map(([n, title, body]) => (
         <Reveal key={n}>
-          <div className="h-full rounded-[24px] bg-white p-7 ring-1 ring-line transition hover:-translate-y-1 hover:shadow-[0_16px_36px_rgba(22,21,15,0.10)]">
-            <span className="flex h-10 w-10 items-center justify-center rounded-full bg-band text-[16px] font-extrabold text-white">{n}</span>
+          <div className="h-full rounded-[24px] bg-white p-7 ring-1 ring-line transition">
+            <span className="flex h-10 w-10 items-center justify-center rounded-full bg-band text-[16px] font-semibold text-white">{n}</span>
             <div className="mt-5 text-xl font-bold">{title}</div>
             <p className="mt-2.5 text-[15px] leading-relaxed text-ink-soft">{body}</p>
           </div>
@@ -85,10 +85,10 @@ export function PricingStrip({ eyebrow, title, sub, cards, note }: {
       <div className="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {cards.map((c) => (
           <Reveal key={c.label}>
-            <div className={`flex h-full flex-col rounded-[24px] p-7 ring-1 transition hover:-translate-y-1 hover:shadow-[0_16px_36px_rgba(22,21,15,0.10)] ${c.featured ? "bg-ink text-white ring-ink" : "bg-white ring-line"}`}>
+            <div className={`flex h-full flex-col rounded-[24px] p-7 ring-1 transition ${c.featured ? "bg-ink text-white ring-ink" : "bg-white ring-line"}`}>
               <div className={`text-[12px] font-bold uppercase tracking-[0.14em] ${c.featured ? "text-white/60" : "text-ink-soft"}`}>{c.label}</div>
               <div className="mt-4 flex items-baseline gap-1.5">
-                <span className="text-[40px] font-extrabold leading-none tracking-[-0.02em]">{c.price}</span>
+                <span className="text-[40px] font-semibold leading-none tracking-[-0.02em]">{c.price}</span>
                 {c.per && <span className={`text-[13.5px] font-medium ${c.featured ? "text-white/60" : "text-ink-soft"}`}>{c.per}</span>}
               </div>
               <p className={`mt-3.5 flex-1 text-[14.5px] leading-relaxed ${c.featured ? "text-white/75" : "text-ink-soft"}`}>{c.desc}</p>
@@ -116,12 +116,12 @@ export function TestimonialBand({ items, heading }: { items: Testimonial[]; head
           </h2>
           <div className="mt-10 grid gap-5 md:grid-cols-3">
             {items.map((t) => (
-              <article key={t.name} className="overflow-hidden rounded-[28px] bg-white shadow-[0_14px_36px_rgba(22,21,15,0.08)] ring-1 ring-black/5">
+              <article key={t.name} className="overflow-hidden rounded-[28px] bg-white ring-1 ring-black/5">
                 <div className="relative h-[300px]">
                   <Image src={t.photo} alt="" fill className="photo-grade object-cover" sizes="400px" />
                   <div className="photo-veil absolute inset-0" />
                   <span className="absolute inset-0 flex items-center justify-center">
-                    <span className="flex h-14 w-14 items-center justify-center rounded-full bg-white/95 shadow-lg">
+                    <span className="flex h-14 w-14 items-center justify-center rounded-full bg-white/95">
                       <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden><path d="M8 5v14l11-7z" /></svg>
                     </span>
                   </span>

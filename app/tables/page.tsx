@@ -27,8 +27,8 @@ function HeroTableMock() {
     ["Lind Partners", "lindpartners.se", "sara@lindpartners.se", "Found"],
   ];
   return (
-    <div className="overflow-hidden rounded-[32px] bg-[#f3eee0] p-4 shadow-[0_24px_60px_rgba(22,21,15,0.14)] md:p-8" style={{ backgroundImage: contourTexture("rgba(22,21,15,0.05)"), backgroundSize: "560px 560px" }}>
-      <div className="overflow-hidden rounded-[20px] bg-white shadow-[0_20px_44px_rgba(22,21,15,0.14)] ring-1 ring-black/5">
+    <div className="overflow-hidden rounded-[32px] bg-[#f3eee0] p-4 md:p-8" style={{ backgroundImage: contourTexture("rgba(22,21,15,0.05)"), backgroundSize: "560px 560px" }}>
+      <div className="overflow-hidden rounded-[20px] bg-white ring-1 ring-black/5">
         <div className="flex flex-wrap items-center gap-2 border-b border-line px-5 py-3.5">
           <span className="rounded-full bg-cream px-3 py-1.5 text-[12.5px] font-semibold ring-1 ring-line">Manual view</span>
           <span className="rounded-full bg-cream px-3 py-1.5 text-[12.5px] font-semibold ring-1 ring-line">9/9 columns</span>
@@ -74,7 +74,7 @@ function ToolsPanelMock() {
   ];
   return (
     <div className="overflow-hidden rounded-[24px] bg-[#f3eee0] p-4 md:p-6" style={{ backgroundImage: contourTexture("rgba(22,21,15,0.05)"), backgroundSize: "560px 560px" }}>
-      <div className="mx-auto max-w-[430px] rounded-[18px] bg-white shadow-[0_20px_44px_rgba(22,21,15,0.14)] ring-1 ring-black/5">
+      <div className="mx-auto max-w-[430px] rounded-[18px] bg-white ring-1 ring-black/5">
         <div className="flex items-center gap-2.5 border-b border-line px-5 py-4">
           <span className="text-[15px] font-bold">Tools</span>
           <span className="ml-auto rounded-full bg-tint-lime px-2.5 py-1 text-[11px] font-bold text-pop-lime">Price per row, up front</span>
@@ -100,7 +100,7 @@ function ToolsPanelMock() {
 
 function DedupMock() {
   return (
-    <div className="overflow-hidden rounded-[18px] bg-white shadow-[0_16px_36px_rgba(22,21,15,0.10)] ring-1 ring-black/5">
+    <div className="overflow-hidden rounded-[18px] bg-white ring-1 ring-black/5">
       <div className="border-b border-line px-5 py-3.5 text-[13px] font-bold">Import: 120 rows from CSV</div>
       <div className="space-y-2.5 px-5 py-4">
         {[
@@ -125,7 +125,7 @@ function DedupMock() {
 
 function SandboxMock() {
   return (
-    <div className="overflow-hidden rounded-[18px] bg-white shadow-[0_16px_36px_rgba(22,21,15,0.10)] ring-1 ring-black/5">
+    <div className="overflow-hidden rounded-[18px] bg-white ring-1 ring-black/5">
       <div className="flex items-center gap-2.5 border-b border-line px-5 py-3.5">
         <span className="rounded-full bg-tint-peach px-2.5 py-1 text-[11px] font-bold text-pop-peach">Sandbox Mode</span>
         <span className="text-[13px] font-bold">Test copy of your table</span>
@@ -197,7 +197,7 @@ export default function TablesPage() {
         <section className={`${WRAP} pt-16 md:pt-20`}>
           <Reveal>
             <div className="text-center">
-              <h1 className="mx-auto max-w-5xl text-5xl font-extrabold leading-[1.04] tracking-[-0.025em] md:text-[76px]">
+              <h1 className="mx-auto max-w-5xl text-5xl font-semibold leading-[1.04] tracking-[-0.025em] md:text-[76px]">
                 One simple table for every list
               </h1>
               <p className="mx-auto mt-6 max-w-2xl text-[18px] leading-relaxed text-ink-soft">
@@ -219,7 +219,7 @@ export default function TablesPage() {
             <Reveal>
               <div>
                 <Eyebrow tone="text-pop-blue">How it works</Eyebrow>
-                <h2 className="mt-5 text-4xl font-extrabold leading-[1.08] tracking-[-0.02em] md:text-[44px]">From an empty grid to a finished list</h2>
+                <h2 className="mt-5 text-4xl font-semibold leading-[1.08] tracking-[-0.02em] md:text-[44px]">From an empty grid to a finished list</h2>
                 <p className="mt-5 text-[17px] leading-relaxed text-ink-soft">
                   Start a table from a company search, a people search, or a CSV you already have. Creating it costs 0.1 credits per row, and the rows are deduped against everything you own as they land.
                 </p>
@@ -231,7 +231,7 @@ export default function TablesPage() {
                     <li key={t} className="flex items-start gap-2.5 text-[15.5px] font-medium"><Check />{t}</li>
                   ))}
                 </ul>
-                <Link href="/signup" className="mt-8 inline-flex rounded-full bg-ink px-6 py-3 text-[15px] font-semibold text-white transition hover:-translate-y-0.5">
+                <Link href="/signup" className="mt-8 inline-flex rounded-full bg-ink px-6 py-3 text-[15px] font-semibold text-white transition">
                   Start free trial <span aria-hidden className="ml-1">→</span>
                 </Link>
               </div>
@@ -249,7 +249,7 @@ export default function TablesPage() {
               <div className={`grid items-center gap-10 rounded-[32px] bg-white p-7 ring-1 ring-black/5 md:grid-cols-2 md:p-12 ${d.flip ? "md:[&>*:first-child]:order-2" : ""}`}>
                 <div>
                   <Eyebrow tone="text-pop-purple">{d.eyebrow}</Eyebrow>
-                  <h3 className="mt-5 text-3xl font-extrabold leading-[1.12] tracking-[-0.02em] md:text-4xl">{d.title}</h3>
+                  <h3 className="mt-5 text-3xl font-semibold leading-[1.12] tracking-[-0.02em] md:text-4xl">{d.title}</h3>
                   <p className="mt-4 text-[16.5px] leading-relaxed text-ink-soft">{d.body}</p>
                   <ul className="mt-6 space-y-3">
                     {d.points.map((t) => (
@@ -273,7 +273,7 @@ export default function TablesPage() {
           <div className="mt-12 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
             {FEATURES.map(([name, dot, body]) => (
               <Reveal key={name}>
-                <div className="h-full rounded-[24px] bg-white p-7 ring-1 ring-line transition hover:-translate-y-1 hover:shadow-[0_16px_36px_rgba(22,21,15,0.10)]">
+                <div className="h-full rounded-[24px] bg-white p-7 ring-1 ring-line transition">
                   <span className={`block h-3 w-3 rounded-full ${dot}`} aria-hidden />
                   <div className="mt-4 text-xl font-bold">{name}</div>
                   <p className="mt-2.5 text-[15px] leading-relaxed text-ink-soft">{body}</p>
@@ -286,15 +286,15 @@ export default function TablesPage() {
         {/* Pricing strip */}
         <section className={`${WRAP} pb-20 md:pb-24`}>
           <Reveal>
-            <div className="overflow-hidden rounded-[32px] bg-[#065231] text-white shadow-[0_24px_60px_rgba(4,61,36,0.3)]">
+            <div className="overflow-hidden rounded-[32px] bg-[#065231] text-white">
               <div className="grid gap-10 p-8 md:grid-cols-[1fr_1.2fr] md:p-12">
                 <div>
                   <div className="text-[11px] font-bold uppercase tracking-[0.14em] text-lime">Pay per result</div>
-                  <h2 className="mt-4 text-3xl font-extrabold leading-[1.12] tracking-[-0.02em] md:text-4xl">The table is cheap to make. Results are what you pay for.</h2>
+                  <h2 className="mt-4 text-3xl font-semibold leading-[1.12] tracking-[-0.02em] md:text-4xl">The table is cheap to make. Results are what you pay for.</h2>
                   <p className="mt-4 text-[16px] leading-relaxed text-white/80">
                     1 credit = $0.10. Credits come with your plan or in top-up packs, they pay for data actions only, and a step that finds nothing is always free.
                   </p>
-                  <Link href="/pricing" className="mt-7 inline-flex rounded-full bg-white px-6 py-3 text-[15px] font-semibold text-ink transition hover:-translate-y-0.5">
+                  <Link href="/pricing" className="mt-7 inline-flex rounded-full bg-white px-6 py-3 text-[15px] font-semibold text-ink transition">
                     See full pricing <span aria-hidden className="ml-1">→</span>
                   </Link>
                 </div>
@@ -302,7 +302,7 @@ export default function TablesPage() {
                   {PRICE_ROWS.map(([action, price, note]) => (
                     <div key={action} className="flex flex-wrap items-baseline gap-x-4 py-4">
                       <span className="text-[15px] font-bold">{action}</span>
-                      <span className="text-[15px] font-extrabold text-lime">{price}</span>
+                      <span className="text-[15px] font-semibold text-lime">{price}</span>
                       <span className="w-full text-[13.5px] text-white/70 sm:w-auto sm:flex-1 sm:text-right">{note}</span>
                     </div>
                   ))}

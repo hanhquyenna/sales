@@ -49,13 +49,13 @@ export default function IntegrationsPage() {
           <div className={`${WRAP} relative py-16 md:py-20`}>
             <Reveal>
               <div className="mx-auto max-w-[960px] rounded-[10px] bg-white px-6 py-14 text-center ring-1 ring-black/5 md:px-12">
-                <h1 className="text-4xl font-extrabold leading-[1.06] tracking-[-0.025em] md:text-[64px]">
+                <h1 className="text-4xl font-semibold leading-[1.06] tracking-[-0.025em] md:text-[64px]">
                   Explore our growing library of integrations
                 </h1>
                 <p className="mx-auto mt-5 max-w-xl text-[17.5px] leading-relaxed text-ink-soft">
                   Browse the tools you can connect to Quarry with your own account, and see exactly what each connection does inside your tables.
                 </p>
-                <a href="#directory" className="mt-8 inline-flex rounded-full bg-ink px-6 py-3 text-[15px] font-semibold text-white transition hover:-translate-y-0.5">
+                <a href="#directory" className="mt-8 inline-flex rounded-full bg-ink px-6 py-3 text-[15px] font-semibold text-white transition">
                   Browse the directory <span aria-hidden className="ml-1">→</span>
                 </a>
               </div>
@@ -84,7 +84,7 @@ export default function IntegrationsPage() {
               ["3 · Use it in the table", "Connected sources appear inside your tables and waterfalls, spending your credits there. One table, one workflow, your choice of supply."],
             ].map(([t, b]) => (
               <Reveal key={t}>
-                <div className="h-full rounded-[24px] bg-white p-7 ring-1 ring-line transition hover:-translate-y-1 hover:shadow-[0_16px_36px_rgba(22,21,15,0.10)]">
+                <div className="h-full rounded-[24px] bg-white p-7 ring-1 ring-line transition">
                   <div className="text-lg font-bold">{t}</div>
                   <p className="mt-2 text-[15px] leading-relaxed text-ink-soft">{b}</p>
                 </div>

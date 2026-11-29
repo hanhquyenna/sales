@@ -194,7 +194,7 @@ export default function PrivacyPage() {
     <div className="min-h-screen bg-cream">
       <Nav />
       <section className="mx-auto max-w-3xl px-4 pt-14">
-        <h1 className="text-4xl font-extrabold tracking-tight">Privacy policy</h1>
+        <h1 className="text-4xl font-semibold tracking-tight">Privacy policy</h1>
         <p className="mt-3 text-[15px] text-ink-soft">Last updated: 29 November 2026</p>
         <div className="mt-6 rounded-[24px] bg-white px-7 py-2 ring-1 ring-line">
           {SECTIONS.map((s) => (

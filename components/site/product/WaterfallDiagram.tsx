@@ -60,7 +60,7 @@ function ArrowLine({ head = false }: { head?: boolean }) {
 export default function WaterfallDiagram() {
   return (
     <div
-      className="relative overflow-hidden rounded-[28px] bg-[#f3eee0] p-4 shadow-[inset_0_0_0_1px_rgba(22,21,15,0.06)] md:p-7"
+      className="relative overflow-hidden rounded-[28px] bg-[#f3eee0] p-4 md:p-7"
       style={{ backgroundImage: contourTexture("rgba(22,21,15,0.055)"), backgroundSize: "560px 560px" }}
     >
       <div className="flex items-stretch gap-2 md:gap-2.5">
@@ -110,7 +110,7 @@ export default function WaterfallDiagram() {
         <div className="flex flex-[1.18] flex-col gap-2 rounded-[14px] bg-[#dcd8cc] p-1.5 md:p-2">
           <div className={`flex ${HEAD_H} items-center justify-center gap-2 rounded-[9px] bg-ink px-2 text-white`}>
             <span className="inline-block h-4 w-4 rounded-[4px] bg-[linear-gradient(180deg,#7a9a01_0_33%,#e8913a_33%_66%,#065231_66%)]" aria-hidden />
-            <span className="text-[13px] font-extrabold tracking-tight md:text-[16px]">Quarry</span>
+            <span className="text-[13px] font-semibold tracking-tight md:text-[16px]">Quarry</span>
           </div>
           {ROWS.map((r) => (
             <div key={r.name} className={`flex ${CELL_H} items-center justify-center rounded-[9px] px-1.5 text-center text-[10.5px] font-bold text-ink md:text-[13px] ${COLS[r.win].result}`}>
