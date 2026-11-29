@@ -12,7 +12,7 @@ export function PageShell({ eyebrow, title, intro, image, children }: {
       <section className="mx-auto max-w-6xl px-4 pt-14">
         <div className="text-center">
           <div className="text-[11px] font-bold uppercase tracking-wider text-ink-soft">{eyebrow}</div>
-          <h1 className="mx-auto mt-2 max-w-3xl text-5xl font-extrabold tracking-tight">{title}</h1>
+          <h1 className="mx-auto mt-2 max-w-3xl text-5xl font-semibold tracking-tight">{title}</h1>
           <p className="mx-auto mt-4 max-w-2xl text-lg text-ink-soft">{intro}</p>
           <div className="mt-7 flex justify-center gap-3">
             <Link href="/signup" className="rounded-full bg-ink px-6 py-3 text-sm font-semibold text-white">Start free trial</Link>

@@ -7,8 +7,12 @@ import Reveal from "../Reveal";
 /* Shared chrome for the product pages (waterfall, audiences, integrations,
    agent plugin, changelog). Mirrors Clay's product-page rhythm: centred
    hero, bespoke section visuals, FAQ, final CTA over the landscape art,
-   then the floating footer card. Type scale per the asset brief (C11):
-   H1 56-72px tight, section H2 44-48px two-tone, eyebrow 12px caps. */
+   then the floating footer card. Type scale per the Clay design map:
+   weight drops as size rises (600 at 56-76px, 500 at 44px), line-height
+   1.0 at display sizes, 1.1 at 44px. Finish rules (website recheck P0):
+   no card shadows or coloured glows, hover is colour-only, eyebrows are
+   Clay's two treatments only (soft-fill pill in heroes, plain caps in
+   content) — never an outlined pill with a dot or coloured text. */
 
 export const WRAP = "mx-auto w-full max-w-[1280px] px-4 sm:px-6";
 
@@ -20,17 +24,25 @@ export function contourTexture(stroke: string) {
   return `url("data:image/svg+xml,${encoded}")`;
 }
 
-export function Eyebrow({ children, tone = "text-accent", beige = false }: { children: ReactNode; tone?: string; beige?: boolean }) {
+/* Clay's two eyebrow treatments, and only these two (website recheck P0a):
+   - hero (`beige`): a soft beige FILL pill (#F3F2ED family), no outline,
+     no dot, ink caps text.
+   - in-content (default): plain caps text, no pill at all.
+   The old white pill + ring + coloured dot + coloured text variant is
+   deleted — it was the site's loudest AI indicator. The `tone` prop is
+   accepted for call-site compatibility and deliberately unused: section
+   eyebrows are always ink; accent colour lives in fills and art, never
+   in small text. */
+export function Eyebrow({ children, beige = false }: { children: ReactNode; tone?: string; beige?: boolean }) {
   if (beige) {
     return (
-      <span className="inline-flex items-center rounded-full bg-[#ece7da] px-4 py-1.5 text-[11px] font-bold uppercase tracking-[0.18em] text-ink">
+      <span className="inline-flex items-center rounded-full bg-[#ece7da] px-4 py-1.5 text-[11px] font-medium uppercase tracking-[0.14em] text-ink">
         {children}
       </span>
     );
   }
   return (
-    <span className={`inline-flex items-center gap-2 rounded-full bg-white px-3.5 py-1.5 text-[11px] font-bold uppercase tracking-[0.14em] ring-1 ring-line ${tone}`}>
-      <span className="h-1.5 w-1.5 rounded-full bg-current" />
+    <span className="block text-[11px] font-semibold uppercase tracking-[0.14em] text-ink">
       {children}
     </span>
   );
@@ -39,11 +51,11 @@ export function Eyebrow({ children, tone = "text-accent", beige = false }: { chi
 export function HeroCtas({ primary = "Start building for free", secondary = "See pricing" }: { primary?: string; secondary?: string | null }) {
   return (
     <div className="mt-8 flex flex-wrap justify-center gap-3">
-      <Link href="/signup" className="rounded-full bg-ink px-6 py-3 text-[15px] font-semibold text-white transition hover:-translate-y-0.5 hover:shadow-[0_10px_24px_rgba(22,21,15,0.22)]">
+      <Link href="/signup" className="rounded-full bg-ink px-6 py-3 text-[15px] font-semibold text-white transition-[background-color] duration-300 [transition-timing-function:cubic-bezier(0.075,0.82,0.165,1)] hover:bg-[#2e2c22]">
         {primary} <span aria-hidden>→</span>
       </Link>
       {secondary && (
-        <Link href="/pricing" className="rounded-full bg-white px-6 py-3 text-[15px] font-semibold ring-1 ring-line transition hover:-translate-y-0.5 hover:shadow-[0_10px_24px_rgba(22,21,15,0.12)]">
+        <Link href="/pricing" className="rounded-full bg-white px-6 py-3 text-[15px] font-semibold ring-1 ring-line transition-[background-color] duration-300 [transition-timing-function:cubic-bezier(0.075,0.82,0.165,1)] hover:bg-[#f3f2ed]">
           {secondary}
         </Link>
       )}
@@ -68,22 +80,22 @@ export function FinalCta() {
   return (
     <section className={`${WRAP} pb-14 pt-6`}>
       <Reveal>
-        <div className="relative overflow-hidden rounded-[32px] shadow-[0_24px_60px_rgba(4,61,36,0.28)]">
+        <div className="relative overflow-hidden rounded-[32px]">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="/art/hero-landscape.png" alt="" className="absolute inset-0 h-full w-full object-cover" />
           <div className="cta-gradient absolute inset-0" />
           <div className="relative px-6 py-16 text-center md:py-20">
-            <h2 className="mx-auto max-w-2xl text-4xl font-extrabold leading-[1.05] tracking-[-0.02em] text-white md:text-5xl">
+            <h2 className="mx-auto max-w-2xl text-4xl font-semibold leading-[1.1] tracking-[-0.02em] text-white md:text-5xl">
               Every source. <span className="text-lime">One table.</span>
             </h2>
             <p className="mx-auto mt-4 max-w-xl text-[17px] leading-relaxed text-white/85">
               Start with 150 free credits. Find your first companies and people, fill in the emails, and pay only for what lands.
             </p>
             <div className="mt-8 flex flex-wrap justify-center gap-3">
-              <Link href="/signup" className="rounded-full bg-lime px-6 py-3 text-[15px] font-bold text-ink transition hover:-translate-y-0.5 hover:shadow-[0_10px_24px_rgba(0,0,0,0.3)]">
+              <Link href="/signup" className="rounded-full bg-lime px-6 py-3 text-[15px] font-semibold text-ink transition-[background-color] duration-300 [transition-timing-function:cubic-bezier(0.075,0.82,0.165,1)] hover:bg-[#c2d63d]">
                 Start free <span aria-hidden>→</span>
               </Link>
-              <Link href="/pricing" className="rounded-full bg-white px-6 py-3 text-[15px] font-semibold text-ink transition hover:-translate-y-0.5">
+              <Link href="/pricing" className="rounded-full bg-white px-6 py-3 text-[15px] font-semibold text-ink transition-[background-color] duration-300 [transition-timing-function:cubic-bezier(0.075,0.82,0.165,1)] hover:bg-[#f3f2ed]">
                 See pricing
               </Link>
             </div>
@@ -101,7 +113,7 @@ export function SectionHead({ eyebrow, title, sub, tone }: {
     <Reveal>
       <div className="mx-auto max-w-3xl text-center">
         <Eyebrow tone={tone}>{eyebrow}</Eyebrow>
-        <h2 className="mt-5 text-4xl font-extrabold leading-[1.08] tracking-[-0.02em] md:text-[44px]">{title}</h2>
+        <h2 className="mt-5 text-4xl font-semibold leading-[1.1] tracking-[-0.02em] md:text-[44px]">{title}</h2>
         {sub && <p className="mx-auto mt-4 max-w-2xl text-[17px] leading-relaxed text-ink-soft">{sub}</p>}
       </div>
     </Reveal>
