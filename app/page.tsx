@@ -1,7 +1,7 @@
 "use client";
 import Image from "next/image";
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import Nav from "@/components/site/Nav";
 import HeroScene from "@/components/site/HeroScene";
 import Footer from "@/components/site/Footer";
@@ -107,6 +107,89 @@ function TableMock({ title, badge, rows }: { title: string; badge: string; rows:
   );
 }
 
+/* ---------- Mid-page scene bands: living clay scenes composed in code
+   from layered stills (a plate + transparent object layers), in the
+   rhythm Clay sets with its wide mid-page band (1184x533 inside the 1280
+   container). No video: motion is code — the waterfall's tile stream is
+   a perfectly periodic strip sliding down its channel (it only ever
+   moves downstream), the meeting's figure groups bob gently at
+   different phases. Layers register on a stage that cover-scales like
+   the old video did, so the composition holds at every viewport; the
+   observer pauses a band's motion while it is off screen. Everything is
+   server-rendered visible — reduced motion simply stops the loops. */
+function LayeredBand({ plate, alt, frameClass, stageClass, children }: { plate: string; alt: string; frameClass: string; stageClass: string; children: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const io = new IntersectionObserver(
+      ([entry]) => {
+        el.dataset.bandLive = entry.isIntersecting ? "true" : "false";
+      },
+      { threshold: 0.05 }
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
+  return (
+    <div ref={ref} data-band-live="true" className={`band-root band-frame overflow-hidden ${frameClass}`}>
+      <div className={`band-stage ${stageClass}`}>
+        <Image src={plate} alt={alt} fill className="object-cover" sizes="1280px" />
+        {children}
+      </div>
+    </div>
+  );
+}
+
+/* One transparent object layer, positioned in stage percentages (the
+   stage is the plate's own coordinate system: 1920 wide). */
+function BandLayer({ src, left, top, width, ratio, className = "" }: { src: string; left: number; top: number; width: number; ratio: string; className?: string }) {
+  return (
+    <div aria-hidden="true" className={`absolute ${className}`} style={{ left: `${left}%`, top: `${top}%`, width: `${width}%`, aspectRatio: ratio }}>
+      <Image src={src} alt="" fill className="object-contain" sizes="800px" />
+    </div>
+  );
+}
+
+function WaterfallBand() {
+  return (
+    <section className={`${WRAP} pt-24`}>
+      <Reveal>
+        <div className="mx-auto max-w-[1184px]">
+          <LayeredBand
+            plate="/art/band-waterfall-plate.webp"
+            alt="Clay tiles stream down terraced strata channels and land as rows in one big table"
+            frameClass="relative aspect-[1184/533] rounded-[36px] bg-cream ring-1 ring-black/5"
+            stageClass="band-stage-waterfall"
+          >
+            {/* Tile stream: clipped to the left channel gully and faded
+                out where the channel breaks up mid-terrace. The strip is
+                the tiles-b ribbon made perfectly periodic (4 repeats), so
+                the -25% loop is seamless and always flows downstream. */}
+            <div
+              aria-hidden="true"
+              className="absolute inset-0"
+              style={{
+                clipPath: "polygon(19% 0%, 31.5% 0%, 41.5% 47%, 29% 47%)",
+                maskImage: "linear-gradient(to bottom, black 36%, transparent 47%)",
+                WebkitMaskImage: "linear-gradient(to bottom, black 36%, transparent 47%)",
+              }}
+            >
+              <div className="absolute" style={{ left: "15.65%", top: "-6%", width: "11.9%", transform: "rotate(-33.4deg)", transformOrigin: "50% 0" }}>
+                <Image src="/art/band-waterfall-flow.webp" alt="" width={1041} height={3652} className="band-flow-strip block h-auto w-full" sizes="500px" />
+              </div>
+            </div>
+            {/* The chunky cascade chunk, near-still with the gentlest bob. */}
+            <BandLayer src="/art/band-waterfall-tiles-a.webp" left={36.88} top={28.26} width={20.62} ratio="1466 / 1600" className="band-bob band-bob-cascade" />
+            {/* The landed pile on the table — static. */}
+            <BandLayer src="/art/band-waterfall-tiles-pile.webp" left={64.27} top={64.71} width={19.3} ratio="1519 / 1150" />
+          </LayeredBand>
+        </div>
+      </Reveal>
+    </section>
+  );
+}
+
 export default function Home() {
   return (
     <div className="site-page min-h-screen bg-white">
@@ -115,6 +198,7 @@ export default function Home() {
       <Mosaic />
       <Showcase />
       <PromptBlock />
+      <WaterfallBand />
       <FeatureCards />
       <Infrastructure />
       <Testimonials />
@@ -506,7 +590,24 @@ function Infrastructure() {
           Start with what{" "}<span className="text-ink/45">you need today</span>
         </h2>
         <div className="group relative mt-10 h-[280px] overflow-hidden rounded-[36px] md:h-[380px]">
-          <Image src="/art/hero-grid.webp" alt="A clay quarry of layered strata terraces arranged like the rows of a table, seen from above" fill className="object-cover" sizes="1280px" />
+          <LayeredBand
+            plate="/art/band-meeting-plate.webp"
+            alt="Tiny clay people meet around a long grid table on a strata terrace, a small lime flag at its head"
+            frameClass="absolute inset-0"
+            stageClass="band-stage-meeting"
+          >
+            {/* Side desk with magnifier and sealed envelope — static. */}
+            <BandLayer src="/art/band-meeting-desk.webp" left={5.63} top={61.93} width={11.15} ratio="1330 / 1208" />
+            {/* Standing trio on the table's far edge — gentle bob. */}
+            <BandLayer src="/art/band-meeting-figures-a.webp" left={46.3} top={19.47} width={12.59} ratio="1300 / 1102" className="band-bob" />
+            {/* Seated trio in front — bob at a different phase. */}
+            <BandLayer src="/art/band-meeting-figures-b.webp" left={37.55} top={57.54} width={16.57} ratio="1632 / 1197" className="band-bob band-bob-b" />
+            {/* Presenter with the lime flag — kept fully still: the flag
+                is part of the same cut-out, so any rock would swing the
+                whole figure on its base and read as a wobble, not a
+                flutter. Stillness is the calmer, Clay-like choice. */}
+            <BandLayer src="/art/band-meeting-presenter.webp" left={82.76} top={48.25} width={8.01} ratio="938 / 1547" />
+          </LayeredBand>
         </div>
         <div className="mt-5 grid grid-cols-2 gap-4 lg:grid-cols-4">
           {BLOCKS.map((b) => (

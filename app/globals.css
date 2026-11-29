@@ -112,9 +112,33 @@ html, body {
 @keyframes hero-flag { from { transform: rotate(-2.2deg) skewX(-2.5deg); } to { transform: rotate(1.8deg) skewX(2deg); } }
 .hero-anim-flag { animation: hero-flag 1.7s ease-in-out -0.6s infinite alternate; transform-origin: 85.5% 17%; will-change: transform; }
 
+/* ---- Mid-page band scenes: layered clay stills composed and animated in
+   code (no video). The stage scales exactly like the old object-cover
+   video did — cover-fit via container units — so the transparent layers
+   stay registered on the plate at every viewport. Motion is Clay-calm:
+   one slow tile flow down the waterfall channel (a perfectly periodic
+   strip; it only ever moves downstream) and gentle figure bobs. Bands
+   pause while off-screen (the observer toggles data-band-live). */
+.band-frame { container-type: size; }
+.band-stage { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 100%; height: 100%; }
+@supports (width: 1cqw) {
+  .band-stage { height: auto; }
+  .band-stage-waterfall { aspect-ratio: 1920 / 867; width: max(100cqw, 221.45cqh); }
+  .band-stage-meeting { aspect-ratio: 1920 / 570; width: max(100cqw, 336.84cqh); }
+}
+@keyframes quarry-band-flow { from { transform: translateY(0); } to { transform: translateY(-25%); } }
+.band-flow-strip { animation: quarry-band-flow 10.5s linear infinite; will-change: transform; }
+@keyframes quarry-band-bob { from { transform: translateY(0); } to { transform: translateY(-3px); } }
+.band-bob { animation: quarry-band-bob 6s ease-in-out infinite alternate; will-change: transform; }
+.band-bob-b { animation-duration: 7.6s; animation-delay: -2.8s; }
+.band-bob-cascade { animation-duration: 8.5s; animation-delay: -4s; }
+.band-root[data-band-live="false"] .band-flow-strip,
+.band-root[data-band-live="false"] .band-bob { animation-play-state: paused; }
+
 @media (prefers-reduced-motion: reduce) {
   .marquee-track, .kenburns, .tab-in { animation: none; }
   .hero-plate-drift, .hero-anim-funnel, .hero-anim-tiles, .hero-anim-mag, .hero-anim-env, .hero-anim-flag { animation: none; }
+  .band-flow-strip, .band-bob { animation: none; }
   .carousel-track { transition: none; }
 }
 
