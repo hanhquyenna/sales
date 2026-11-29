@@ -19,7 +19,7 @@ model User {
   theme        String      @default("standard") // standard | system | dark
   guideDismissedAt DateTime? // set when the user dismisses the onboarding guide (server-side, per account)
   createdAt    DateTime    @default(now())
-  updatedAt    DateTime    @updatedAt
+  updatedAt    DateTime    @updatedAt @default(now())
   sessions     Session[]
   workspaces   Workspace[]
 }
