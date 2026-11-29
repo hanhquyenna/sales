@@ -155,7 +155,7 @@ export default function ChangelogPage() {
                       </span>
                     </div>
                     <article className="rounded-[28px] bg-white p-7 ring-1 ring-black/5 md:p-9">
-                      <div className="text-[11.5px] font-bold uppercase tracking-[0.16em] text-pop-peach">{e.eyebrow}</div>
+                      <div className="text-[11.5px] font-bold uppercase tracking-[0.16em] text-ink-soft">{e.eyebrow}</div>
                       <div className="my-5 border-t border-dashed border-line" />
                       <ul className="space-y-3.5">
                         {e.bullets.map(([lead, rest]) => (

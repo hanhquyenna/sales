@@ -13,9 +13,9 @@ import Faq from "@/components/site/product/Faq";
 
 function HeroSearchMock() {
   return (
-    <div className="relative rounded-[32px] bg-[#065231] px-5 py-10 md:px-10" style={{ backgroundImage: `${contourTexture("rgba(255,255,255,0.09)")}, radial-gradient(ellipse 70% 55% at 50% 0%, rgba(215,233,79,0.16), transparent 65%)`, backgroundSize: "560px 560px, 100% 100%" }}>
+    <div className="relative rounded-[32px] bg-[#065231] px-5 py-10 md:px-10" style={{ backgroundImage: `${contourTexture("rgba(255,255,255,0.09)")}`, backgroundSize: "560px 560px" }}>
       <div className="relative grid items-start gap-6 lg:grid-cols-[340px_1fr]">
-        <div className="rounded-[20px] bg-white p-5">
+        <div className="rounded-[12px] bg-white p-5">
           <div className="flex items-center gap-2">
             <span className="text-[14px] font-bold">Find people</span>
             <span className="pill pill-grey">Filters</span>
@@ -38,7 +38,7 @@ function HeroSearchMock() {
             <span className="block text-[12px] text-ink-soft">The count updates as you set the filters. Searching is free.</span>
           </div>
         </div>
-        <div className="overflow-hidden rounded-[20px] bg-white">
+        <div className="overflow-hidden rounded-[12px] bg-white">
           <div className="flex items-center gap-2 border-b border-line px-5 py-3.5">
             <span className="text-[13.5px] font-bold">Matching people</span>
             <span className="ml-auto rounded-full bg-ink px-4 py-1.5 text-[12px] font-semibold text-white">Create table · 0.1 credits / row</span>
@@ -85,11 +85,11 @@ function SeniorityMock() {
     ["Individual", "Individual contributors", false],
   ];
   return (
-    <div className="overflow-hidden rounded-[18px] bg-white ring-1 ring-black/5">
+    <div className="overflow-hidden rounded-[12px] bg-white ring-1 ring-black/5">
       <div className="border-b border-line px-5 py-3.5 text-[13px] font-bold">Seniority</div>
       <div className="grid grid-cols-2 gap-2.5 px-5 py-4">
         {levels.map(([name, note, on]) => (
-          <div key={name} className={`rounded-[12px] px-3.5 py-3 ring-1 ${on ? "bg-tint-lime ring-pop-lime/40" : "bg-cream ring-line/70"}`}>
+          <div key={name} className={`rounded-[8px] px-3.5 py-3 ring-1 ${on ? "bg-tint-lime ring-pop-lime/40" : "bg-cream ring-line/70"}`}>
             <div className="flex items-center gap-2 text-[13.5px] font-bold">
               <span className={`flex h-[18px] w-[18px] items-center justify-center rounded-[5px] text-[11px] text-white ${on ? "bg-accent" : "bg-line"}`} aria-hidden>{on ? "✓" : ""}</span>
               {name}
@@ -105,7 +105,7 @@ function SeniorityMock() {
 
 function DedupMock() {
   return (
-    <div className="overflow-hidden rounded-[18px] bg-white ring-1 ring-black/5">
+    <div className="overflow-hidden rounded-[12px] bg-white ring-1 ring-black/5">
       <div className="border-b border-line px-5 py-3.5 text-[13px] font-bold">Before the run: 250 rows selected</div>
       <div className="space-y-2.5 px-5 py-4">
         {[
@@ -113,7 +113,7 @@ function DedupMock() {
           ["Email already owned", "12 people matched on email + domain", "Served as CACHE, 0.5 credits"],
           ["Clear to run", "207 people with no match anywhere", "Charged only on a find"],
         ].map(([t, s, r]) => (
-          <div key={t} className="flex flex-wrap items-center gap-3 rounded-[12px] bg-cream px-3.5 py-3 ring-1 ring-line/70">
+          <div key={t} className="flex flex-wrap items-center gap-3 rounded-[8px] bg-cream px-3.5 py-3 ring-1 ring-line/70">
             <span className="text-[13px]">
               <span className="font-semibold">{t}</span>
               <span className="block text-[12px] text-ink-soft">{s}</span>
@@ -136,14 +136,14 @@ function ActionsMock() {
     ["Held qualified meeting", "3,990 credits per meeting"],
   ];
   return (
-    <div className="overflow-hidden rounded-[18px] bg-white ring-1 ring-black/5">
+    <div className="overflow-hidden rounded-[12px] bg-white ring-1 ring-black/5">
       <div className="flex items-center gap-2.5 border-b border-line px-5 py-3.5">
         <span className="text-[13px] font-bold">Actions for this row</span>
-        <span className="ml-auto rounded-full bg-tint-lime px-2.5 py-1 text-[11px] font-bold text-pop-lime">One balance</span>
+        <span className="ml-auto rounded-full bg-tint-lime px-2.5 py-1 text-[11px] font-bold text-ink">One balance</span>
       </div>
       <div className="space-y-2 px-5 py-4">
         {rows.map(([name, price]) => (
-          <div key={name} className="flex items-center gap-3 rounded-[12px] bg-cream px-3.5 py-3 ring-1 ring-line/70">
+          <div key={name} className="flex items-center gap-3 rounded-[8px] bg-cream px-3.5 py-3 ring-1 ring-line/70">
             <span className="text-[13.5px] font-semibold">{name}</span>
             <span className="ml-auto text-[12.5px] font-bold">{price}</span>
           </div>
@@ -181,11 +181,11 @@ const ROWS: Array<{ eyebrow: string; title: string; body: string; points: string
 
 const FEATURES: Array<[string, string, string]> = [
   ["Only pay for what you get", "bg-accent", "Finding a person's email costs credits only when it is found. Empty rows are free, always."],
-  ["Real people, current roles", "bg-pop-blue", "Results are people in the role now, at companies that match your filters, ready to save as a table."],
-  ["From list to meeting", "bg-pop-purple", "Any row can become a booked discovery call or a held meeting, paid from the same balance as the data."],
-  ["Counts before credits", "bg-pop-peach", "Searching and counting matches is free. Credits move only when you create the table or run a paid column."],
-  ["Deduped on arrival", "bg-pop-pink", "People already in your workspace are matched on email, domain and LinkedIn URL as the table is created."],
-  ["Free CSV export", "bg-pop-lime", "Export the people table as a clean CSV at no cost, any time, with emails and statuses included."],
+  ["Real people, current roles", "bg-accent", "Results are people in the role now, at companies that match your filters, ready to save as a table."],
+  ["From list to meeting", "bg-accent", "Any row can become a booked discovery call or a held meeting, paid from the same balance as the data."],
+  ["Counts before credits", "bg-accent", "Searching and counting matches is free. Credits move only when you create the table or run a paid column."],
+  ["Deduped on arrival", "bg-accent", "People already in your workspace are matched on email, domain and LinkedIn URL as the table is created."],
+  ["Free CSV export", "bg-accent", "Export the people table as a clean CSV at no cost, any time, with emails and statuses included."],
 ];
 
 const PRICE_ROWS: Array<[string, string, string]> = [
@@ -206,7 +206,7 @@ export default function FindPeoplePage() {
         <section className={`${WRAP} pt-16 md:pt-20`}>
           <Reveal>
             <div className="text-center">
-              <h1 className="mx-auto max-w-5xl text-5xl font-semibold leading-[1.04] tracking-[-0.025em] md:text-[76px]">
+              <h1 className="mx-auto max-w-5xl text-5xl font-semibold leading-none tracking-[-0.025em] md:text-[76px]">
                 Find the right people
               </h1>
               <p className="mx-auto mt-6 max-w-2xl text-[18px] leading-relaxed text-ink-soft">
@@ -227,7 +227,7 @@ export default function FindPeoplePage() {
           <div className="grid items-center gap-10 rounded-[32px] bg-white p-7 ring-1 ring-black/5 md:grid-cols-2 md:p-12">
             <Reveal>
               <div>
-                <Eyebrow tone="text-pop-blue">How it works</Eyebrow>
+                <Eyebrow>How it works</Eyebrow>
                 <h2 className="mt-5 text-4xl font-semibold leading-[1.08] tracking-[-0.02em] md:text-[44px]">From filters to people you can contact</h2>
                 <p className="mt-5 text-[17px] leading-relaxed text-ink-soft">
                   Set who you are looking for: the job title, the seniority, where they are, the kind of company they work at. The count updates as you go, and saving the list as a table costs 0.1 credits per person.
@@ -257,7 +257,7 @@ export default function FindPeoplePage() {
             <Reveal key={d.title}>
               <div className={`grid items-center gap-10 rounded-[32px] bg-white p-7 ring-1 ring-black/5 md:grid-cols-2 md:p-12 ${d.flip ? "md:[&>*:first-child]:order-2" : ""}`}>
                 <div>
-                  <Eyebrow tone="text-pop-purple">{d.eyebrow}</Eyebrow>
+                  <Eyebrow>{d.eyebrow}</Eyebrow>
                   <h3 className="mt-5 text-3xl font-semibold leading-[1.12] tracking-[-0.02em] md:text-4xl">{d.title}</h3>
                   <p className="mt-4 text-[16.5px] leading-relaxed text-ink-soft">{d.body}</p>
                   <ul className="mt-6 space-y-3">
@@ -266,7 +266,7 @@ export default function FindPeoplePage() {
                     ))}
                   </ul>
                 </div>
-                <div className="rounded-[24px] bg-cream-dark/60 p-5 md:p-7">{d.visual}</div>
+                {d.visual}
               </div>
             </Reveal>
           ))}
@@ -307,7 +307,7 @@ export default function FindPeoplePage() {
                     See full pricing <span aria-hidden className="ml-1">→</span>
                   </Link>
                 </div>
-                <div className="divide-y divide-white/12 rounded-[20px] bg-white/[0.07] px-6 ring-1 ring-white/15">
+                <div className="divide-y divide-white/12 rounded-[12px] bg-white/[0.07] px-6 ring-1 ring-white/15">
                   {PRICE_ROWS.map(([action, price, note]) => (
                     <div key={action} className="flex flex-wrap items-baseline gap-x-4 py-4">
                       <span className="text-[15px] font-bold">{action}</span>

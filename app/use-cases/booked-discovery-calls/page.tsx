@@ -25,13 +25,13 @@ function OrderPanel() {
   return (
     <div
       className="relative rounded-[32px] bg-[#065231] px-5 py-10 md:px-10 lg:py-14"
-      style={{ backgroundImage: `${contourTexture("rgba(255,255,255,0.09)")}, radial-gradient(ellipse 70% 55% at 50% 0%, rgba(215,233,79,0.16), transparent 65%)`, backgroundSize: "560px 560px, 100% 100%" }}
+      style={{ backgroundImage: `${contourTexture("rgba(255,255,255,0.09)")}`, backgroundSize: "560px 560px" }}
     >
       <div className="mx-auto grid max-w-4xl gap-5 lg:grid-cols-[1.1fr_0.9fr]">
         <div className="rounded-[20px] bg-white p-6">
           <div className="flex items-center gap-2">
             <span className="text-[14px] font-bold">Book discovery calls</span>
-            <span className="ml-auto rounded-full bg-tint-lime px-2.5 py-1 text-[11px] font-bold text-pop-lime">2,250 credits each</span>
+            <span className="ml-auto rounded-full bg-tint-lime px-2.5 py-1 text-[11px] font-bold text-ink">2,250 credits each</span>
           </div>
           <div className="mt-5 space-y-3.5">
             {FORM_FIELDS.slice(0, 4).map(([k, v]) => (

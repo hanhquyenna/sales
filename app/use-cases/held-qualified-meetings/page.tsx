@@ -18,7 +18,7 @@ function MeetingPanel() {
   return (
     <div
       className="relative rounded-[32px] bg-[#065231] px-5 py-10 md:px-10 lg:py-14"
-      style={{ backgroundImage: `${contourTexture("rgba(255,255,255,0.09)")}, radial-gradient(ellipse 70% 55% at 50% 0%, rgba(215,233,79,0.16), transparent 65%)`, backgroundSize: "560px 560px, 100% 100%" }}
+      style={{ backgroundImage: `${contourTexture("rgba(255,255,255,0.09)")}`, backgroundSize: "560px 560px" }}
     >
       <div className="mx-auto grid max-w-4xl gap-5 lg:grid-cols-[0.95fr_1.05fr]">
         <div className="rounded-[20px] bg-white p-6">
@@ -40,7 +40,7 @@ function MeetingPanel() {
           <div className="rounded-[20px] bg-white p-6">
             <div className="flex items-center gap-2">
               <span className="text-[14px] font-bold">Discovery meeting</span>
-              <span className="ml-auto rounded-full bg-tint-lime px-2.5 py-1 text-[11px] font-bold text-pop-lime">Held</span>
+              <span className="ml-auto rounded-full bg-tint-lime px-2.5 py-1 text-[11px] font-bold text-ink">Held</span>
             </div>
             <div className="mt-4 space-y-2.5 text-[13.5px]">
               <div className="flex justify-between gap-4"><span className="text-ink-soft">With</span><span className="font-semibold">Sarah Whitfield, HR Director</span></div>

@@ -14,7 +14,7 @@ import Faq from "@/components/site/product/Faq";
 
 function ConnectorDiagram() {
   return (
-    <div className="relative rounded-[32px] bg-[#065231] px-5 py-10 md:px-10 lg:pb-14 lg:pt-24" style={{ backgroundImage: `${contourTexture("rgba(255,255,255,0.09)")}, radial-gradient(ellipse 70% 55% at 50% 0%, rgba(215,233,79,0.16), transparent 65%)`, backgroundSize: "560px 560px, 100% 100%" }}>
+    <div className="relative rounded-[32px] bg-[#065231] px-5 py-10 md:px-10 lg:pb-14 lg:pt-24" style={{ backgroundImage: `${contourTexture("rgba(255,255,255,0.09)")}`, backgroundSize: "560px 560px" }}>
       {/* floating tags on the connector paths */}
       <span className="absolute left-[10%] top-[7%] z-20 hidden items-center gap-1.5 rounded-full bg-lime px-3 py-1.5 text-[11px] font-bold text-ink lg:inline-flex" aria-hidden>
         Saved searches <span className="h-1.5 w-1.5 rounded-full bg-ink" />
@@ -45,7 +45,7 @@ function ConnectorDiagram() {
               </div>
             ))}
           </div>
-          <span className="mt-4 inline-flex rounded-full bg-tint-peach px-3 py-1 text-[11.5px] font-bold text-pop-peach">Your market, defined once</span>
+          <span className="mt-4 inline-flex rounded-full bg-tint-peach px-3 py-1 text-[11.5px] font-bold text-ink">Your market, defined once</span>
         </div>
         {/* Table mock - straddles the panel's top edge, hub badge on its rim */}
         <div className="relative lg:-mt-36">
@@ -55,7 +55,7 @@ function ConnectorDiagram() {
           <div className="overflow-hidden rounded-[20px] bg-white">
           <div className="flex items-center gap-2 border-b border-line px-5 py-3.5">
             <span className="text-[13.5px] font-bold">North West hiring managers</span>
-            <span className="ml-auto rounded-full bg-tint-lime px-2.5 py-1 text-[11px] font-bold text-pop-lime">Audience</span>
+            <span className="ml-auto rounded-full bg-tint-lime px-2.5 py-1 text-[11px] font-bold text-ink">Audience</span>
           </div>
           <table className="w-full text-left text-[13px]">
             <thead>
@@ -98,7 +98,7 @@ function ConnectorDiagram() {
               </div>
             ))}
           </div>
-          <span className="mt-4 inline-flex rounded-full bg-tint-lime px-3 py-1 text-[11.5px] font-bold text-pop-lime">Same table, every next step</span>
+          <span className="mt-4 inline-flex rounded-full bg-tint-lime px-3 py-1 text-[11.5px] font-bold text-ink">Same table, every next step</span>
         </div>
       </div>
     </div>
@@ -268,8 +268,8 @@ function OrangePanel({ children }: { children: React.ReactNode }) {
       className="relative flex min-h-[540px] flex-col overflow-hidden rounded-[24px] p-5 md:p-6 lg:h-[584px]"
       style={{
         backgroundColor: AUD_ORANGE,
-        backgroundImage: `${contourTexture("rgba(255,255,255,0.10)")}, radial-gradient(ellipse 85% 55% at 50% 0%, rgba(255,255,255,0.20), transparent 62%)`,
-        backgroundSize: "560px 560px, 100% 100%",
+        backgroundImage: `${contourTexture("rgba(255,255,255,0.10)")}`,
+        backgroundSize: "560px 560px",
       }}
     >
       {children}
@@ -317,7 +317,7 @@ function SourcesVisual() {
       <div className="relative z-10 mt-7 flex-1 overflow-hidden rounded-[16px] bg-white">
         <div className="flex items-center gap-2 border-b border-line px-5 py-3">
           <span className="text-[13px] font-bold">People</span>
-          <span className="rounded-full bg-tint-peach px-2.5 py-0.5 text-[11px] font-bold text-pop-peach">One table</span>
+          <span className="rounded-full bg-tint-peach px-2.5 py-0.5 text-[11px] font-bold text-ink">One table</span>
           <span className="ml-auto text-[12px] text-ink-soft">Deduped on arrival</span>
         </div>
         <table className="w-full text-left text-[13px]">
@@ -515,7 +515,7 @@ export default function AudiencesPage() {
         <section className={`${WRAP} pt-16 md:pt-20`}>
           <Reveal>
             <div className="text-center">
-              <h1 className="mx-auto max-w-5xl text-5xl font-semibold leading-[1.03] tracking-[-0.025em] md:text-[80px]">
+              <h1 className="mx-auto max-w-5xl text-5xl font-semibold leading-none tracking-[-0.025em] md:text-[80px]">
                 Your whole market, saved as one audience
               </h1>
               <p className="mx-auto mt-6 max-w-2xl text-[18px] leading-relaxed text-ink-soft">
@@ -539,7 +539,7 @@ export default function AudiencesPage() {
           <div className="grid items-center gap-10 lg:grid-cols-2">
             <Reveal>
               <div>
-                <Eyebrow tone="text-pop-peach">Segments</Eyebrow>
+                <Eyebrow>Segments</Eyebrow>
                 <h2 className="mt-5 text-4xl font-semibold leading-[1.08] tracking-[-0.02em] md:text-[44px]">Filters in, <span className="text-ink-soft">a working list out</span></h2>
                 <p className="mt-5 text-[17px] leading-relaxed text-ink-soft">
                   A segment is just a saved set of filters. For people: job title, job level from Board member to Manager, country and languages. For companies: industry, country, company size, company type, yearly revenue, year founded and location type.

@@ -20,17 +20,17 @@ function ToolsPanelMock() {
   ];
   return (
     <div className="overflow-hidden rounded-[24px] bg-[#f3eee0] p-4 md:p-6" style={{ backgroundImage: contourTexture("rgba(22,21,15,0.05)"), backgroundSize: "560px 560px" }}>
-      <div className="mx-auto max-w-[430px] rounded-[18px] bg-white ring-1 ring-black/5">
+      <div className="mx-auto max-w-[430px] rounded-[12px] bg-white ring-1 ring-black/5">
         <div className="flex items-center gap-2.5 border-b border-line px-5 py-4">
           <svg viewBox="0 0 24 24" className="h-5 w-5 text-ink" fill="none" aria-hidden><rect x="3" y="5.5" width="18" height="13" rx="2.5" stroke="currentColor" strokeWidth="1.7" /><path d="M4 7.5l8 6 8-6" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" /></svg>
           <span className="text-[15px] font-bold">Find work email</span>
-          <span className="ml-auto rounded-full bg-tint-lime px-2.5 py-1 text-[11px] font-bold text-pop-lime">1 credit / found</span>
+          <span className="ml-auto rounded-full bg-tint-lime px-2.5 py-1 text-[11px] font-bold text-ink">1 credit / found</span>
         </div>
         <div className="px-5 py-4">
           <div className="text-[11px] font-bold uppercase tracking-[0.12em] text-ink-soft">Waterfall</div>
           <div className="mt-3 space-y-2">
             {rows.map(([label, name, price], i) => (
-              <div key={label + name} className="flex items-center gap-3 rounded-[12px] bg-cream px-3.5 py-3 ring-1 ring-line/70">
+              <div key={label + name} className="flex items-center gap-3 rounded-[8px] bg-cream px-3.5 py-3 ring-1 ring-line/70">
                 <svg viewBox="0 0 16 16" className="h-3.5 w-3.5 shrink-0 text-ink-soft" fill="none" aria-hidden><path d="M2 4h12M2 8h12M2 12h12" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" /></svg>
                 <span className="w-[86px] shrink-0 text-[12px] text-ink-soft">{label}</span>
                 <span className="flex items-center gap-2 text-[13.5px] font-semibold">
@@ -54,7 +54,7 @@ function ToolsPanelMock() {
 
 function StatusTable({ title, head, rows }: { title: string; head: string[]; rows: Array<string[]> }) {
   return (
-    <div className="overflow-hidden rounded-[18px] bg-white ring-1 ring-black/5">
+    <div className="overflow-hidden rounded-[12px] bg-white ring-1 ring-black/5">
       <div className="border-b border-line px-5 py-3.5 text-[13px] font-bold">{title}</div>
       <table className="w-full text-left text-[13px]">
         <thead>
@@ -125,11 +125,11 @@ const DATA_POINTS: Array<{ eyebrow: string; title: string; body: string; points:
 
 const SOURCE_KINDS: Array<[string, string, string]> = [
   ["Saved results", "bg-accent", "Every result you have already paid for is kept. The waterfall checks here first, so repeat lookups cost half and arrive instantly."],
-  ["Email finders", "bg-pop-blue", "Several independent finders, asked one at a time in a set order. Different finders hold different data, which is why coverage stacks."],
-  ["Verification services", "bg-pop-purple", "Dedicated checkers confirm an address is real and safe to send before it ever reaches your sequencer."],
-  ["Public registers", "bg-pop-peach", "Open company registers are queried live for company facts: registration, status, industry and address."],
-  ["Enrichment sources", "bg-pop-pink", "Firmographic and people data that fills in the columns around an email: role, seniority, company size, location."],
-  ["Your own accounts", "bg-pop-lime", "Bring your own provider keys in Settings and the waterfall can spend your credits there too. One table, one bill, your choice of supply."],
+  ["Email finders", "bg-accent", "Several independent finders, asked one at a time in a set order. Different finders hold different data, which is why coverage stacks."],
+  ["Verification services", "bg-accent", "Dedicated checkers confirm an address is real and safe to send before it ever reaches your sequencer."],
+  ["Public registers", "bg-accent", "Open company registers are queried live for company facts: registration, status, industry and address."],
+  ["Enrichment sources", "bg-accent", "Firmographic and people data that fills in the columns around an email: role, seniority, company size, location."],
+  ["Your own accounts", "bg-accent", "Bring your own provider keys in Settings and the waterfall can spend your credits there too. One table, one bill, your choice of supply."],
 ];
 
 const PRICE_ROWS: Array<[string, string, string]> = [
@@ -149,7 +149,7 @@ export default function WaterfallPage() {
         <section className={`${WRAP} pt-16 md:pt-20`}>
           <Reveal>
             <div className="text-center">
-              <h1 className="mx-auto max-w-5xl text-5xl font-semibold leading-[1.04] tracking-[-0.025em] md:text-[76px]">
+              <h1 className="mx-auto max-w-5xl text-5xl font-semibold leading-none tracking-[-0.025em] md:text-[76px]">
                 The best contact data, from every source in one table
               </h1>
               <p className="mx-auto mt-6 max-w-2xl text-[18px] leading-relaxed text-ink-soft">
@@ -170,7 +170,7 @@ export default function WaterfallPage() {
           <div className="grid items-center gap-10 rounded-[32px] bg-white p-7 ring-1 ring-black/5 md:grid-cols-2 md:p-12">
             <Reveal>
               <div>
-                <Eyebrow tone="text-pop-blue">How it works</Eyebrow>
+                <Eyebrow>How it works</Eyebrow>
                 <h2 className="mt-5 text-4xl font-semibold leading-[1.08] tracking-[-0.02em] md:text-[44px]">How waterfall enrichment works</h2>
                 <p className="mt-5 text-[17px] leading-relaxed text-ink-soft">
                   Search multiple sources one at a time to maximise quality and coverage. Looking for valid emails, company facts, or any other data point?
@@ -200,7 +200,7 @@ export default function WaterfallPage() {
             <Reveal key={d.title}>
               <div className={`grid items-center gap-10 rounded-[32px] bg-white p-7 ring-1 ring-black/5 md:grid-cols-2 md:p-12 ${d.flip ? "md:[&>*:first-child]:order-2" : ""}`}>
                 <div>
-                  <Eyebrow tone="text-pop-purple">{d.eyebrow}</Eyebrow>
+                  <Eyebrow>{d.eyebrow}</Eyebrow>
                   <h3 className="mt-5 text-3xl font-semibold leading-[1.12] tracking-[-0.02em] md:text-4xl">{d.title}</h3>
                   <p className="mt-4 text-[16.5px] leading-relaxed text-ink-soft">{d.body}</p>
                   <ul className="mt-6 space-y-3">
@@ -209,7 +209,7 @@ export default function WaterfallPage() {
                     ))}
                   </ul>
                 </div>
-                <div className="rounded-[24px] bg-cream-dark/60 p-5 md:p-7">{d.visual}</div>
+                {d.visual}
               </div>
             </Reveal>
           ))}
@@ -250,7 +250,7 @@ export default function WaterfallPage() {
                     See full pricing <span aria-hidden className="ml-1">→</span>
                   </Link>
                 </div>
-                <div className="divide-y divide-white/12 rounded-[20px] bg-white/[0.07] px-6 ring-1 ring-white/15">
+                <div className="divide-y divide-white/12 rounded-[12px] bg-white/[0.07] px-6 ring-1 ring-white/15">
                   {PRICE_ROWS.map(([action, price, note]) => (
                     <div key={action} className="flex flex-wrap items-baseline gap-x-4 py-4">
                       <span className="text-[15px] font-bold">{action}</span>

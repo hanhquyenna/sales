@@ -32,7 +32,7 @@ export function HeroBlock({ eyebrow, title, sub, children }: {
       <Reveal>
         <div className="text-center">
           <Eyebrow>{eyebrow}</Eyebrow>
-          <h1 className="mx-auto mt-6 max-w-5xl text-5xl font-semibold leading-[1.03] tracking-[-0.025em] md:text-[76px]">
+          <h1 className="mx-auto mt-6 max-w-5xl text-5xl font-semibold leading-none tracking-[-0.025em] md:text-[76px]">
             {title}
           </h1>
           <p className="mx-auto mt-6 max-w-2xl text-[18px] leading-relaxed text-ink-soft">{sub}</p>
