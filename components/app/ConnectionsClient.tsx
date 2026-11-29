@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { PROVIDERS, providerMonogram, type ProviderDef } from "@/lib/connections";
+import { Modal } from "./settings/controls";
 import { useToasts } from "./Toasts";
 import { usePopoverDismiss } from "./usePopoverDismiss";
 
@@ -68,6 +69,13 @@ export default function ConnectionsClient({ initial, autoConnect }: { initial: C
   const [formName, setFormName] = useState("");
   const [formSecret, setFormSecret] = useState("");
   const [saving, setSaving] = useState(false);
+  // Provider column sort (AUD-088): the header wears a sort arrow, so it
+  // must sort - asc by provider name by default, click toggles direction.
+  const [sortDir, setSortDir] = useState<"asc" | "desc">("asc");
+  // Disconnect confirm (AUD-085): Disconnect never fires DELETE directly;
+  // it opens this confirm first, mirroring the Team revoke pattern.
+  const [disconnectFor, setDisconnectFor] = useState<ConnectionView | null>(null);
+  const [disconnecting, setDisconnecting] = useState(false);
   // All dropdowns on this page (filter chips, Filters, row actions) share
   // the one openMenu state; give them the app-wide popover behaviour too:
   // Escape and outside clicks close an open menu instead of leaving it up.
@@ -86,7 +94,9 @@ export default function ConnectionsClient({ initial, autoConnect }: { initial: C
   interface Row { provider: ProviderDef; connection: ConnectionView | null }
   const rows: Row[] = useMemo(() => {
     const out: Row[] = [];
-    const sorted = [...PROVIDERS].sort((a, b) => a.name.localeCompare(b.name));
+    const sorted = [...PROVIDERS].sort((a, b) =>
+      sortDir === "asc" ? a.name.localeCompare(b.name) : b.name.localeCompare(a.name),
+    );
     for (const p of sorted) {
       const saved = byProvider.get(p.key) ?? [];
       if (saved.length === 0) out.push({ provider: p, connection: null });
@@ -107,7 +117,7 @@ export default function ConnectionsClient({ initial, autoConnect }: { initial: C
       }
       return true;
     });
-  }, [byProvider, providerFilter, accountFilter, statusFilter, search]);
+  }, [byProvider, providerFilter, accountFilter, statusFilter, search, sortDir]);
 
   const pickerProviders = useMemo(() => {
     const sorted = [...PROVIDERS].sort((a, b) => a.name.localeCompare(b.name));
@@ -195,12 +205,23 @@ export default function ConnectionsClient({ initial, autoConnect }: { initial: C
         router.refresh();
       }
     } else {
-      const res = await fetch(`/api/settings/connections/${c.id}`, { method: "DELETE" });
-      if (res.ok) {
-        setConnections((prev) => prev.filter((x) => x.id !== c.id));
-        push("Disconnected", `${c.name} was disconnected and its key removed.`);
-        router.refresh();
-      }
+      // Confirm first (AUD-085) - the DELETE only fires from the dialog.
+      setDisconnectFor(c);
+    }
+  }
+
+  async function confirmDisconnect() {
+    if (!disconnectFor) return;
+    setDisconnecting(true);
+    const res = await fetch(`/api/settings/connections/${disconnectFor.id}`, { method: "DELETE" });
+    setDisconnecting(false);
+    if (res.ok) {
+      setConnections((prev) => prev.filter((x) => x.id !== disconnectFor.id));
+      push("Disconnected", `${disconnectFor.name} was disconnected and its key removed.`);
+      setDisconnectFor(null);
+      router.refresh();
+    } else {
+      push("Could not disconnect", "");
     }
   }
 
@@ -221,7 +242,7 @@ export default function ConnectionsClient({ initial, autoConnect }: { initial: C
         <Chevron />
       </button>
       {openMenu === id && (
-        <div className="animate-pop absolute left-0 top-full z-30 mt-1 max-h-64 w-52 overflow-auto rounded-xl bg-white p-1 shadow-lg ring-1 ring-line">
+        <div className="animate-pop absolute left-0 top-full z-50 mt-1 max-h-64 w-52 overflow-auto rounded-xl border border-line bg-white p-1 shadow-xl ring-1 ring-black/10 dark:bg-[#222221] dark:ring-white/10">
           {options.map((o) => (
             <button
               key={o}
@@ -259,11 +280,11 @@ export default function ConnectionsClient({ initial, autoConnect }: { initial: C
             </svg>
             Filters
             {statusFilter !== "All" && (
-              <span className="rounded-full bg-[#0b5fff] px-1.5 py-px text-[11px] font-semibold text-white">1</span>
+              <span className="rounded-full bg-accent px-1.5 py-px text-[11px] font-semibold text-white">1</span>
             )}
           </button>
           {openMenu === "filters" && (
-            <div className="animate-pop absolute left-0 top-full z-30 mt-1 w-52 rounded-xl bg-white p-1 shadow-lg ring-1 ring-line">
+            <div className="animate-pop absolute left-0 top-full z-50 mt-1 w-52 rounded-xl border border-line bg-white p-1 shadow-xl ring-1 ring-black/10 dark:bg-[#222221] dark:ring-white/10">
               <div className="px-2.5 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-wide text-ink-soft">Status</div>
               {["All", "Connected", "Disconnected"].map((o) => (
                 <button
@@ -278,7 +299,7 @@ export default function ConnectionsClient({ initial, autoConnect }: { initial: C
             </div>
           )}
         </div>
-        <span className="ml-1 text-sm text-ink-soft">{rows.length} connections</span>
+        <span className="ml-1 text-sm text-ink-soft">{rows.length} connection{rows.length === 1 ? "" : "s"}</span>
         <div className="ml-auto flex items-center gap-2">
           <div className="relative">
             <svg className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-soft" width="14" height="14" viewBox="0 0 24 24" fill="none"><circle cx="11" cy="11" r="7" stroke="currentColor" strokeWidth="2" /><path d="m20 20-3.5-3.5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg>
@@ -291,7 +312,7 @@ export default function ConnectionsClient({ initial, autoConnect }: { initial: C
           </div>
           <button
             onClick={() => { setPickerOpen(true); setSelected(null); setPickerSearch(""); }}
-            className="rounded-lg bg-[#0b5fff] px-4 py-2 text-sm font-semibold text-white hover:bg-[#0a54e0]"
+            className="rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-white hover:bg-accent-dark"
           >
             Create
           </button>
@@ -302,7 +323,16 @@ export default function ConnectionsClient({ initial, autoConnect }: { initial: C
         <table className="w-full min-w-[880px] border-collapse text-sm">
           <thead>
             <tr className="border-b border-line text-left text-[13px] text-ink-soft">
-              <th className="py-2 pr-3 font-medium">Provider ↑</th>
+              <th className="py-2 pr-3 font-medium">
+                <button
+                  type="button"
+                  onClick={() => setSortDir((d) => (d === "asc" ? "desc" : "asc"))}
+                  className="flex items-center gap-1 hover:text-ink"
+                  aria-label={`Sort providers ${sortDir === "asc" ? "descending" : "ascending"}`}
+                >
+                  Provider <span aria-hidden>{sortDir === "asc" ? "↑" : "↓"}</span>
+                </button>
+              </th>
               <th className="py-2 pr-3 font-medium">Connection name</th>
               <th className="whitespace-nowrap py-2 pr-3 font-medium">Account type</th>
               <th className="py-2 pr-3 font-medium">Status</th>
@@ -361,7 +391,7 @@ export default function ConnectionsClient({ initial, autoConnect }: { initial: C
                         •••
                       </button>
                       {openMenu === connection.id && (
-                        <div className="animate-pop absolute right-0 top-full z-50 mt-1 w-44 rounded-xl bg-white p-1 text-left shadow-lg ring-1 ring-line">
+                        <div className="animate-pop absolute right-0 top-full z-50 mt-1 w-44 rounded-xl border border-line bg-white p-1 text-left shadow-xl ring-1 ring-black/10 dark:bg-[#222221] dark:ring-white/10">
                           <button onClick={() => rowAction(connection, "default")} className="block w-full rounded-lg px-2.5 py-1.5 text-[13px] hover:bg-cream">Set as default</button>
                           <button onClick={() => openEdit(connection, provider)} className="block w-full rounded-lg px-2.5 py-1.5 text-[13px] hover:bg-cream">Edit</button>
                           <button onClick={() => rowAction(connection, "disconnect")} className="block w-full rounded-lg px-2.5 py-1.5 text-[13px] text-red-700 hover:bg-cream">Disconnect</button>
@@ -378,7 +408,7 @@ export default function ConnectionsClient({ initial, autoConnect }: { initial: C
                         •••
                       </button>
                       {openMenu === `new-${provider.key}` && (
-                        <div className="animate-pop absolute right-0 top-full z-50 mt-1 w-44 rounded-xl bg-white p-1 text-left shadow-lg ring-1 ring-line">
+                        <div className="animate-pop absolute right-0 top-full z-50 mt-1 w-44 rounded-xl border border-line bg-white p-1 text-left shadow-xl ring-1 ring-black/10 dark:bg-[#222221] dark:ring-white/10">
                           <button
                             onClick={() => { setOpenMenu(null); setPickerOpen(true); openConnect(provider); }}
                             className="block w-full rounded-lg px-2.5 py-1.5 text-[13px] hover:bg-cream"
@@ -402,6 +432,23 @@ export default function ConnectionsClient({ initial, autoConnect }: { initial: C
           </tbody>
         </table>
       </div>
+
+      {disconnectFor && (
+        <Modal title="Disconnect connection" onClose={() => setDisconnectFor(null)} width="max-w-[440px]">
+          <p className="text-sm leading-relaxed text-[#4d4a41] dark:text-[#c9c8c2]">
+            Disconnect <span className="font-medium text-[#16150f] dark:text-white">{disconnectFor.name}</span>? Its saved key will be removed and this provider will show as Disconnected until a new key is added.
+          </p>
+          <div className="mt-6 flex justify-end gap-2">
+            <button type="button" onClick={() => setDisconnectFor(null)} className="rounded-lg px-4 py-2 text-sm font-medium ring-1 ring-[#d4d4d0] hover:bg-[#f4f4f2] dark:ring-[#3a3a38] dark:hover:bg-[#2c2c2b]">Cancel</button>
+            <button
+              type="button" onClick={confirmDisconnect} disabled={disconnecting}
+              className="rounded-lg bg-[#b3261e] px-4 py-2 text-sm font-medium text-white hover:bg-[#8c1d18] disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              {disconnecting ? "Disconnecting…" : "Disconnect"}
+            </button>
+          </div>
+        </Modal>
+      )}
 
       {(pickerOpen || selected) && (
         <div className="fixed inset-0 z-50 flex items-start justify-center bg-ink/40 pt-[12vh]" onClick={() => { setPickerOpen(false); setSelected(null); }}>
@@ -482,7 +529,7 @@ export default function ConnectionsClient({ initial, autoConnect }: { initial: C
                   <button
                     onClick={save}
                     disabled={saving || (!editing && !formSecret.trim()) || Boolean(editing && !formName.trim())}
-                    className="rounded-lg bg-[#0b5fff] px-4 py-2 text-sm font-semibold text-white disabled:opacity-40"
+                    className="rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-white hover:bg-accent-dark disabled:opacity-40"
                   >
                     {saving ? "Saving…" : "Save"}
                   </button>

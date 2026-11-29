@@ -48,6 +48,7 @@ model Workspace {
   cache          LookupCache[]
   members        Member[]
   connections    Connection[]
+  notificationReads NotificationRead[]
   billingProfile BillingProfile?
 }
 
@@ -66,6 +67,21 @@ model Member {
   createdAt   DateTime  @default(now())
 
   @@unique([workspaceId, email])
+}
+
+// Per-workspace notification read state. Notifications themselves are
+// derived (lib/shell-data.ts: low-balance warning, upgrade orders, ledger
+// entries) and have stable ids, so read state is stored as the set of
+// notification ids the workspace has marked read.
+model NotificationRead {
+  id             String   @id @default(cuid())
+  workspaceId    String
+  workspace      Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  notificationId String
+  createdAt      DateTime @default(now())
+
+  @@unique([workspaceId, notificationId])
+  @@index([workspaceId])
 }
 
 model Session {

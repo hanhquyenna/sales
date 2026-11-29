@@ -51,7 +51,7 @@ export default function AiContextForm({ website, context }: { website: string; c
         </label>
         <button
           type="button" onClick={save} disabled={!dirty || saving}
-          className={`mt-5 w-full rounded-lg px-4 py-2.5 text-sm font-medium text-white ${CLAY_BLUE} disabled:cursor-not-allowed disabled:bg-[#bcd6c8] disabled:hover:bg-[#bcd6c8] dark:disabled:bg-[#2c3a33]`}
+          className={`mt-5 w-full rounded-lg px-4 py-2.5 text-sm font-medium text-white ${CLAY_BLUE} disabled:cursor-not-allowed disabled:bg-[#e7e5de] disabled:text-[#55534c] disabled:hover:bg-[#e7e5de] dark:disabled:bg-[#2c3a33] dark:disabled:text-[#c9c8c2]`}
         >
           {saving ? "Saving…" : "Save"}
         </button>

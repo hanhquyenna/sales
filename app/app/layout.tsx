@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { getCurrentWorkspace } from "@/lib/auth";
 import { getBalance } from "@/lib/credits";
 import { buildNotifications } from "@/lib/shell-data";
+import { PLANS, type PlanKey } from "@/lib/pricing";
 import AppShell, { type ShellData } from "@/components/app/AppShell";
 import ThemeApplier from "@/components/app/ThemeApplier";
 import { ToastProvider } from "@/components/app/Toasts";
@@ -22,6 +23,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
     workspaceName: workspace.name,
     balance,
     planName: workspace.subscription?.planName ?? "Free",
+    monthlyGrant: workspace.subscription?.monthlyGrant ?? PLANS[(workspace.subscription?.planName ?? "Free") as PlanKey]?.monthlyCredits ?? 150,
     notifications,
     guideDismissed: !!user.guideDismissedAt,
   };

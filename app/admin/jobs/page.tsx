@@ -16,10 +16,11 @@ export default async function AdminJobsPage() {
     slaDueAt: j.slaDueAt?.toISOString() ?? null,
     stale: isStale(j.lastUpdateAt, j.status, j.slaDueAt),
     createdAt: j.createdAt.toISOString(),
+    error: j.error,
   }));
   return (
     <div>
-      <h1 className="text-2xl font-bold">Jobs - monitoring</h1>
+      <h1 className="text-[28px] font-semibold leading-tight">Jobs - monitoring</h1>
       <p className="mt-1 text-sm text-ink-soft">Every run action enqueues a Job. Reports append to the audit history and refresh the heartbeat; stale or failed rows are highlighted red.</p>
       <div className="mt-5"><AdminJobs jobs={rows} /></div>
     </div>

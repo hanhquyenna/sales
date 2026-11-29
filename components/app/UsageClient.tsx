@@ -75,7 +75,7 @@ function rangeFor(when: string, customStart: string, customEnd: string): { start
   }
 }
 
-const BUCKET_COLORS = ["#0a7a44", "#2f7df6", "#c2439e", "#e8a33d", "#7c3aed", "#4d4a41"];
+const BUCKET_COLORS = ["#0a7a44", "#35a06b", "#c2439e", "#e8a33d", "#7c3aed", "#4d4a41"];
 
 const EMPTY_STATE = (
   <div className="py-16 text-center">
@@ -92,8 +92,13 @@ export default function UsageClient(props: {
   ownerName: string;
   planName: string;
   monthlyActions: number;
-  actionsRemaining: number;
+  actionsUsed: number;
 }) {
+  // Actions panel (AUD-096): Total = the plan's monthly action allowance,
+  // Used = charged actions this month (computed server-side from the job
+  // ledger), Remaining = Total − Used. All three reconcile with the ledger
+  // balance shown on the same screen.
+  const actionsRemaining = Math.max(0, props.monthlyActions - props.actionsUsed);
   const [tab, setTab] = useState<(typeof TABS)[number]>("Overview");
   const [mode, setMode] = useState<"balance" | "spend">("balance");
   const [when, setWhen] = useState<string>("This month");
@@ -447,23 +452,23 @@ export default function UsageClient(props: {
             </div>
             <div>
               <div className="text-[13px] text-ink-soft">Actions</div>
-              <div className="mt-0.5 text-lg font-semibold">Total balance {props.actionsRemaining.toLocaleString("en-US")}</div>
+              <div className="mt-0.5 text-lg font-semibold">Total balance {props.monthlyActions.toLocaleString("en-US")}</div>
               <div className="mt-3 flex h-2.5 w-full overflow-hidden rounded-full bg-cream-dark">
                 <span
-                  className="bg-[#2f7df6]"
-                  style={{ width: `${props.monthlyActions > 0 ? (props.actionsRemaining / props.monthlyActions) * 100 : 0}%` }}
+                  className="bg-[#0a7a44]"
+                  style={{ width: `${props.monthlyActions > 0 ? (actionsRemaining / props.monthlyActions) * 100 : 0}%` }}
                 />
               </div>
               <div className="mt-3 space-y-1.5 text-sm">
                 <div className="flex items-center gap-2">
-                  <span className="h-2 w-2 shrink-0 rounded-full bg-[#2f7df6]" aria-hidden />
+                  <span className="h-2 w-2 shrink-0 rounded-full bg-[#0a7a44]" aria-hidden />
                   <span className="text-ink-soft">Remaining this month</span>
-                  <span className="ml-auto font-medium">{props.actionsRemaining.toLocaleString("en-US")}</span>
+                  <span className="ml-auto font-medium">{actionsRemaining.toLocaleString("en-US")}</span>
                 </div>
                 <div className="flex items-center gap-2">
                   <span className="h-2 w-2 shrink-0 rounded-full bg-cream-dark" aria-hidden />
                   <span className="text-ink-soft">Used this month</span>
-                  <span className="ml-auto font-medium">{Math.max(0, props.monthlyActions - props.actionsRemaining).toLocaleString("en-US")}</span>
+                  <span className="ml-auto font-medium">{props.actionsUsed.toLocaleString("en-US")}</span>
                 </div>
               </div>
               <p className="mt-2 text-[13px] text-ink-soft">of {props.monthlyActions.toLocaleString("en-US")} on the {props.planName} plan this month</p>
@@ -493,13 +498,13 @@ export default function UsageClient(props: {
                 type="checkbox"
                 checked={wbRecDraft}
                 onChange={(e) => setWbRecDraft(e.target.checked)}
-                className="h-3.5 w-3.5 accent-[#0b5fff]"
+                className="h-3.5 w-3.5 accent-[#0a7a44]"
               />
             </label>
             <span className="ml-auto flex items-center gap-2">
               <button
                 onClick={() => { setWbInt(wbIntDraft); setWbOwner(wbOwnerDraft); setWbRec(wbRecDraft); }}
-                className={`rounded-lg px-3.5 py-2 text-sm font-semibold text-white ${wbFiltersDirty ? "bg-[#0b5fff] hover:bg-[#0a54e0]" : "bg-[#0b5fff]/60"}`}
+                className={`rounded-lg px-3.5 py-2 text-sm font-semibold text-white ${wbFiltersDirty ? "bg-accent hover:bg-accent-dark" : "bg-accent/60"}`}
               >
                 Apply filters
               </button>

@@ -16,7 +16,7 @@ export default async function AdminWaterfallsPage() {
   }));
   return (
     <div>
-      <h1 className="text-2xl font-bold">Waterfalls</h1>
+      <h1 className="text-[28px] font-semibold leading-tight">Waterfalls</h1>
       <p className="mt-1 text-sm text-ink-soft">Priority order per action. The run route tries vendors in this order (cache first, always) and charges only on a billable result.</p>
       <div className="mt-5"><AdminWaterfalls configs={configs} allVendors={vendors.map((v) => v.vendor)} /></div>
     </div>

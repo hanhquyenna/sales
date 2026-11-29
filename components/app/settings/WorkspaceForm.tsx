@@ -62,7 +62,7 @@ export default function WorkspaceForm({
         </div>
         <button
           type="button" onClick={save} disabled={!dirty || saving}
-          className={`rounded-lg px-4 py-2 text-sm font-medium text-white ${CLAY_BLUE} disabled:cursor-not-allowed disabled:bg-[#bcd6c8] disabled:hover:bg-[#bcd6c8] dark:disabled:bg-[#2c3a33]`}
+          className={`rounded-lg px-4 py-2 text-sm font-medium text-white ${CLAY_BLUE} disabled:cursor-not-allowed disabled:bg-[#e7e5de] disabled:text-[#55534c] disabled:hover:bg-[#e7e5de] dark:disabled:bg-[#2c3a33] dark:disabled:text-[#c9c8c2]`}
         >
           {saving ? "Saving…" : "Save"}
         </button>
@@ -72,7 +72,7 @@ export default function WorkspaceForm({
 
       <div className="mt-7">
         <FieldLabel>Notifications</FieldLabel>
-        <p className="mt-1.5 max-w-[640px] text-sm text-[#4d4a41] dark:text-[#c9c8c2]">
+        <p className="mt-1.5 max-w-[640px] text-sm font-medium text-[#4d4a41] dark:text-[#c9c8c2]">
           Connect Slack to your workspace. Once connected, you can configure specific channels to receive notifications elsewhere in the product.
         </p>
         <div className="mt-4 inline-flex items-center gap-3 rounded-xl border border-[#e0e0dc] px-4 py-3 dark:border-[#2c2c2b]">
@@ -87,7 +87,7 @@ export default function WorkspaceForm({
 
       <div className="mt-7 pb-4">
         <FieldLabel>Beta program</FieldLabel>
-        <p className="mt-1.5 text-sm text-[#4d4a41] dark:text-[#c9c8c2]">
+        <p className="mt-1.5 text-sm font-medium text-[#4d4a41] dark:text-[#c9c8c2]">
           {betaEnrolled ? "This workspace is enrolled in our beta program." : "This workspace is not enrolled in our beta program."}
         </p>
       </div>

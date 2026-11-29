@@ -12,8 +12,8 @@ export default async function AdminUsersPage() {
   })));
   return (
     <div>
-      <h1 className="text-2xl font-bold">Users & workspaces</h1>
-      <div className="mt-5 overflow-hidden rounded-[24px] bg-white ring-1 ring-line">
+      <h1 className="text-[28px] font-semibold leading-tight">Users & workspaces</h1>
+      <div className="mt-5 overflow-hidden rounded-2xl bg-white ring-1 ring-line">
         {rows.length === 0 ? (
           <div className="py-16 text-center text-sm text-ink-soft">No results</div>
         ) : (

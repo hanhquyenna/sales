@@ -15,7 +15,8 @@ export interface ShellData {
   workspaceName: string;
   balance: number;
   planName: string;
-  notifications: Array<{ id: string; title: string; body: string; at: string }>;
+  monthlyGrant: number;
+  notifications: Array<{ id: string; title: string; body: string; at: string; read: boolean }>;
   guideDismissed: boolean;
 }
 
@@ -140,12 +141,13 @@ function NavItem({ href, label, active, tag, icon }: { href: string; label: stri
   return (
     <Link
       href={href}
-      className={`flex items-center gap-2 rounded-md px-3 py-1.5 text-sm ${active ? "bg-[#f0efec] font-medium dark:bg-[#2c2c2b]" : "hover:bg-[#f4f4f0] dark:hover:bg-[#232322]"}`}
+      title={label}
+      className={`flex items-center justify-center gap-2 rounded-md px-3 py-1.5 text-sm md:justify-start ${active ? "bg-[#f0efec] font-medium dark:bg-[#2c2c2b]" : "hover:bg-[#f4f4f0] dark:hover:bg-[#232322]"}`}
     >
       <Icon name={icon} />
-      <span className="flex-1">{label}</span>
-      {tag === "Upgrade" && <span className="tag-upgrade">Upgrade</span>}
-      {tag === "Beta" && <span className="tag-beta">Beta</span>}
+      <span className="hidden flex-1 md:inline">{label}</span>
+      {tag === "Upgrade" && <span className="tag-upgrade hidden md:inline">Upgrade</span>}
+      {tag === "Beta" && <span className="tag-beta hidden md:inline">Beta</span>}
     </Link>
   );
 }
@@ -185,6 +187,27 @@ export default function AppShell({ data, children }: { data: ShellData; children
   }
   const [guideOpen, setGuideOpen] = useState(false);
   const [balance, setBalance] = useState(data.balance);
+  // Notifications carry persisted per-workspace read state (server-derived
+  // list + NotificationRead rows); the panel filter and mark-as-read act on
+  // this local copy and persist through /api/notifications/read.
+  const [notifs, setNotifs] = useState(data.notifications);
+  useEffect(() => { setNotifs(data.notifications); }, [data.notifications]);
+  const [notifFilter, setNotifFilter] = useState<"All" | "Unread" | "Read">("All");
+  const [notifFilterOpen, setNotifFilterOpen] = useState(false);
+  const unreadCount = notifs.filter((n) => !n.read).length;
+  const visibleNotifs = notifs.filter((n) =>
+    notifFilter === "All" ? true : notifFilter === "Unread" ? !n.read : n.read,
+  );
+
+  async function markRead(ids: string[]) {
+    if (ids.length === 0) return;
+    setNotifs((prev) => prev.map((n) => (ids.includes(n.id) ? { ...n, read: true } : n)));
+    await fetch("/api/notifications/read", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ ids }),
+    }).catch(() => { /* local state already reflects the action; server state resyncs on next load */ });
+  }
 
   const isAudiences =
     pathname === "/app/companies" || pathname === "/app/people" || pathname === "/app/segments";
@@ -248,11 +271,11 @@ export default function AppShell({ data, children }: { data: ShellData; children
   }
 
   return (
-    <div className="q-app flex min-h-screen bg-white dark:bg-[#141413] dark:text-[#f2f1ec]">
+    <div className="q-app flex min-h-screen overflow-x-clip bg-white dark:bg-[#141413] dark:text-[#f2f1ec]">
       {isRail ? (
         <aside className="sticky top-0 flex h-screen w-[52px] shrink-0 flex-col items-center border-r border-line bg-white py-3 dark:border-[#2c2c2b] dark:bg-[#191918]">
           <Link href="/app" title="Quarry" className="mb-3 flex items-center justify-center">
-            <Image src="/brand/quarry-mark.webp" alt="Quarry" width={26} height={26} className="h-[26px] w-[26px] rounded" />
+            <Image src="/brand/quarry-mark.webp" alt="Quarry" width={64} height={58} className="h-[26px] w-[26px] rounded object-contain" />
           </Link>
           <nav className="flex flex-1 flex-col items-center gap-0.5 overflow-y-auto">
             {railItems.map((item) => (
@@ -282,10 +305,10 @@ export default function AppShell({ data, children }: { data: ShellData; children
           </Link>
         </aside>
       ) : (
-        <aside className="sticky top-0 flex h-screen w-60 shrink-0 flex-col border-r border-line bg-white px-3 py-4 dark:border-[#2c2c2b] dark:bg-[#191918]">
-          <Link href="/app" className="mb-4 flex items-center gap-2 px-1">
-            <Image src="/brand/quarry-mark.webp" alt="Quarry" width={26} height={26} className="h-[26px] w-[26px] rounded" />
-            <span className="text-lg font-extrabold tracking-tight">Quarry</span>
+        <aside className="sticky top-0 flex h-screen w-[52px] shrink-0 flex-col border-r border-line bg-white px-1.5 py-4 dark:border-[#2c2c2b] dark:bg-[#191918] md:w-60 md:px-3">
+          <Link href="/app" className="mb-4 flex items-center justify-center gap-2 px-1 md:justify-start">
+            <Image src="/brand/quarry-mark.webp" alt="Quarry" width={64} height={58} className="h-[26px] w-[26px] rounded object-contain" />
+            <span className="hidden text-lg font-extrabold tracking-tight md:inline">Quarry</span>
           </Link>
           <nav className="flex-1 space-y-0.5 overflow-y-auto">
             <NavItem href="/app" label="Home" icon="home" active={pathname === "/app"} />
@@ -293,59 +316,80 @@ export default function AppShell({ data, children }: { data: ShellData; children
               <button
                 ref={findBtnRef}
                 onClick={toggleFind}
-                className="flex w-full items-center gap-2 rounded-md px-3 py-1.5 text-left text-sm hover:bg-[#f4f4f0] dark:hover:bg-[#232322]"
+                title="Find leads"
+                className="flex w-full items-center justify-center gap-2 rounded-md px-3 py-1.5 text-left text-sm hover:bg-[#f4f4f0] dark:hover:bg-[#232322] md:justify-start"
               >
                 <Icon name="find" />
-                <span className="flex-1">Find leads</span><span>▾</span>
+                <span className="hidden flex-1 md:inline">Find leads</span><span className="hidden md:inline">▾</span>
               </button>
             </div>
-            <div className="px-3 pb-1 pt-4 text-[11px] font-bold text-ink-soft dark:text-[#a3a29b]">Audiences</div>
+            <div className="hidden px-3 pb-1 pt-4 text-[11px] font-bold text-ink-soft dark:text-[#a3a29b] md:block">Audiences</div>
             <NavItem href="/app/people" label="People" icon="people" active={pathname === "/app/people"} />
             <NavItem href="/app/companies" label="Companies" icon="companies" active={pathname === "/app/companies"} />
-            <div className="px-3 pb-1 pt-4 text-[11px] font-bold text-ink-soft dark:text-[#a3a29b]">Workspace</div>
+            <div className="hidden px-3 pb-1 pt-4 text-[11px] font-bold text-ink-soft dark:text-[#a3a29b] md:block">Workspace</div>
             <NavItem href="/app/orders" label="Upgrade orders" icon="orders" active={pathname === "/app/orders"} />
             <NavItem href="/app/exports" label="Exports" icon="exports" active={pathname === "/app/exports"} />
             <NavItem href="/app/api-cli" label="API and CLI" icon="api" active={pathname === "/app/api-cli"} />
             <NavItem href="/app/usage" label="Usage" icon="usage" active={pathname === "/app/usage"} />
             <NavItem href="/app/settings" label="Settings" icon="settings" active={pathname === "/app/settings"} />
-            <button onClick={() => { setPanel(null); setGuideOpen(true); }} className="flex w-full items-center gap-2 rounded-md px-3 py-1.5 text-left text-sm hover:bg-[#f4f4f0] dark:hover:bg-[#232322]">
+            <button onClick={() => { setPanel(null); setGuideOpen(true); }} title="Help" className="flex w-full items-center justify-center gap-2 rounded-md px-3 py-1.5 text-left text-sm hover:bg-[#f4f4f0] dark:hover:bg-[#232322] md:justify-start">
               <Icon name="help" />
-              <span className="flex-1">Help</span>
+              <span className="hidden flex-1 md:inline">Help</span>
             </button>
             {data.role === "admin" && <NavItem href="/admin" label="Admin" icon="admin" />}
           </nav>
 
-          {/* Credits - compact balance line + popover (PROVISIONAL: Clay billing popover not yet captured) */}
+          {/* Credits popover - Clay billing-popover structure: avatar +
+              workspace name, "X / Y credits available" + progress bar, two
+              side-by-side actions (View usage / Upgrade to a paid plan). */}
           <div className="relative mt-3 px-1" data-popover>
-            <button onClick={() => togglePanel("billing")} className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left hover:bg-[#f4f4f0] dark:hover:bg-[#232322]">
-              <span className="text-sm font-semibold">{fmtCredits(balance)} credits</span>
-              {balance < LOW_BALANCE_THRESHOLD && <span className="text-[11px] font-semibold text-[#b3261e]">Low balance</span>}
-              <span className="ml-auto text-ink-soft">⌄</span>
+            <button onClick={() => togglePanel("billing")} title={`${fmtCredits(balance)} credits`} className="flex w-full items-center justify-center gap-2 rounded-md px-2 py-1.5 text-left hover:bg-[#f4f4f0] dark:hover:bg-[#232322] md:justify-start">
+              <span className="hidden text-sm font-semibold md:inline">{fmtCredits(balance)} credits</span>
+              <span className="text-sm font-semibold md:hidden">{fmtCredits(balance)}</span>
+              {balance < LOW_BALANCE_THRESHOLD && <span className="hidden text-[11px] font-semibold text-[#b3261e] md:inline">Low balance</span>}
+              <span className="ml-auto hidden text-ink-soft md:inline">⌄</span>
             </button>
             {billingOpen && (
               <div className="animate-pop absolute bottom-full left-0 z-50 mb-2 w-72 rounded-3xl bg-white p-4 shadow-2xl ring-1 ring-line dark:bg-[#222221] dark:ring-[#2c2c2b]">
-                <div className="break-words font-semibold">{data.workspaceName}</div>
-                <div className="mt-1 text-sm text-ink-soft dark:text-[#a3a29b]">{fmtCredits(balance)} credits available</div>
-                <div className="mt-3 space-y-1">
-                  <button onClick={() => setPanel("topup")} className="block w-full rounded-xl px-2 py-1.5 text-left text-sm hover:bg-cream dark:hover:bg-[#2c2c2b]">Buy more credits</button>
-                  <Link href="/app/usage" onClick={() => setPanel(null)} className="block rounded-xl px-2 py-1.5 text-sm hover:bg-cream dark:hover:bg-[#2c2c2b]">View usage</Link>
-                  <Link href="/pricing" onClick={() => setPanel(null)} className="block rounded-xl px-2 py-1.5 text-sm hover:bg-cream dark:hover:bg-[#2c2c2b]">View plan options</Link>
+                <div className="flex items-center gap-2.5">
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-accent text-[13px] font-bold text-white">
+                    {data.workspaceName.split(/\s+/).slice(0, 2).map((w) => w.charAt(0).toUpperCase()).join("")}
+                  </span>
+                  <div className="min-w-0">
+                    <div className="break-words font-semibold leading-tight">{data.workspaceName}</div>
+                    <div className="text-xs text-ink-soft dark:text-[#a3a29b]">{data.planName} plan</div>
+                  </div>
                 </div>
+                <div className="mt-3 text-sm">
+                  <span className="font-semibold">{fmtCredits(balance)}</span>
+                  <span className="text-ink-soft dark:text-[#a3a29b]"> / {fmtCredits(data.monthlyGrant)} credits available</span>
+                </div>
+                <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-cream-dark dark:bg-[#2c2c2b]">
+                  <span
+                    className="block h-full rounded-full bg-accent"
+                    style={{ width: `${data.monthlyGrant > 0 ? Math.min(100, Math.max(0, (balance / data.monthlyGrant) * 100)) : 0}%` }}
+                  />
+                </div>
+                <div className="mt-4 flex gap-2">
+                  <Link href="/app/usage" onClick={() => setPanel(null)} className="flex-1 rounded-lg border border-line px-3 py-2 text-center text-sm font-medium hover:bg-cream dark:border-[#3a3a38] dark:hover:bg-[#2c2c2b]">View usage</Link>
+                  <Link href="/app/settings/billing/plan-selector" onClick={() => setPanel(null)} className="flex-1 rounded-lg bg-accent px-3 py-2 text-center text-sm font-medium text-white hover:bg-accent-dark">⚡ Upgrade to a paid plan</Link>
+                </div>
+                <button onClick={() => setPanel("topup")} className="mt-3 block w-full px-1 text-left text-[13px] font-medium text-accent hover:underline dark:text-[#4cc38a]">Buy more credits</button>
               </div>
             )}
           </div>
 
           {/* Workspace switcher / user menu */}
           <div className="relative mt-3" data-popover>
-            <button onClick={() => togglePanel("ws")} className="flex w-full items-center gap-2.5 rounded-md px-2 py-2 hover:bg-[#f4f4f0] dark:hover:bg-[#232322]">
-              <span className="flex h-8 w-8 items-center justify-center rounded-full bg-accent text-sm font-bold text-white">
+            <button onClick={() => togglePanel("ws")} className="flex w-full items-center justify-center gap-2.5 rounded-md px-2 py-2 hover:bg-[#f4f4f0] dark:hover:bg-[#232322] md:justify-start">
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-accent text-sm font-bold text-white">
                 {data.userName.charAt(0).toUpperCase()}
               </span>
-              <span className="min-w-0 text-left">
+              <span className="hidden min-w-0 text-left md:block">
                 <span className="block truncate text-sm font-semibold">{data.userName}</span>
                 <span className="block truncate text-xs text-ink-soft">{data.workspaceName}</span>
               </span>
-              <span className="ml-auto text-ink-soft">⌄</span>
+              <span className="ml-auto hidden text-ink-soft md:inline">⌄</span>
             </button>
             {wsOpen && (
               <div className="animate-pop absolute bottom-full left-0 z-50 mb-2 w-72 rounded-3xl bg-white p-2 shadow-2xl ring-1 ring-line dark:bg-[#222221] dark:ring-[#2c2c2b]">
@@ -370,9 +414,9 @@ export default function AppShell({ data, children }: { data: ShellData; children
       {/* Main column */}
       <div className="min-w-0 flex-1">
         {!hideHeader && (
-          <header className="sticky top-0 z-30 flex items-center gap-2 border-b border-line bg-white px-5 py-2 dark:border-[#2c2c2b] dark:bg-[#141413]">
+          <header className="sticky top-0 z-30 flex items-center gap-2 border-b border-line bg-white px-3 py-2 dark:border-[#2c2c2b] dark:bg-[#141413] sm:px-5">
             <div className="ml-auto flex items-center gap-2">
-              <Link href="/pricing" className="rounded-md bg-accent px-3.5 py-1.5 text-sm font-medium text-white hover:bg-accent-dark">
+              <Link href="/pricing" className="whitespace-nowrap rounded-md bg-accent px-2.5 py-1.5 text-[13px] font-medium text-white hover:bg-accent-dark sm:px-3.5 sm:text-sm">
                 Upgrade your plan
               </Link>
               <Link href="/app/api-cli" title="API and CLI" className="flex h-8 w-8 items-center justify-center rounded-md border border-line bg-white hover:bg-[#f7f7f5] dark:bg-[#222221] dark:border-[#2c2c2b] dark:hover:bg-[#2c2c2b]">
@@ -380,41 +424,92 @@ export default function AppShell({ data, children }: { data: ShellData; children
               </Link>
               <button data-popover onClick={() => togglePanel("notif")} title="Notifications" className="relative flex h-8 w-8 items-center justify-center rounded-md border border-line bg-white hover:bg-[#f7f7f5] dark:bg-[#222221] dark:border-[#2c2c2b] dark:hover:bg-[#2c2c2b]">
                 <Icon name="bell" />
-                {data.notifications.length > 0 && <span className="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full bg-[#b3261e]" />}
+                {unreadCount > 0 && <span className="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full bg-[#b3261e]" />}
               </button>
               <button onClick={() => { setPanel(null); setGuideOpen(true); }} title="Help - open the guide" className="flex h-8 w-8 items-center justify-center rounded-md border border-line bg-white hover:bg-[#f7f7f5] dark:bg-[#222221] dark:border-[#2c2c2b] dark:hover:bg-[#2c2c2b]">?</button>
             </div>
           </header>
         )}
-        <main className={isAudiences ? "" : "px-5 py-5"}>{children}</main>
+        <main className={isAudiences ? "" : "px-3 py-5 sm:px-5"}>{children}</main>
       </div>
 
-      {/* Notifications panel - Clay chrome; content = real ledger + order events */}
+      {/* Notifications panel - Clay structure (Addendum 3): a ~350px card
+          anchored top-right under the header, an "All ⌄" filter that really
+          filters (All / Unread / Read) and "Mark all as read" that persists
+          per-workspace read state. Content = real ledger + order events. */}
       {notifOpen && (
-        <div className="fixed inset-0 z-[70]">
-          <div className="absolute inset-0 bg-ink/30" onClick={() => setPanel(null)} />
-          <div data-popover className="animate-slide-in absolute right-0 top-0 flex h-full w-96 flex-col bg-white shadow-2xl dark:bg-[#1d1d1c]">
-            <div className="flex items-center justify-between border-b border-line px-5 py-4 dark:border-[#2c2c2b]">
-              <div className="font-bold">Notifications</div>
-              <button onClick={() => setPanel(null)} className="rounded-md border border-line bg-white px-3 py-1 text-sm dark:bg-[#2c2c2b] dark:border-[#3a3a38]">Close</button>
+        <>
+          <div className="fixed inset-0 z-[60]" onClick={() => setPanel(null)} />
+          <div data-popover className="animate-pop fixed right-3 top-[52px] z-[70] flex max-h-[min(560px,calc(100vh-64px))] w-[350px] max-w-[calc(100vw-24px)] flex-col overflow-hidden rounded-2xl bg-white shadow-2xl ring-1 ring-line dark:bg-[#222221] dark:ring-[#2c2c2b]">
+            <div className="flex items-center gap-2 px-4 pb-2 pt-3.5">
+              <div className="text-sm font-semibold">Notifications</div>
+              <div className="relative">
+                <button
+                  onClick={() => setNotifFilterOpen((v) => !v)}
+                  className="flex items-center gap-1 rounded-md px-1.5 py-1 text-[13px] text-ink-soft hover:bg-cream dark:text-[#a3a29b] dark:hover:bg-[#2c2c2b]"
+                  aria-expanded={notifFilterOpen}
+                >
+                  {notifFilter} <span aria-hidden>⌄</span>
+                </button>
+                {notifFilterOpen && (
+                  <div className="animate-pop absolute left-0 top-full z-10 mt-1 w-32 rounded-xl bg-white p-1 shadow-lg ring-1 ring-line dark:bg-[#2c2c2b] dark:ring-[#3a3a38]">
+                    {(["All", "Unread", "Read"] as const).map((f) => (
+                      <button
+                        key={f}
+                        onClick={() => { setNotifFilter(f); setNotifFilterOpen(false); }}
+                        className={`flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-left text-[13px] hover:bg-cream dark:hover:bg-[#3a3a38] ${f === notifFilter ? "font-semibold" : ""}`}
+                      >
+                        {f}
+                        {f === notifFilter && <span aria-hidden>✓</span>}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+              <button
+                onClick={() => markRead(notifs.filter((n) => !n.read).map((n) => n.id))}
+                disabled={unreadCount === 0}
+                className="ml-auto text-[13px] font-medium text-ink-soft hover:text-ink disabled:cursor-default disabled:opacity-40 dark:text-[#a3a29b] dark:hover:text-white"
+              >
+                Mark all as read
+              </button>
             </div>
-            <div className="flex-1 overflow-y-auto p-4">
-              {data.notifications.length === 0 ? (
-                <div className="py-16 text-center text-sm text-ink-soft dark:text-[#a3a29b]">No notifications</div>
+            <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-2">
+              {visibleNotifs.length === 0 ? (
+                notifFilter === "All" ? (
+                  <div className="px-4 py-14 text-center">
+                    <div className="text-sm font-semibold">No notifications yet</div>
+                    <div className="mt-1 text-[13px] text-ink-soft dark:text-[#a3a29b]">We&apos;ll let you know when we&apos;ve got something new for you.</div>
+                  </div>
+                ) : (
+                  <div className="px-4 py-14 text-center text-sm text-ink-soft dark:text-[#a3a29b]">
+                    {notifFilter === "Unread" ? "No unread notifications" : "No read notifications"}
+                  </div>
+                )
               ) : (
-                <ul className="space-y-2">
-                  {data.notifications.map((n) => (
-                    <li key={n.id} className="rounded-2xl bg-cream p-3.5 ring-1 ring-line dark:bg-[#222221] dark:ring-[#2c2c2b]">
-                      <div className="text-sm font-semibold">{n.title}</div>
-                      <div className="mt-0.5 text-xs text-ink-soft dark:text-[#a3a29b]">{n.body}</div>
-                      <div className="mt-1 text-[11px] text-ink-soft dark:text-[#a3a29b]">{n.at}</div>
+                <ul className="space-y-1">
+                  {visibleNotifs.map((n) => (
+                    <li key={n.id}>
+                      <button
+                        onClick={() => { if (!n.read) void markRead([n.id]); }}
+                        className="block w-full rounded-xl px-3 py-2.5 text-left hover:bg-cream dark:hover:bg-[#2c2c2b]"
+                      >
+                        <span className="flex items-start gap-2">
+                          <span className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${n.read ? "bg-transparent" : "bg-[#b3261e]"}`} aria-hidden />
+                          <span className="min-w-0">
+                            <span className={`block text-sm ${n.read ? "font-medium" : "font-semibold"}`}>{n.title}</span>
+                            <span className="mt-0.5 block text-xs text-ink-soft dark:text-[#a3a29b]">{n.body}</span>
+                            <span className="mt-1 block text-[11px] text-ink-soft dark:text-[#a3a29b]">{n.at}</span>
+                          </span>
+                        </span>
+                      </button>
                     </li>
                   ))}
                 </ul>
               )}
             </div>
           </div>
-        </div>
+        </>
       )}
 
       {/* Top-up modal - packs from lib/pricing.ts TOPUP_PACKS; payment goes

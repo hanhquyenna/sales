@@ -79,7 +79,7 @@ export default function AdminOrders({ orders }: { orders: OrderRow[] }) {
       <div className="flex flex-wrap gap-1.5">
         {["all", "received", "in_progress", "booked", "held", "no_show", "refunded", "failed", "stale"].map((s) => (
           <button key={s} onClick={() => setFilter(s)}
-            className={`rounded-md px-3 py-1 text-xs font-medium ${filter === s ? "bg-ink text-white" : "bg-white ring-1 ring-line"} ${(s === "stale" || s === "no_show") && (counts[s] ?? 0) > 0 ? "text-[#b3261e]" : ""}`}>
+            className={`flex h-7 items-center rounded-md px-3 text-[13px] font-medium ${filter === s ? "bg-ink text-white" : "bg-white ring-1 ring-line"} ${(s === "stale" || s === "no_show") && (counts[s] ?? 0) > 0 ? "text-[#b3261e]" : ""}`}>
             {s} ({counts[s] ?? 0})
           </button>
         ))}
@@ -91,7 +91,7 @@ export default function AdminOrders({ orders }: { orders: OrderRow[] }) {
           ))}
         </div>
       )}
-      <div className="mt-4 overflow-hidden rounded-[24px] bg-white ring-1 ring-line">
+      <div className="mt-4 overflow-hidden rounded-2xl bg-white ring-1 ring-line">
         {visible.length === 0 ? (
           <div className="py-16 text-center text-sm text-ink-soft">No results</div>
         ) : (
@@ -123,7 +123,7 @@ export default function AdminOrders({ orders }: { orders: OrderRow[] }) {
       </div>
 
       {current && (
-        <div className="mt-4 rounded-[24px] bg-white p-5 ring-1 ring-line">
+        <div className="mt-4 rounded-2xl bg-white p-5 ring-1 ring-line">
           <div className="font-bold">Report result - {current.personName} ({current.status})</div>
           <p className="mt-1 text-xs text-ink-soft">
             Transitions allowed from “{current.status}”: {allowed.join(", ") || "none - terminal, or a no-show the customer must resolve"}.{" "}
