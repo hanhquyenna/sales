@@ -85,7 +85,7 @@ export default function HomeFiles({ firstName, files }: { firstName: string; fil
     <div>
       <div className="flex items-start justify-between">
         <h1 className="text-2xl font-bold">Hey {firstName}, ready to get started?</h1>
-        <button onClick={() => setShowLess((v) => !v)} className="rounded-full bg-white px-3 py-1 text-xs text-ink-soft ring-1 ring-line hover:bg-cream-dark dark:bg-[#222221] dark:text-[#a3a29b] dark:ring-[#2c2c2b] dark:hover:bg-[#2c2c2b]">
+        <button onClick={() => setShowLess((v) => !v)} className="rounded-md border border-line bg-white px-2.5 py-1 text-xs text-ink-soft hover:bg-[#f4f4f2] dark:bg-[#222221] dark:text-[#a3a29b] dark:border-[#2c2c2b] dark:hover:bg-[#2c2c2b]">
           {showLess ? "Show more ▾" : "Show less ▾"}
         </button>
       </div>
@@ -93,11 +93,11 @@ export default function HomeFiles({ firstName, files }: { firstName: string; fil
       {!showLess && (
         <>
           {/* AI ask bar */}
-          <div className="mt-4 flex max-w-xl items-center gap-2 rounded-full bg-white p-2 shadow-sm ring-1 ring-line dark:bg-[#222221] dark:ring-[#2c2c2b]">
+          <div className="mt-4 flex max-w-xl items-center gap-2 rounded-lg border border-line bg-white p-1.5 dark:bg-[#222221] dark:border-[#2c2c2b]">
             <svg viewBox="0 0 24 24" className="ml-1 h-5 w-5 shrink-0" aria-hidden="true">
               <defs>
                 <linearGradient id="askSwirl" x1="0" y1="0" x2="24" y2="24" gradientUnits="userSpaceOnUse">
-                  <stop offset="0" stopColor="#f59e0b" /><stop offset=".5" stopColor="#0a7a44" /><stop offset="1" stopColor="#2563eb" />
+                  <stop offset="0" stopColor="#0a7a44" /><stop offset="1" stopColor="#0a7a44" />
                 </linearGradient>
               </defs>
               <circle cx="12" cy="12" r="9" fill="none" stroke="url(#askSwirl)" strokeWidth="3" />
@@ -113,7 +113,7 @@ export default function HomeFiles({ firstName, files }: { firstName: string; fil
           </div>
           <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             {CARDS.map(([icon, title, body, href]) => (
-              <Link key={title} href={href} className="rounded-[24px] bg-[#f7f7f4] p-5 ring-1 ring-line transition hover:shadow-md hover:ring-accent dark:bg-[#222221] dark:ring-[#2c2c2b] dark:hover:ring-[#4cc38a]">
+              <Link key={title} href={href} className="rounded-lg border border-line bg-[#f9f8f6] p-4 transition hover:border-accent dark:bg-[#222221] dark:border-[#2c2c2b] dark:hover:border-[#4cc38a]">
                 <CardIcon name={icon} />
                 <div className="mt-2 font-bold">{title}</div>
                 <p className="mt-1 text-sm text-ink-soft dark:text-[#a3a29b]">{body}</p>
@@ -130,9 +130,9 @@ export default function HomeFiles({ firstName, files }: { firstName: string; fil
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search files…"
-            className="rounded-full bg-white px-3.5 py-1.5 text-sm ring-1 ring-line outline-none placeholder:text-ink-soft dark:bg-[#222221] dark:ring-[#2c2c2b] dark:placeholder:text-[#a3a29b]"
+            className="rounded-md border border-line bg-white px-3 py-1.5 text-sm outline-none placeholder:text-ink-soft dark:bg-[#222221] dark:border-[#2c2c2b] dark:placeholder:text-[#a3a29b]"
           />
-          <Link href="/app/find/companies" className="rounded-full bg-accent px-4 py-1.5 text-sm font-semibold text-white hover:bg-accent-dark">
+          <Link href="/app/find/companies" className="rounded-md bg-accent px-3.5 py-1.5 text-sm font-medium text-white hover:bg-accent-dark">
             + New
           </Link>
         </div>
@@ -148,19 +148,19 @@ export default function HomeFiles({ firstName, files }: { firstName: string; fil
         </div>
         <div className="relative mt-2 flex items-center gap-2">
         <select value={ownerFilter} onChange={(e) => setOwnerFilter(e.target.value as "all" | "me")}
-          className="rounded-full bg-white px-3 py-1.5 text-sm ring-1 ring-line outline-none dark:bg-[#222221] dark:ring-[#2c2c2b]">
+          className="rounded-md border border-line bg-white px-2.5 py-1.5 text-sm outline-none dark:bg-[#222221] dark:border-[#2c2c2b]">
           <option value="all">Owner · All</option>
           <option value="me">Owner · Me</option>
         </select>
         <select value={typeFilter} onChange={(e) => setTypeFilter(e.target.value)}
-          className="rounded-full bg-white px-3 py-1.5 text-sm ring-1 ring-line outline-none dark:bg-[#222221] dark:ring-[#2c2c2b]">
+          className="rounded-md border border-line bg-white px-2.5 py-1.5 text-sm outline-none dark:bg-[#222221] dark:border-[#2c2c2b]">
           <option value="all">Resource type · All</option>
           <option value="companies">Companies</option>
           <option value="people">People</option>
           <option value="demo">Sample</option>
           <option value="import">Import</option>
         </select>
-        <button onClick={() => setFiltersOpen((v) => !v)} className="rounded-full bg-white px-3 py-1.5 text-sm ring-1 ring-line dark:bg-[#222221] dark:ring-[#2c2c2b]">⧩ Filters</button>
+        <button onClick={() => setFiltersOpen((v) => !v)} className="rounded-md border border-line bg-white px-2.5 py-1.5 text-sm dark:bg-[#222221] dark:border-[#2c2c2b]">⧩ Filters</button>
         {filtersOpen && (
           <div className="absolute right-0 top-10 z-40 w-60 rounded-3xl bg-white p-4 shadow-2xl ring-1 ring-line dark:bg-[#222221] dark:ring-[#2c2c2b]">
             <label className="flex items-center gap-2 text-sm">

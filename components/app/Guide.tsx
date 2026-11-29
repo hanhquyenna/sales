@@ -42,7 +42,7 @@ export function GuideOverlay({
   }
   return (
     <div className="fixed inset-0 z-[80] flex items-center justify-center bg-ink/50 p-4">
-      <div className="w-full max-w-md rounded-[24px] bg-white p-7 shadow-2xl dark:bg-[#222221]">
+      <div className="w-full max-w-md rounded-2xl bg-white p-5 shadow-2xl dark:bg-[#222221]">
         <div className="text-xs font-bold uppercase tracking-wider text-ink-soft dark:text-[#a3a29b]">Guide · {step + 1}/{STEPS.length}</div>
         <h2 className="mt-2 text-xl font-bold">{STEPS[step][0]}</h2>
         <p className="mt-2 text-sm leading-relaxed text-ink-soft dark:text-[#c9c8c2]">{STEPS[step][1]}</p>

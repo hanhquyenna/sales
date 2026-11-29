@@ -62,7 +62,7 @@ function RailItem({ item, active }: { item: Item; active: boolean }) {
   return (
     <Link
       href={item.href}
-      className={`flex items-center gap-2.5 rounded-lg px-2.5 py-[7px] text-sm ${
+      className={`flex items-center gap-2.5 rounded-md px-2.5 py-[7px] text-sm ${
         active
           ? "bg-[#e9edf3] font-medium text-[#16150f] dark:bg-[#2c2c2b] dark:text-white"
           : "text-[#3c3b36] hover:bg-[#eef1f6] dark:text-[#c9c8c2] dark:hover:bg-[#232322]"
@@ -120,7 +120,7 @@ export default function SettingsShell({
           <div ref={wsRef} className="relative">
             <button
               type="button" onClick={() => setWsOpen((v) => !v)}
-              className="flex w-full items-center gap-2 rounded-lg px-1.5 py-1.5 text-left hover:bg-[#eef1f6] dark:hover:bg-[#232322]"
+              className="flex w-full items-center gap-2 rounded-md px-1.5 py-1.5 text-left hover:bg-[#eef1f6] dark:hover:bg-[#232322]"
             >
               {workspaceAvatar ? (
                 // eslint-disable-next-line @next/next/no-img-element
@@ -142,7 +142,7 @@ export default function SettingsShell({
                     <span className="flex h-5 w-5 items-center justify-center rounded bg-[#16150f] text-[9px] font-bold text-white">{workspaceInitials}</span>
                   )}
                   <span className="flex-1 truncate font-medium">{workspaceName}</span>
-                  <svg viewBox="0 0 24 24" className="h-4 w-4 text-[#2e6be6]" fill="none" stroke="currentColor" strokeWidth={2.4}><path d="m5 13 4 4L19 7" /></svg>
+                  <svg viewBox="0 0 24 24" className="h-4 w-4 text-accent" fill="none" stroke="currentColor" strokeWidth={2.4}><path d="m5 13 4 4L19 7" /></svg>
                 </div>
               </div>
             )}
@@ -160,7 +160,7 @@ export default function SettingsShell({
             <div ref={helpRef} className="relative">
               <button
                 type="button" onClick={() => setHelpOpen((v) => !v)}
-                className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-[7px] text-left text-sm text-[#3c3b36] hover:bg-[#eef1f6] dark:text-[#c9c8c2] dark:hover:bg-[#232322]"
+                className="flex w-full items-center gap-2.5 rounded-md px-2.5 py-[7px] text-left text-sm text-[#3c3b36] hover:bg-[#eef1f6] dark:text-[#c9c8c2] dark:hover:bg-[#232322]"
               >
                 {ICONS.help}
                 <span>Help & support</span>
@@ -175,7 +175,7 @@ export default function SettingsShell({
             </div>
             <Link
               href="/changelog" target="_blank"
-              className="flex items-center gap-2.5 rounded-lg px-2.5 py-[7px] text-sm text-[#3c3b36] hover:bg-[#eef1f6] dark:text-[#c9c8c2] dark:hover:bg-[#232322]"
+              className="flex items-center gap-2.5 rounded-md px-2.5 py-[7px] text-sm text-[#3c3b36] hover:bg-[#eef1f6] dark:text-[#c9c8c2] dark:hover:bg-[#232322]"
             >
               {ICONS.changelog}
               <span>Changelog</span>
@@ -186,7 +186,7 @@ export default function SettingsShell({
         {/* Content column */}
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2 border-b border-[#e7e7e4] px-6 py-2.5 dark:border-[#2c2c2b]">
-            <Link href="/app" aria-label="Go back" className="flex h-8 w-8 items-center justify-center rounded-lg border border-[#d9d9d6] hover:bg-[#f7f7f5] dark:border-[#3a3a38] dark:hover:bg-[#1d1d1c]">
+            <Link href="/app" aria-label="Go back" className="flex h-8 w-8 items-center justify-center rounded-md border border-[#d9d9d6] hover:bg-[#f7f7f5] dark:border-[#3a3a38] dark:hover:bg-[#1d1d1c]">
               <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2}><path d="M15 5l-7 7 7 7" /></svg>
             </Link>
             <span className="text-[#73726c]">{ICONS.gear}</span>
@@ -200,14 +200,14 @@ export default function SettingsShell({
             <div className="ml-auto flex items-center gap-2">
               <Link
                 href="/app/settings/billing/plan-selector"
-                className="rounded-full bg-[#2e6be6] px-4 py-[7px] text-sm font-semibold text-white hover:bg-[#1f56c4]"
+                className="rounded-md bg-accent px-3.5 py-1.5 text-sm font-medium text-white hover:bg-accent-dark"
               >
                 Upgrade your plan
               </Link>
               <div ref={notifRef} className="relative">
                 <button
                   type="button" onClick={() => setNotifOpen((v) => !v)} title="Notifications" aria-label="Notifications"
-                  className="relative flex h-9 w-9 items-center justify-center rounded-full ring-1 ring-[#d9d9d6] hover:bg-[#f7f7f5] dark:ring-[#3a3a38] dark:hover:bg-[#1d1d1c]"
+                  className="relative flex h-8 w-8 items-center justify-center rounded-md border border-[#d9d9d6] hover:bg-[#f7f7f5] dark:border-[#3a3a38] dark:hover:bg-[#1d1d1c]"
                 >
                   <svg viewBox="0 0 24 24" className="h-[18px] w-[18px]" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round"><path d="M6 9a6 6 0 0 1 12 0c0 5 2 6 2 6H4s2-1 2-6" /><path d="M10 19a2 2 0 0 0 4 0" /></svg>
                   {notifications.length > 0 && <span className="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full bg-[#b3261e]" />}
@@ -239,7 +239,7 @@ export default function SettingsShell({
               </Link>
             </div>
           </div>
-          <div className="px-8 py-7">
+          <div className="px-6 py-5">
             <div className="max-w-[1000px]">{children}</div>
           </div>
         </div>

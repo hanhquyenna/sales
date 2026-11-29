@@ -327,7 +327,7 @@ function InviteDialog({ onClose, onDone }: { onClose: () => void; onDone: () => 
           )}
           <div className="mt-6 flex justify-end gap-2">
             <button type="button" onClick={onClose} className="rounded-lg px-4 py-2 text-sm font-medium ring-1 ring-[#d4d4d0] hover:bg-[#f4f4f2] dark:ring-[#3a3a38] dark:hover:bg-[#2c2c2b]">Cancel</button>
-            <button type="button" onClick={send} disabled={sending || (invites.length === 0 && extractEmails(draft).length === 0)} className={`rounded-lg px-4 py-2 text-sm font-medium text-white ${CLAY_BLUE} disabled:cursor-not-allowed disabled:bg-[#a9c3f5] disabled:hover:bg-[#a9c3f5] dark:disabled:bg-[#31435f]`}>
+            <button type="button" onClick={send} disabled={sending || (invites.length === 0 && extractEmails(draft).length === 0)} className={`rounded-lg px-4 py-2 text-sm font-medium text-white ${CLAY_BLUE} disabled:cursor-not-allowed disabled:bg-[#a9c8b6] disabled:hover:bg-[#a9c8b6] dark:disabled:bg-[#2c3a33]`}>
               {sending ? "Sending…" : "Send invites"}
             </button>
           </div>

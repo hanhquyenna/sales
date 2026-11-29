@@ -20,8 +20,8 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   if (user.role !== "admin") redirect("/app");
   return (
     <ToastProvider>
-      <div className="flex min-h-screen bg-cream">
-        <aside className="sticky top-0 flex h-screen w-60 shrink-0 flex-col border-r border-line bg-panel px-3 py-4">
+      <div className="q-app flex min-h-screen bg-white">
+        <aside className="sticky top-0 flex h-screen w-60 shrink-0 flex-col border-r border-line bg-white px-3 py-4">
           <div className="mb-4 px-1">
             <div className="text-lg font-extrabold tracking-tight">Quarry Admin</div>
             <div className="text-xs text-ink-soft">{user.email}</div>

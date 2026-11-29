@@ -20,17 +20,14 @@ export function contourTexture(stroke: string) {
   return `url("data:image/svg+xml,${encoded}")`;
 }
 
-export function Eyebrow({ children, tone = "text-accent", beige = false }: { children: ReactNode; tone?: string; beige?: boolean }) {
-  if (beige) {
-    return (
-      <span className="inline-flex items-center rounded-full bg-[#ece7da] px-4 py-1.5 text-[11px] font-bold uppercase tracking-[0.18em] text-ink">
-        {children}
-      </span>
-    );
-  }
+export function Eyebrow({ children, tone = "text-ink-soft", beige = false }: { children: ReactNode; tone?: string; beige?: boolean }) {
+  // Clay badge treatment (Ivy, 29 Nov): a plain small-caps text label —
+  // flat, neutral ink, no pill outline, no coloured dot. The `tone` prop is
+  // still accepted for call-site compatibility but no longer colours the
+  // label; section colour lives in the section art, not the eyebrow.
+  void tone; void beige;
   return (
-    <span className={`inline-flex items-center gap-2 rounded-full bg-white px-3.5 py-1.5 text-[11px] font-bold uppercase tracking-[0.14em] ring-1 ring-line ${tone}`}>
-      <span className="h-1.5 w-1.5 rounded-full bg-current" />
+    <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-ink-soft">
       {children}
     </span>
   );

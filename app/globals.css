@@ -8,14 +8,16 @@
   --color-cream: #f7f4ec;
   --color-cream-dark: #efe9db;
   --color-ink: #16150f;
-  --color-ink-soft: #4d4a41;
+  --color-ink-soft: #55534e;
   --color-accent: #0a7a44;
   --color-accent-dark: #075c33;
   /* Bare `green` = the accent green. Without this token, text-green / bg-green
      silently computed to inherited ink (43 rendered elements, checker round 3). */
   --color-green: #0a7a44;
-  --color-line: #e3ddcd;
-  --color-panel: #fffefa;
+  /* Hairline: neutral (Clay app #E8E6E1 family), not warm cream — the warm
+     line was a main carrier of the "soft AI" feel inside the app. */
+  --color-line: #e7e5e0;
+  --color-panel: #ffffff;
   /* Marketing system (Clay-parity rebuild, Nov 2026): deep saturated green
      band, one saturated accent + pastel tint per section. */
   --color-band: #035d44;
@@ -42,10 +44,10 @@ html, body {
   font-family: var(--font-sans);
 }
 
-/* Status pill colors: same semantics everywhere in the app:
-   green = found/valid, yellow = running/waiting, red = not found/dead,
-   grey = not run yet, indigo CACHE tag = served from cache. */
-.pill { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 600; border-radius: 999px; padding: 1px 8px; white-space: nowrap; }
+/* Status badges: flat soft-tint fills, small square-ish radius (Clay badge
+   language) — green = found/valid, yellow = running/waiting, red = not
+   found/dead, grey = not run yet, indigo CACHE tag = served from cache. */
+.pill { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 600; border-radius: 6px; padding: 1px 7px; white-space: nowrap; }
 .pill-green { background: #e2f4e8; color: #0a7a44; }
 .pill-yellow { background: #fdf0cd; color: #8a6d00; }
 .pill-red { background: #fbe7e4; color: #b3261e; }
@@ -118,3 +120,28 @@ html, body {
 .site-page footer ul a:hover { color: #000; text-decoration: none; }
 .cta-cream { transition: background-color .3s cubic-bezier(0.075, 0.82, 0.165, 1); }
 .cta-cream:hover { background-color: #dad4c8; }
+
+/* ---- App token layer (Clay app scale, token overhaul Nov 2026) ----
+   Everything under .q-app (the /app + /admin shells) is remapped to Clay's
+   in-app measurements: UI text 13px at line-height 1.4, radii capped at
+   12px (modals) / 8px (panels), static-card shadows removed, one subtle
+   shadow reserved for overlays, warm cream fills neutralised to Clay's
+   #F9F8F6 panel grey, placeholder grey raised to >=4.5:1. These rules are
+   unlayered on purpose: they must win over Tailwind's layered utilities.
+   Marketing pages live outside .q-app and keep the website scale. */
+.q-app { line-height: 1.4; letter-spacing: -0.006em; }
+.q-app .text-sm { font-size: 13px; line-height: 1.4; }
+.q-app .text-base { font-size: 14px; line-height: 1.45; }
+.q-app .text-lg { font-size: 16px; line-height: 1.35; }
+.q-app .text-xl { font-size: 18px; line-height: 1.3; }
+.q-app .text-2xl { font-size: 20px; line-height: 1.25; }
+.q-app .text-3xl { font-size: 22px; line-height: 1.2; }
+.q-app .rounded-3xl, .q-app .rounded-2xl { border-radius: 12px; }
+.q-app .rounded-\[24px\], .q-app .rounded-\[28px\], .q-app .rounded-\[32px\] { border-radius: 12px; }
+.q-app .shadow-sm, .q-app .shadow-md, .q-app .shadow-lg { box-shadow: none; }
+.q-app .shadow-xl, .q-app .shadow-2xl { box-shadow: 0 12px 32px rgba(23, 22, 18, .14), 0 2px 8px rgba(23, 22, 18, .07); }
+html:not(.dark) .q-app .bg-cream { background-color: #f9f8f6; }
+html:not(.dark) .q-app .bg-cream-dark { background-color: #efede8; }
+html:not(.dark) .q-app .hover\:bg-cream:hover { background-color: #f4f4f2; }
+html:not(.dark) .q-app .hover\:bg-cream-dark:hover { background-color: #efede8; }
+.q-app input::placeholder, .q-app textarea::placeholder { color: #76746c; opacity: 1; }

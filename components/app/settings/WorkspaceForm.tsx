@@ -62,7 +62,7 @@ export default function WorkspaceForm({
         </div>
         <button
           type="button" onClick={save} disabled={!dirty || saving}
-          className={`rounded-lg px-4 py-2 text-sm font-medium text-white ${CLAY_BLUE} disabled:cursor-not-allowed disabled:bg-[#c9d9f8] disabled:hover:bg-[#c9d9f8] dark:disabled:bg-[#31435f]`}
+          className={`rounded-lg px-4 py-2 text-sm font-medium text-white ${CLAY_BLUE} disabled:cursor-not-allowed disabled:bg-[#bcd6c8] disabled:hover:bg-[#bcd6c8] dark:disabled:bg-[#2c3a33]`}
         >
           {saving ? "Saving…" : "Save"}
         </button>
