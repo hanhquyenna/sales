@@ -17,13 +17,13 @@ const MARKET_ROWS: Array<[string, string, string]> = [
 function MarketPanel() {
   return (
     <div
-      className="relative rounded-[32px] bg-[#065231] px-5 py-10 shadow-[0_24px_60px_rgba(4,61,36,0.3)] md:px-10 lg:py-14"
-      style={{ backgroundImage: `${contourTexture("rgba(255,255,255,0.09)")}, radial-gradient(ellipse 70% 55% at 50% 0%, rgba(215,233,79,0.16), transparent 65%)`, backgroundSize: "560px 560px, 100% 100%" }}
+      className="relative rounded-[32px] bg-[#065231] px-5 py-10 md:px-10 lg:py-14"
+      style={{ backgroundImage: `${contourTexture("rgba(255,255,255,0.09)")}`, backgroundSize: "560px 560px" }}
     >
-      <div className="mx-auto max-w-3xl overflow-hidden rounded-[20px] bg-white shadow-[0_18px_40px_rgba(0,0,0,0.22)]">
+      <div className="mx-auto max-w-3xl overflow-hidden rounded-[12px] bg-white">
         <div className="flex flex-wrap items-center gap-2 border-b border-line px-5 py-3.5">
           <span className="text-[13.5px] font-bold">Your whole market, counted first</span>
-          <span className="ml-auto rounded-full bg-tint-lime px-2.5 py-1 text-[11px] font-bold text-pop-lime">3,683 matches</span>
+          <span className="ml-auto rounded-full bg-tint-lime px-2.5 py-1 text-[11px] font-bold text-ink">3,683 matches</span>
         </div>
         <table className="w-full text-left text-[13px]">
           <thead>
@@ -66,7 +66,7 @@ export default function TamSourcingPage() {
           <Reveal>
             <div>
               <Eyebrow>Why whole-market</Eyebrow>
-              <h2 className="mt-5 text-4xl font-extrabold leading-[1.08] tracking-[-0.02em] md:text-[44px]">A partial list hides <span className="text-ink-soft">your best accounts</span></h2>
+              <h2 className="mt-5 text-4xl font-semibold leading-[1.08] tracking-[-0.02em] md:text-[44px]">A partial list hides <span className="text-ink-soft">your best accounts</span></h2>
               <p className="mt-5 text-[17px] leading-relaxed text-ink-soft">
                 Lists are usually built from whoever a search happened to surface: the first pages, the familiar names, the companies a rep already knew. The accounts you never saw never got a chance to buy, and nobody can say how big the gap is.
               </p>
@@ -109,7 +109,7 @@ export default function TamSourcingPage() {
           <div className="grid gap-10 lg:grid-cols-[0.9fr_1.1fr]">
             <Reveal>
               <div>
-                <h2 className="text-4xl font-extrabold leading-[1.08] tracking-[-0.02em] md:text-[44px]">Complete, and kept <span className="text-ink-soft">complete</span></h2>
+                <h2 className="text-4xl font-semibold leading-[1.08] tracking-[-0.02em] md:text-[44px]">Complete, and kept <span className="text-ink-soft">complete</span></h2>
                 <p className="mt-5 text-[17px] leading-relaxed text-ink-soft">
                   A market list decays the day it is built: companies open, close, merge and move. A saved whole-market table refreshes into itself, so new matches arrive as new rows and the list stays the whole market, not a snapshot of it.
                 </p>
@@ -126,7 +126,7 @@ export default function TamSourcingPage() {
                   ["Already owned costs less", "A result already in your workspace is served again at 0.5 credits and marked as saved, never charged at the full rate."],
                   ["Misses are free", "A find or check that returns nothing is never charged. Completeness does not mean paying for empty rows."],
                 ].map(([t, d]) => (
-                  <div key={t} className="rounded-[16px] bg-cream px-5 py-4 ring-1 ring-line/70">
+                  <div key={t} className="rounded-[12px] bg-cream px-5 py-4 ring-1 ring-line/70">
                     <div className="text-[14.5px] font-bold leading-snug">{t}</div>
                     <p className="mt-1.5 text-[13px] leading-relaxed text-ink-soft">{d}</p>
                   </div>

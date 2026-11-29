@@ -10,13 +10,13 @@ const STEPS: Array<[string, string, string]> = [
   ["1", "Build a table", "Find people or companies with filters, or import a list from a CSV or your CRM. Every row lands in one table, and duplicates are removed on arrival, matched on email, company domain and LinkedIn URL."],
   ["2", "Add the columns you need", "Add a find work email column, a verify column or an enrich column. Each action runs across the sources behind Quarry, one after another, until one returns a result."],
   ["3", "Pay per result, not per attempt", "Results land in the table and are charged from your one credit balance at the price shown before you run. A lookup that returns nothing costs nothing. A repeat lookup served from cache costs less."],
-  ["4", "Upgrade a row into a meeting", "Select rows and place an upgrade order: a booked discovery call, or a held qualified meeting. You set out exactly who you want to meet up front. The charge is final only when the meeting is held."],
+  ["4", "Upgrade a row into a meeting", "Select rows and place an upgrade order: a booked discovery call, or a held qualified meeting. You set the rules for what counts as booked or held up front. The charge is final only when the meeting is held."],
 ];
 
 const MODEL: Array<[string, string]> = [
   ["No data inventory", "Quarry does not buy contact data in bulk and keep it in stock. Nothing sits in a warehouse file going out of date. When you run an action, the data is pulled live, per request, from the sources that hold it."],
   ["One balance for everything", "Searches, email finds, verifications, enrichments, booked calls and held meetings all draw on a single credit balance, priced in credits before you run anything. One wallet, one bill, no second currency for outcomes."],
-  ["Outcomes carry a guarantee", "Upgrade orders are fulfilled against the definition you set. A status only changes when the result is confirmed with evidence, and a held meeting opens a 7-day dispute window before its charge becomes final."],
+  ["Outcomes carry a guarantee", "Upgrade orders are checked against the rules you set. A status only changes when the result is confirmed with evidence, and a held meeting opens a 7-day dispute window before its charge becomes final."],
   ["Dedup before spend", "Imports and results are deduplicated against your table on email, company domain and LinkedIn URL before any paid action runs, so you never pay twice for the same contact."],
 ];
 
@@ -28,7 +28,7 @@ export default function AboutPage() {
       {/* Hero */}
       <section className={`${WRAP} pt-16 text-center`}>
         <div className="text-[11px] font-bold uppercase tracking-wider text-ink-soft">Company</div>
-        <h1 className="mx-auto mt-3 max-w-3xl text-5xl font-extrabold tracking-tight md:text-6xl">Every source. One table.</h1>
+        <h1 className="mx-auto mt-3 max-w-3xl text-5xl font-semibold tracking-tight md:text-6xl">Every source. One table.</h1>
         <p className="mx-auto mt-5 max-w-2xl text-lg leading-relaxed text-ink-soft">
           Quarry exists because buying business data meant juggling five subscriptions, three credit systems and a
           spreadsheet, and still not knowing what one finished lead really cost. Quarry is one platform that sells
@@ -46,7 +46,7 @@ export default function AboutPage() {
         <Reveal>
           <div className="group relative overflow-hidden rounded-[40px]">
             <div className="relative h-[380px] md:h-[460px]">
-              <Image src="/art/hero-landscape.png" alt="Layered clay strata terraces around a glowing table, the Quarry brand landscape" fill className="object-cover transition-transform duration-700 group-hover:scale-[1.03]" sizes="1328px" priority />
+              <Image src="/art/hero-landscape.png" alt="Layered clay strata terraces around a glowing table, the Quarry brand landscape" fill className="object-cover" sizes="1328px" priority />
               <div className="cta-gradient absolute inset-0" />
               <div className="absolute inset-x-0 bottom-0 p-8 text-white md:p-12">
                 <div className="max-w-xl text-[26px] font-semibold leading-snug tracking-[-0.02em] md:text-[32px]">
@@ -70,9 +70,10 @@ export default function AboutPage() {
             balance.
           </p>
           <p className="mt-4 text-[16.5px] leading-relaxed text-ink-soft">
-            Every run checks source after source, live, and you pay per result - never per search. Every upgrade
-            order is priced on the outcome: a call that is booked, a meeting that is held. You see one platform,
-            one credit balance and one bill. The sourcing and the checking happen behind the table, not in your
+            Behind each run, Quarry checks the sources across the market live, one at a time, and you pay the
+            published credit price only for results that land in your table. Behind each upgrade order, a call or
+            meeting is marked booked or held only when the evidence matches the rules you set. You see one
+            platform, one credit balance and one bill — the checking happens behind the table, not in your
             spreadsheet.
           </p>
         </div>
@@ -154,7 +155,7 @@ export default function AboutPage() {
           <div className="mt-3 grid gap-4 text-[15px] leading-relaxed text-ink-soft md:grid-cols-3">
             <p>Every price on this site is a real, decided price, shown in credits before anything runs. There are no placeholder numbers.</p>
             <p>Sample data is clearly marked as sample data, in the product and on this site. Simulated results are labelled as simulated wherever they appear.</p>
-            <p>A status only changes when the result is confirmed. Booked is not held, connected means a key you saved, and every credit in and out is listed in your credit history, line by line.</p>
+            <p>A status only changes when the evidence confirms it. Booked is not held, connected means a key you saved, and every credit movement on your balance is listed with its reason, line by line.</p>
           </div>
         </div>
       </section>
@@ -164,17 +165,17 @@ export default function AboutPage() {
         <Reveal>
           <div className="group relative overflow-hidden rounded-[40px]">
             <div className="relative h-[420px] md:h-[480px]">
-              <Image src="/art/hero-cta.webp" alt="Terraced clay strata steps rising toward a warm horizon, with a small lime flag on the top terrace" fill className="object-cover transition-transform duration-700 group-hover:scale-[1.03]" sizes="1328px" />
+              <Image src="/art/hero-cta.webp" alt="Terraced clay strata steps rising toward a warm horizon, with a small lime flag on the top terrace" fill className="object-cover" sizes="1328px" />
               <div className="cta-gradient absolute inset-0" />
               <div className="absolute inset-0 flex flex-col items-center justify-center px-6 text-center text-white">
                 <h2 className="max-w-[760px] text-[40px] font-semibold leading-[1.05] tracking-[-0.03em] md:text-[56px]">
                   Turn your lead lists into meetings today
                 </h2>
                 <div className="mt-8 flex flex-wrap justify-center gap-3">
-                  <Link href="/signup" className="cta-cream rounded-full bg-white px-6 py-3 text-[16px] font-semibold text-ink shadow-lg">
+                  <Link href="/signup" className="cta-cream rounded-full bg-white px-6 py-3 text-[16px] font-semibold text-ink">
                     Start free trial →
                   </Link>
-                  <Link href="/contact" className="rounded-full bg-lime px-6 py-3 text-[16px] font-semibold text-ink shadow-lg transition-[background-color] duration-300 [transition-timing-function:cubic-bezier(0.075,0.82,0.165,1)] hover:bg-[#c2d63d]">
+                  <Link href="/contact" className="rounded-full bg-lime px-6 py-3 text-[16px] font-semibold text-ink transition-[background-color] duration-300 [transition-timing-function:cubic-bezier(0.075,0.82,0.165,1)] hover:bg-[#c2d63d]">
                     Get a demo →
                   </Link>
                 </div>

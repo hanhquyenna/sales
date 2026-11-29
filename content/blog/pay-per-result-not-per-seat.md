@@ -15,8 +15,8 @@ Per-seat pricing has three quiet costs:
 
 Result pricing flips each of those:
 
-- **The price is known before you run.** On Quarry a row added to a table is 0.1 credits, a found work email 1, a verified email 0.1, a held meeting 3,990. The table footer shows the percentage completed and your credit history shows every deduction with its reason.
+- **The price is known before you run.** On Quarry a search row is 0.1 credits, a found work email 1, a verified email 0.1, a held meeting 3,990. The table footer shows the percentage completed and your credit movements show every deduction with its reason.
 - **Failure is free.** No result, no charge. A booked meeting that no-shows is not a sunk cost either: you choose a replacement booking or your credits back, because the charge only becomes final when the meeting is actually *held*.
-- **We carry the risk with you.** Every result-priced action is priced on the result itself, so we only earn when you get what you paid for. That alignment - not a dashboard - is what keeps quality up.
+- **The risk sits with us, not you.** A result-priced action is charged only when the result lands, so a miss costs you nothing. That alignment - not a dashboard - is what keeps quality up.
 
 There is a place for seats: tools your team lives in all day. But for data and outcomes, where the result is countable, pay for the count. Pay per result, not per seat.

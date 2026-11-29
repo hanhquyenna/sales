@@ -10,7 +10,7 @@ export default function Faq({ items }: { items: Array<[string, string]> }) {
       {items.map(([q, a], i) => {
         const isOpen = open === i;
         return (
-          <div key={q} className="overflow-hidden rounded-[20px] bg-white ring-1 ring-line">
+          <div key={q} className="overflow-hidden rounded-[12px] bg-white ring-1 ring-line">
             <button
               type="button"
               onClick={() => setOpen(isOpen ? -1 : i)}

@@ -18,13 +18,13 @@ const LEAD_ROWS: Array<[string, string, string, string]> = [
 function LeadsPanel() {
   return (
     <div
-      className="relative rounded-[32px] bg-[#065231] px-5 py-10 shadow-[0_24px_60px_rgba(4,61,36,0.3)] md:px-10 lg:py-14"
-      style={{ backgroundImage: `${contourTexture("rgba(255,255,255,0.09)")}, radial-gradient(ellipse 70% 55% at 50% 0%, rgba(215,233,79,0.16), transparent 65%)`, backgroundSize: "560px 560px, 100% 100%" }}
+      className="relative rounded-[32px] bg-[#065231] px-5 py-10 md:px-10 lg:py-14"
+      style={{ backgroundImage: `${contourTexture("rgba(255,255,255,0.09)")}`, backgroundSize: "560px 560px" }}
     >
-      <div className="mx-auto max-w-3xl overflow-hidden rounded-[20px] bg-white shadow-[0_18px_40px_rgba(0,0,0,0.22)]">
+      <div className="mx-auto max-w-3xl overflow-hidden rounded-[12px] bg-white">
         <div className="flex flex-wrap items-center gap-2 border-b border-line px-5 py-3.5">
           <span className="text-[13.5px] font-bold">Hiring managers · Engineering and construction</span>
-          <span className="ml-auto rounded-full bg-tint-lime px-2.5 py-1 text-[11px] font-bold text-pop-lime">Sample rows</span>
+          <span className="ml-auto rounded-full bg-tint-lime px-2.5 py-1 text-[11px] font-bold text-ink">Sample rows</span>
         </div>
         <table className="w-full text-left text-[13px]">
           <thead>
@@ -111,7 +111,7 @@ export default function RecruitmentAgenciesPage() {
           <div className="grid gap-10 lg:grid-cols-[0.9fr_1.1fr]">
             <Reveal>
               <div>
-                <h2 className="text-4xl font-extrabold leading-[1.08] tracking-[-0.02em] md:text-[44px]">Built for the patch <span className="text-ink-soft">you actually place in</span></h2>
+                <h2 className="text-4xl font-semibold leading-[1.08] tracking-[-0.02em] md:text-[44px]">Built for the patch <span className="text-ink-soft">you actually place in</span></h2>
                 <p className="mt-5 text-[17px] leading-relaxed text-ink-soft">
                   The first shelf is deliberately narrow: permanent placement, engineering and construction, two regions. Narrow means the filters, the titles and the qualification criteria are all tuned to the employers your consultants already know by name.
                 </p>
@@ -130,7 +130,7 @@ export default function RecruitmentAgenciesPage() {
                   ["Placement type", "Permanent roles"],
                   ["Agency size", "5 to 49 staff"],
                 ].map(([k, v]) => (
-                  <div key={k} className="rounded-[16px] bg-cream px-5 py-4 ring-1 ring-line/70">
+                  <div key={k} className="rounded-[12px] bg-cream px-5 py-4 ring-1 ring-line/70">
                     <div className="text-[11px] font-bold uppercase tracking-[0.14em] text-ink-soft">{k}</div>
                     <div className="mt-1.5 text-[14.5px] font-semibold leading-snug">{v}</div>
                   </div>
@@ -177,11 +177,10 @@ export default function RecruitmentAgenciesPage() {
 function SectionHeadAlign() {
   return (
     <div>
-      <span className="inline-flex items-center gap-2 rounded-full bg-white px-3.5 py-1.5 text-[11px] font-bold uppercase tracking-[0.14em] text-accent ring-1 ring-line">
-        <span className="h-1.5 w-1.5 rounded-full bg-current" />
+      <span className="block text-[11px] font-semibold uppercase tracking-[0.14em] text-ink">
         The problem
       </span>
-      <h2 className="mt-5 text-4xl font-extrabold leading-[1.08] tracking-[-0.02em] md:text-[44px]">Client acquisition runs on <span className="text-ink-soft">who you know</span></h2>
+      <h2 className="mt-5 text-4xl font-semibold leading-[1.08] tracking-[-0.02em] md:text-[44px]">Client acquisition runs on <span className="text-ink-soft">who you know</span></h2>
     </div>
   );
 }

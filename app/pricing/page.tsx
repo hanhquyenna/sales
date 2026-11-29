@@ -95,7 +95,7 @@ const SECURITY = [
   ["Keys are shown only as a mask", "Provider keys you add are stored on our servers. After saving, a key is only ever displayed masked, and a connection reads Connected only when a key is really saved."],
   ["Card numbers never reach us", "Payments are handled by our payment provider at checkout. We keep only the card brand and the last four digits, never the full number."],
   ["Passwords are hashed", "Account passwords are stored as hashes, never in plain text, and sign-in sessions use httpOnly cookies."],
-  ["Every credit is on the record", "Credits added, spent and refunded are all listed with the reason. Open Usage at any time and check the full history yourself."],
+  ["Every credit is on the record", "Adds, spends and refunds are listed in your credit movements, each with its reason. Open Usage at any time and audit the full history yourself."],
 ];
 
 const FAQS: Array<[string, string]> = [
@@ -138,11 +138,11 @@ export default function PricingPage() {
           <p className="mx-auto mt-5 max-w-[620px] text-[19px] leading-relaxed text-ink-soft">
             Subscribe for monthly credits, top up when you need more, and pay per result. Every price is on this page, in credits, before you run anything.
           </p>
-          <div className="mt-8 inline-flex items-center rounded-full bg-white p-1.5 shadow-[0_10px_28px_rgba(22,21,15,0.08)] ring-1 ring-black/5">
-            <button onClick={() => setAnnual(false)} className={`rounded-full px-5 py-2 text-[15px] font-semibold transition duration-200 ${!annual ? "bg-ink text-white" : "text-ink-soft hover:text-ink"}`}>
+          <div className="mt-8 inline-flex items-center rounded-[6px] bg-white p-1 ring-1 ring-black/5">
+            <button onClick={() => setAnnual(false)} className={`rounded-[6px] px-4 py-1.5 text-[13.5px] font-semibold transition duration-200 ${!annual ? "bg-ink text-white" : "text-ink-soft hover:text-ink"}`}>
               Monthly
             </button>
-            <button onClick={() => setAnnual(true)} className={`rounded-full px-5 py-2 text-[15px] font-semibold transition duration-200 ${annual ? "bg-ink text-white" : "text-ink-soft hover:text-ink"}`}>
+            <button onClick={() => setAnnual(true)} className={`rounded-[6px] px-4 py-1.5 text-[13.5px] font-semibold transition duration-200 ${annual ? "bg-ink text-white" : "text-ink-soft hover:text-ink"}`}>
               Annual · Save 10%
             </button>
           </div>
@@ -154,9 +154,9 @@ export default function PricingPage() {
         <Reveal>
           <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-4">
             {PLANS.map((p) => (
-              <article key={p.name} className="relative flex flex-col rounded-[28px] bg-white shadow-[0_14px_36px_rgba(22,21,15,0.08)] ring-1 ring-black/5 transition duration-300 hover:-translate-y-1 hover:shadow-[0_22px_48px_rgba(22,21,15,0.13)]">
+              <article key={p.name} className="relative flex flex-col rounded-[28px] bg-white ring-1 ring-black/5 transition duration-300">
                 <div className={`relative mx-3 mt-3 h-[164px] shrink-0 rounded-[22px] ${p.band}`}>
-                  <span className="absolute -top-7 left-6 block h-14 w-14 overflow-hidden rounded-[16px] bg-cream shadow-md ring-1 ring-black/5">
+                  <span className="absolute -top-7 left-6 block h-14 w-14 overflow-hidden rounded-[16px] bg-cream ring-1 ring-black/5">
                     <Image src={p.icon} alt="" fill className="object-cover" sizes="56px" />
                   </span>
                   {p.recommended && (
@@ -178,7 +178,7 @@ export default function PricingPage() {
                       </>
                     )}
                   </div>
-                  <Link href={p.name === "Enterprise" ? "/contact" : "/signup"} className={`mt-5 rounded-full py-3 text-center text-[15.5px] font-semibold transition duration-200 hover:-translate-y-0.5 ${p.dark ? "bg-ink text-white hover:bg-black" : "bg-white ring-1 ring-black/15 hover:bg-cream"}`}>
+                  <Link href={p.name === "Enterprise" ? "/contact" : "/signup"} className={`mt-5 rounded-full py-3 text-center text-[15.5px] font-semibold transition duration-200 ${p.dark ? "bg-ink text-white hover:bg-black" : "bg-white ring-1 ring-black/15 hover:bg-cream"}`}>
                     {p.cta}
                   </Link>
                   {(p.name === "Launch" || p.name === "Growth") && (
@@ -204,7 +204,7 @@ export default function PricingPage() {
             onClick={() => setCompareOpen((v) => !v)}
             aria-expanded={compareOpen}
             aria-controls="plan-compare"
-            className="mt-6 flex w-full items-center justify-center gap-2 rounded-full bg-white py-3.5 text-[15px] font-semibold shadow-[0_10px_28px_rgba(22,21,15,0.06)] ring-1 ring-black/5 transition duration-200 hover:bg-cream"
+            className="mt-6 flex w-full items-center justify-center gap-2 rounded-full bg-white py-3.5 text-[15px] font-semibold ring-1 ring-black/5 transition duration-200 hover:bg-cream"
           >
             See full plan comparison
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" aria-hidden className={`transition-transform duration-300 ${compareOpen ? "rotate-180" : ""}`}><path d="M12 5v14m-6-6 6 6 6-6" /></svg>
@@ -214,7 +214,7 @@ export default function PricingPage() {
             className={`grid transition-all duration-500 [transition-timing-function:cubic-bezier(0.22,0.9,0.28,1)] ${compareOpen ? "mt-6 grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"}`}
           >
             <div className="overflow-hidden">
-              <div className="overflow-x-auto rounded-[26px] bg-white shadow-[0_14px_36px_rgba(22,21,15,0.07)] ring-1 ring-black/5">
+              <div className="overflow-x-auto rounded-[26px] bg-white ring-1 ring-black/5">
                 <table className="w-full min-w-[720px] text-left text-[15px]">
                   <thead>
                     <tr className="border-b border-line">
@@ -283,7 +283,7 @@ export default function PricingPage() {
           </p>
           <div className="mt-8 grid grid-cols-2 gap-4 lg:grid-cols-4">
             {PACKAGES.map((p) => (
-              <div key={p.label} className="rounded-[22px] bg-white p-5 shadow-[0_10px_28px_rgba(22,21,15,0.06)] ring-1 ring-black/5 transition duration-300 hover:-translate-y-1 hover:shadow-[0_18px_40px_rgba(22,21,15,0.11)]">
+              <div key={p.label} className="rounded-[22px] bg-white p-5 ring-1 ring-black/5 transition duration-300">
                 <div className="text-[26px] font-semibold tracking-tight">{p.price}</div>
                 <div className="mt-1 text-[14px] leading-snug text-ink-soft">{p.label}</div>
               </div>
@@ -298,7 +298,7 @@ export default function PricingPage() {
           <h2 className="text-center text-[34px] font-semibold tracking-[-0.02em] md:text-[42px]">
             What each action costs
           </h2>
-          <div className="mx-auto mt-8 max-w-[920px] overflow-hidden rounded-[26px] bg-white shadow-[0_14px_36px_rgba(22,21,15,0.07)] ring-1 ring-black/5">
+          <div className="mx-auto mt-8 max-w-[920px] overflow-hidden rounded-[26px] bg-white ring-1 ring-black/5">
             <table className="w-full text-left text-[15px]">
               <thead>
                 <tr className="border-b border-line bg-cream/70 text-[12px] uppercase tracking-[0.1em] text-ink-soft">
@@ -314,7 +314,7 @@ export default function PricingPage() {
                     <td className="px-6 py-4">
                       {price}
                       {note === "NOT ON SALE YET" && (
-                        <span className="ml-2 rounded-full bg-tint-peach px-2.5 py-0.5 align-middle text-[11px] font-bold uppercase tracking-[0.06em] text-pop-peach">Not on sale yet</span>
+                        <span className="ml-2 rounded-full bg-tint-peach px-2.5 py-0.5 align-middle text-[11px] font-bold uppercase tracking-[0.06em] text-ink">Not on sale yet</span>
                       )}
                     </td>
                     <td className="hidden px-6 py-4 text-ink-soft md:table-cell">{note === "NOT ON SALE YET" ? "Listed so the full price list stays honest." : note}</td>
@@ -338,11 +338,11 @@ export default function PricingPage() {
           </p>
           <div className="mx-auto mt-8 grid max-w-[920px] gap-4 md:grid-cols-3">
             {PACKS.map(([credits, price, line]) => (
-              <div key={credits} className="rounded-[24px] bg-white p-6 text-center shadow-[0_12px_32px_rgba(22,21,15,0.07)] ring-1 ring-black/5 transition duration-300 hover:-translate-y-1 hover:shadow-[0_20px_44px_rgba(22,21,15,0.12)]">
+              <div key={credits} className="rounded-[24px] bg-white p-6 text-center ring-1 ring-black/5 transition duration-300">
                 <div className="text-[15px] font-semibold text-ink-soft">{credits}</div>
                 <div className="mt-1.5 text-[32px] font-semibold tracking-tight">{price}</div>
                 <p className="mt-2 text-[14px] leading-snug text-ink-soft">{line}</p>
-                <Link href="/signup" className="mt-5 block rounded-full bg-ink py-2.5 text-[15px] font-semibold text-white transition duration-200 hover:-translate-y-0.5 hover:bg-black">
+                <Link href="/signup" className="mt-5 block rounded-full bg-ink py-2.5 text-[15px] font-semibold text-white transition duration-200 hover:bg-black">
                   Add credits
                 </Link>
               </div>
@@ -356,7 +356,7 @@ export default function PricingPage() {
         <Reveal>
           <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
             {TRUST.map(([title, line]) => (
-              <div key={title} className="rounded-[24px] bg-tint-blue/60 p-6 ring-1 ring-black/5 transition duration-300 hover:-translate-y-1">
+              <div key={title} className="rounded-[24px] bg-tint-blue/60 p-6 ring-1 ring-black/5 transition duration-300">
                 <span className="relative block h-11 w-11 overflow-hidden rounded-[13px] bg-cream ring-1 ring-black/5">
                   <Image src="/art/icon-trust-shield.webp" alt="" fill className="object-cover" sizes="44px" />
                 </span>
@@ -378,7 +378,7 @@ export default function PricingPage() {
             </h2>
             <div className="mt-10 grid gap-5 md:grid-cols-3">
               {CUSTOMERS.map((c) => (
-                <article key={c.name} className="overflow-hidden rounded-[26px] bg-white shadow-[0_12px_32px_rgba(22,21,15,0.07)] ring-1 ring-black/5 transition duration-300 hover:-translate-y-1 hover:shadow-[0_20px_44px_rgba(22,21,15,0.12)]">
+                <article key={c.name} className="overflow-hidden rounded-[26px] bg-white ring-1 ring-black/5 transition duration-300">
                   <div className="relative h-[190px]">
                     <Image src={c.photo} alt="" fill className="photo-grade object-cover" sizes="(max-width: 768px) 100vw, 400px" />
                     <div className="photo-veil absolute inset-0" />
@@ -408,7 +408,7 @@ export default function PricingPage() {
           </p>
           <div className="mt-10 grid gap-4 md:grid-cols-2 lg:grid-cols-4">
             {SECURITY.map(([title, line]) => (
-              <div key={title} className="rounded-[24px] bg-[#F9F8F6] p-6 ring-1 ring-black/5 transition duration-300 hover:-translate-y-1">
+              <div key={title} className="rounded-[24px] bg-[#F9F8F6] p-6 ring-1 ring-black/5 transition duration-300">
                 <span className="relative block h-11 w-11 overflow-hidden rounded-[13px] bg-cream ring-1 ring-black/5">
                   <Image src="/art/icon-trust-shield.webp" alt="" fill className="object-cover" sizes="44px" />
                 </span>
@@ -426,7 +426,7 @@ export default function PricingPage() {
           <h2 className="text-center text-[34px] font-semibold tracking-[-0.02em] md:text-[42px]">Frequently asked questions</h2>
           <div className="mx-auto mt-8 max-w-[820px] space-y-3">
             {FAQS.map(([q, a], i) => (
-              <div key={q} className="overflow-hidden rounded-[20px] bg-white shadow-[0_8px_24px_rgba(22,21,15,0.05)] ring-1 ring-black/5">
+              <div key={q} className="overflow-hidden rounded-[12px] bg-white ring-1 ring-black/5">
                 <button onClick={() => setOpenFaq(openFaq === i ? -1 : i)} className="flex w-full items-center justify-between gap-4 px-6 py-4 text-left text-[16.5px] font-semibold transition-colors duration-150 hover:bg-cream/60">
                   {q}
                   <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-cream text-[18px] transition-transform duration-300 ${openFaq === i ? "rotate-45" : ""}`}>+</span>
@@ -449,10 +449,10 @@ export default function PricingPage() {
               Build your first table today. No card needed.
             </p>
             <div className="mt-8 flex flex-wrap justify-center gap-3">
-              <Link href="/signup" className="cta-cream rounded-full bg-white px-6 py-3 text-[16px] font-semibold text-ink shadow-lg">
+              <Link href="/signup" className="cta-cream rounded-full bg-white px-6 py-3 text-[16px] font-semibold text-ink">
                 Start free trial →
               </Link>
-              <Link href="/contact" className="rounded-full bg-lime px-6 py-3 text-[16px] font-semibold text-ink shadow-lg transition-[background-color] duration-300 [transition-timing-function:cubic-bezier(0.075,0.82,0.165,1)] hover:bg-[#c2d63d]">
+              <Link href="/contact" className="rounded-full bg-lime px-6 py-3 text-[16px] font-semibold text-ink transition-[background-color] duration-300 [transition-timing-function:cubic-bezier(0.075,0.82,0.165,1)] hover:bg-[#c2d63d]">
                 Get a demo →
               </Link>
             </div>

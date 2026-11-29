@@ -17,13 +17,13 @@ const ROWS: Array<[string, string, string]> = [
 function ServicesPanel() {
   return (
     <div
-      className="relative rounded-[32px] bg-[#065231] px-5 py-10 shadow-[0_24px_60px_rgba(4,61,36,0.3)] md:px-10 lg:py-14"
-      style={{ backgroundImage: `${contourTexture("rgba(255,255,255,0.09)")}, radial-gradient(ellipse 70% 55% at 50% 0%, rgba(215,233,79,0.16), transparent 65%)`, backgroundSize: "560px 560px, 100% 100%" }}
+      className="relative rounded-[32px] bg-[#065231] px-5 py-10 md:px-10 lg:py-14"
+      style={{ backgroundImage: `${contourTexture("rgba(255,255,255,0.09)")}`, backgroundSize: "560px 560px" }}
     >
-      <div className="mx-auto max-w-3xl overflow-hidden rounded-[20px] bg-white shadow-[0_18px_40px_rgba(0,0,0,0.22)]">
+      <div className="mx-auto max-w-3xl overflow-hidden rounded-[12px] bg-white">
         <div className="flex flex-wrap items-center gap-2 border-b border-line px-5 py-3.5">
           <span className="text-[13.5px] font-bold">Decision-makers at target accounts</span>
-          <span className="ml-auto rounded-full bg-tint-lime px-2.5 py-1 text-[11px] font-bold text-pop-lime">Sample rows</span>
+          <span className="ml-auto rounded-full bg-tint-lime px-2.5 py-1 text-[11px] font-bold text-ink">Sample rows</span>
         </div>
         <table className="w-full text-left text-[13px]">
           <thead>

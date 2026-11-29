@@ -105,7 +105,7 @@ export default function Nav() {
 
   return (
     <div ref={rootRef} className="sticky top-3 z-40 flex justify-center px-3 sm:px-4">
-      <nav className="relative flex w-full max-w-[1408px] items-center gap-0.5 rounded-full bg-white py-2 pl-4 pr-2 shadow-[0_10px_36px_rgba(22,21,15,0.13)] ring-1 ring-black/5">
+      <nav className="relative flex w-full max-w-[1408px] items-center gap-0.5 rounded-full bg-white py-2 pl-4 pr-2 ring-1 ring-black/5">
         <Link href="/" className="mr-2 flex items-center gap-2" aria-label="Quarry home">
           <span className="block h-8 w-8 overflow-hidden">
             <Image src="/brand/quarry-mark.webp" alt="" width={64} height={64} className="h-8 w-8 scale-[1.12] object-contain" priority />
@@ -156,7 +156,7 @@ export default function Nav() {
 
         {/* Product mega-menu: full-width white panel, grouped columns + featured card */}
         {menu === "product" && (
-          <div className="animate-pop absolute inset-x-0 top-[calc(100%+10px)] hidden rounded-[28px] bg-white p-7 shadow-[0_28px_64px_rgba(22,21,15,0.18)] ring-1 ring-black/5 lg:block">
+          <div className="animate-pop absolute inset-x-0 top-[calc(100%+10px)] hidden rounded-[28px] bg-white p-7 ring-1 ring-black/5 lg:block">
             <div className="grid grid-cols-[1fr_1fr_1fr_1.15fr] gap-8">
               {PRODUCT_GROUPS.map((g) => (
                 <div key={g.title}>
@@ -184,9 +184,9 @@ export default function Nav() {
                   </ul>
                 </div>
               ))}
-              <Link href="/use-cases/booked-discovery-calls" onClick={() => setMenu(null)} className="group block overflow-hidden rounded-[22px] bg-cream ring-1 ring-black/5 transition-shadow duration-200 hover:shadow-[0_14px_32px_rgba(22,21,15,0.14)]">
+              <Link href="/use-cases/booked-discovery-calls" onClick={() => setMenu(null)} className="group block overflow-hidden rounded-[22px] bg-cream ring-1 ring-black/5">
                 <span className="relative block h-[132px] overflow-hidden">
-                  <Image src="/art/hero-landscape.png" alt="" fill className="object-cover object-[50%_62%] transition-transform duration-500 group-hover:scale-[1.04]" sizes="320px" />
+                  <Image src="/art/hero-landscape.png" alt="" fill className="object-cover object-[50%_62%] transition-transform duration-500" sizes="320px" />
                 </span>
                 <span className="block p-4">
                   <span className="text-[11px] font-semibold uppercase tracking-[0.14em] text-ink-soft">New: Upgrade orders</span>
@@ -199,7 +199,7 @@ export default function Nav() {
 
         {/* Slim dropdowns for Solutions / Resources / Company */}
         {menu !== null && menu !== "product" && (
-          <div className="animate-pop absolute left-24 top-[calc(100%+10px)] hidden w-80 rounded-[24px] bg-white p-3 shadow-[0_28px_64px_rgba(22,21,15,0.18)] ring-1 ring-black/5 lg:block">
+          <div className="animate-pop absolute left-24 top-[calc(100%+10px)] hidden w-80 rounded-[24px] bg-white p-3 ring-1 ring-black/5 lg:block">
             {(menu === "solutions" ? SOLUTIONS_MENU : menu === "resources" ? RESOURCES_MENU : COMPANY_MENU).map((i) => (
               <Link key={i.label} href={i.href} onClick={() => setMenu(null)} className="block rounded-2xl px-3 py-2 transition-colors duration-150 hover:bg-cream">
                 <span className="block text-[15px] font-medium">{i.label}</span>
@@ -212,7 +212,7 @@ export default function Nav() {
 
       {paletteOpen && (
         <div className="fixed inset-0 z-[80] flex items-start justify-center bg-ink/40 p-4 pt-24" onClick={() => setPaletteOpen(false)}>
-          <div className="w-full max-w-lg overflow-hidden rounded-[24px] bg-white shadow-2xl" onClick={(e) => e.stopPropagation()}>
+          <div className="w-full max-w-lg overflow-hidden rounded-[24px] bg-white ring-1 ring-black/10" onClick={(e) => e.stopPropagation()}>
             <input
               autoFocus
               value={query}

@@ -18,26 +18,26 @@ const WRAP = "mx-auto w-full max-w-[1328px] px-4 sm:px-6";
    Ivy's decision, rendered as proper tiles in one consistent treatment:
    white tile, 22px radius, soft shadow, same hover lift everywhere). */
 const WORDMARKS: Array<[string, string]> = [
-  ["Uber", "font-extrabold tracking-tight"],
-  ["Stripe", "font-extrabold"],
+  ["Uber", "font-semibold tracking-tight"],
+  ["Stripe", "font-semibold"],
   ["OpenAI", "font-semibold tracking-tight"],
   ["Figma", "font-bold"],
-  ["Cursor", "font-extrabold italic"],
+  ["Cursor", "font-semibold italic"],
   ["Intercom", "font-bold tracking-tight"],
-  ["HubSpot", "font-extrabold"],
+  ["HubSpot", "font-semibold"],
   ["Vanta", "font-semibold"],
   ["Canva", "font-serif italic font-bold"],
-  ["Datadog", "font-extrabold tracking-tight"],
+  ["Datadog", "font-semibold tracking-tight"],
   ["Anthropic", "font-serif font-semibold"],
-  ["Notion", "font-extrabold"],
+  ["Notion", "font-semibold"],
   ["Google", "font-semibold"],
   ["Rippling", "font-bold tracking-tight"],
-  ["Okta", "font-extrabold"],
+  ["Okta", "font-semibold"],
   ["Verkada", "font-semibold tracking-tight"],
   ["Workday", "font-bold"],
   ["ElevenLabs", "font-serif font-bold"],
-  ["eBay", "font-extrabold italic"],
-  ["Ramp", "font-extrabold tracking-tight"],
+  ["eBay", "font-semibold italic"],
+  ["Ramp", "font-semibold tracking-tight"],
   ["Snapchat", "font-bold"],
   ["Siemens", "font-semibold"],
 ];
@@ -45,7 +45,7 @@ const WORDMARKS: Array<[string, string]> = [
 function LogoTile({ name, wide = false }: { name: string; cls?: string; wide?: boolean }) {
   return (
     <div
-      className={`flex h-[104px] shrink-0 items-center justify-center rounded-[22px] bg-white px-6 shadow-[0_2px_12px_rgba(22,21,15,0.05)] transition duration-300 hover:-translate-y-0.5 hover:shadow-[0_10px_24px_rgba(22,21,15,0.10)] ${wide ? "w-[300px]" : "w-[196px]"}`}
+      className={`flex h-[104px] shrink-0 items-center justify-center rounded-[22px] bg-white px-6 transition duration-300 ${wide ? "w-[300px]" : "w-[196px]"}`}
     >
       <span className="whitespace-nowrap text-[21px] font-semibold tracking-[-0.01em] text-ink/55">{name}</span>
     </div>
@@ -55,7 +55,7 @@ function LogoTile({ name, wide = false }: { name: string; cls?: string; wide?: b
 function StatTile({ big, label, wide = false }: { big: string; label: string; wide?: boolean }) {
   return (
     <div
-      className={`flex h-[104px] shrink-0 flex-col items-start justify-center rounded-[22px] bg-white px-6 shadow-[0_2px_12px_rgba(22,21,15,0.05)] transition duration-300 hover:-translate-y-0.5 hover:shadow-[0_10px_24px_rgba(22,21,15,0.10)] ${wide ? "w-[300px]" : "w-[196px]"}`}
+      className={`flex h-[104px] shrink-0 flex-col items-start justify-center rounded-[22px] bg-white px-6 transition duration-300 ${wide ? "w-[300px]" : "w-[196px]"}`}
     >
       <span className="text-[32px] font-semibold leading-none tracking-tight">{big}</span>
       <span className="mt-1.5 text-[10px] font-semibold uppercase leading-tight tracking-[0.12em] text-ink-soft">{label}</span>
@@ -66,7 +66,7 @@ function StatTile({ big, label, wide = false }: { big: string; label: string; wi
 /* ---------- Small product-table mock used inside the showcase ---------- */
 function TableMock({ title, badge, rows }: { title: string; badge: string; rows: Array<[string, string, string]> }) {
   return (
-    <div className="w-full rounded-[22px] bg-white p-5 text-left shadow-[0_24px_48px_rgba(22,21,15,0.14)] md:p-6">
+    <div className="w-full rounded-[22px] bg-white p-5 text-left md:p-6">
       <div className="mb-3 flex items-center gap-2 text-xs text-ink-soft">
         <Image src="/brand/quarry-mark.webp" alt="" width={18} height={18} className="h-[18px] w-[18px]" />
         <span className="text-[13px] font-semibold text-ink">{title}</span>
@@ -195,7 +195,7 @@ function Mosaic() {
   return (
     <section className={`${WRAP} relative z-10 -mt-32`}>
       <Reveal>
-        <div className="marquee-paused overflow-hidden rounded-[40px] bg-[#f3efe3] px-0 py-10 shadow-[0_24px_56px_rgba(22,21,15,0.10)] ring-1 ring-black/5">
+        <div className="marquee-paused overflow-hidden rounded-[40px] bg-[#f3efe3] px-0 py-10 ring-1 ring-black/5">
           <p className="mx-auto max-w-[560px] px-6 text-center text-[24px] leading-snug text-ink/70 md:text-[26px]">
             Trusted by sales teams of all sizes. Inspired by our <span className="font-semibold text-ink">customers</span>. Built with love.
           </p>
@@ -249,7 +249,7 @@ function PromptBlock() {
     <section className={`${WRAP} pt-24`}>
       <Reveal>
         <h2 className="text-center text-[40px] font-semibold tracking-[-0.02em] md:text-[48px]">What do you want to build?</h2>
-        <div className="mx-auto mt-8 max-w-[820px] rounded-[28px] bg-white p-5 shadow-[0_18px_44px_rgba(22,21,15,0.09)] ring-1 ring-black/5 transition-shadow duration-300 hover:shadow-[0_24px_56px_rgba(22,21,15,0.13)]">
+        <div className="mx-auto mt-8 max-w-[820px] rounded-[28px] bg-white p-5 ring-1 ring-black/5">
           <textarea
             value={text}
             onChange={(e) => setText(e.target.value)}
@@ -265,7 +265,7 @@ function PromptBlock() {
                 </button>
               ))}
             </div>
-            <Link href="/signup" aria-label="Build it" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-ink text-white transition duration-200 hover:-translate-y-0.5 hover:bg-black">
+            <Link href="/signup" aria-label="Build it" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-ink text-white transition duration-200 hover:bg-black">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" aria-hidden><path d="M12 19V5m-6 6 6-6 6 6" /></svg>
             </Link>
           </div>
@@ -338,11 +338,11 @@ function Showcase() {
           <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_272px]">
             <TableMock title={mock.title} badge={mock.badge} rows={mock.rows} />
             <div className="flex flex-col gap-5">
-              <div className="rounded-[20px] bg-white p-5 shadow-[0_18px_40px_rgba(22,21,15,0.14)]">
+              <div className="rounded-[12px] bg-white p-5">
                 <div className="text-[15px] font-semibold">{mock.a[0]}</div>
                 <p className="mt-1 text-[13px] leading-snug text-ink-soft">{mock.a[1]}</p>
               </div>
-              <div className="rounded-[20px] bg-white p-5 shadow-[0_18px_40px_rgba(22,21,15,0.14)]">
+              <div className="rounded-[12px] bg-white p-5">
                 <div className="text-[11px] font-semibold uppercase tracking-[0.12em] text-ink-soft">This run</div>
                 <dl className="mt-3 space-y-2.5">
                   {mock.stats.map(([k, v]) => (
@@ -356,7 +356,7 @@ function Showcase() {
             </div>
           </div>
           <div className="mt-5 flex flex-wrap items-center gap-3">
-            <span className="rounded-full bg-ink px-4 py-2 text-[13px] font-medium text-white shadow-lg">{mock.b}</span>
+            <span className="rounded-full bg-ink px-4 py-2 text-[13px] font-medium text-white">{mock.b}</span>
             <div className="flex min-w-[240px] flex-1 items-center gap-3 rounded-full bg-white/70 py-2 pl-4 pr-3 ring-1 ring-black/5">
               <span className="whitespace-nowrap text-[12.5px] font-medium text-ink-soft">Results write straight back into the table</span>
               <span className="h-1.5 min-w-[60px] flex-1 overflow-hidden rounded-full bg-ink/10">
@@ -425,10 +425,9 @@ function FeatureCards() {
     <section className={`${WRAP} space-y-5 pt-24`}>
       {FEATURES.map((f) => (
         <Reveal key={f.eyebrow}>
-          <article className={`grid items-center gap-8 rounded-[36px] p-7 transition duration-300 hover:-translate-y-1 hover:shadow-[0_24px_56px_rgba(22,21,15,0.10)] md:grid-cols-2 md:p-12 ${f.tint}`}>
+          <article className={`grid items-center gap-8 rounded-[36px] p-7 transition duration-300 md:grid-cols-2 md:p-12 ${f.tint}`}>
             <div>
-              <span className="inline-flex items-center gap-2 rounded-full bg-white/80 py-1.5 pl-2.5 pr-3.5 text-[11px] font-semibold uppercase tracking-[0.13em] ring-1 ring-black/5">
-                <span className={`h-2 w-2 rounded-full ${f.dot}`} />
+              <span className="inline-flex items-center rounded-full bg-white px-3.5 py-1.5 text-[11px] font-semibold uppercase tracking-[0.13em] text-ink">
                 {f.eyebrow}
               </span>
               <h3 className="mt-5 text-[36px] font-semibold leading-[1.06] tracking-[-0.025em] md:text-[48px]">
@@ -442,16 +441,16 @@ function FeatureCards() {
                 <span className="text-[13.5px] text-ink/60">{f.proof}</span>
               </div>
               <div className="mt-7 flex flex-wrap gap-3">
-                <Link href={f.cta[1]} className="rounded-full bg-ink px-5 py-2.5 text-[15px] font-semibold text-white transition duration-200 hover:-translate-y-0.5 hover:bg-black">
+                <Link href={f.cta[1]} className="rounded-full bg-ink px-5 py-2.5 text-[15px] font-semibold text-white transition duration-200 hover:bg-black">
                   {f.cta[0]}
                 </Link>
-                <Link href={f.alt[1]} className="rounded-full bg-white px-5 py-2.5 text-[15px] font-semibold ring-1 ring-black/10 transition duration-200 hover:-translate-y-0.5">
+                <Link href={f.alt[1]} className="rounded-full bg-white px-5 py-2.5 text-[15px] font-semibold ring-1 ring-black/10 transition duration-200">
                   {f.alt[0]}
                 </Link>
               </div>
             </div>
-            <div className="group relative h-[280px] overflow-hidden rounded-[28px] bg-cream shadow-[0_16px_40px_rgba(22,21,15,0.10)] md:h-[340px]">
-              <Image src={f.art} alt="" fill className="object-cover transition-transform duration-500 group-hover:scale-[1.04]" sizes="(max-width: 768px) 100vw, 560px" />
+            <div className="group relative h-[280px] overflow-hidden rounded-[28px] bg-cream md:h-[340px]">
+              <Image src={f.art} alt="" fill className="object-cover" sizes="(max-width: 768px) 100vw, 560px" />
             </div>
           </article>
         </Reveal>
@@ -480,11 +479,11 @@ function Infrastructure() {
           Start with what <span className="text-ink/45">you need today</span>
         </h2>
         <div className="group relative mt-10 h-[280px] overflow-hidden rounded-[36px] md:h-[380px]">
-          <Image src="/art/hero-grid.webp" alt="A clay quarry of layered strata terraces arranged like the rows of a table, seen from above" fill className="object-cover transition-transform duration-700 group-hover:scale-[1.03]" sizes="1280px" />
+          <Image src="/art/hero-grid.webp" alt="A clay quarry of layered strata terraces arranged like the rows of a table, seen from above" fill className="object-cover" sizes="1280px" />
         </div>
         <div className="mt-5 grid grid-cols-2 gap-4 lg:grid-cols-4">
           {BLOCKS.map((b) => (
-            <div key={b.title} className="rounded-[24px] bg-white p-5 shadow-[0_10px_28px_rgba(22,21,15,0.06)] ring-1 ring-black/5 transition duration-300 hover:-translate-y-1 hover:shadow-[0_18px_40px_rgba(22,21,15,0.11)]">
+            <div key={b.title} className="rounded-[24px] bg-white p-5 ring-1 ring-black/5 transition duration-300">
               <span className="relative block h-11 w-11 overflow-hidden rounded-[13px] bg-cream ring-1 ring-black/5">
                 <Image src={b.icon} alt="" fill className="object-cover" sizes="44px" />
               </span>
@@ -538,12 +537,12 @@ function Testimonials() {
         <div className="mt-10 overflow-hidden">
           <div className="carousel-track flex gap-5" style={{ transform: `translateX(calc(-${index} * (400px + 20px)))` }}>
             {TESTIMONIALS.map((t) => (
-              <article key={t.name} className="w-[400px] max-w-[86vw] shrink-0 overflow-hidden rounded-[28px] bg-white shadow-[0_14px_36px_rgba(22,21,15,0.08)] ring-1 ring-black/5">
+              <article key={t.name} className="w-[400px] max-w-[86vw] shrink-0 overflow-hidden rounded-[28px] bg-white ring-1 ring-black/5">
                 <div className="relative h-[300px]">
                   <Image src={t.photo} alt="" fill className="photo-grade object-cover" sizes="400px" />
                   <div className="photo-veil absolute inset-0" />
                   <span className="absolute inset-0 flex items-center justify-center">
-                    <span className="flex h-14 w-14 items-center justify-center rounded-full bg-white/95 shadow-lg transition duration-200 hover:scale-105">
+                    <span className="flex h-14 w-14 items-center justify-center rounded-full bg-white/95 transition duration-200">
                       <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden><path d="M8 5v14l11-7z" /></svg>
                     </span>
                   </span>
@@ -592,9 +591,9 @@ function Learn() {
           <h2 className="text-[40px] font-semibold tracking-[-0.02em] md:text-[48px]">Learn</h2>
           <Link href="/blog" className="pb-1 text-[15.5px] font-semibold text-green hover:underline">View all articles</Link>
         </div>
-        <Link href={featured.href} className="group mt-8 grid overflow-hidden rounded-[26px] bg-white shadow-[0_12px_32px_rgba(22,21,15,0.07)] ring-1 ring-black/5 transition duration-300 hover:-translate-y-1 hover:shadow-[0_20px_44px_rgba(22,21,15,0.12)] md:grid-cols-2">
+        <Link href={featured.href} className="group mt-8 grid overflow-hidden rounded-[26px] bg-white ring-1 ring-black/5 transition duration-300 md:grid-cols-2">
           <div className="relative h-[240px] overflow-hidden bg-cream md:h-[320px]">
-            <Image src={featured.img} alt="" fill className="object-cover transition-transform duration-500 group-hover:scale-[1.05]" sizes="(max-width: 768px) 100vw, 640px" />
+            <Image src={featured.img} alt="" fill className="object-cover" sizes="(max-width: 768px) 100vw, 640px" />
           </div>
           <div className="flex flex-col justify-center p-7 md:p-10">
             <span className="text-[11px] font-semibold uppercase tracking-[0.13em] text-green">{featured.tag}</span>
@@ -605,9 +604,9 @@ function Learn() {
         </Link>
         <div className="mt-5 grid gap-5 md:grid-cols-3">
           {rest.map((l) => (
-            <Link key={l.href} href={l.href} className="group flex flex-col overflow-hidden rounded-[26px] bg-white shadow-[0_12px_32px_rgba(22,21,15,0.07)] ring-1 ring-black/5 transition duration-300 hover:-translate-y-1 hover:shadow-[0_20px_44px_rgba(22,21,15,0.12)]">
+            <Link key={l.href} href={l.href} className="group flex flex-col overflow-hidden rounded-[26px] bg-white ring-1 ring-black/5 transition duration-300">
               <div className="relative h-[170px] overflow-hidden bg-cream">
-                <Image src={l.img} alt="" fill className="object-cover transition-transform duration-500 group-hover:scale-[1.05]" sizes="420px" />
+                <Image src={l.img} alt="" fill className="object-cover" sizes="420px" />
               </div>
               <div className="flex flex-1 flex-col p-6">
                 <span className="text-[11px] font-semibold uppercase tracking-[0.13em] text-green">{l.tag}</span>
@@ -616,9 +615,9 @@ function Learn() {
               </div>
             </Link>
           ))}
-          <Link href="/docs" className="group flex flex-col overflow-hidden rounded-[26px] bg-white shadow-[0_12px_32px_rgba(22,21,15,0.07)] ring-1 ring-black/5 transition duration-300 hover:-translate-y-1 hover:shadow-[0_20px_44px_rgba(22,21,15,0.12)]">
+          <Link href="/docs" className="group flex flex-col overflow-hidden rounded-[26px] bg-white ring-1 ring-black/5 transition duration-300">
             <div className="relative h-[170px] overflow-hidden bg-cream">
-              <Image src="/art/icon-trust-shield.webp" alt="" fill className="object-cover transition-transform duration-500 group-hover:scale-[1.05]" sizes="420px" />
+              <Image src="/art/icon-trust-shield.webp" alt="" fill className="object-cover" sizes="420px" />
             </div>
             <div className="flex flex-1 flex-col p-6">
               <span className="text-[11px] font-semibold uppercase tracking-[0.13em] text-green">Docs</span>
@@ -639,17 +638,17 @@ function FinalCta() {
       <Reveal>
         <div className="group relative overflow-hidden rounded-[40px]">
           <div className="relative h-[420px] md:h-[480px]">
-            <Image src="/art/hero-cta.webp" alt="Terraced clay strata steps rising toward a warm horizon, with a small lime flag on the top terrace" fill className="object-cover transition-transform duration-700 group-hover:scale-[1.03]" sizes="1280px" />
+            <Image src="/art/hero-cta.webp" alt="Terraced clay strata steps rising toward a warm horizon, with a small lime flag on the top terrace" fill className="object-cover" sizes="1280px" />
             <div className="cta-gradient absolute inset-0" />
             <div className="absolute inset-0 flex flex-col items-center justify-center px-6 text-center text-white">
               <h2 className="max-w-[760px] text-[40px] font-semibold leading-[1.05] tracking-[-0.03em] md:text-[56px]">
                 Turn your lead lists into meetings today
               </h2>
               <div className="mt-8 flex flex-wrap justify-center gap-3">
-                <Link href="/signup" className="cta-cream rounded-full bg-white px-6 py-3 text-[16px] font-semibold text-ink shadow-lg">
+                <Link href="/signup" className="cta-cream rounded-full bg-white px-6 py-3 text-[16px] font-semibold text-ink">
                   Start free trial →
                 </Link>
-                <Link href="/contact" className="rounded-full bg-lime px-6 py-3 text-[16px] font-semibold text-ink shadow-lg transition-[background-color] duration-300 [transition-timing-function:cubic-bezier(0.075,0.82,0.165,1)] hover:bg-[#c2d63d]">
+                <Link href="/contact" className="rounded-full bg-lime px-6 py-3 text-[16px] font-semibold text-ink transition-[background-color] duration-300 [transition-timing-function:cubic-bezier(0.075,0.82,0.165,1)] hover:bg-[#c2d63d]">
                   Get a demo →
                 </Link>
               </div>

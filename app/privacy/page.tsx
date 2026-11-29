@@ -91,7 +91,7 @@ const SECTIONS: Array<{ h: string; body: React.ReactNode }> = [
           Card payments are handled by our payment processor. Quarry itself stores only the card brand, the last
           four digits and the expiry date, so you can recognise the card on your billing page. The full card number
           is never stored in Quarry. Your billing page also shows your plan, your next payment and a transaction
-          history drawn from your credit history.
+          history drawn from your credit movements.
         </p>
       </>
     ),
@@ -102,9 +102,9 @@ const SECTIONS: Array<{ h: string; body: React.ReactNode }> = [
       <>
         <p>
           When you place an upgrade order for a booked discovery call or a held qualified meeting, the order details
-          are shared with the partner arranging that order: the people you selected, the brief you wrote
-          (the titles, seniority, area and exclusions you set) and your calendar link. That information is shared
-          for that order only, so they can book the right people and confirm the result back to us. Order
+          are shared with the partner fulfilling that order: the people you selected, the rules you set for the
+          order (the titles, seniority, area and exclusions) and your calendar link. That information is shared
+          for that order only, so the partner can book against your rules and report evidence back. Order
           statuses in your workspace change only when a result is confirmed.
         </p>
       </>
@@ -141,8 +141,8 @@ const SECTIONS: Array<{ h: string; body: React.ReactNode }> = [
         <p>
           We keep the minimum operational logs needed to run and monitor the service, such as sign-in events, job
           runs and errors. Passwords are stored hashed, sessions are httpOnly, provider keys are shown masked, and
-          your credit balance is a running record: every credit added, charged and refunded is a line in your
-          credit history, which you can read in Settings, under Usage.
+          every grant, charge and refund on your credit balance is a line you can read in Settings, under
+          Usage.
         </p>
       </>
     ),
@@ -194,7 +194,7 @@ export default function PrivacyPage() {
     <div className="min-h-screen bg-cream">
       <Nav />
       <section className="mx-auto max-w-3xl px-4 pt-14">
-        <h1 className="text-4xl font-extrabold tracking-tight">Privacy policy</h1>
+        <h1 className="text-4xl font-semibold tracking-tight">Privacy policy</h1>
         <p className="mt-3 text-[15px] text-ink-soft">Last updated: 29 November 2026</p>
         <div className="mt-6 rounded-[24px] bg-white px-7 py-2 ring-1 ring-line">
           {SECTIONS.map((s) => (

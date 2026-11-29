@@ -52,7 +52,7 @@ const COLS: Array<[string, Array<[string, string]>]> = [
 export default function Footer() {
   return (
     <footer className="mx-auto w-full max-w-[1280px] px-4 pb-10 sm:px-6">
-      <div className="rounded-[32px] bg-white p-8 shadow-[0_18px_48px_rgba(22,21,15,0.08)] ring-1 ring-black/5 md:p-10">
+      <div className="rounded-[32px] bg-white p-8 ring-1 ring-black/5 md:p-10">
         <div className="grid grid-cols-2 gap-8 md:grid-cols-4 lg:grid-cols-7">
           {COLS.map(([title, items]) => (
             <div key={title}>

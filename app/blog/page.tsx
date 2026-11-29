@@ -38,7 +38,7 @@ export default async function BlogIndex() {
       {/* Header */}
       <section className={`${WRAP} pt-16 text-center`}>
         <div className="text-[11px] font-bold uppercase tracking-wider text-ink-soft">Blog</div>
-        <h1 className="mx-auto mt-3 max-w-3xl text-5xl font-extrabold tracking-tight md:text-6xl">Notes on data and outcomes</h1>
+        <h1 className="mx-auto mt-3 max-w-3xl text-5xl font-semibold tracking-tight md:text-6xl">Notes on data and outcomes</h1>
         <p className="mx-auto mt-5 max-w-2xl text-lg leading-relaxed text-ink-soft">
           How source-by-source enrichment works, what a credit actually buys, and why we price results instead of
           seats. Short reads, real numbers, nothing padded.
@@ -90,17 +90,17 @@ export default async function BlogIndex() {
         <Reveal>
           <div className="group relative overflow-hidden rounded-[40px]">
             <div className="relative h-[420px] md:h-[480px]">
-              <Image src="/art/hero-cta.webp" alt="Terraced clay strata steps rising toward a warm horizon, with a small lime flag on the top terrace" fill className="object-cover transition-transform duration-700 group-hover:scale-[1.03]" sizes="1328px" />
+              <Image src="/art/hero-cta.webp" alt="Terraced clay strata steps rising toward a warm horizon, with a small lime flag on the top terrace" fill className="object-cover" sizes="1328px" />
               <div className="cta-gradient absolute inset-0" />
               <div className="absolute inset-0 flex flex-col items-center justify-center px-6 text-center text-white">
                 <h2 className="max-w-[760px] text-[40px] font-semibold leading-[1.05] tracking-[-0.03em] md:text-[56px]">
                   Turn your lead lists into meetings today
                 </h2>
                 <div className="mt-8 flex flex-wrap justify-center gap-3">
-                  <Link href="/signup" className="cta-cream rounded-full bg-white px-6 py-3 text-[16px] font-semibold text-ink shadow-lg">
+                  <Link href="/signup" className="cta-cream rounded-full bg-white px-6 py-3 text-[16px] font-semibold text-ink">
                     Start free trial →
                   </Link>
-                  <Link href="/contact" className="rounded-full bg-lime px-6 py-3 text-[16px] font-semibold text-ink shadow-lg transition-[background-color] duration-300 [transition-timing-function:cubic-bezier(0.075,0.82,0.165,1)] hover:bg-[#c2d63d]">
+                  <Link href="/contact" className="rounded-full bg-lime px-6 py-3 text-[16px] font-semibold text-ink transition-[background-color] duration-300 [transition-timing-function:cubic-bezier(0.075,0.82,0.165,1)] hover:bg-[#c2d63d]">
                     Get a demo →
                   </Link>
                 </div>

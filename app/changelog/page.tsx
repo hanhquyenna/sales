@@ -12,8 +12,8 @@ import { FinalCta, WRAP } from "@/components/site/product/shared";
 
 function TerminalCover({ className = "min-h-[240px]", big = false }: { className?: string; big?: boolean }) {
   return (
-    <div className={`relative flex h-full flex-col overflow-hidden rounded-[20px] bg-[#171713] p-6 ${className}`}>
-      {big && <div className="mb-2 text-center text-[40px] font-extrabold tracking-tight text-white/90 md:text-[54px]">Agent Plugin</div>}
+    <div className={`relative flex h-full flex-col overflow-hidden rounded-[12px] bg-[#171713] p-6 ${className}`}>
+      {big && <div className="mb-2 text-center text-[40px] font-semibold tracking-tight text-white/90 md:text-[54px]">Agent Plugin</div>}
       <div className="text-center font-mono text-[13px] tracking-wide text-white/45">AGENT PLUGIN</div>
       <div className="mt-5 font-mono text-[12.5px] leading-relaxed">
         <div><span className="text-lime">$</span> <span className="text-white">quarry tables list</span></div>
@@ -30,11 +30,11 @@ function TerminalCover({ className = "min-h-[240px]", big = false }: { className
 
 function ConnectionsCover({ className = "min-h-[240px]" }: { className?: string }) {
   return (
-    <div className={`relative flex h-full flex-col overflow-hidden rounded-[20px] bg-[#065231] p-6 ${className}`}>
+    <div className={`relative flex h-full flex-col overflow-hidden rounded-[12px] bg-[#065231] p-6 ${className}`}>
       <div className="font-mono text-[13px] tracking-wide text-white/60">SETTINGS · CONNECTIONS</div>
       <div className="mt-5 space-y-2">
         {[["Icypeas", "API key"], ["HubSpot", "Service key"], ["Reoon", "API key"]].map(([n, s]) => (
-          <div key={n} className="flex items-center justify-between rounded-[12px] bg-white/95 px-4 py-2.5 text-[13px]">
+          <div key={n} className="flex items-center justify-between rounded-[8px] bg-white/95 px-4 py-2.5 text-[13px]">
             <span className="font-bold">{n}</span>
             <span className="pill pill-grey">{s}</span>
           </div>
@@ -47,9 +47,9 @@ function ConnectionsCover({ className = "min-h-[240px]" }: { className?: string 
 
 function CreditsCover({ className = "min-h-[240px]" }: { className?: string }) {
   return (
-    <div className={`relative flex h-full flex-col overflow-hidden rounded-[20px] bg-pop-peach p-6 ${className}`}>
+    <div className={`relative flex h-full flex-col overflow-hidden rounded-[12px] bg-pop-peach p-6 ${className}`}>
       <div className="font-mono text-[13px] tracking-wide text-white/70">CREDITS, SIMPLIFIED</div>
-      <div className="mt-4 text-[44px] font-extrabold leading-none tracking-tight text-white">1 credit<br />= $0.10</div>
+      <div className="mt-4 text-[44px] font-semibold leading-none tracking-tight text-white">1 credit<br />= $0.10</div>
       <div className="mt-auto pt-5 text-[13px] leading-relaxed text-white/85">$100 now gives you 1,000 credits. Same prices, numbers that read like money.</div>
     </div>
   );
@@ -68,7 +68,7 @@ function HighlightItem({ h, coverClass, big = false }: { h: (typeof HIGHLIGHTS)[
       <Cover className={coverClass} big={big} />
       <div className="mt-5 text-[21px] font-bold tracking-tight">{h.title}</div>
       <p className="mt-2 flex-1 text-[14.5px] leading-relaxed text-ink-soft">{h.body}</p>
-      <Link href={h.href} className="mt-4 inline-flex w-fit rounded-full bg-cream px-4 py-2 text-[13.5px] font-semibold ring-1 ring-line transition hover:-translate-y-0.5">
+      <Link href={h.href} className="mt-4 inline-flex w-fit rounded-full bg-cream px-4 py-2 text-[13.5px] font-semibold ring-1 ring-line transition">
         Learn more <span aria-hidden className="ml-1">→</span>
       </Link>
     </div>
@@ -92,7 +92,7 @@ const ENTRIES: Array<{ date: string; eyebrow: string; bullets: Array<[string, st
     eyebrow: "Product roundup · week of November 28, 2026",
     bullets: [
       ["A fairer start", "New workspaces begin with 150 free credits that last 30 days, and a sample table labelled SAMPLE, so the first run teaches the product without touching your wallet."],
-      ["Usage that reconciles", "The Usage page shows your full credit history: every credit added, run and order is one line, and the balance always matches the sidebar."],
+      ["Usage that reconciles", "The Usage page lists every credit movement with its reason: every grant, run and order is one line, and the balance always matches the sidebar."],
       ["Statuses in words", "Found, Verified, Not found and CACHE are written next to every colour in the table, so anyone can read a run, not just the person who started it."],
     ],
     href: "/pricing",
@@ -102,7 +102,7 @@ const ENTRIES: Array<{ date: string; eyebrow: string; bullets: Array<[string, st
     eyebrow: "Product roundup · week of November 27, 2026",
     bullets: [
       ["Waterfall enrichment with a memory", "Columns check saved results first, then each source in order, stopping at the first hit. A result bought once is served again at half price, tagged CACHE."],
-      ["Upgrade orders", "Selected rows can become a booked discovery call or a held qualified meeting. You set out who counts up front, and the charge is final only once the result is confirmed and a 7-day dispute window has passed."],
+      ["Upgrade orders", "Selected rows can become a booked discovery call or a held qualified meeting. You set the rules for what counts up front, and the charge is final only after the report and a 7-day dispute window."],
       ["No charge on a miss", "From this week, a step that finds nothing costs nothing, on every action, for every workspace."],
     ],
     href: "/waterfall-enrichment",
@@ -119,14 +119,14 @@ export default function ChangelogPage() {
           <div className={`${WRAP} pt-16 md:pt-20`}>
             <Reveal>
               <div className="text-[12px] font-bold uppercase tracking-[0.22em] text-white/85">Quarry changelog</div>
-              <h1 className="mt-4 text-[76px] font-extrabold leading-[0.98] tracking-[-0.03em] text-white md:text-[180px]">New at Quarry</h1>
+              <h1 className="mt-4 text-[76px] font-semibold leading-[0.98] tracking-[-0.03em] text-white md:text-[180px]">New at Quarry</h1>
             </Reveal>
           </div>
         </section>
         <section className={`${WRAP} relative z-10 -mt-32 md:-mt-40`}>
           <Reveal>
-            <div className="rounded-[32px] bg-white p-6 shadow-[0_28px_64px_rgba(4,61,36,0.22)] ring-1 ring-black/5 md:p-10">
-              <h2 className="text-3xl font-extrabold tracking-[-0.02em] md:text-4xl">Highlighted features</h2>
+            <div className="rounded-[32px] bg-white p-6 ring-1 ring-black/5 md:p-10">
+              <h2 className="text-3xl font-semibold tracking-[-0.02em] md:text-4xl">Highlighted features</h2>
               <div className="mt-8 grid gap-8 lg:grid-cols-3">
                 <div className="lg:col-span-2">
                   <HighlightItem h={HIGHLIGHTS[0]} coverClass="min-h-[320px] md:min-h-[430px]" big />
@@ -155,7 +155,7 @@ export default function ChangelogPage() {
                       </span>
                     </div>
                     <article className="rounded-[28px] bg-white p-7 ring-1 ring-black/5 md:p-9">
-                      <div className="text-[11.5px] font-bold uppercase tracking-[0.16em] text-pop-peach">{e.eyebrow}</div>
+                      <div className="text-[11.5px] font-bold uppercase tracking-[0.16em] text-ink-soft">{e.eyebrow}</div>
                       <div className="my-5 border-t border-dashed border-line" />
                       <ul className="space-y-3.5">
                         {e.bullets.map(([lead, rest]) => (
@@ -166,7 +166,7 @@ export default function ChangelogPage() {
                         ))}
                       </ul>
                       <div className="mt-6 border-t border-dashed border-line pt-6">
-                        <Link href={e.href} className="inline-flex rounded-full bg-ink px-5 py-2.5 text-[13.5px] font-semibold text-white transition hover:-translate-y-0.5">
+                        <Link href={e.href} className="inline-flex rounded-full bg-ink px-5 py-2.5 text-[13.5px] font-semibold text-white transition">
                           Learn more <span aria-hidden className="ml-1">→</span>
                         </Link>
                       </div>
