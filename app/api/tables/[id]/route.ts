@@ -1,0 +1,30 @@
+import { NextResponse } from "next/server";
+import { prisma } from "@/lib/prisma";
+import { getCurrentWorkspace } from "@/lib/auth";
+
+export async function PATCH(req: Request, { params }: { params: Promise<{ id: string }> }) {
+  const ctx = await getCurrentWorkspace();
+  if (!ctx) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  const { id } = await params;
+  const body = await req.json().catch(() => ({}));
+  const table = await prisma.dataTable.findFirst({ where: { id, workspaceId: ctx.workspace.id } });
+  if (!table) return NextResponse.json({ error: "not found" }, { status: 404 });
+  const updated = await prisma.dataTable.update({
+    where: { id },
+    data: {
+      ...(typeof body.favorite === "boolean" ? { favorite: body.favorite } : {}),
+      ...(typeof body.name === "string" && body.name.trim() ? { name: body.name.trim() } : {}),
+    },
+  });
+  return NextResponse.json({ table: updated });
+}
+
+export async function DELETE(_req: Request, { params }: { params: Promise<{ id: string }> }) {
+  const ctx = await getCurrentWorkspace();
+  if (!ctx) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  const { id } = await params;
+  const table = await prisma.dataTable.findFirst({ where: { id, workspaceId: ctx.workspace.id } });
+  if (!table) return NextResponse.json({ error: "not found" }, { status: 404 });
+  await prisma.dataTable.delete({ where: { id } });
+  return NextResponse.json({ ok: true });
+}

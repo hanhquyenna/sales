@@ -1,0 +1,77 @@
+// Two-way monitoring helpers: status history (append-only), evidence rules,
+// dispute window, stale/SLA flags. Customer-facing status is derived ONLY
+// from verified reports appended here — never from the initial dispatch.
+
+export interface HistoryEntry {
+  status: string;
+  at: string; // ISO timestamp
+  note: string;
+  actor: string;
+}
+
+export function parseHistory(json: string): HistoryEntry[] {
+  try {
+    const v = JSON.parse(json);
+    return Array.isArray(v) ? v : [];
+  } catch {
+    return [];
+  }
+}
+
+export function appendHistory(json: string, entry: HistoryEntry): string {
+  const h = parseHistory(json);
+  h.push(entry);
+  return JSON.stringify(h);
+}
+
+export interface DeliveryEvidence {
+  scheduledAt?: string;
+  attendeeName?: string;
+  attendeeEmail?: string;
+  meetingLink?: string; // meeting link OR calendar-invite reference
+  supplier?: string;
+}
+
+// An order may only move to "delivered" when all required evidence exists.
+export function missingEvidence(ev: DeliveryEvidence): string[] {
+  const missing: string[] = [];
+  if (!ev.scheduledAt) missing.push("scheduled date-time");
+  if (!ev.attendeeName) missing.push("attendee name");
+  if (!ev.attendeeEmail) missing.push("attendee email");
+  if (!ev.meetingLink) missing.push("meeting link or calendar-invite reference");
+  if (!ev.supplier) missing.push("supplier used");
+  return missing;
+}
+
+export const DISPUTE_WINDOW_DAYS = 7;
+export const ORDER_SLA_DAYS = 5; // v1 default SLA for upgrade orders
+export const STALE_MS = 24 * 60 * 60 * 1000; // no report for 24h = stale
+
+export function disputeEndsAt(deliveredAt: Date | string): Date {
+  const d = new Date(deliveredAt);
+  return new Date(d.getTime() + DISPUTE_WINDOW_DAYS * 24 * 60 * 60 * 1000);
+}
+
+export function isStale(lastUpdateAt: Date | string, status: string, slaDueAt?: Date | string | null): boolean {
+  if (["delivered", "held", "refunded", "done", "failed"].includes(status)) return false;
+  const now = Date.now();
+  if (slaDueAt && new Date(slaDueAt).getTime() < now) return true;
+  return now - new Date(lastUpdateAt).getTime() > STALE_MS;
+}
+
+export function statusLabel(status: string): string {
+  switch (status) {
+    case "received": return "Đã nhận đơn";
+    case "queued": return "Queued";
+    case "running": return "Running";
+    case "in_progress": return "Supplier đang xử lý";
+    case "booked": return "Đã đặt lịch — chờ họp";
+    case "held": return "Đã họp (held)";
+    case "no_show": return "No-show — chờ chọn thay thế / hoàn credits";
+    case "refunded": return "Đã hoàn credits";
+    case "delivered": return "Đã giao";
+    case "done": return "Done";
+    case "failed": return "Failed";
+    default: return status;
+  }
+}

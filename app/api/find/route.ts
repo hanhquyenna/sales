@@ -1,0 +1,42 @@
+import { NextResponse } from "next/server";
+import { prisma } from "@/lib/prisma";
+import { getCurrentWorkspace } from "@/lib/auth";
+import { applyCredits, getBalance } from "@/lib/credits";
+import { ACTIONS } from "@/lib/pricing";
+import { demoCompanyRows, demoPeopleRows } from "@/lib/demo";
+import { createJob, finishJob } from "@/lib/vendors";
+
+// Creates a table from a Find Companies / Find People search.
+// Charges the find price (1 credit) per returned row, like Clay charges per row.
+export async function POST(req: Request) {
+  const ctx = await getCurrentWorkspace();
+  if (!ctx) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  const { kind, name, filters } = await req.json().catch(() => ({}));
+  const wsId = ctx.workspace.id;
+  const seed = JSON.stringify(filters || {});
+  const rows = kind === "people" ? demoPeopleRows(seed) : demoCompanyRows(seed);
+  const perRow = kind === "people" ? ACTIONS.find_people.credits : ACTIONS.find_company.credits;
+  const total = perRow * rows.length;
+  const balance = await getBalance(wsId);
+  if (balance < total) return NextResponse.json({ error: "insufficient_credits", balance }, { status: 402 });
+
+  const jobId = await createJob({ workspaceId: wsId, type: kind === "people" ? "find_people" : "find_company", payload: { filters } });
+  const table = await prisma.$transaction(async (tx) => {
+    const t = await tx.dataTable.create({
+      data: {
+        workspaceId: wsId,
+        name: String(name || (kind === "people" ? "Find People" : "Find Companies")),
+        sourceType: kind === "people" ? "people" : "companies",
+        filters: JSON.stringify(filters || {}),
+      },
+    });
+    await tx.tableRow.createMany({
+      data: rows.map((r, i) => ({ tableId: t.id, position: i, data: JSON.stringify(r) })),
+    });
+    await tx.workspace.update({ where: { id: wsId }, data: { searchUsed: { increment: rows.length } } });
+    await applyCredits(tx, wsId, -total, `${kind === "people" ? "Find people" : "Find company"} — ${rows.length} rows`);
+    return t;
+  });
+  await finishJob(jobId, { status: "done", vendor: "Icypeas", costUsd: kind === "people" ? 0.0007 * rows.length : 0.0004 * rows.length });
+  return NextResponse.json({ tableId: table.id, charged: total, jobId });
+}

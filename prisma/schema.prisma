@@ -1,0 +1,199 @@
+// Quarry — Prisma schema (SQLite for dev; keep types Postgres-portable:
+// no enums, no native arrays — JSON stored as String.)
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String      @id @default(cuid())
+  email        String      @unique
+  role         String      @default("user") // user | admin
+  name         String
+  passwordHash String
+  createdAt    DateTime    @default(now())
+  sessions     Session[]
+  workspaces   Workspace[]
+}
+
+model Workspace {
+  id             String         @id @default(cuid())
+  name           String
+  ownerId        String
+  owner          User           @relation(fields: [ownerId], references: [id])
+  apiKeyHash     String?
+  apiKeyPrefix   String?
+  searchUsed     Int            @default(0)
+  createdAt      DateTime       @default(now())
+  tables         DataTable[]
+  ledger         CreditLedger[]
+  subscription   Subscription?
+  orders         UpgradeOrder[]
+  cache          LookupCache[]
+}
+
+model Session {
+  id        String   @id @default(cuid())
+  token     String   @unique
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+}
+
+model Subscription {
+  id               String    @id @default(cuid())
+  workspaceId      String    @unique
+  workspace        Workspace @relation(fields: [workspaceId], references: [id])
+  planName         String    @default("Demo")
+  monthlyGrant     Int       @default(50000)
+  priceUsdPerMonth Float?
+  createdAt        DateTime  @default(now())
+}
+
+model CreditLedger {
+  id          String    @id @default(cuid())
+  workspaceId String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id])
+  amount      Int // signed: + grant/top-up, - spend
+  reason      String
+  balanceAfter Int
+  createdAt   DateTime  @default(now())
+}
+
+model DataTable {
+  id          String        @id @default(cuid())
+  workspaceId String
+  workspace   Workspace     @relation(fields: [workspaceId], references: [id])
+  name        String
+  sourceType  String // companies | people | import | demo
+  filters     String        @default("{}") // JSON
+  favorite    Boolean       @default(false)
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+  rows        TableRow[]
+  columns     TableColumn[]
+  orders      UpgradeOrder[]
+}
+
+model TableRow {
+  id        String    @id @default(cuid())
+  tableId   String
+  table     DataTable @relation(fields: [tableId], references: [id], onDelete: Cascade)
+  position  Int       @default(0)
+  data      String    @default("{}") // JSON: base fields + col_<columnId> results
+  createdAt DateTime  @default(now())
+}
+
+model TableColumn {
+  id        String    @id @default(cuid())
+  tableId   String
+  table     DataTable @relation(fields: [tableId], references: [id], onDelete: Cascade)
+  actionKey String
+  label     String
+  createdAt DateTime  @default(now())
+}
+
+model LookupCache {
+  id          String    @id @default(cuid())
+  workspaceId String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id])
+  cacheKey    String // actionKey + identity (email or name@domain)
+  payload     String // JSON result
+  supplier    String
+  costUsd     Float
+  createdAt   DateTime  @default(now())
+
+  @@unique([workspaceId, cacheKey])
+}
+
+model UpgradeOrder {
+  id          String    @id @default(cuid())
+  workspaceId String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id])
+  tableId     String
+  table       DataTable @relation(fields: [tableId], references: [id])
+  rowId       String
+  personName  String
+  companyName String
+  type        String // call | meeting
+  credits     Int
+  // Guarantee state machine (lib/guarantee.ts):
+  // received → in_progress → booked → held | no_show | failed
+  // no_show → in_progress (customer chose replacement) | refunded (chose refund)
+  // failed → credits auto-refunded. Charge is only FINAL at "held".
+  status      String   @default("received")
+  // Acceptance definition captured at intake — evidence is validated against it.
+  definition  String    @default("{}") // JSON: {titles[], seniority[], companySize, industry, geography, exclusions[], calendarLink}
+  contactKey  String    @default("") // normalized person@company — duplicate protection
+  // Two-way monitoring (same pattern as Job):
+  assignedTo    String?
+  statusHistory String    @default("[]") // JSON: [{status, at, note, actor}]
+  lastUpdateAt  DateTime  @default(now())
+  slaDueAt      DateTime?
+  evidence      String    @default("{}") // JSON: scheduledAt, attendeeName, attendeeEmail, attendeeTitle, attendeeCompany, meetingLink, supplier, inviteAccepted, attendanceConfirmed
+  bookedAt    DateTime? // invite sent + accepted (booking evidence timestamp)
+  heldAt      DateTime? // meeting time passed + attendance confirmed — starts the 7-day dispute window
+  deliveredAt DateTime? // kept in sync with heldAt (delivery-evidence timestamp)
+  resolution  String? // no-show customer choice: replace | refund
+  refundedAt  DateTime?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model ContactMessage {
+  id        String   @id @default(cuid())
+  name      String
+  email     String
+  message   String
+  createdAt DateTime @default(now())
+}
+
+// ---- Automation signal layer: every run action enqueues a Job. ----
+// v1 processes jobs in-process; later the same queue can be picked up by
+// external agents (API workers, or a browser agent for vendors with no API).
+model Job {
+  id          String    @id @default(cuid())
+  workspaceId String
+  type        String // find_company | find_people | find_email | verify_email | enrich_person | enrich_company | upgrade_call | upgrade_meeting
+  payload     String    @default("{}") // JSON
+  status      String    @default("queued") // queued | running | done | failed
+  vendor      String?
+  costUsd     Float?
+  error       String?
+  // Two-way monitoring: assignment, heartbeat, SLA, evidence, audit trail.
+  assignedTo    String? // operator / agent label
+  statusHistory String    @default("[]") // JSON: [{status, at, note, actor}]
+  lastUpdateAt  DateTime  @default(now()) // heartbeat — updated by every report
+  slaDueAt      DateTime?
+  evidence      String    @default("{}") // JSON evidence attached by reports
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+}
+
+// ---- Admin-managed vendor accounts & waterfall configuration. ----
+// The supplier layer reads waterfall order + enabled flags from these
+// tables instead of hardcoding. API keys are referenced by env var name
+// (apiKeyRef) — never stored or displayed in full.
+model VendorAccount {
+  id          String   @id @default(cuid())
+  vendor      String   @unique // Icypeas | MillionVerifier | Findymail (stub) | People Data Labs
+  label       String
+  enabled     Boolean  @default(true)
+  apiKeyRef   String? // env var name, e.g. ICYPEAS_API_KEY
+  monthlyCreditsBalance Int?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+model WaterfallConfig {
+  id        String @id @default(cuid())
+  actionKey String @unique
+  vendors   String // JSON array of vendor names, in priority order
+
+  @@index([actionKey])
+}

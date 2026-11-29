@@ -1,0 +1,195 @@
+"use client";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useMemo, useState } from "react";
+import { useToasts } from "./Toasts";
+
+export interface FileRow {
+  id: string; name: string; sourceType: string; favorite: boolean;
+  rows: number; created: string; updated: string; ownerName: string;
+}
+
+const CARDS: Array<[string, string, string, string]> = [
+  ["🔍", "Find leads", "Search people, companies, or jobs.", "/app/find/companies"],
+  ["📥", "Import data", "Add a list from your CRM or a CSV file.", "/app/exports"],
+  ["🧩", "Build a segment", "Group and enrich people or companies.", "/app/companies"],
+  ["📋", "Try a template", "Choose from prebuilt workflows.", "/app/section/workflows"],
+];
+
+export default function HomeFiles({ firstName, files }: { firstName: string; files: FileRow[] }) {
+  const router = useRouter();
+  const { push } = useToasts();
+  const [showLess, setShowLess] = useState(false);
+  const [tab, setTab] = useState<"all" | "recent" | "favorites">("all");
+  const [query, setQuery] = useState("");
+  const [ownerFilter, setOwnerFilter] = useState<"all" | "me">("all");
+  const [typeFilter, setTypeFilter] = useState<string>("all");
+  const [favOnly, setFavOnly] = useState(false);
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [menuId, setMenuId] = useState<string | null>(null);
+  const [localFiles, setLocalFiles] = useState(files);
+
+  const visible = useMemo(() => {
+    let out = [...localFiles];
+    if (tab === "favorites" || favOnly) out = out.filter((f) => f.favorite);
+    if (tab === "recent") out = out.sort((a, b) => +new Date(b.updated) - +new Date(a.updated)).slice(0, 5);
+    if (ownerFilter === "me") out = out; // single-user workspace: all files are the owner's
+    if (typeFilter !== "all") out = out.filter((f) => f.sourceType === typeFilter);
+    if (query) out = out.filter((f) => f.name.toLowerCase().includes(query.toLowerCase()));
+    return out;
+  }, [localFiles, tab, query, typeFilter, favOnly, ownerFilter]);
+
+  async function toggleFavorite(f: FileRow) {
+    const next = !f.favorite;
+    setLocalFiles((fs) => fs.map((x) => (x.id === f.id ? { ...x, favorite: next } : x)));
+    await fetch(`/api/tables/${f.id}`, {
+      method: "PATCH", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ favorite: next }),
+    });
+  }
+
+  async function deleteTable(f: FileRow) {
+    setMenuId(null);
+    if (!confirm(`Move “${f.name}” to trash? The table and its rows will be deleted.`)) return;
+    const res = await fetch(`/api/tables/${f.id}`, { method: "DELETE" });
+    if (res.ok) {
+      setLocalFiles((fs) => fs.filter((x) => x.id !== f.id));
+      push("Đã xoá bảng", `“${f.name}” đã bị xoá.`);
+      router.refresh();
+    } else push("Xoá thất bại", "");
+  }
+
+  return (
+    <div>
+      <div className="flex items-start justify-between">
+        <h1 className="text-2xl font-bold">Hey {firstName}, ready to get started?</h1>
+        <button onClick={() => setShowLess((v) => !v)} className="rounded-full bg-white px-3 py-1 text-xs text-ink-soft ring-1 ring-line hover:bg-cream-dark">
+          {showLess ? "Show more ▾" : "Show less ▾"}
+        </button>
+      </div>
+
+      {!showLess && (
+        <>
+          {/* AI ask bar — placeholder, labelled as such (nearest Clay pattern) */}
+          <div className="mt-4 flex max-w-xl items-center gap-2 rounded-full bg-white p-2 shadow-sm ring-1 ring-line">
+            <span>🌈</span>
+            <input
+              disabled
+              placeholder="Ask me anything about Quarry or describe what you'd like to do… (AI bar — placeholder in v1)"
+              className="flex-1 bg-transparent text-sm outline-none"
+            />
+            <span className="flex h-7 w-7 items-center justify-center rounded-full bg-cream-dark text-sm">↑</span>
+          </div>
+          <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            {CARDS.map(([icon, title, body, href]) => (
+              <Link key={title} href={href} className="rounded-[24px] bg-white p-5 ring-1 ring-line hover:ring-accent">
+                <div className="text-2xl">{icon}</div>
+                <div className="mt-2 font-bold">{title}</div>
+                <p className="mt-1 text-sm text-ink-soft">{body}</p>
+              </Link>
+            ))}
+          </div>
+        </>
+      )}
+
+      <div className="mt-10 flex items-center gap-3">
+        <h2 className="text-xl font-bold">All Files</h2>
+        <div className="ml-auto flex items-center gap-2">
+          <input
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Search files…"
+            className="rounded-full bg-white px-3.5 py-1.5 text-sm ring-1 ring-line outline-none placeholder:text-ink-soft"
+          />
+          <Link href="/app/find/companies" className="rounded-full bg-accent px-4 py-1.5 text-sm font-semibold text-white hover:bg-accent-dark">
+            + New
+          </Link>
+        </div>
+      </div>
+      <div className="relative mt-3 flex items-center gap-2">
+        {(["all", "recent", "favorites"] as const).map((t) => (
+          <button key={t} onClick={() => setTab(t)}
+            className={`rounded-full px-3.5 py-1.5 text-sm font-medium ${tab === t ? "bg-ink text-white" : "bg-white ring-1 ring-line"}`}>
+            {t === "all" ? "All files" : t === "recent" ? "Recent" : "Favorites"}
+          </button>
+        ))}
+        <select value={ownerFilter} onChange={(e) => setOwnerFilter(e.target.value as "all" | "me")}
+          className="rounded-full bg-white px-3 py-1.5 text-sm ring-1 ring-line outline-none">
+          <option value="all">Owner · All</option>
+          <option value="me">Owner · Me</option>
+        </select>
+        <select value={typeFilter} onChange={(e) => setTypeFilter(e.target.value)}
+          className="rounded-full bg-white px-3 py-1.5 text-sm ring-1 ring-line outline-none">
+          <option value="all">Resource type · All</option>
+          <option value="companies">Companies</option>
+          <option value="people">People</option>
+          <option value="demo">Demo</option>
+          <option value="import">Import</option>
+        </select>
+        <button onClick={() => setFiltersOpen((v) => !v)} className="rounded-full bg-white px-3 py-1.5 text-sm ring-1 ring-line">⧩ Filters</button>
+        {filtersOpen && (
+          <div className="absolute right-0 top-10 z-40 w-60 rounded-3xl bg-white p-4 shadow-2xl ring-1 ring-line">
+            <label className="flex items-center gap-2 text-sm">
+              <input type="checkbox" checked={favOnly} onChange={(e) => setFavOnly(e.target.checked)} className="accent-[#0a7a44]" />
+              Favorites only
+            </label>
+            <button onClick={() => { setFavOnly(false); setTypeFilter("all"); setOwnerFilter("all"); setQuery(""); }}
+              className="mt-3 text-sm font-medium text-accent">Clear all filters</button>
+          </div>
+        )}
+      </div>
+
+      <div className="mt-3 overflow-hidden rounded-[24px] bg-white ring-1 ring-line">
+        {visible.length === 0 ? (
+          <div className="py-16 text-center text-sm text-ink-soft">No results</div>
+        ) : (
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="border-b border-line text-left text-xs uppercase tracking-wide text-ink-soft">
+                <th className="px-5 py-3">Name</th><th className="px-5 py-3">Favorite</th><th className="px-5 py-3">Tags</th>
+                <th className="px-5 py-3">Created</th><th className="px-5 py-3">Last opened by me</th>
+                <th className="px-5 py-3">Owner</th><th className="px-5 py-3">Access</th><th className="px-5 py-3"></th>
+              </tr>
+            </thead>
+            <tbody>
+              {visible.map((t) => (
+                <tr key={t.id} className="border-b border-line/60 hover:bg-cream/60">
+                  <td className="px-5 py-3">
+                    <Link href={`/app/tables/${t.id}`} className="font-medium hover:underline">🗂 {t.name}</Link>
+                    {t.sourceType === "demo" && <span className="tag-beta ml-2">DEMO</span>}
+                    <span className="ml-2 text-xs text-ink-soft">{t.rows} rows</span>
+                  </td>
+                  <td className="px-5 py-3">
+                    <button onClick={() => toggleFavorite(t)} title={t.favorite ? "Remove from favorites" : "Add to favorites"} className="text-base">
+                      {t.favorite ? "★" : "☆"}
+                    </button>
+                  </td>
+                  <td className="px-5 py-3 text-ink-soft">—</td>
+                  <td className="px-5 py-3">{t.created}</td>
+                  <td className="px-5 py-3">{t.updated}</td>
+                  <td className="px-5 py-3">
+                    <span className="mr-1.5 inline-flex h-5 w-5 items-center justify-center rounded-full bg-accent text-[10px] font-bold text-white">{t.ownerName.charAt(0)}</span>
+                    {t.ownerName}
+                  </td>
+                  <td className="px-5 py-3">Edit</td>
+                  <td className="relative px-5 py-3">
+                    <button onClick={() => setMenuId(menuId === t.id ? null : t.id)} className="text-ink-soft">•••</button>
+                    {menuId === t.id && (
+                      <div className="absolute right-4 top-9 z-40 w-44 rounded-2xl bg-white p-1.5 shadow-2xl ring-1 ring-line">
+                        <Link href={`/app/tables/${t.id}`} className="block rounded-xl px-3 py-2 text-sm hover:bg-cream">Open</Link>
+                        <button onClick={() => { setMenuId(null); toggleFavorite(t); }} className="block w-full rounded-xl px-3 py-2 text-left text-sm hover:bg-cream">
+                          {t.favorite ? "Remove favorite" : "Add favorite"}
+                        </button>
+                        <button onClick={() => deleteTable(t)} className="block w-full rounded-xl px-3 py-2 text-left text-sm text-[#b3261e] hover:bg-cream">Delete</button>
+                      </div>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </div>
+    </div>
+  );
+}

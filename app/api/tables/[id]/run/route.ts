@@ -1,0 +1,147 @@
+import { NextResponse } from "next/server";
+import { prisma } from "@/lib/prisma";
+import { getCurrentWorkspace } from "@/lib/auth";
+import { applyCredits, getBalance } from "@/lib/credits";
+import { ACTIONS, type ActionKey } from "@/lib/pricing";
+import {
+  DemoAdapter,
+  IcypeasAdapter,
+  adapterFor,
+  findEmailWaterfallOrdered,
+  type PersonIdentity,
+  type SupplierResult,
+} from "@/lib/suppliers";
+import { createJob, finishJob, getWaterfall } from "@/lib/vendors";
+
+// Runs ONE row of ONE action column: cache → waterfall → ledger → row update.
+// The client loops rows so progress is progressive, like Clay.
+export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
+  const ctx = await getCurrentWorkspace();
+  if (!ctx) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  const { id: tableId } = await params;
+  const { columnId, rowId } = await req.json().catch(() => ({}));
+  const wsId = ctx.workspace.id;
+
+  const table = await prisma.dataTable.findFirst({ where: { id: tableId, workspaceId: wsId } });
+  if (!table) return NextResponse.json({ error: "table not found" }, { status: 404 });
+  const column = await prisma.tableColumn.findFirst({ where: { id: columnId, tableId } });
+  if (!column) return NextResponse.json({ error: "column not found" }, { status: 404 });
+  const row = await prisma.tableRow.findFirst({ where: { id: rowId, tableId } });
+  if (!row) return NextResponse.json({ error: "row not found" }, { status: 404 });
+
+  const def = ACTIONS[column.actionKey as ActionKey];
+  const data = JSON.parse(row.data) as Record<string, any>;
+  const identity: PersonIdentity = {
+    fullName: data.person || data.name || "",
+    firstName: (data.person || "").split(" ")[0],
+    lastName: (data.person || "").split(" ").slice(-1)[0],
+    domain: data.domain,
+    company: data.company,
+    linkedinUrl: data.linkedin,
+  };
+  const identityKey =
+    column.actionKey === "enrich_company"
+      ? `company:${data.domain || data.company || row.id}`
+      : column.actionKey === "verify_email"
+        ? `email:${data.email || (data[`col_${columnId}`]?.value ?? "")}`
+        : `person:${(identity.fullName || "").toLowerCase()}@${data.domain || ""}`;
+  const cacheKey = `${column.actionKey}:${identityKey}`;
+
+  // 1) Cache first — cached rows are charged the cached price and tagged CACHE.
+  const cached = await prisma.lookupCache.findUnique({
+    where: { workspaceId_cacheKey: { workspaceId: wsId, cacheKey } },
+  });
+  if (cached) {
+    const price = def.cachedCredits ?? def.credits;
+    const balance = await getBalance(wsId);
+    if (balance < price) return NextResponse.json({ error: "insufficient_credits", balance }, { status: 402 });
+    const payload = JSON.parse(cached.payload) as SupplierResult;
+    const newBalance = await prisma.$transaction(async (tx) => {
+      const b = await applyCredits(tx, wsId, -price, `${def.label} (cache) — row ${row.position + 1}`);
+      data[`col_${columnId}`] = { ...payload, cached: true };
+      await tx.tableRow.update({ where: { id: row.id }, data: { data: JSON.stringify(data) } });
+      return b;
+    });
+    return NextResponse.json({ result: { ...payload, cached: true }, charged: price, balance: newBalance, jobId: null });
+  }
+
+  // 2) Enqueue a Job, then process it in-process (v1 worker). The same Job
+  // queue can later be picked up by external agents.
+  const jobId = await createJob({
+    workspaceId: wsId,
+    type: column.actionKey,
+    payload: { tableId, columnId, rowId },
+  });
+  await prisma.job.update({ where: { id: jobId }, data: { status: "running" } });
+  let result: SupplierResult;
+  const order = await getWaterfall(column.actionKey);
+  switch (column.actionKey) {
+    case "find_email":
+      result = await findEmailWaterfallOrdered(order, identity);
+      break;
+    case "verify_email": {
+      const email = data.email || findFirstEmail(data);
+      if (!email) {
+        result = { status: "not_found", payload: {}, supplier: "—", demo: false, costUsd: 0 };
+        break;
+      }
+      result = await adapterFor(order[0] ?? "MillionVerifier").verifyEmail(email);
+      break;
+    }
+    case "enrich_person":
+      result = await adapterFor(order[0] ?? "People Data Labs").enrichPerson(identity);
+      break;
+    case "enrich_company":
+      result = await adapterFor(order[0] ?? "People Data Labs").enrichCompany(data.domain || data.company || "");
+      break;
+    default:
+      result = await DemoAdapter.enrichPerson(identity);
+  }
+  await finishJob(jobId, {
+    status: "done",
+    vendor: result.supplier,
+    costUsd: result.costUsd,
+  });
+
+  // Charge only on a billable outcome (Clay rule: no charge when an
+  // enrichment returns no result — pricing FAQ in website-inventory.md).
+  const billable = result.status === "found" || result.status === "verified" || result.status === "invalid" || result.status === "done";
+  const price = billable ? def.credits : 0;
+  const balance = await getBalance(wsId);
+  if (price > 0 && balance < price) {
+    return NextResponse.json({ error: "insufficient_credits", balance }, { status: 402 });
+  }
+
+  const newBalance = await prisma.$transaction(async (tx) => {
+    let b = balance;
+    if (price > 0) {
+      b = await applyCredits(tx, wsId, -price, `${def.label} — row ${row.position + 1} (${result.supplier})`);
+    }
+    data[`col_${columnId}`] = result;
+    await tx.tableRow.update({ where: { id: row.id }, data: { data: JSON.stringify(data) } });
+    if (billable) {
+      await tx.lookupCache.upsert({
+        where: { workspaceId_cacheKey: { workspaceId: wsId, cacheKey } },
+        create: {
+          workspaceId: wsId,
+          cacheKey,
+          payload: JSON.stringify(result),
+          supplier: result.supplier,
+          costUsd: result.costUsd,
+        },
+        update: { payload: JSON.stringify(result), supplier: result.supplier, costUsd: result.costUsd },
+      });
+    }
+    return b;
+  });
+
+  return NextResponse.json({ result, charged: price, balance: newBalance, jobId });
+}
+
+function findFirstEmail(data: Record<string, any>): string | undefined {
+  for (const k of Object.keys(data)) {
+    const v = data[k];
+    if (v && typeof v === "object" && typeof v.value === "string" && v.value.includes("@")) return v.value;
+  }
+  return undefined;
+}

@@ -1,0 +1,28 @@
+import { notFound } from "next/navigation";
+import { prisma } from "@/lib/prisma";
+import { getCurrentWorkspace } from "@/lib/auth";
+import TableView, { type RowData } from "@/components/app/TableView";
+
+export const dynamic = "force-dynamic";
+
+export default async function TablePage({ params }: { params: Promise<{ id: string }> }) {
+  const ctx = await getCurrentWorkspace();
+  if (!ctx) return null;
+  const { id } = await params;
+  const table = await prisma.dataTable.findFirst({
+    where: { id, workspaceId: ctx.workspace.id },
+    include: {
+      rows: { orderBy: { position: "asc" } },
+      columns: { orderBy: { createdAt: "asc" } },
+    },
+  });
+  if (!table) notFound();
+  const rows: RowData[] = table.rows.map((r) => ({ id: r.id, position: r.position, data: JSON.parse(r.data) }));
+  return (
+    <TableView
+      table={{ id: table.id, name: table.name, sourceType: table.sourceType }}
+      initialRows={rows}
+      initialColumns={table.columns.map((c) => ({ id: c.id, actionKey: c.actionKey, label: c.label }))}
+    />
+  );
+}

@@ -1,0 +1,50 @@
+"use client";
+import { useToasts } from "./Toasts";
+
+export interface ExportTable {
+  id: string; name: string; sourceType: string;
+  rows: Array<Record<string, any>>; columns: Array<{ id: string; label: string }>;
+}
+
+export default function ExportsClient({ tables }: { tables: ExportTable[] }) {
+  const { push } = useToasts();
+  function download(t: ExportTable, verifiedOnly: boolean) {
+    const baseKeys = [...new Set(t.rows.flatMap((r) => Object.keys(r).filter((k) => !k.startsWith("col_"))))];
+    const header = [...baseKeys, ...t.columns.map((c) => c.label)];
+    const lines = [header.join(",")];
+    for (const r of t.rows) {
+      if (verifiedOnly && !t.columns.some((c) => r[`col_${c.id}`]?.status === "verified")) continue;
+      const cells = [
+        ...baseKeys.map((k) => String(r[k] ?? "")),
+        ...t.columns.map((c) => { const v = r[`col_${c.id}`]; return v ? (v.value ?? v.status ?? "") : ""; }),
+      ];
+      lines.push(cells.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(","));
+    }
+    const blob = new Blob([lines.join("\n")], { type: "text/csv" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `${t.name.replace(/\s+/g, "-")}.csv`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+    push("Đã xuất CSV", `${t.name} — ${lines.length - 1} dòng.`);
+  }
+  if (tables.length === 0) {
+    return <div className="rounded-[24px] bg-white py-16 text-center text-sm text-ink-soft ring-1 ring-line">No results</div>;
+  }
+  return (
+    <div className="space-y-3">
+      {tables.map((t) => (
+        <div key={t.id} className="flex flex-wrap items-center gap-3 rounded-[24px] bg-white px-5 py-4 ring-1 ring-line">
+          <div className="min-w-0">
+            <div className="font-semibold">{t.name}</div>
+            <div className="text-xs text-ink-soft">{t.rows.length} rows · {t.columns.length} enrichment columns{t.sourceType === "demo" ? " · DEMO" : ""}</div>
+          </div>
+          <span className="ml-auto flex gap-2">
+            <button onClick={() => download(t, false)} className="rounded-full bg-ink px-4 py-1.5 text-sm font-semibold text-white">Export CSV</button>
+            <button onClick={() => download(t, true)} className="rounded-full bg-white px-4 py-1.5 text-sm font-semibold ring-1 ring-line">Verified emails only</button>
+          </span>
+        </div>
+      ))}
+    </div>
+  );
+}

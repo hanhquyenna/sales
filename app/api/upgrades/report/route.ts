@@ -1,0 +1,125 @@
+import { NextResponse } from "next/server";
+import { prisma } from "@/lib/prisma";
+import { getCurrentUser } from "@/lib/auth";
+import { applyCredits } from "@/lib/credits";
+import { appendHistory } from "@/lib/monitor";
+import {
+  REPORT_TRANSITIONS, missingBookingEvidence, parseDefinition, validateEvidence,
+  type BookingEvidence,
+} from "@/lib/guarantee";
+
+// Structured "report result" endpoint — the ONLY way an upgrade order's
+// status moves (customer-facing status is derived from these verified
+// reports, never from the initial dispatch). Enforces the guarantee state
+// machine in lib/guarantee.ts:
+//   received → in_progress → booked (evidence validated vs row + definition)
+//   booked → held (time passed + attendance confirmed; charge becomes final)
+//   booked → no_show (customer then chooses replace / refund)
+//   open → failed (reason required; credits auto-refunded)
+export async function POST(req: Request) {
+  const user = await getCurrentUser();
+  if (!user) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  const body = await req.json().catch(() => ({}));
+  const { orderId, status, note, assignedTo, evidence } = body as {
+    orderId?: string; status?: string; note?: string; assignedTo?: string; evidence?: BookingEvidence;
+  };
+  if (!orderId) return NextResponse.json({ error: "orderId required" }, { status: 400 });
+  const order = await prisma.upgradeOrder.findUnique({ where: { id: orderId } });
+  if (!order) return NextResponse.json({ error: "order not found" }, { status: 404 });
+  if (user.role !== "admin") {
+    const ws = await prisma.workspace.findUnique({ where: { id: order.workspaceId } });
+    if (!ws || ws.ownerId !== user.id) return NextResponse.json({ error: "forbidden" }, { status: 403 });
+  }
+
+  const nextStatus = status ?? order.status;
+  const mergedEvidence: BookingEvidence = { ...JSON.parse(order.evidence || "{}"), ...(evidence ?? {}) };
+  const now = new Date();
+
+  // ---- Transition guard ----
+  if (nextStatus !== order.status) {
+    const allowed = REPORT_TRANSITIONS[order.status] ?? [];
+    if (!allowed.includes(nextStatus)) {
+      return NextResponse.json(
+        { error: `Invalid transition: ${order.status} → ${nextStatus}. Allowed: ${allowed.join(", ") || "none (terminal / customer-resolved)"}.` },
+        { status: 400 },
+      );
+    }
+  }
+
+  let bookedAt = order.bookedAt;
+  let heldAt = order.heldAt;
+  let deliveredAt = order.deliveredAt;
+  let refundNow = false;
+
+  if (nextStatus === "booked" && order.status !== "booked") {
+    const missing = missingBookingEvidence(mergedEvidence);
+    if (missing.length > 0) {
+      return NextResponse.json({ error: `Cannot mark booked — missing evidence: ${missing.join(", ")}` }, { status: 400 });
+    }
+    // Validate evidence against the source row AND the stored definition.
+    const row = await prisma.tableRow.findUnique({ where: { id: order.rowId } });
+    const rowData = row ? (JSON.parse(row.data) as Record<string, any>) : null;
+    const errors = validateEvidence(parseDefinition(order.definition), rowData, mergedEvidence);
+    if (errors.length > 0) {
+      return NextResponse.json(
+        { error: `Evidence does not match the order definition / source row: ${errors.join(" · ")}` },
+        { status: 400 },
+      );
+    }
+    bookedAt = now;
+  }
+
+  if (nextStatus === "held") {
+    if (mergedEvidence.attendanceConfirmed !== true) {
+      return NextResponse.json({ error: "Cannot mark held — attendance must be confirmed (attendanceConfirmed: true)." }, { status: 400 });
+    }
+    const sched = mergedEvidence.scheduledAt ? new Date(mergedEvidence.scheduledAt) : null;
+    if (!sched || sched.getTime() > now.getTime()) {
+      return NextResponse.json({ error: "Cannot mark held — the scheduled meeting time has not passed yet." }, { status: 400 });
+    }
+    heldAt = now;
+    deliveredAt = now; // dispute window (7 days) runs from the HELD timestamp
+  }
+
+  if (nextStatus === "no_show") {
+    const sched = mergedEvidence.scheduledAt ? new Date(mergedEvidence.scheduledAt) : null;
+    if (!sched || sched.getTime() > now.getTime()) {
+      return NextResponse.json({ error: "Cannot mark no-show — the scheduled meeting time has not passed yet." }, { status: 400 });
+    }
+    if (!note) {
+      return NextResponse.json({ error: "No-show requires a note (what happened / supplier report)." }, { status: 400 });
+    }
+  }
+
+  if (nextStatus === "failed") {
+    if (!note) return NextResponse.json({ error: "Marking failed requires a reason." }, { status: 400 });
+    refundNow = true; // charge was never final (never held) → credits go back
+  }
+
+  const updated = await prisma.$transaction(async (tx) => {
+    const o = await tx.upgradeOrder.update({
+      where: { id: order.id },
+      data: {
+        status: nextStatus,
+        assignedTo: assignedTo ?? order.assignedTo,
+        evidence: JSON.stringify(mergedEvidence),
+        lastUpdateAt: now,
+        bookedAt,
+        heldAt,
+        deliveredAt,
+        refundedAt: refundNow ? now : order.refundedAt,
+        statusHistory: appendHistory(order.statusHistory, {
+          status: nextStatus,
+          at: now.toISOString(),
+          note: note ?? (nextStatus === "held" ? "Held confirmed — charge is now final. 7-day dispute window starts now." : ""),
+          actor: user.name,
+        }),
+      },
+    });
+    if (refundNow) {
+      await applyCredits(tx, order.workspaceId, order.credits, `Refund — upgrade order failed (${order.type === "call" ? "discovery call" : "held meeting"}, ${order.personName})`);
+    }
+    return o;
+  });
+  return NextResponse.json({ order: updated, refunded: refundNow ? order.credits : 0 });
+}

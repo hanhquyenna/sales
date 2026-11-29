@@ -1,0 +1,83 @@
+import Image from "next/image";
+import Link from "next/link";
+
+// Every link in this footer resolves to a real route in the build
+// (no-dead-buttons rule — audited before commit).
+const COLS: Array<[string, Array<[string, string]>]> = [
+  ["Use cases", [
+    ["TAM sourcing", "/use-cases/tam-sourcing"],
+    ["Recruitment agencies", "/use-cases/tam-sourcing"],
+    ["Booked discovery calls", "/pricing"],
+    ["Held qualified meetings", "/pricing"],
+  ]],
+  ["Product", [
+    ["Tables", "/app"],
+    ["Find companies", "/app/find/companies"],
+    ["Find people", "/app/find/people"],
+    ["Waterfall enrichment", "/waterfall-enrichment"],
+    ["Audiences", "/audiences"],
+    ["Agent plugin & API", "/agent-plugin"],
+    ["Integrations", "/integrations"],
+    ["Pricing", "/pricing"],
+  ]],
+  ["Blog", [
+    ["Quarry vs Clay", "/blog/quarry-vs-clay"],
+    ["How waterfall enrichment works", "/blog/how-waterfall-enrichment-works"],
+    ["Pay per result, not per seat", "/blog/pay-per-result-not-per-seat"],
+    ["All posts", "/blog"],
+  ]],
+  ["Resources", [
+    ["FAQ", "/faq"],
+    ["Get started", "/signup"],
+    ["Credits explained", "/faq"],
+    ["Pricing", "/pricing"],
+  ]],
+  ["Company", [
+    ["About", "/about"],
+    ["Contact us", "/contact"],
+    ["Blog", "/blog"],
+  ]],
+  ["Customers", [
+    ["Recruitment agencies", "/use-cases/tam-sourcing"],
+    ["B2B services", "/audiences"],
+    ["SaaS teams", "/audiences"],
+  ]],
+  ["Legal", [
+    ["Privacy policy", "/privacy"],
+    ["Terms of service", "/terms"],
+  ]],
+];
+
+export default function Footer() {
+  return (
+    <footer className="mx-auto w-full max-w-6xl px-4 pb-10">
+      <div className="rounded-[24px] bg-white p-8 ring-1 ring-line">
+        <div className="grid grid-cols-2 gap-8 md:grid-cols-4 lg:grid-cols-7">
+          {COLS.map(([title, items]) => (
+            <div key={title}>
+              <div className="mb-3 text-[11px] font-bold uppercase tracking-wider text-ink-soft">{title}</div>
+              <ul className="space-y-2">
+                {items.map(([label, href]) => (
+                  <li key={label}>
+                    <Link href={href} className="text-[13px] text-ink hover:underline">
+                      {label}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
+        </div>
+        <div className="mt-10 flex flex-wrap items-center gap-4 border-t border-line pt-5">
+          <Image src="/brand/quarry-mark.webp" alt="Quarry" width={28} height={28} className="h-7 w-7 rounded" />
+          <span className="text-xs text-ink-soft">© 2026 Quarry. Every source. One table.</span>
+          <span className="ml-auto flex gap-4 text-xs text-ink-soft">
+            <Link href="/blog" className="hover:underline">Blog</Link>
+            <Link href="/about" className="hover:underline">About</Link>
+            <Link href="/contact" className="hover:underline">Contact</Link>
+          </span>
+        </div>
+      </div>
+    </footer>
+  );
+}
