@@ -134,7 +134,7 @@ function Hero() {
           any viewport width. The still sits underneath as the poster /
           fallback (and is what reduced-motion visitors get). */}
       <div className="relative h-[440px] overflow-hidden [mask-image:linear-gradient(to_bottom,black_52%,transparent_98%)] [-webkit-mask-image:linear-gradient(to_bottom,black_52%,transparent_98%)] md:h-[520px]">
-        <Image src="/art/hero-landscape.png" alt="A clay quarry of layered strata with a glowing table at its heart" fill priority className="object-cover object-[50%_42%]" sizes="100vw" />
+        <Image src="/art/hero-landscape.png" alt="A clay quarry of layered strata with a clay grid table at its heart" fill priority className="object-cover object-[50%_42%]" sizes="100vw" />
         <video className="hero-video absolute inset-0 h-full w-full object-cover object-[50%_42%]" autoPlay muted loop playsInline poster="/art/hero-landscape.png" preload="auto" aria-hidden="true">
           <source src="/art/hero-loop.webm" type="video/webm" />
           <source src="/art/hero-loop.mp4" type="video/mp4" />
