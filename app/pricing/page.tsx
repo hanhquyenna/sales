@@ -23,28 +23,28 @@ const WRAP = "mx-auto w-full max-w-[1328px] px-4 sm:px-6";
    green / pale pink / pale lavender). */
 const PLANS = [
   {
-    name: "Free", band: "bg-[#3859F9]", tile: "bg-[#C4DEFA]", icon: "/art/icon-plan-free.webp",
+    name: "Free", band: "bg-[#3F58F0]", tile: "bg-[#C4DEFA]", icon: "/art/icon-plan-free.webp",
     monthly: 0, annual: 0, blurb: "Try every action on a real table.",
     creditsLine: "Includes 150 credits", box: "150 credits on sign-up", plus: null,
     features: ["Every action available", "Sample data clearly marked", "1 workspace"],
     cta: "Start free", dark: false, recommended: false,
   },
   {
-    name: "Launch", band: "bg-[#02693E]", tile: "bg-[#9CE5AA]", icon: "/art/icon-plan-launch.webp",
+    name: "Launch", band: "bg-[#2C6742]", tile: "bg-[#9CE5AA]", icon: "/art/icon-plan-launch.webp",
     monthly: 149, annual: 134, blurb: "For a team building its first lists.",
     creditsLine: "2,000 credits every month", box: "2,000 credits a month", plus: "Everything in Free, plus:",
     features: ["Find companies and people", "Find and verify work emails", "Exports and audiences"],
     cta: "Start free trial", dark: false, recommended: false,
   },
   {
-    name: "Growth", band: "bg-[#CC089E]", tile: "bg-[#F3BCE0]", icon: "/art/icon-plan-growth.webp",
+    name: "Growth", band: "bg-[#BB299A]", tile: "bg-[#EEBCE1]", icon: "/art/icon-plan-growth.webp",
     monthly: 399, annual: 359, blurb: "For teams filling tables every week.",
     creditsLine: "5,500 credits every month", box: "5,500 credits a month", plus: "Everything in Launch, plus:",
     features: ["Upgrade orders: calls and meetings", "API and CLI access", "Priority run queue"],
     cta: "Start free trial", dark: true, recommended: true,
   },
   {
-    name: "Enterprise", band: "bg-[#6040D0]", tile: "bg-[#D8D0FF]", icon: "/art/icon-plan-enterprise.webp",
+    name: "Enterprise", band: "bg-[#684DCE]", tile: "bg-[#D7D0FB]", icon: "/art/icon-plan-enterprise.webp",
     monthly: -1, annual: -1, blurb: "For high volume and custom terms.",
     creditsLine: "Custom credit volume", box: "Custom volume", plus: "Everything in Growth, plus:",
     features: ["Custom dispute windows", "Dedicated support", "Invoicing by arrangement"],
