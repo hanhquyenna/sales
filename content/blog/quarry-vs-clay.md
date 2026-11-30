@@ -25,6 +25,11 @@ That model is powerful, but it means a user has to forecast two different consum
 
 Quarry's per-action prices above are the real prices. Packages are priced per result: a 25-pack of leads is £99-£149 in the UK or $129-$189 in the US, a booked discovery call is £175 (UK) / $225 (US), and a held qualified meeting is £325 (UK) / $399 (US).
 
+<figure>
+<img src="/art/blog/office-team.webp" alt="Colleagues reviewing documents together at a shared desk in a bright, plant-filled office" />
+<figcaption>Colleagues reviewing a list together at a shared desk.</figcaption>
+</figure>
+
 ## The real difference: aggregation
 
 Clay is a tool you operate: you bring provider keys, build source-by-source checks, and pay per seat. Quarry puts every source behind one table and sells the *result* at one published credit price. You never have to pick a provider, and never reconcile two meters.

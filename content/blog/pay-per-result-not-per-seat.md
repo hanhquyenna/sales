@@ -13,6 +13,11 @@ Per-seat pricing has three quiet costs:
 - **It punishes small teams twice.** A two-person agency pays the same per-seat price as an enterprise, then rations logins instead of sharing the tool.
 - **It hides the real unit price.** "Unlimited" plans meter you somewhere else - actions, credits, rows - so the true cost of one finished result stays fuzzy until the invoice.
 
+<figure>
+<img src="/art/blog/office-discussion.webp" alt="A team meeting in progress around a long table in a glass-walled meeting room" />
+<figcaption>A team meeting in a glass-walled meeting room.</figcaption>
+</figure>
+
 Result pricing flips each of those:
 
 - **The price is known before you run.** On Quarry a search row is 0.1 credits, a found work email 1, a verified email 0.1, a held meeting 3,990. The table footer shows the percentage completed and your credit movements show every deduction with its reason.
