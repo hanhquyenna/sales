@@ -98,10 +98,13 @@ export default function BlogIndexClient({ posts, featuredSlug, featuredImage }: 
               <Image src={featuredImage ?? featured.image} alt={featured.title} fill className="object-cover transition-transform duration-300 [transition-timing-function:cubic-bezier(0.075,0.82,0.165,1)] group-hover:scale-[1.04]" sizes="(max-width: 768px) 100vw, 1280px" priority placeholder={featuredBlur ? "blur" : "empty"} blurDataURL={featuredBlur || undefined} />
             </div>
             <div className="flex flex-col justify-center p-8 md:p-10">
-              <div className="flex items-center gap-2 text-xs text-ink-soft">
-                <span className="rounded-full bg-cream px-2.5 py-0.5 font-semibold text-ink">Featured</span>
-                <span className="rounded-full bg-cream px-2.5 py-0.5 font-semibold text-ink">{featured.category}</span>
-                <span>{fmtDate(featured.date)}</span>
+              {/* BLOG-03: Clay's featured cards show category + date as small
+                  plain text (category left, date right) — no chip. The old
+                  "Featured" + category pills are gone; the hero's size and
+                  position already mark it as featured. */}
+              <div className="flex items-center justify-between text-[13px]">
+                <span className="font-semibold text-ink">{featured.category}</span>
+                <span className="text-ink-soft">{fmtDate(featured.date)}</span>
               </div>
               <div className="mt-4 text-[28px] font-bold leading-tight tracking-[-0.01em] md:text-[34px]">{featured.title}</div>
               <p className="mt-3 text-[15.5px] leading-relaxed text-ink-soft">{featured.excerpt}</p>
