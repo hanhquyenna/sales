@@ -249,6 +249,8 @@ function InviteDialog({ onClose, onDone }: { onClose: () => void; onDone: () => 
   const [invites, setInvites] = useState<{ email: string; role: string }[]>([]);
   const [sending, setSending] = useState(false);
   const [csvMsg, setCsvMsg] = useState("");
+  const [stagedCsv, setStagedCsv] = useState<{ text: string; emails: string[] } | null>(null);
+  const [csvSending, setCsvSending] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
 
   function commitDraft() {
@@ -277,14 +279,29 @@ function InviteDialog({ onClose, onDone }: { onClose: () => void; onDone: () => 
     } else push("Invites failed", j.error || "");
   }
 
+  // AUD-195: Clay stages the CSV first (Cancel + "Send invites", grey until a
+  // file is added — team-invite-dialog-csv.jpg) instead of inviting on select.
   async function onCsvFile(file: File | undefined) {
     if (!file) return;
-    if (file.size > 1024 * 1024) { setCsvMsg("That file is over 1 MB."); return; }
+    if (file.size > 1024 * 1024) { setCsvMsg("That file is over 1 MB."); setStagedCsv(null); return; }
     const text = await file.text();
-    const res = await fetch("/api/settings/team", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ csvText: text }) });
+    const emails = extractEmails(text);
+    setStagedCsv({ text, emails });
+    setCsvMsg(emails.length === 0
+      ? "No email addresses found in that file."
+      : `${emails.length} email${emails.length === 1 ? "" : "s"} ready to invite.`);
+  }
+
+  async function sendCsv() {
+    if (!stagedCsv || stagedCsv.emails.length === 0) return;
+    setCsvSending(true);
+    const res = await fetch("/api/settings/team", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ csvText: stagedCsv.text }) });
     const j = await res.json().catch(() => ({}));
-    if (res.ok) { setCsvMsg(`${j.added} member${j.added === 1 ? "" : "s"} added as Pending${j.skipped?.length ? `, ${j.skipped.length} skipped (already on the team)` : ""}.`); }
-    else setCsvMsg(j.error || "Could not read that file.");
+    setCsvSending(false);
+    if (res.ok) {
+      push("Invites added", `${j.added} member${j.added === 1 ? "" : "s"} added as Pending${j.skipped?.length ? `, ${j.skipped.length} skipped (already on the team)` : ""}.`);
+      onDone();
+    } else setCsvMsg(j.error || "Could not read that file.");
   }
 
   return (
@@ -346,7 +363,8 @@ function InviteDialog({ onClose, onDone }: { onClose: () => void; onDone: () => 
 
       {tab === "csv" && (
         <div className="mt-5">
-          <p className="text-sm text-[#4d4a41] dark:text-[#c9c8c2]">Upload up to 1,000 emails, or use SCIM for larger teams.</p>
+          {/* AUD-194: Clay's exact copy (team-invite-dialog-csv.jpg) */}
+          <p className="text-sm text-[#4d4a41] dark:text-[#c9c8c2]">Upload up to 1,000 @gmail.com emails, or use SCIM for larger teams. For other domains, use Add manually.</p>
           <input ref={fileRef} type="file" accept=".csv,text/csv" className="hidden" onChange={(e) => onCsvFile(e.target.files?.[0])} />
           <button
             type="button" onClick={() => fileRef.current?.click()}
@@ -358,8 +376,12 @@ function InviteDialog({ onClose, onDone }: { onClose: () => void; onDone: () => 
             <span className="text-[13px] text-[#73726c] dark:text-[#a3a29b]">.csv up to 1 MB</span>
           </button>
           {csvMsg && <p className="mt-3 text-sm text-[#4d4a41] dark:text-[#c9c8c2]">{csvMsg}</p>}
-          <div className="mt-6 flex justify-end">
-            <button type="button" onClick={onDone} className="rounded-lg px-4 py-2 text-sm font-medium ring-1 ring-[#d4d4d0] hover:bg-[#f4f4f2] dark:ring-[#3a3a38] dark:hover:bg-[#2c2c2b]">Done</button>
+          {/* AUD-195: Clay's footer — Cancel + "Send invites" (grey until a CSV is staged). */}
+          <div className="mt-6 flex justify-end gap-2">
+            <button type="button" onClick={onClose} className="rounded-lg px-4 py-2 text-sm font-medium ring-1 ring-[#d4d4d0] hover:bg-[#f4f4f2] dark:ring-[#3a3a38] dark:hover:bg-[#2c2c2b]">Cancel</button>
+            <button type="button" onClick={sendCsv} disabled={csvSending || !stagedCsv || stagedCsv.emails.length === 0} className={`rounded-lg px-4 py-2 text-sm font-medium text-white ${CLAY_BLUE} disabled:cursor-not-allowed disabled:bg-[#e7e5de] disabled:text-[#55534c] disabled:hover:bg-[#e7e5de] dark:disabled:bg-[#2c3a33] dark:disabled:text-[#c9c8c2]`}>
+              {csvSending ? "Sending…" : "Send invites"}
+            </button>
           </div>
         </div>
       )}
