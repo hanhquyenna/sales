@@ -153,8 +153,10 @@ export default function SettingsShell({
   return (
     <div>
       <div className="flex min-h-screen bg-white text-[#1a1a1a] dark:bg-[#141413] dark:text-[#f2f1ec]">
-        {/* Left rail */}
-        <aside className="sticky top-0 flex h-screen w-[224px] shrink-0 flex-col overflow-y-auto border-r border-[#e7e7e4] bg-[#f7f9fc] px-3 py-3 dark:border-[#2c2c2b] dark:bg-[#191918]">
+        {/* Left rail — hidden below md: at 420px the 224px rail + the
+            breadcrumb chrome overflowed the viewport (AUD-145); mobile gets
+            the horizontal settings nav below the breadcrumb instead. */}
+        <aside className="sticky top-0 hidden h-screen w-[224px] shrink-0 flex-col overflow-y-auto border-r border-[#e7e7e4] bg-[#f7f9fc] px-3 py-3 md:flex dark:border-[#2c2c2b] dark:bg-[#191918]">
           <div ref={wsRef} className="relative">
             <button
               type="button" onClick={() => setWsOpen((v) => !v)}
@@ -223,25 +225,27 @@ export default function SettingsShell({
 
         {/* Content column */}
         <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-2 border-b border-[#e7e7e4] px-6 py-2.5 dark:border-[#2c2c2b]">
-            <Link href="/app" aria-label="Go back" className="flex h-8 w-8 items-center justify-center rounded-md border border-[#d9d9d6] hover:bg-[#f7f7f5] dark:border-[#3a3a38] dark:hover:bg-[#1d1d1c]">
+          <div className="flex flex-wrap items-center gap-2 border-b border-[#e7e7e4] px-3 py-2.5 sm:px-6 dark:border-[#2c2c2b]">
+            <Link href="/app" aria-label="Go back" className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-[#d9d9d6] hover:bg-[#f7f7f5] dark:border-[#3a3a38] dark:hover:bg-[#1d1d1c]">
               <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={2}><path d="M15 5l-7 7 7 7" /></svg>
             </Link>
-            <span className="text-[#73726c]">{ICONS.gear}</span>
-            <span className="text-sm font-medium">Settings</span>
-            <svg viewBox="0 0 24 24" className="h-4 w-4 text-[#a3a29b]" fill="none" stroke="currentColor" strokeWidth={2}><path d="m9 6 6 6-6 6" /></svg>
-            <span className="text-[#73726c]">{current.icon}</span>
-            <span className="text-sm font-medium">{current.label}</span>
+            <span className="hidden text-[#73726c] min-[400px]:inline">{ICONS.gear}</span>
+            <span className="hidden text-sm font-medium min-[400px]:inline">Settings</span>
+            <svg viewBox="0 0 24 24" className="hidden h-4 w-4 text-[#a3a29b] min-[400px]:block" fill="none" stroke="currentColor" strokeWidth={2}><path d="m9 6 6 6-6 6" /></svg>
+            <span className="shrink-0 text-[#73726c]">{current.icon}</span>
+            <span className="min-w-0 truncate text-sm font-medium">{current.label}</span>
 
             {/* Right-side actions - the settings top bar carries its own
                 chrome now that the app shell no longer renders above it. */}
-            <div className="ml-auto flex items-center gap-2">
-              <Link
-                href="/app/settings/billing/plan-selector"
-                className="btn-app btn-app-primary"
-              >
-                Upgrade your plan
-              </Link>
+            <div className="ml-auto flex shrink-0 items-center gap-2">
+              <span className="hidden sm:inline">
+                <Link
+                  href="/app/settings/billing/plan-selector"
+                  className="btn-app btn-app-primary"
+                >
+                  Upgrade your plan
+                </Link>
+              </span>
               <div ref={notifRef} className="relative">
                 <button
                   type="button" onClick={() => setNotifOpen((v) => !v)} title="Notifications" aria-label="Notifications"
@@ -299,7 +303,24 @@ export default function SettingsShell({
               </Link>
             </div>
           </div>
-          <div className="px-6 py-5">
+          {/* Mobile settings nav (AUD-145): the left rail is hidden below
+              md, so the sections live here as a horizontal scroll row. */}
+          <nav className="flex gap-1 overflow-x-auto border-b border-[#e7e7e4] px-3 py-2 md:hidden dark:border-[#2c2c2b]" aria-label="Settings sections">
+            {ALL_ITEMS.map((i) => (
+              <Link
+                key={i.href}
+                href={i.href}
+                className={`shrink-0 whitespace-nowrap rounded-md px-2.5 py-1.5 text-sm ${
+                  current.href === i.href
+                    ? "bg-[#e9edf3] font-medium text-[#1a1a1a] dark:bg-[#2c2c2b] dark:text-white"
+                    : "text-[#3c3b36] hover:bg-[#eef1f6] dark:text-[#c9c8c2] dark:hover:bg-[#232322]"
+                }`}
+              >
+                {i.label}
+              </Link>
+            ))}
+          </nav>
+          <div className="px-3 py-5 sm:px-6">
             <div className="max-w-[1000px]">{children}</div>
           </div>
         </div>
