@@ -213,7 +213,7 @@ export default function TableView({
   const [dragId, setDragId] = useState<string | null>(null);
   // Credit system (F11): live balance + cost-preview confirmation before a run.
   const [balance, setBalance] = useState<number | null>(null);
-  const [runConfirm, setRunConfirm] = useState<{ col: ColDef; pending: number; est: number } | null>(null);
+  const [runConfirm, setRunConfirm] = useState<{ col: ColDef; pending: number; reruns: number; est: number } | null>(null);
 
   async function refreshBalance() {
     try {
@@ -678,17 +678,27 @@ export default function TableView({
     push(`Added column “${def.label}”`, `${fmtCredits(def.credits)} credits/row. Press ▶ at the top of the column to run it.`);
   }
 
+  // AUD-146: a cell whose last run came back "not_found" is NOT a finished
+  // result - its input may have changed since (e.g. an email was found
+  // after a verify ran too early), so it counts as still needing a run and
+  // can be re-run. A stored result with any other status is final.
+  function cellNeedsRun(r: RowData, colId: string) {
+    const v = r.data[`col_${colId}`];
+    return !v || v.status === "not_found";
+  }
+
   // Cost preview first (F11): per-row price + estimated total for the rows
   // that still need running, shown before anything is charged.
   function requestRun(col: ColDef) {
     if (runningCol) return;
-    const pending = rows.filter((r) => !r.data[`col_${col.id}`]).length;
+    const pending = rows.filter((r) => cellNeedsRun(r, col.id)).length;
     if (pending === 0) {
       push("Column already complete", "Every row already has a result - nothing left to run.");
       return;
     }
     const def = ACTIONS[col.actionKey as ActionKey];
-    setRunConfirm({ col, pending, est: sandbox ? 0 : pending * def.credits });
+    const reruns = rows.filter((r) => r.data[`col_${col.id}`]?.status === "not_found").length;
+    setRunConfirm({ col, pending, reruns, est: sandbox ? 0 : pending * def.credits });
   }
 
   async function runColumn(col: ColDef) {
@@ -698,7 +708,7 @@ export default function TableView({
     let charged = 0, cachedCount = 0, done = 0;
     for (const row of rows) {
       if (stopRef.current) break;
-      if (row.data[`col_${col.id}`]) { done++; continue; }
+      if (row.data[`col_${col.id}`] && row.data[`col_${col.id}`].status !== "not_found") { done++; continue; } // AUD-146: not_found cells re-run
       // Progressive per-cell progress (Clay shows % in the cell while running)
       for (let p = 0; p <= 90; p += 30) {
         setRunningCell({ col: col.id, row: row.id, progress: p });
@@ -1392,6 +1402,9 @@ export default function TableView({
                       <div className="flex justify-between"><span className="text-ink-soft">Cached rows</span><b>{fmtCredits(def.cachedCredits)} credits</b></div>
                     )}
                     <div className="flex justify-between"><span className="text-ink-soft">Rows to run</span><b>{runConfirm.pending} of {rows.length}</b></div>
+                    {runConfirm.reruns > 0 && (
+                      <div className="flex justify-between"><span className="text-ink-soft">Re-running “Not found” rows</span><b>{runConfirm.reruns}</b></div>
+                    )}
                     <div className="flex justify-between border-t border-line pt-2"><span className="text-ink-soft">Estimated total</span><b>~{fmtCredits(runConfirm.est)} credits</b></div>
                     <div className="flex justify-between"><span className="text-ink-soft">Your balance</span><b>{balance === null ? "…" : `${fmtCredits(balance)} credits`}</b></div>
                   </div>
