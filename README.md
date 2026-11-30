@@ -1,4 +1,4 @@
-# Quarry — Every source. One table.
+# BeeBlast — Every source. One table.
 
 A Clay-like, self-serve leads platform. Users sign up, pay a subscription, build
 tables with Find Companies / Find People filter forms, add find/verify/enrich
@@ -7,7 +7,7 @@ to booked discovery calls or held qualified meetings — **everything paid from
 one credit balance** (1 credit = $0.01).
 
 Built by cloning Clay's captured UX spec first (features, layout, components,
-labels, states) and rebranding to Quarry second. Where Quarry deliberately
+labels, states) and rebranding to BeeBlast second. Where BeeBlast deliberately
 extends Clay — two-way job monitoring and the meeting guarantee state machine —
 Clay's surface logic stays identical and the extension lives underneath it.
 

@@ -10,13 +10,13 @@ Ask one source for a person's work email and you will get an answer maybe half t
 That sequence is a **source-by-source check**:
 
 1. **Check the cache first.** If this exact lookup was bought before, serve it again at the cached price instead of paying for the same lookup twice.
-2. **Ask the first source.** On Quarry, the find-email check starts with the first email finder in the sequence. If it returns an email, the check stops.
+2. **Ask the first source.** On BeeBlast, the find-email check starts with the first email finder in the sequence. If it returns an email, the check stops.
 3. **Fall through on a miss.** Only if the first source finds nothing does the next one get asked.
-4. **Verify before you trust it.** A found email can still be dead. A separate verification step (0.1 credits on Quarry) checks deliverability, so "found" and "safe to send" stay two different facts.
+4. **Verify before you trust it.** A found email can still be dead. A separate verification step (0.1 credits on BeeBlast) checks deliverability, so "found" and "safe to send" stay two different facts.
 
 Two rules make source-by-source checks economical rather than wasteful:
 
 - **Stop at the first hit.** You never pay for attempts - the charge lands on the result, not on the tries.
 - **No result, no charge.** A row nobody can resolve costs nothing. That is what makes it safe to run a source-by-source check over a whole table instead of hand-picking rows.
 
-On Quarry the sequence is reviewed as sources improve, so coverage keeps getting better without you changing anything. You never see any of this: you add one column, press run, and watch each cell resolve to *found*, *verified*, *not found*, or *CACHE* - always as a colour plus words, never colour alone.
+On BeeBlast the sequence is reviewed as sources improve, so coverage keeps getting better without you changing anything. You never see any of this: you add one column, press run, and watch each cell resolve to *found*, *verified*, *not found*, or *CACHE* - always as a colour plus words, never colour alone.
