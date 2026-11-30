@@ -24,6 +24,16 @@
 //      Guarded by the AppMeta marker "repair-div10-rerun-20261129";
 //      a no-op on any later run.
 //   3. normalisation - ledger-reason cleanup (unchanged, below).
+//   4. seedfix / seedtitle - sample-data repairs (below, marker-guarded).
+//   5. waterfall-findymail-leadmagic (AUD-168, 30 Nov 2026) - rewrites
+//      the STORED find_email waterfall ["Icypeas", "Findymail"] ->
+//      ["Icypeas", "LeadMagic"] when it still equals the old shipped
+//      default, and upserts the LeadMagic VendorAccount row. Folded in
+//      here because the saved Vercel Build Command invokes only this
+//      script (field caps at 256 chars); the standalone
+//      scripts/migrate-findymail-leadmagic.mjs is superseded and must
+//      not be run separately. Guarded by the AppMeta marker
+//      "waterfall-findymail-leadmagic-20261130".
 //
 // Every phase throws on failure, so a broken migration fails the deploy
 // build loudly instead of silently serving wrong balances.
@@ -35,6 +45,7 @@ const DIV10_MARKER = "div10-credit-unit-20261129";
 const REPAIR_MARKER = "repair-div10-rerun-20261129";
 const SEEDFIX_MARKER = "seedfix-20261129";
 const SEEDTITLE_MARKER = "seedtitle-20261130";
+const WATERFALL_FINDYMAIL_LEADMAGIC_MARKER = "waterfall-findymail-leadmagic-20261130";
 // Prisma stores DateTime as UTC wall-clock in TIMESTAMP columns, so the
 // cutoff is passed as a plain timestamp literal: 2026-11-29T20:00:00Z.
 const REPAIR_CUTOFF = "2026-11-29 20:00:00";
@@ -262,6 +273,71 @@ async function seedtitle() {
   );
 }
 
+// --- Findymail -> LeadMagic waterfall migration (AUD-168, folded in
+// 30 Nov 2026) ---
+// The find_email waterfall shipped as ["Icypeas", "Findymail"], but
+// Findymail's standard terms ban resale ("internal business purposes"),
+// so it must not be routed for customer fulfilment. The shipped default
+// is now ["Icypeas", "LeadMagic"] (lib/vendors.ts) — LeadMagic §7.3
+// expressly allows reselling outputs on self-serve plans, $0.0071 per
+// valid email (vendor-tracking.ts, sourced 28 Nov 2026).
+//
+// ensureVendorDefaults() only seeds MISSING rows (update: {}), so changing
+// the default alone never moves an existing database. This phase rewrites
+// the STORED waterfallConfig row — but ONLY when it still equals the old
+// shipped default. A config an admin deliberately edited to anything else
+// is left untouched and reported, so this can never override a human
+// decision (e.g. an admin who re-added Findymail after signing the API Use
+// Agreement). It also upserts the LeadMagic VendorAccount row so the admin
+// UI lists it. Idempotent: guarded by the AppMeta marker
+// "waterfall-findymail-leadmagic-20261130"; a second run is a no-op.
+// Runs in the same deploy slot as every other phase here (after
+// `prisma db push`, before the new build serves traffic) because the
+// saved Vercel Build Command invokes only this script.
+const WATERFALL_OLD_DEFAULT = ["Icypeas", "Findymail"];
+const WATERFALL_NEW_DEFAULT = ["Icypeas", "LeadMagic"];
+
+async function waterfallFindymailLeadmagic() {
+  if (await getMarker(WATERFALL_FINDYMAIL_LEADMAGIC_MARKER)) {
+    console.log(`[migrate-div10] marker ${WATERFALL_FINDYMAIL_LEADMAGIC_MARKER} already present in AppMeta - skipping waterfall-findymail-leadmagic.`);
+    return;
+  }
+  const result = await prisma.$transaction(async (tx) => {
+    const cfg = await tx.waterfallConfig.findUnique({ where: { actionKey: "find_email" } });
+    let action = "none";
+    if (!cfg) {
+      // Fresh DB: ensureVendorDefaults seeds the new default on first boot.
+      action = "no stored config (fresh DB - default seeds on boot)";
+    } else {
+      let stored;
+      try {
+        stored = JSON.parse(cfg.vendors);
+      } catch {
+        stored = null;
+      }
+      if (Array.isArray(stored) && JSON.stringify(stored) === JSON.stringify(WATERFALL_OLD_DEFAULT)) {
+        await tx.waterfallConfig.update({
+          where: { actionKey: "find_email" },
+          data: { vendors: JSON.stringify(WATERFALL_NEW_DEFAULT) },
+        });
+        action = `rewrote stored config ${JSON.stringify(WATERFALL_OLD_DEFAULT)} -> ${JSON.stringify(WATERFALL_NEW_DEFAULT)}`;
+      } else {
+        action = `left stored config untouched (admin-edited or unexpected): ${cfg.vendors}`;
+      }
+    }
+    await tx.vendorAccount.upsert({
+      where: { vendor: "LeadMagic" },
+      create: { vendor: "LeadMagic", label: "LeadMagic - email find (resale allowed)", apiKeyRef: "LEADMAGIC_API_KEY", enabled: true },
+      update: {},
+    });
+    await setMarker(tx, WATERFALL_FINDYMAIL_LEADMAGIC_MARKER, "applied");
+    return action;
+  });
+  console.log(
+    `[migrate-div10] applied ${WATERFALL_FINDYMAIL_LEADMAGIC_MARKER}: ${result}.`
+  );
+}
+
 async function main() {
   await ensureAppMeta();
   await div10();
@@ -269,6 +345,7 @@ async function main() {
   await normaliseLedgerReasons();
   await seedfix();
   await seedtitle();
+  await waterfallFindymailLeadmagic();
 }
 
 main()
