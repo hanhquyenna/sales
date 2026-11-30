@@ -82,10 +82,10 @@ function fmtInt(n: number): string {
   return Math.floor(n).toLocaleString("en-GB");
 }
 
-// Conversion rates are small (0.0119–2.8): keep enough digits that the
-// printed rate is the real rate, not a rounded-away one.
+// Conversion rates are small (0.00119–2.8): print 3 significant
+// digits so the shown rate is the real tracked rate, not a rounded one.
 function fmtRate(n: number): string {
-  return n.toLocaleString("en-GB", { maximumFractionDigits: 4 });
+  return parseFloat(n.toPrecision(3)).toLocaleString("en-GB", { maximumFractionDigits: 5 });
 }
 
 function toCredits(native: number, rate: number | null): number | null {
@@ -230,9 +230,9 @@ function AccountCard({ account }: { account: AdminAccountView }) {
         <span className={`ml-auto rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ${p.cls}`}>{p.text}</span>
       </div>
       <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ink-soft">
-        <code className="rounded bg-cream px-1.5 py-0.5 ring-1 ring-line">{account.accountKey}</code>
+        <code className="break-all rounded bg-cream px-1.5 py-0.5 ring-1 ring-line">{account.accountKey}</code>
         {account.apiKeyRef
-          ? <span>Key: <code className="rounded bg-cream px-1.5 py-0.5 ring-1 ring-line">{account.apiKeyRef}</code> in the Mac 1 key file</span>
+          ? <span>Key: <code className="break-all rounded bg-cream px-1.5 py-0.5 ring-1 ring-line">{account.apiKeyRef}</code> in the Mac 1 key file</span>
           : <span>No key name registered</span>}
       </div>
       {account.status === "disabled" && account.statusReason && (

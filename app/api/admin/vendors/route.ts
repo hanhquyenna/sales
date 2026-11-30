@@ -28,7 +28,11 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Key name must look like an environment variable name, e.g. ICYPEAS_API_KEY_2" }, { status: 400 });
   }
   // Unique accountKey from vendor + label, deduped with -2, -3, …
-  const base = slugifyKey(`${spec.vendor} ${label}`) || slugifyKey(spec.vendor) || "account";
+  // (the default labels start with the vendor's own name — strip that
+  // prefix so keys read "icypeas-email-find-…", not "icypeas-icypeas-…").
+  const vendorSlug = slugifyKey(spec.vendor) || "account";
+  const labelSlug = slugifyKey(label).replace(new RegExp(`^${vendorSlug}-?`), "");
+  const base = (labelSlug ? `${vendorSlug}-${labelSlug}` : `${vendorSlug}-main`).slice(0, 48);
   let accountKey = base;
   for (let n = 2; await prisma.vendorAccount.findUnique({ where: { accountKey } }); n++) {
     accountKey = `${base}-${n}`;
