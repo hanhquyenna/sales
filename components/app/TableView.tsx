@@ -991,7 +991,7 @@ export default function TableView({
         </span>
         {table.sourceType === "demo" && <span className="tag-beta">Sample data</span>}
         {isSandboxCopy && <span className="tag-beta">SANDBOX</span>}
-        <span className="ml-auto flex gap-2">
+        <span className="ml-auto flex flex-wrap justify-end gap-2">
           {isSandboxCopy ? (
             <>
               <button onClick={openReview} className="rounded-md border border-line bg-white px-2.5 py-1 text-xs font-medium hover:bg-[#f7f7f5]">Review changes</button>
@@ -1018,7 +1018,7 @@ export default function TableView({
                 {hsSyncBusy ? "Syncing…" : "Sync results to HubSpot"}
               </button>
               {hsLastSync && (
-                <span className="self-center text-xs text-ink-soft">
+                <span className="hidden self-center text-xs text-ink-soft md:inline">
                   Last synced {new Date(hsLastSync.at).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })} · {hsLastSync.updated} updated
                 </span>
               )}

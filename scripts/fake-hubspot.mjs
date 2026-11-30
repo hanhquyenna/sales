@@ -21,12 +21,15 @@ const companies = {
   503: { domain: "gamma.co.uk", name: "Gamma Construction" },
 };
 
-const contacts = {
+const INITIAL_CONTACTS = {
   1: { firstname: "Jane", lastname: "Smith", email: "jane@acme.co.uk", company: "Acme Ltd", jobtitle: "HR Director", companyId: "501" },
   2: { firstname: "John", lastname: "Doe", email: "john@beta.co.uk", company: "Beta Engineering", jobtitle: "Talent Manager", companyId: "502" },
   3: { firstname: "Jane", lastname: "Smith", email: "jane@acme.co.uk", company: "Acme Ltd", jobtitle: "HR Director", companyId: "501" },
   4: { firstname: "Priya", lastname: "Patel", email: "priya@gamma.co.uk", company: "Gamma Construction", jobtitle: "Head of People", companyId: "503" },
 };
+// PATCHes mutate contacts (that is the point of the fake), so keep a
+// pristine copy for /__reset to restore.
+let contacts = structuredClone(INITIAL_CONTACTS);
 
 const lists = [
   { listId: "101", name: "UK hiring managers", objectTypeId: "0-1", processingType: "MANUAL", size: 4 },
@@ -59,6 +62,7 @@ const server = http.createServer(async (req, res) => {
   if (path === "/__state") return send(res, 200, { patches, createdProperties });
   if (path === "/__reset") {
     patches = []; createdProperties = []; existingProperties = new Set();
+    contacts = structuredClone(INITIAL_CONTACTS);
     return send(res, 200, { ok: true });
   }
 
