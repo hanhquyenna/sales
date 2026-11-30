@@ -1139,13 +1139,13 @@ function Testimonials() {
         </div>
 
         <div className={`${WRAP} mt-8 flex items-center justify-center gap-4`}>
-          <button aria-label="Previous story" onClick={() => step(-1)} className="flex h-11 w-11 items-center justify-center rounded-full bg-white ring-1 ring-line transition duration-200 hover:bg-cream-dark">
+          <button aria-label="Previous story" onClick={() => step(-1)} className="btn-round-nav">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" aria-hidden><path d="M19 12H5m6-6-6 6 6 6" /></svg>
           </button>
           <span className="min-w-[52px] text-center text-[14px] font-medium tabular-nums text-ink-soft" aria-live="polite">
             {index + 1} / {count}
           </span>
-          <button aria-label="Next story" onClick={() => step(1)} className="flex h-11 w-11 items-center justify-center rounded-full bg-white ring-1 ring-line transition duration-200 hover:bg-cream-dark">
+          <button aria-label="Next story" onClick={() => step(1)} className="btn-round-nav">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" aria-hidden><path d="M5 12h14m-6-6 6 6-6 6" /></svg>
           </button>
           <span className="sr-only">{active.name}, {active.role}</span>

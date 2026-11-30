@@ -263,6 +263,10 @@ textarea.field-app { height: auto; padding: 8px 10px; line-height: 1.45; }
 /* Marketing card shell — one surface for feature / stat / security /
    blog cards: #F9F8F6 fill, 24px radius, hairline ring, no shadow. */
 .card-site { border-radius: 24px; background: #f9f8f6; box-shadow: inset 0 0 0 1px rgba(0,0,0,.05); }
+/* Carousel / prev-next round nav — one spec: 44px circle, white,
+   hairline ring, colour-only hover at the button easing spec. */
+.btn-round-nav { display: flex; align-items: center; justify-content: center; height: 44px; width: 44px; border-radius: 9999px; background: #fff; box-shadow: inset 0 0 0 1px var(--color-line); transition: background-color .3s cubic-bezier(0.075,0.82,0.165,1); }
+.btn-round-nav:hover { background: var(--color-cream-dark); }
 /* Loading spinner — the one spinner (accent ring). */
 .spinner { display: inline-block; width: 16px; height: 16px; border-radius: 9999px; border: 2px solid #e7e5e0; border-top-color: var(--color-accent); animation: quarry-spin .7s linear infinite; }
 @keyframes quarry-spin { to { transform: rotate(360deg); } }

@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { getCurrentWorkspace } from "@/lib/auth";
 import { fmtCredits, UPGRADES } from "@/lib/pricing";
 import { isStale, statusLabel } from "@/lib/monitor";
+import AppPageHeader from "@/components/ui/AppPageHeader";
 
 export const dynamic = "force-dynamic";
 
@@ -21,14 +22,13 @@ export default async function OrdersPage() {
   });
   return (
     <div>
-      <h1 className="text-2xl font-bold">Upgrade orders</h1>
-      <p className="mt-1 max-w-2xl text-sm text-ink-soft">
+      <AppPageHeader title="Upgrade orders" subClassName="max-w-2xl" sub={<>
         Booked discovery calls and held meetings, arranged for you. A call counts as booked when the other
         side confirms a time, and as held only when the meeting actually happens - booked is not held.
         You need the full amount in credits available to place an order ({fmtCredits(UPGRADES.call.credits)} credits
         for a discovery call, {fmtCredits(UPGRADES.meeting.credits)} for a held meeting). Nothing is charged
         until the meeting is held.
-      </p>
+      </>} />
       <div className="mt-5 overflow-hidden rounded-[24px] bg-white ring-1 ring-line">
         {orders.length === 0 ? (
           <div className="px-6 py-10">

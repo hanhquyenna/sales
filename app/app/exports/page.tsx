@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import AppPageHeader from "@/components/ui/AppPageHeader";
 import { getCurrentWorkspace } from "@/lib/auth";
 import ExportsClient, { type ExportTable } from "@/components/app/ExportsClient";
 
@@ -19,8 +20,7 @@ export default async function ExportsPage() {
   }));
   return (
     <div>
-      <h1 className="text-2xl font-bold">Exports</h1>
-      <p className="mt-1 text-sm text-ink-soft">Download any table as CSV. Exports download immediately.</p>
+      <AppPageHeader title="Exports" sub="Download any table as CSV. Exports download immediately." />
       <div className="mt-5"><ExportsClient tables={data} /></div>
     </div>
   );

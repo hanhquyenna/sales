@@ -334,7 +334,7 @@ export default function PricingPage() {
           </p>
           <div className="mt-10 grid gap-4 md:grid-cols-2 lg:grid-cols-4">
             {SECURITY.map(([title, line]) => (
-              <div key={title} className="rounded-[28px] bg-[#F9F8F6] p-6 ring-1 ring-black/5 transition duration-300 [transition-timing-function:cubic-bezier(0.075,0.82,0.165,1)]">
+              <div key={title} className="card-site p-6">
                 <span className="relative block h-11 w-11 overflow-hidden rounded-[13px] bg-cream ring-1 ring-black/5">
                   <Image src="/art/icon-trust-shield.webp" alt="" fill className="object-contain p-1" sizes="44px" />
                 </span>
