@@ -26,6 +26,7 @@
     "lib/credits.ts",
     "lib/pricing.ts",
     "lib/vendors.ts",
-    "app/api/worker/**/*.ts"
+    "app/api/worker/**/*.ts",
+    "lib/vendor-tracking.ts"
   ]
 }

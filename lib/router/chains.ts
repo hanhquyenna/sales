@@ -30,7 +30,10 @@ export const CHAINS: Record<RouterActionKey, ChainStep[]> = {
   find_email: [
     { vendor: "Icypeas", pool: "free" },
     { vendor: "Icypeas", pool: "paid" },
-    { vendor: "LeadMagic", pool: "any" },
+    // Round-robin across LeadMagic accounts when several exist: a
+    // chain step configured for spreading (owner clarification,
+    // 30 Nov 2026). With one account it is a no-op.
+    { vendor: "LeadMagic", pool: "any", roundRobin: true },
     { vendor: "People Data Labs", pool: "any" },
     { vendor: KEYLESS_VENDOR, pool: "any", asyncOnly: true },
   ],
