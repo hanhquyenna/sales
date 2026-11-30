@@ -6,11 +6,27 @@ export const DEFAULT_VENDORS: Array<{ vendor: string; label: string; apiKeyRef: 
   { vendor: "Icypeas", label: "Icypeas - email find (resale allowed)", apiKeyRef: "ICYPEAS_API_KEY" },
   { vendor: "MillionVerifier", label: "MillionVerifier - email verify", apiKeyRef: "MILLIONVERIFIER_API_KEY" },
   { vendor: "Findymail", label: "Findymail - email find", apiKeyRef: null },
+  // AUD-168 (30 Nov 2026): LeadMagic replaces Findymail as waterfall #2 for
+  // find_email. Findymail's standard terms ban resale ("internal business
+  // purposes"); LeadMagic §7.3 expressly allows reselling outputs on
+  // self-serve plans (licence-gap-closure.md; vendor-tracking.ts, $0.0071
+  // per valid email, sourced 28 Nov 2026). No account yet — signup needs a
+  // business email + phone (owner action); until a key is set the stub
+  // below returns clearly-marked demo results.
+  { vendor: "LeadMagic", label: "LeadMagic - email find (resale allowed)", apiKeyRef: "LEADMAGIC_API_KEY" },
   { vendor: "People Data Labs", label: "People Data Labs - enrich (resale-display)", apiKeyRef: null },
 ];
 
 export const DEFAULT_WATERFALLS: Record<string, string[]> = {
-  find_email: ["Icypeas", "Findymail"],
+  // AUD-168 (30 Nov 2026): was ["Icypeas", "Findymail"]. Findymail's
+  // standard terms ban resale, so it is no longer routed for customer
+  // fulfilment. LeadMagic is the documented resale-allowed fallback
+  // (§7.3, self-serve plans; $0.0071/valid email, sourced — see
+  // vendor-tracking.ts). Stored configs in existing databases are migrated
+  // by scripts/migrate-findymail-leadmagic.mjs; ensureVendorDefaults only
+  // seeds missing rows, so the script (or an admin re-save in
+  // /admin/waterfalls) is what moves an existing DB off Findymail.
+  find_email: ["Icypeas", "LeadMagic"],
   verify_email: ["MillionVerifier"],
   enrich_person: ["People Data Labs"],
   enrich_company: ["People Data Labs"],

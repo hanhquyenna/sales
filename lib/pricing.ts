@@ -59,7 +59,7 @@ export const ACTIONS: Record<ActionKey, ActionDef> = {
     cachedCredits: 0.5,
     providers: "+3",
     sellable: true,
-    description: "We check saved results first, then Icypeas, then Findymail. Charged only when an email is found; saved results cost 0.5 credits.",
+    description: "We check saved results first, then Icypeas, then LeadMagic. Charged only when an email is found; saved results cost 0.5 credits.",
   },
   verify_email: {
     key: "verify_email",
