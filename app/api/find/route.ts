@@ -3,7 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { getCurrentWorkspace } from "@/lib/auth";
 import { applyCredits, getBalance } from "@/lib/credits";
 import { ACTIONS } from "@/lib/pricing";
-import { demoCompanyRows, demoPeopleRows } from "@/lib/demo";
+import { filterPreviewRows } from "@/lib/demo";
 import { createJob, finishJob } from "@/lib/vendors";
 
 // Creates a table from a Find Companies / Find People search.
@@ -13,8 +13,11 @@ export async function POST(req: Request) {
   if (!ctx) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   const { kind, name, filters } = await req.json().catch(() => ({}));
   const wsId = ctx.workspace.id;
-  const seed = JSON.stringify(filters || {});
-  const rows = kind === "people" ? demoPeopleRows(seed) : demoCompanyRows(seed);
+  // AUD-136: table creation must use the SAME filtered subset the Find
+  // preview shows (filterPreviewRows), not the unfiltered demo rotation —
+  // otherwise filters change the preview count but are ignored by the table.
+  // A filter set with no matches creates an empty table and charges 0.
+  const rows = filterPreviewRows(kind === "people" ? "people" : "companies", (filters || {}) as Record<string, string | string[] | undefined>);
   const perRow = kind === "people" ? ACTIONS.find_people.credits : ACTIONS.find_company.credits;
   const total = perRow * rows.length;
   const balance = await getBalance(wsId);
