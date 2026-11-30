@@ -68,6 +68,7 @@ model Workspace {
   referredByCode String? // the referral code this workspace signed up through, if any
   createdAt      DateTime       @default(now())
   tables         DataTable[]
+  folders        Folder[]
   ledger         CreditLedger[]
   subscription   Subscription?
   orders         UpgradeOrder[]
@@ -158,11 +159,29 @@ model DataTable {
   columnState String        @default("{}") // JSON: table-view column list/order/hidden/pinned/labels
   sandboxOf   String        @default("") // when set, this table is a sandbox copy of the named table id
   favorite    Boolean       @default(false)
+  // AUD-188/189/192 (HomeFiles slice): workbook description (details
+  // panel), tags (JSON string array), and the folder the table lives in.
+  description String?
+  tags        String        @default("[]")
+  folderId    String?
+  folder      Folder?       @relation(fields: [folderId], references: [id])
   createdAt   DateTime      @default(now())
   updatedAt   DateTime      @updatedAt
   rows        TableRow[]
   columns     TableColumn[]
   orders      UpgradeOrder[]
+}
+
+// AUD-188: Clay's "+ New → Folder" — a container in the file list that
+// tables can be moved into (row menu → Move).
+model Folder {
+  id          String      @id @default(cuid())
+  workspaceId String
+  workspace   Workspace   @relation(fields: [workspaceId], references: [id])
+  name        String
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+  tables      DataTable[]
 }
 
 model TableRow {

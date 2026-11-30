@@ -15,6 +15,10 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
       ...(typeof body.favorite === "boolean" ? { favorite: body.favorite } : {}),
       ...(typeof body.name === "string" && body.name.trim() ? { name: body.name.trim() } : {}),
       ...(body.columnState && typeof body.columnState === "object" ? { columnState: JSON.stringify(body.columnState) } : {}),
+      // AUD-188/189/192: workbook description, tags, folder (Move).
+      ...(typeof body.description === "string" ? { description: body.description.trim() || null } : {}),
+      ...(Array.isArray(body.tags) ? { tags: JSON.stringify(body.tags.filter((t: unknown) => typeof t === "string" && t.trim()).map((t: string) => t.trim()).slice(0, 20)) } : {}),
+      ...(body.folderId === null ? { folderId: null } : typeof body.folderId === "string" && body.folderId.trim() ? { folderId: body.folderId.trim() } : {}),
     },
   });
   return NextResponse.json({ table: updated });
