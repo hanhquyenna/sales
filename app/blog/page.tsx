@@ -10,14 +10,6 @@ export const dynamic = "force-dynamic";
 
 const WRAP = "mx-auto w-full max-w-[1328px] px-4 sm:px-6";
 
-// Categories live here, with the index, so the filter chips above the grid
-// always match the posts shown. Keys are post slugs.
-const CATEGORIES: Record<string, string> = {
-  "quarry-vs-clay": "Comparisons",
-  "how-waterfall-enrichment-works": "Enrichment",
-  "pay-per-result-not-per-seat": "Pricing",
-};
-
 const FEATURED_SLUG = "quarry-vs-clay";
 
 export default async function BlogIndex() {
@@ -28,7 +20,7 @@ export default async function BlogIndex() {
     date: p.date,
     excerpt: p.excerpt,
     image: p.image,
-    category: CATEGORIES[p.slug] ?? "Notes",
+    category: p.category,
   }));
 
   return (

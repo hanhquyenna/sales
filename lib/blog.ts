@@ -8,8 +8,17 @@ export interface Post {
   date: string;
   excerpt: string;
   image: string;
+  category: string;
   html: string;
 }
+
+/* One category per post, defined here with the data so the index cards
+   and the article header can never disagree. Keys are post slugs. */
+export const POST_CATEGORIES: Record<string, string> = {
+  "quarry-vs-clay": "Comparisons",
+  "how-waterfall-enrichment-works": "Enrichment",
+  "pay-per-result-not-per-seat": "Pricing",
+};
 
 const DIR = path.join(process.cwd(), "content", "blog");
 
@@ -29,6 +38,7 @@ function parse(raw: string, slug: string): Post {
     date: meta.date ?? "",
     excerpt: meta.excerpt ?? "",
     image: meta.image ?? "",
+    category: POST_CATEGORIES[slug] ?? "Notes",
     html: marked.parse(body) as string,
   };
 }

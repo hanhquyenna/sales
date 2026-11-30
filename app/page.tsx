@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import Nav from "@/components/site/Nav";
 import HeroScene from "@/components/site/HeroScene";
+import MeetingBand from "@/components/site/MeetingBand";
 import Footer from "@/components/site/Footer";
 import Reveal from "@/components/site/Reveal";
 
@@ -101,11 +102,12 @@ function QuoteTile({ t, feature = false }: { t: (typeof TESTIMONIALS)[number]; f
    rhythm Clay sets with its wide mid-page band (1184x533 inside the 1280
    container). No video: motion is code — the waterfall's tile stream is
    a perfectly periodic strip sliding down its channel (it only ever
-   moves downstream), the meeting's figure groups bob gently at
-   different phases. Layers register on a stage that cover-scales like
+   moves downstream). Layers register on a stage that cover-scales like
    the old video did, so the composition holds at every viewport; the
    observer pauses a band's motion while it is off screen. Everything is
-   server-rendered visible — reduced motion simply stops the loops. */
+   server-rendered visible — reduced motion simply stops the loops.
+   (This component now serves the waterfall band only; the meeting band
+   below the feature grid is a real stock video — see MeetingBand.) */
 function LayeredBand({ plate, alt, frameClass, stageClass, children }: { plate: string; alt: string; frameClass: string; stageClass: string; children: ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -871,32 +873,30 @@ const BLOCKS: Array<{ art: string; title: string; line: string; href: string; fi
 
 function Infrastructure() {
   return (
-    <section className={`${WRAP} pt-24`}>
+    <section className="pt-24">
       <Reveal animate>
-        <h2 className="text-center text-[40px] font-semibold tracking-[-0.02em] md:text-[48px]">
-          Start with what{" "}<span className="text-ink/45">you need today</span>
-        </h2>
-        <div className="group relative mt-10 h-[280px] overflow-hidden rounded-[36px] md:h-[380px]">
-          <LayeredBand
-            plate="/art/band-meeting-plate.webp"
-            alt="Tiny clay people meet around a long grid table on a strata terrace, a small lime flag at its head"
-            frameClass="absolute inset-0"
-            stageClass="band-stage-meeting"
-          >
-            {/* Side desk with magnifier and sealed envelope — static. */}
-            <BandLayer src="/art/band-meeting-desk.webp" left={5.63} top={61.93} width={11.15} ratio="1330 / 1208" />
-            {/* Standing trio on the table's far edge — gentle bob. */}
-            <BandLayer src="/art/band-meeting-figures-a.webp" left={46.3} top={19.47} width={12.59} ratio="1300 / 1102" className="band-bob" />
-            {/* Seated trio in front — bob at a different phase. */}
-            <BandLayer src="/art/band-meeting-figures-b.webp" left={37.55} top={57.54} width={16.57} ratio="1632 / 1197" className="band-bob band-bob-b" />
-            {/* Presenter with the lime flag — kept fully still: the flag
-                is part of the same cut-out, so any rock would swing the
-                whole figure on its base and read as a wobble, not a
-                flutter. Stillness is the calmer, Clay-like choice. */}
-            <BandLayer src="/art/band-meeting-presenter.webp" left={82.76} top={48.25} width={8.01} ratio="938 / 1547" />
-          </LayeredBand>
+        <div className={WRAP}>
+          <h2 className="text-center text-[40px] font-semibold tracking-[-0.02em] md:text-[48px]">
+            Start with what{" "}<span className="text-ink/45">you need today</span>
+          </h2>
         </div>
-        <div className="mt-5 grid grid-cols-2 gap-4 lg:grid-cols-4">
+        {/* Meeting band: a real office stock video, full-bleed like a
+            second hero (owner order, 30 Nov 2026). Clay's own full-bleed
+            band measures x=0 at 1440 wide (home-measure.json), so the
+            video leaves the 1280 container; heading and grid keep it.
+            Spacing: heading -> band stays mt-10 (40px, the page's inner
+            rhythm); band -> grid is mt-24 (96px), the page's section
+            rhythm (every section is pt-24) — it was mt-5 (20px), the
+            page's one spacing outlier. Clay's reps band leaves 112px
+            below its video, the same ~100px class. The old clay-figure
+            LayeredBand scene is unreferenced; its art files stay in
+            public/art. Footage source + licence: components/site/
+            MeetingBand.tsx. */}
+        <div className="relative mt-10 h-[320px] w-full overflow-hidden sm:h-[440px] lg:h-[560px] xl:h-[620px]">
+          <MeetingBand />
+        </div>
+        <div className={`${WRAP} mt-24`}>
+          <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
           {BLOCKS.map((b) => (
             <Link key={b.title} href={b.href} className="group block cursor-pointer overflow-hidden rounded-[24px] bg-white ring-1 ring-black/5 transition-[background-color] duration-300 [transition-timing-function:cubic-bezier(0.075,0.82,0.165,1)] hover:bg-[#faf7ee] focus-visible:bg-[#faf7ee] focus-visible:outline-2 focus-visible:outline-dashed focus-visible:outline-offset-[3px] focus-visible:outline-ink">
               <div className="relative h-[110px] overflow-hidden sm:h-[210px] lg:h-[160px] xl:h-[196px]">
@@ -913,6 +913,7 @@ function Infrastructure() {
               </div>
             </Link>
           ))}
+          </div>
         </div>
       </Reveal>
     </section>
@@ -1162,7 +1163,7 @@ const LEARN = [
     excerpt: "Clay splits its bill into actions and data credits and charges per seat. Quarry runs everything, searches, emails, even held meetings, from a single credit balance, priced per result.",
   },
   {
-    img: "/art/blog/waterfall.webp", tag: "How it works", title: "How checking source after source works", href: "/blog/how-waterfall-enrichment-works",
+    img: "/art/blog/office-meeting.webp", tag: "How it works", title: "How checking source after source works", href: "/blog/how-waterfall-enrichment-works",
     excerpt: "One column, many sources in sequence, stop at the first hit. Why source-by-source checks find more emails than any single provider, and why you should only pay for the hit.",
   },
   {
