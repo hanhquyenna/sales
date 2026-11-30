@@ -4,8 +4,9 @@ import { useRouter } from "next/navigation";
 import { useToasts } from "./Toasts";
 
 interface TableOption { id: string; name: string; sourceType: string; _count: { rows: number } }
+interface HubSpotListOption { listId: string; name: string; size?: number }
 
-export default function ImportData({ initialTables }: { initialTables?: TableOption[] }) {
+export default function ImportData({ initialTables, hubspotConnected }: { initialTables?: TableOption[]; hubspotConnected?: boolean }) {
   const router = useRouter();
   const { push } = useToasts();
   const fileRef = useRef<HTMLInputElement>(null);
@@ -18,6 +19,36 @@ export default function ImportData({ initialTables }: { initialTables?: TableOpt
   const [tablesLoaded, setTablesLoaded] = useState(initialTables !== undefined);
   const [sourceId, setSourceId] = useState(initialTables?.[0]?.id ?? "");
   const [copyName, setCopyName] = useState("");
+
+  // HubSpot import: the account's contact lists, loaded on demand.
+  const [hsLists, setHsLists] = useState<HubSpotListOption[] | null>(null);
+  const [hsError, setHsError] = useState("");
+  const [hsListId, setHsListId] = useState("");
+  const [hsName, setHsName] = useState("");
+
+  useEffect(() => {
+    if (!hubspotConnected) return;
+    fetch("/api/integrations/hubspot/lists").then((r) => r.json()).then((j) => {
+      if (j.error) { setHsError(j.error); setHsLists([]); return; }
+      const lists: HubSpotListOption[] = j.lists ?? [];
+      setHsLists(lists);
+      if (lists[0]) { setHsListId(lists[0].listId); setHsName(lists[0].name); }
+    }).catch(() => { setHsError("Could not load your HubSpot lists."); setHsLists([]); });
+  }, [hubspotConnected]);
+
+  async function submitHubSpot() {
+    if (!hsListId) { push("No list selected", "Choose one of your HubSpot contact lists first."); return; }
+    setBusy(true);
+    const res = await fetch("/api/tables/import", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ hubspotListId: hsListId, name: hsName || undefined }),
+    });
+    const j = await res.json().catch(() => ({}));
+    setBusy(false);
+    if (!res.ok) { push("Import failed", j.error || ""); return; }
+    push("HubSpot list imported", `Created table "${hsName}" with ${j.rows} rows - no credits charged.${j.skippedDuplicates ? ` ${j.skippedDuplicates} duplicate${j.skippedDuplicates === 1 ? "" : "s"} skipped - already in your workspace or repeated in the list.` : ""}`);
+    router.push(`/app/tables/${j.tableId}`);
+  }
 
   useEffect(() => {
     fetch("/api/tables").then((r) => r.json()).then((j) => {
@@ -92,6 +123,47 @@ export default function ImportData({ initialTables }: { initialTables?: TableOpt
           {busy ? "Importing…" : "Import CSV - create table"}
         </button>
       </div>
+
+      {/* HubSpot - import one of the connected account's contact lists */}
+      {hubspotConnected && (
+        <div className="mt-4 rounded-[24px] bg-white p-6 ring-1 ring-line">
+          <div className="font-bold">HubSpot</div>
+          <p className="mt-1 text-sm text-ink-soft">Import a contact list from your connected HubSpot account. The contacts become a table you can run find and verify columns on - and sync the results back to HubSpot from the table.</p>
+          {hsLists === null ? (
+            <p className="mt-3 text-sm text-ink-soft">Loading your HubSpot lists…</p>
+          ) : hsError ? (
+            <p className="mt-3 text-sm text-red-700">{hsError}</p>
+          ) : hsLists.length === 0 ? (
+            <p className="mt-3 text-sm text-ink-soft">No contact lists found in your HubSpot account.</p>
+          ) : (
+            <>
+              <label className="mt-4 block">
+                <span className="text-sm font-semibold">Contact list</span>
+                <select
+                  value={hsListId}
+                  onChange={(e) => {
+                    setHsListId(e.target.value);
+                    const l = hsLists.find((x) => x.listId === e.target.value);
+                    if (l) setHsName(l.name);
+                  }}
+                  className="mt-1.5 h-8 w-full rounded-md border border-line bg-white px-2.5 text-sm outline-none focus:border-[#b9b7b0]"
+                >
+                  {hsLists.map((l) => (
+                    <option key={l.listId} value={l.listId}>{l.name}{typeof l.size === "number" ? ` - ${l.size} contacts` : ""}</option>
+                  ))}
+                </select>
+              </label>
+              <label className="mt-3 block">
+                <span className="text-sm font-semibold">Table name</span>
+                <input value={hsName} onChange={(e) => setHsName(e.target.value)} className="mt-1.5 h-8 w-full rounded-md border border-line bg-white px-2.5 text-sm outline-none focus:border-[#b9b7b0]" />
+              </label>
+              <button onClick={submitHubSpot} disabled={busy} className="mt-4 inline-flex h-8 items-center rounded-md bg-accent px-4 text-sm font-medium text-white disabled:opacity-50">
+                {busy ? "Importing…" : "Import from HubSpot - create table"}
+              </button>
+            </>
+          )}
+        </div>
+      )}
 
       {/* Quarry table - reference "table" source row, renamed for our brand */}
       <div className="mt-4 rounded-[24px] bg-white p-6 ring-1 ring-line">
