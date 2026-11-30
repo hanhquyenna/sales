@@ -27,6 +27,21 @@ const SPEND_PERIODS = ["Last 30 days", "Last 7 days", "Last 90 days"] as const;
 function Tile({ provider, size = 34 }: { provider: ProviderDef; size?: number }) {
   const [loaded, setLoaded] = useState(false);
   const [failed, setFailed] = useState(false);
+  const imgRef = useRef<HTMLImageElement | null>(null);
+  // AUD-171: with SSR the <img> is in the initial HTML and a tiny local
+  // logo can finish loading BEFORE hydration attaches onLoad, so the
+  // load event is missed, `loaded` stays false forever, and the monogram
+  // overlay never unmounts — the logo then paints over the coloured tile
+  // with the white monogram letters bleeding through its transparent
+  // areas (every tile read as a "coloured monogram tile"). Catch the
+  // already-complete case on mount; onLoad/onError still cover the rest.
+  useEffect(() => {
+    const el = imgRef.current;
+    if (el && el.complete) {
+      if (el.naturalWidth > 0) setLoaded(true);
+      else setFailed(true);
+    }
+  }, []);
   if (provider.logo && !failed) {
     return (
       <span
@@ -44,6 +59,7 @@ function Tile({ provider, size = 34 }: { provider: ProviderDef; size?: number })
         )}
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
+          ref={imgRef}
           src={provider.logo}
           alt=""
           width={size}
