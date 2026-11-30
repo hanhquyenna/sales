@@ -32,7 +32,11 @@ export default async function BlogPost({ params }: { params: Promise<{ slug: str
         <h1 className="mt-3 text-[40px] font-semibold leading-[1.05] tracking-[-0.02em] md:text-[48px]">{post.title}</h1>
         <div className="mt-4 text-[15px] text-ink-soft">{`${new Date(post.date).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })} · Quarry`}</div>
         <div className="relative mt-8 aspect-[16/9] w-full overflow-hidden rounded-[28px] bg-cream">
-          <Image src={post.image} alt={post.title} fill className="object-cover" sizes="(max-width: 768px) 100vw, 1536px" priority />
+          {/* AUD-173: blur placeholder — the hero is priority-preloaded but
+              the 446KB source still needs ~400ms in the optimizer on a cold
+              cache; the inlined blur paints the image's own tones at once
+              instead of a blank cream block. */}
+          <Image src={post.image} alt={post.title} fill className="object-cover" sizes="(max-width: 768px) 100vw, 1536px" priority placeholder={post.blur ? "blur" : "empty"} blurDataURL={post.blur || undefined} />
         </div>
         <div
           className="blog-body mt-10 space-y-5 text-[18px] leading-[1.65] text-ink [&_a]:font-medium [&_a]:underline [&_a]:underline-offset-2 [&_figcaption]:mt-3 [&_figcaption]:text-center [&_figcaption]:text-[14px] [&_figcaption]:italic [&_figcaption]:leading-snug [&_figcaption]:text-ink-soft [&_figure]:my-2 [&_h2]:pt-8 [&_h2]:text-[28px] [&_h2]:font-semibold [&_h2]:leading-[1.15] [&_h2]:tracking-[-0.01em] [&_h3]:pt-4 [&_h3]:text-[21px] [&_h3]:font-semibold [&_img]:w-full [&_img]:rounded-[24px] [&_li]:ml-5 [&_li]:list-disc [&_li]:mt-1.5 [&_ol_li]:list-decimal [&_strong]:font-semibold"

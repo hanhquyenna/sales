@@ -21,6 +21,7 @@ export default async function BlogIndex() {
     excerpt: p.excerpt,
     image: p.image,
     category: p.category,
+    blur: p.blur,
   }));
 
   return (

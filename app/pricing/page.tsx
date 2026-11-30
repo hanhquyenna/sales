@@ -284,7 +284,9 @@ export default function PricingPage() {
             {TRUST.map(([title, line]) => (
               <div key={title} className="rounded-[28px] bg-tint-blue/60 p-6 ring-1 ring-black/5 transition duration-300 [transition-timing-function:cubic-bezier(0.075,0.82,0.165,1)]">
                 <span className="relative block h-11 w-11 overflow-hidden rounded-[13px] bg-cream ring-1 ring-black/5">
-                  <Image src="/art/icon-trust-shield.webp" alt="" fill className="object-contain p-1" sizes="44px" />
+                  {/* AUD-173: eager — a lazy icon in a tinted tile flashes
+                      empty cream when the section reveals on scroll. */}
+                  <Image src="/art/icon-trust-shield.webp" alt="" fill className="object-contain p-1" sizes="44px" loading="eager" />
                 </span>
                 <h3 className="mt-4 text-[16.5px] font-semibold leading-snug">{title}</h3>
                 <p className="mt-1.5 text-[14px] leading-snug text-ink-soft">{line}</p>
@@ -336,7 +338,8 @@ export default function PricingPage() {
             {SECURITY.map(([title, line]) => (
               <div key={title} className="card-site p-6">
                 <span className="relative block h-11 w-11 overflow-hidden rounded-[13px] bg-cream ring-1 ring-black/5">
-                  <Image src="/art/icon-trust-shield.webp" alt="" fill className="object-contain p-1" sizes="44px" />
+                  {/* AUD-173: eager — see the trust tiles above. */}
+                  <Image src="/art/icon-trust-shield.webp" alt="" fill className="object-contain p-1" sizes="44px" loading="eager" />
                 </span>
                 <h3 className="mt-4 text-[16.5px] font-semibold leading-snug">{title}</h3>
                 <p className="mt-1.5 text-[14px] leading-snug text-ink-soft">{line}</p>

@@ -39,9 +39,10 @@ const WORKSPACE_ITEMS: Item[] = [
   { href: "/app/settings/team", label: "Team", icon: ICONS.team },
   { href: "/app/settings/connections", label: "Connections", icon: ICONS.connections },
   { href: "/app/settings/billing", label: "Plan & billing", icon: ICONS.billing },
-  // The Usage page itself lives at /app/settings/credit-usage (the rail href
-  // redirects there); both paths must resolve to this item for the active
-  // state and the breadcrumb.
+  // The Usage page renders at both /app/settings/usage (the rail href,
+  // AUD-173: renders the page directly, no redirect) and
+  // /app/settings/credit-usage; both paths must resolve to this item
+  // for the active state and the breadcrumb.
   { href: "/app/settings/usage", label: "Usage", icon: ICONS.usage, aliases: ["/app/settings/credit-usage"] },
   { href: "/app/settings/referrals", label: "Referrals", icon: ICONS.referrals },
   { href: "/app/settings/enrichments", label: "Enrichments", icon: ICONS.enrichments },

@@ -45,7 +45,9 @@ export default function PlanCard({
     >
       <div className={`relative h-[136px] shrink-0 rounded-[18px] ${p.band}`}>
         <span className={`absolute -top-4 left-4 block h-[70px] w-[70px] overflow-hidden rounded-[14px] ${p.tile} shadow-[0_10px_20px_-6px_rgba(0,0,0,0.28)]`}>
-          <Image src={p.icon} alt="" fill className="object-contain p-1" sizes="70px" />
+          {/* AUD-173: preload — the plan icon tile must not paint empty
+              mint while the optimizer warms up (same flash as the packs). */}
+          <Image src={p.icon} alt="" fill className="object-contain p-1" sizes="70px" priority />
         </span>
         {p.recommended && (
           <span className="absolute right-4 top-4 rounded-full bg-white px-3.5 py-1.5 text-[14.5px] font-medium leading-none text-black">Recommended</span>

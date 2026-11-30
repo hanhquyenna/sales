@@ -1,6 +1,7 @@
 import { promises as fs } from "fs";
 import path from "path";
 import { marked } from "marked";
+import { BLOG_BLUR } from "./blog-blur";
 
 export interface Post {
   slug: string;
@@ -10,6 +11,10 @@ export interface Post {
   image: string;
   category: string;
   html: string;
+  // AUD-173: inlined 12px blur placeholder for the post image ("" when
+  // no placeholder was generated for it) — paints the image's own tones
+  // on the first paint instead of a blank cream block.
+  blur: string;
 }
 
 /* One category per post, defined here with the data so the index cards
@@ -40,6 +45,7 @@ function parse(raw: string, slug: string): Post {
     image: meta.image ?? "",
     category: POST_CATEGORIES[slug] ?? "Notes",
     html: marked.parse(body) as string,
+    blur: BLOG_BLUR[meta.image ?? ""] ?? "",
   };
 }
 

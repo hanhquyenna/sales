@@ -34,7 +34,10 @@ export default function PackCard({ pack, onAction, href, actionLabel, disabled }
     <article className="relative flex flex-col rounded-[18px] bg-[#F9F8F6] transition duration-300 [transition-timing-function:cubic-bezier(0.075,0.82,0.165,1)]">
       <div className={`relative h-[136px] shrink-0 rounded-[24px] ${PACK_BAND}`}>
         <span className={`absolute -top-4 left-4 block h-14 w-14 overflow-hidden rounded-[14px] ${PACK_TILE} shadow-[0_10px_20px_-6px_rgba(0,0,0,0.28)]`}>
-          <Image src={pack.icon} alt="" fill className="object-contain p-1" sizes="56px" />
+          {/* AUD-173: the pack icon is the card's visual anchor and sits
+              above the fold on /app/usage — preload it so the mint tile
+              never paints empty while the optimizer warms up. */}
+          <Image src={pack.icon} alt="" fill className="object-contain p-1" sizes="56px" priority />
         </span>
         <div className="absolute inset-x-0 bottom-0 px-4 pb-4">
           <h3 className="text-[27px] font-semibold leading-none text-white">{fmtCredits(pack.credits)} credits</h3>
@@ -106,7 +109,9 @@ export function PackChip({ pack, onAction }: { pack: TopupPack; onAction: (credi
       className="flex flex-col items-center gap-1 rounded-[14px] bg-white px-3 py-3 text-sm font-semibold ring-1 ring-black/10 transition duration-300 [transition-timing-function:cubic-bezier(0.075,0.82,0.165,1)] hover:bg-[#EFEEE9] dark:bg-[#2c2c2b] dark:ring-[#3a3a38] dark:hover:bg-[#3a3a38]"
     >
       <span className={`relative block h-9 w-9 overflow-hidden rounded-[10px] ${PACK_TILE}`}>
-        <Image src={pack.icon} alt="" fill className="object-contain p-0.5" sizes="36px" />
+        {/* AUD-173: same preload as the full card — the chip's icon tile
+            must not flash empty mint when the top-up modal opens. */}
+        <Image src={pack.icon} alt="" fill className="object-contain p-0.5" sizes="36px" priority />
       </span>
       <span>+{fmtCredits(pack.credits)}</span>
       <span className="text-xs font-medium text-ink-soft dark:text-[#a3a29b]">{fmtUsdWhole(pack.usd)}</span>
