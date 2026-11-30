@@ -26,7 +26,16 @@ export default function PlanSelectorClient(props: {
   const changed = selected !== props.currentPlan || (selected !== "Enterprise" && period !== props.currentPeriod);
   const chosenPrice = planMonthlyPrice(chosen, period);
 
-  const creditsPct = current.monthlyCredits > 0
+  // AUD-177: the balance is ONE balance (grants, top-ups and rollover all
+  // land in it), so "X of Y" is only truthful while the balance sits
+  // inside the plan's monthly allowance. A Demo-grant balance (e.g.
+  // 5,000 on the Free plan's 150) would otherwise read "4,998.8 of
+  // 150" with a full bar. Above the allowance — or on a plan with no
+  // fixed allowance (Enterprise) — show the balance on its own and say
+  // how much of it sits above the plan's monthly credits.
+  const hasAllowance = current.monthlyCredits > 0;
+  const overAllowance = hasAllowance && props.creditBalance > current.monthlyCredits;
+  const creditsPct = hasAllowance
     ? Math.min(100, Math.round((props.creditBalance / current.monthlyCredits) * 100))
     : 0;
 
@@ -86,14 +95,39 @@ export default function PlanSelectorClient(props: {
         </div>
         <div>
           <div className="text-[13px] text-ink-soft">Monthly credits</div>
-          <div className="mt-0.5 flex items-center gap-3">
-            <span className="text-[15px] font-medium">
-              {fmtCredits(props.creditBalance)} of {fmtCredits(current.monthlyCredits)}
-            </span>
-            <span className="h-2 flex-1 rounded-full bg-cream-dark">
-              <span className="block h-2 rounded-full bg-accent" style={{ width: `${creditsPct}%` }} />
-            </span>
-          </div>
+          {overAllowance ? (
+            <>
+              <div className="mt-0.5 flex items-center gap-3">
+                <span className="text-[15px] font-medium">
+                  {fmtCredits(props.creditBalance)} credits
+                </span>
+                <span className="h-2 flex-1 rounded-full bg-cream-dark">
+                  <span className="block h-2 rounded-full bg-accent" style={{ width: "100%" }} />
+                </span>
+              </div>
+              <div className="mt-1 text-[13px] text-ink-soft">
+                Includes {fmtCredits(props.creditBalance - current.monthlyCredits)} above your plan&apos;s {fmtCredits(current.monthlyCredits)} monthly credits.
+              </div>
+            </>
+          ) : !hasAllowance ? (
+            <>
+              <div className="mt-0.5 text-[15px] font-medium">
+                {fmtCredits(props.creditBalance)} credits
+              </div>
+              <div className="mt-1 text-[13px] text-ink-soft">
+                Your plan has no fixed monthly credit allowance.
+              </div>
+            </>
+          ) : (
+            <div className="mt-0.5 flex items-center gap-3">
+              <span className="text-[15px] font-medium">
+                {fmtCredits(props.creditBalance)} of {fmtCredits(current.monthlyCredits)}
+              </span>
+              <span className="h-2 flex-1 rounded-full bg-cream-dark">
+                <span className="block h-2 rounded-full bg-accent" style={{ width: `${creditsPct}%` }} />
+              </span>
+            </div>
+          )}
         </div>
       </div>
 
