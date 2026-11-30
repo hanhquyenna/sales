@@ -7,7 +7,7 @@ export const dynamic = "force-dynamic";
 
 const NAV: Array<[string, string]> = [
   ["/admin", "Overview"],
-  ["/admin/vendors", "Vendor accounts"],
+  ["/admin/vendors", "Vendors"],
   ["/admin/waterfalls", "Waterfalls"],
   ["/admin/jobs", "Jobs"],
   ["/admin/orders", "Orders"],
