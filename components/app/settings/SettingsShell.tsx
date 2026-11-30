@@ -146,8 +146,16 @@ export default function SettingsShell({
   // The filter menu never survives its panel closing.
   useEffect(() => { if (!notifOpen) setNotifFilterOpen(false); }, [notifOpen]);
 
+  // AUD-169: aliases resolve ONE exact path each and must NOT prefix-match
+  // — the Workspace alias "/app/settings" used to claim every subpage via
+  // startsWith(p + "/"), so the rail + breadcrumb showed "Workspace" on
+  // Connections, Billing, Team, etc. Hrefs keep prefix matching so
+  // sub-routes (e.g. /billing/plan-selector) still resolve to their parent
+  // section; /app/settings itself still renders Workspace directly (AUD-159).
   const current = ALL_ITEMS.find((i) =>
-    [i.href, ...(i.aliases ?? [])].some((p) => pathname === p || pathname.startsWith(p + "/")),
+    pathname === i.href ||
+    pathname.startsWith(i.href + "/") ||
+    (i.aliases ?? []).includes(pathname),
   ) ?? WORKSPACE_ITEMS[0];
 
   return (
