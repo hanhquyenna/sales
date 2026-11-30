@@ -117,8 +117,18 @@ function LayeredBand({ plate, alt, frameClass, stageClass, children }: { plate: 
     const el = ref.current;
     if (!el) return;
     const io = new IntersectionObserver(
-      ([entry]) => {
-        el.dataset.bandLive = entry.isIntersecting ? "true" : "false";
+      (entries) => {
+        /* AUD-174: take the LAST entry, not the first. One callback can
+           carry several entries, and a transient re-raster (e.g. a
+           screenshot capture) queues a stale ratio-0 entry followed by
+           the real ratio-1 entry in the SAME batch. Reading only
+           entries[0] applied the stale "not intersecting" and paused
+           the strip forever — the band sat visibly in view, centred,
+           with the animation frozen, because no further intersection
+           change ever fired to correct it. The last entry is the
+           current state. */
+        const last = entries[entries.length - 1];
+        el.dataset.bandLive = last.isIntersecting ? "true" : "false";
       },
       { threshold: 0.05 }
     );
@@ -159,7 +169,11 @@ function WaterfallBand() {
             {/* Tile stream: clipped to the left channel gully and faded
                 out where the channel breaks up mid-terrace. The strip is
                 the tiles-b ribbon made perfectly periodic (4 repeats), so
-                the -25% loop is seamless and always flows downstream. */}
+                the -25%→0 loop is seamless and always flows downstream
+                (AUD-174: the old 0→-25% loop ran the tiles UP the
+                channel, away from the table). The loop traverses exactly
+                the same strip positions as before, in reverse, so the
+                channel stays covered at every point of the cycle. */}
             <div
               aria-hidden="true"
               className="absolute inset-0"
