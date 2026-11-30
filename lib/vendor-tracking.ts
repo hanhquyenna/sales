@@ -304,7 +304,14 @@ export async function ensureVendorTracking(): Promise<void> {
           currency: p.currency ?? "USD", priceNote: p.priceNote ?? "", pricingModel: p.pricingModel,
           source: p.source, sourceDate: new Date(p.sourceDate),
         },
-        update: {},
+        // The seed is the source of truth: re-seeding refreshes the
+        // research-controlled fields (admin never edits prices). Without
+        // this, a corrected priceNote/source in the seed would never reach
+        // rows created by an earlier seed.
+        update: {
+          price: p.price, currency: p.currency ?? "USD", priceNote: p.priceNote ?? "",
+          pricingModel: p.pricingModel, source: p.source, sourceDate: new Date(p.sourceDate),
+        },
       });
     }
   }
