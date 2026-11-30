@@ -1163,7 +1163,7 @@ const LEARN = [
     excerpt: "Clay splits its bill into actions and data credits and charges per seat. Quarry runs everything, searches, emails, even held meetings, from a single credit balance, priced per result.",
   },
   {
-    img: "/art/blog/office-meeting.webp", tag: "How it works", title: "How checking source after source works", href: "/blog/how-waterfall-enrichment-works",
+    img: "/art/blog/waterfall.webp", tag: "How it works", title: "How checking source after source works", href: "/blog/how-waterfall-enrichment-works",
     excerpt: "One column, many sources in sequence, stop at the first hit. Why source-by-source checks find more emails than any single provider, and why you should only pay for the hit.",
   },
   {

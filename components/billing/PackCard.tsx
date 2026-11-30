@@ -31,7 +31,7 @@ export default function PackCard({ pack, onAction, href, actionLabel, disabled }
   const ctaCls =
     "flex h-[44px] items-center justify-center rounded-[14px] border border-black/15 bg-white text-[16px] font-medium transition duration-300 [transition-timing-function:cubic-bezier(0.075,0.82,0.165,1)] hover:bg-[#EFEEE9] disabled:opacity-50";
   return (
-    <article className="relative flex flex-col rounded-[24px] bg-[#F9F8F6] transition duration-300 [transition-timing-function:cubic-bezier(0.075,0.82,0.165,1)]">
+    <article className="relative flex flex-col rounded-[18px] bg-[#F9F8F6] transition duration-300 [transition-timing-function:cubic-bezier(0.075,0.82,0.165,1)]">
       <div className={`relative h-[136px] shrink-0 rounded-[24px] ${PACK_BAND}`}>
         <span className={`absolute -top-4 left-4 block h-14 w-14 overflow-hidden rounded-[14px] ${PACK_TILE} shadow-[0_10px_20px_-6px_rgba(0,0,0,0.28)]`}>
           <Image src={pack.icon} alt="" fill className="object-contain p-1" sizes="56px" />

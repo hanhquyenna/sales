@@ -99,12 +99,15 @@ export default function BillingClient(props: {
 
   return (
     <div>
-      <h1 className="text-[28px] font-semibold leading-tight">Plan &amp; billing</h1>
+      <h1 className="text-[22px] font-semibold leading-tight">Plan &amp; billing</h1>
 
-      <div className="mt-6 flex items-center gap-2.5">
+      <div className="mt-6 flex flex-wrap items-center gap-2.5">
         <span className="text-base font-semibold">Plan</span>
         <span className="rounded-md px-2 py-0.5 text-[13px] font-medium text-white" style={{ background: planBandHex }}>{props.planName}</span>
-        <div className="ml-auto flex items-center gap-2">
+        <div className="ml-auto flex flex-wrap items-center gap-2">
+          <Link href="/app/usage" className="rounded-lg border border-line bg-white px-3.5 py-1.5 text-sm font-medium hover:bg-cream dark:border-[#3a3a38] dark:bg-[#2c2c2b] dark:hover:bg-[#3a3a38]">
+            Buy more credits
+          </Link>
           <Link href="/app/settings/credit-usage" className="rounded-lg border border-line bg-white px-3.5 py-1.5 text-sm font-medium hover:bg-cream dark:border-[#3a3a38] dark:bg-[#2c2c2b] dark:hover:bg-[#3a3a38]">
             See usage
           </Link>
@@ -132,7 +135,7 @@ export default function BillingClient(props: {
         </div>
       </div>
 
-      <div className="mt-3 grid grid-cols-3 gap-4 rounded-[24px] bg-[#F9F8F6] px-5 py-4 ring-1 ring-line dark:bg-[#222221] dark:ring-[#2c2c2b]">
+      <div className="mt-3 grid grid-cols-1 gap-4 rounded-[24px] bg-white px-5 py-4 ring-1 ring-line sm:grid-cols-3 dark:bg-[#222221] dark:ring-[#2c2c2b]">
         <div>
           <div className="text-[13px] text-ink-soft">Pricing</div>
           <div className="mt-1 flex items-center gap-1.5 text-sm font-medium">
@@ -175,10 +178,10 @@ export default function BillingClient(props: {
         </div>
       </div>
 
-      <div className="mt-3 grid grid-cols-3 gap-4 rounded-2xl border border-line bg-white px-5 py-4 dark:border-[#2c2c2b] dark:bg-[#222221]">
+      <div className="mt-3 grid grid-cols-1 gap-4 rounded-2xl border border-line bg-white px-5 py-4 sm:grid-cols-3 dark:border-[#2c2c2b] dark:bg-[#222221]">
         <div>
           <div className="text-[13px] text-ink-soft">Billing info</div>
-          <div className="mt-1 break-all text-sm font-medium">{props.billingEmail}</div>
+          <div className="mt-1 break-words text-sm font-medium">{props.billingEmail}</div>
         </div>
         <div>
           <div className="text-[13px] text-ink-soft">Payment info</div>

@@ -74,7 +74,7 @@ export default function PlanSelectorClient(props: {
       </div>
 
       <h2 className="mt-8 text-xl font-semibold">Your current plan</h2>
-      <div className="mt-3 grid grid-cols-[140px_1fr_1fr] items-center gap-6 rounded-[24px] bg-[#F9F8F6] px-6 py-5 ring-1 ring-line">
+      <div className="mt-3 grid grid-cols-1 items-center gap-6 rounded-[24px] bg-white px-6 py-5 ring-1 ring-line sm:grid-cols-[140px_1fr_1fr]">
         <div>
           <div className="text-[13px] text-ink-soft">Base plan</div>
           <div className="mt-0.5 flex items-center gap-2 text-[15px] font-medium">

@@ -76,6 +76,7 @@ type MenuKind = "product" | "solutions" | "resources" | "company" | null;
 export default function Nav() {
   const [menu, setMenu] = useState<MenuKind>(null);
   const [paletteOpen, setPaletteOpen] = useState(false);
+  const [mobileOpen, setMobileOpen] = useState(false);
   const [query, setQuery] = useState("");
   const rootRef = useRef<HTMLDivElement>(null);
 
@@ -88,10 +89,11 @@ export default function Nav() {
       if (e.key === "Escape") {
         setPaletteOpen(false);
         setMenu(null);
+        setMobileOpen(false);
       }
     }
     function onClick(e: MouseEvent) {
-      if (rootRef.current && !rootRef.current.contains(e.target as Node)) setMenu(null);
+      if (rootRef.current && !rootRef.current.contains(e.target as Node)) { setMenu(null); setMobileOpen(false); }
     }
     window.addEventListener("keydown", onKey);
     window.addEventListener("mousedown", onClick);
@@ -137,6 +139,20 @@ export default function Nav() {
 
         <div className="ml-auto flex items-center gap-1.5">
           <button
+            onClick={() => { setMobileOpen((v) => !v); setMenu(null); }}
+            className="flex h-10 w-10 items-center justify-center rounded-full transition-colors duration-150 hover:bg-cream-dark lg:hidden"
+            aria-expanded={mobileOpen}
+            aria-label="Menu"
+          >
+            <svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden>
+              {mobileOpen ? (
+                <path d="M5 5l10 10M15 5L5 15" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+              ) : (
+                <path d="M3 5.5h14M3 10h14M3 14.5h14" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+              )}
+            </svg>
+          </button>
+          <button
             onClick={() => setPaletteOpen(true)}
             className="hidden items-center gap-1.5 rounded-full px-2.5 py-2 text-[13px] font-medium text-ink-soft transition-colors duration-150 hover:bg-cream-dark hover:text-ink sm:flex"
             title="Search (⌘K)"
@@ -150,7 +166,7 @@ export default function Nav() {
           <Link href="/login" className="hidden rounded-full px-3.5 py-2 text-[15px] font-medium transition-colors duration-150 hover:bg-cream-dark sm:block">
             Log in
           </Link>
-          <Link href="/contact" className="cta-cream rounded-full bg-[#f3f2ed] px-4 py-2 text-[15px] font-medium">
+          <Link href="/contact" className="cta-cream hidden rounded-full bg-[#f3f2ed] px-4 py-2 text-[15px] font-medium sm:block">
             Get a demo
           </Link>
           <Link href="/signup" className="rounded-full bg-ink px-4 py-2 text-[15px] font-medium text-white transition-colors duration-150 hover:bg-black">
@@ -210,6 +226,28 @@ export default function Nav() {
                 <span className="block text-[13px] text-ink-soft">{i.desc}</span>
               </Link>
             ))}
+          </div>
+        )}
+
+        {/* Mobile menu (AUD-131): below lg the desktop nav is hidden, so the
+            pill gets a hamburger opening the same sections as a flat list. */}
+        {mobileOpen && (
+          <div className="absolute inset-x-0 top-[calc(100%+10px)] max-h-[70vh] overflow-y-auto rounded-[24px] bg-white p-3 ring-1 ring-black/5 lg:hidden">
+            {[{ title: "Product", items: PRODUCT_GROUPS.flatMap((g) => g.items) }, { title: "Solutions", items: SOLUTIONS_MENU }, { title: "Resources", items: RESOURCES_MENU }, { title: "Company", items: COMPANY_MENU }].map((s) => (
+              <div key={s.title} className="mt-2 first:mt-0">
+                <div className="px-3 pb-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-ink-soft">{s.title}</div>
+                {s.items.map((i) => (
+                  <Link key={i.label} href={i.href} onClick={() => setMobileOpen(false)} className="block rounded-2xl px-3 py-2 text-[15px] font-medium transition-colors duration-150 hover:bg-cream">
+                    {i.label}
+                  </Link>
+                ))}
+              </div>
+            ))}
+            <div className="mt-2 border-t border-line pt-2">
+              <Link href="/pricing" onClick={() => setMobileOpen(false)} className="block rounded-2xl px-3 py-2 text-[15px] font-medium transition-colors duration-150 hover:bg-cream">Pricing</Link>
+              <Link href="/login" onClick={() => setMobileOpen(false)} className="block rounded-2xl px-3 py-2 text-[15px] font-medium transition-colors duration-150 hover:bg-cream">Log in</Link>
+              <Link href="/contact" onClick={() => setMobileOpen(false)} className="block rounded-2xl px-3 py-2 text-[15px] font-medium transition-colors duration-150 hover:bg-cream">Get a demo</Link>
+            </div>
           </div>
         )}
       </nav>
