@@ -41,9 +41,11 @@ function Card({ p, priority }: { p: PostCard; priority?: boolean }) {
   );
 }
 
-export default function BlogIndexClient({ posts, featuredSlug, featuredImage }: { posts: PostCard[]; featuredSlug: string; featuredImage?: string }) {
+export default function BlogIndexClient({ posts, featuredSlug, featuredImage, initialCategory }: { posts: PostCard[]; featuredSlug: string; featuredImage?: string; initialCategory?: string }) {
   const categories = ["All", ...Array.from(new Set(posts.map((p) => p.category)))];
-  const [active, setActive] = useState("All");
+  // BLOG-06: article pages link here with ?category= — honour it as the
+  // starting filter (unknown values fall back to All).
+  const [active, setActive] = useState(initialCategory && categories.includes(initialCategory) ? initialCategory : "All");
   const [query, setQuery] = useState("");
   const featured = posts.find((p) => p.slug === featuredSlug) ?? posts[0];
   // The featured slot can show an override image (featured.webp), whose

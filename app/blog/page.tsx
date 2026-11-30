@@ -12,7 +12,9 @@ const WRAP = "mx-auto w-full max-w-[1328px] px-4 sm:px-6";
 
 const FEATURED_SLUG = "quarry-vs-clay";
 
-export default async function BlogIndex() {
+export default async function BlogIndex({ searchParams }: { searchParams?: Promise<{ category?: string }> }) {
+  const sp = searchParams ? await searchParams : undefined;
+  const initialCategory = sp?.category ?? "All";
   const raw = await getPosts();
   const posts: PostCard[] = raw.map((p) => ({
     slug: p.slug,
@@ -30,7 +32,7 @@ export default async function BlogIndex() {
 
       {/* Header + featured + grid (BlogIndexClient owns the header so the
           search field can filter the list client-side — BLOG-01). */}
-      <BlogIndexClient posts={posts} featuredSlug={FEATURED_SLUG} featuredImage="/art/blog/featured.webp" />
+      <BlogIndexClient posts={posts} featuredSlug={FEATURED_SLUG} featuredImage="/art/blog/featured.webp" initialCategory={initialCategory} />
 
       {/* Credits callout */}
       <section className={`${WRAP} pt-20`}>
