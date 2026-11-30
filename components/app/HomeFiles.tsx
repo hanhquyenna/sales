@@ -33,7 +33,7 @@ const CARDS: Array<[CardIconName, string, string, string]> = [
   ["export", "Export a table", "Download any table as a CSV file.", "/app/exports"],
 ];
 
-export default function HomeFiles({ firstName, files }: { firstName: string; files: FileRow[] }) {
+export default function HomeFiles({ firstName, files }: { firstName: string | null; files: FileRow[] }) {
   const router = useRouter();
   const { push } = useToasts();
   const [showLess, setShowLess] = useState(false);
@@ -85,7 +85,10 @@ export default function HomeFiles({ firstName, files }: { firstName: string; fil
   return (
     <div>
       <div className="flex items-start justify-between">
-        <h1 className="text-2xl font-bold">Hey {firstName}, ready to get started?</h1>
+        {/* AUD-178: greet by the user's own first name; when the account
+            carries no usable first name, a neutral greeting with no name
+            — never the workspace name, never an invented name. */}
+        <h1 className="text-2xl font-bold">{firstName ? <>Hey {firstName}, ready to get started?</> : "Ready to get started?"}</h1>
         <button onClick={() => setShowLess((v) => !v)} className="rounded-md border border-line bg-white px-2.5 py-1 text-xs text-ink-soft hover:bg-[#f4f4f2] dark:bg-[#222221] dark:text-[#a3a29b] dark:border-[#2c2c2b] dark:hover:bg-[#2c2c2b]">
           {showLess ? "Show more ▾" : "Show less ▾"}
         </button>
