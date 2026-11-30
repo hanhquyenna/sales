@@ -346,6 +346,16 @@ model VendorProfile {
   docsUrl        String?
   dashboardUrl   String?
   notes          String   @default("")
+  // Payment terms (tracking only, seeded from research — "" = not tracked):
+  billingTrigger     String   @default("") // when the charge lands: at held | at booked | per result…
+  paymentTiming      String   @default("") // prepay / postpay / net days
+  fixedFees          String   @default("") // setup / infrastructure / seat fees
+  minimumCommitment  String   @default("") // e.g. 3-month initial term
+  contactEmail       String   @default("") // order contact from the outreach files
+  intakeMethod       String   @default("") // how a brief/order reaches the vendor
+  paymentShort       String   @default("") // one-line payment summary for the list view
+  paymentTermsSource String   @default("") // research citation for the terms fields
+  paymentTermsDate   DateTime? // date of that source
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
 }
