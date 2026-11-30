@@ -21,6 +21,10 @@ export interface TrackedPrice {
   service: string;
   price: number | null;
   currency?: string; // default USD
+  // USD equivalent stated in a research source for the SAME service (used
+  // only for the credits view when the tracked price is not in USD; never
+  // an invented FX rate — the source is named in priceNote).
+  usdEquivalent?: number;
   priceNote?: string;
   pricingModel: string;
   source: string;
@@ -234,7 +238,7 @@ export const TRACKED_VENDORS: TrackedVendor[] = [
     notes: "Cheapest *verified* held-meeting route after re-verification on its own site (29 Nov 2026). Not yet contacted.",
     prices: [
       { actionKey: "meeting", service: "Held meeting (US)", price: 200, pricingModel: "per attended meeting", priceNote: "US rate $200 per held meeting, first meeting free", source: "sync-design.md — re-verified on arbyn site (29 Nov 2026)", sourceDate: D29 },
-      { actionKey: "meeting", service: "Held meeting (UK)", price: 150, currency: "GBP", pricingModel: "per attended meeting", priceNote: "UK rate £150 per held meeting, first meeting free", source: "sync-design.md — re-verified on arbyn site (29 Nov 2026)", sourceDate: D29 },
+      { actionKey: "meeting", service: "Held meeting (UK)", price: 150, currency: "GBP", usdEquivalent: 200, pricingModel: "per attended meeting", priceNote: "UK rate £150 per held meeting, first meeting free. Credits use the US rate for the same service ($200, credit-price-book.csv row 11) as the USD equivalent — no FX rate invented", source: "sync-design.md — re-verified on arbyn site (29 Nov 2026)", sourceDate: D29 },
     ],
   },
   {
@@ -308,14 +312,33 @@ export async function ensureVendorTracking(): Promise<void> {
 
 // ---- View helpers (sell side + margin are computed, never stored) ----
 
-export interface SellInfo { label: string; sellUsd: number | null; sellable: boolean }
+export interface SellInfo { label: string; sellUsd: number | null; sellCredits: number | null; sellable: boolean }
 
 export function sellInfoFor(actionKey: string): SellInfo | null {
-  if (actionKey === "call") return { label: UPGRADES.call.label, sellUsd: UPGRADES.call.priceUsd, sellable: true };
-  if (actionKey === "meeting") return { label: UPGRADES.meeting.label, sellUsd: UPGRADES.meeting.priceUsd, sellable: true };
+  if (actionKey === "call") return { label: UPGRADES.call.label, sellUsd: UPGRADES.call.priceUsd, sellCredits: UPGRADES.call.credits, sellable: true };
+  if (actionKey === "meeting") return { label: UPGRADES.meeting.label, sellUsd: UPGRADES.meeting.priceUsd, sellCredits: UPGRADES.meeting.credits, sellable: true };
   const def = ACTIONS[actionKey as ActionKey];
   if (!def) return null;
-  return { label: def.label, sellUsd: Math.round(def.credits * CREDIT_USD * 10000) / 10000, sellable: def.sellable };
+  return { label: def.label, sellUsd: Math.round(def.credits * CREDIT_USD * 10000) / 10000, sellCredits: def.credits, sellable: def.sellable };
+}
+
+// ---- Credits standardisation (§3c) ----
+// Every tracked price ALSO in credits: USD price ÷ $0.10 per credit. A
+// non-USD price converts only via a USD equivalent stated in a research
+// source for the same service (TrackedPrice.usdEquivalent); without one
+// the credits cell stays empty rather than guessing an FX rate.
+export function costCreditsFor(p: { price: number | null; currency?: string; usdEquivalent?: number }): { credits: number; approx: boolean } | null {
+  if (p.price == null) return null;
+  if ((p.currency ?? "USD") === "USD") return { credits: Math.round((p.price / CREDIT_USD) * 10000) / 10000, approx: false };
+  if (p.usdEquivalent != null) return { credits: Math.round((p.usdEquivalent / CREDIT_USD) * 10000) / 10000, approx: true };
+  return null;
+}
+
+export function costUsdFor(p: { price: number | null; currency?: string; usdEquivalent?: number }): { usd: number; approx: boolean } | null {
+  if (p.price == null) return null;
+  if ((p.currency ?? "USD") === "USD") return { usd: p.price, approx: false };
+  if (p.usdEquivalent != null) return { usd: p.usdEquivalent, approx: true };
+  return null;
 }
 
 export function marginPct(price: number, sellUsd: number): number {

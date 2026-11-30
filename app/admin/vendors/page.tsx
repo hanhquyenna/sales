@@ -1,5 +1,5 @@
 import { ensureVendorDefaults } from "@/lib/vendors";
-import { ensureVendorTracking, sellInfoFor, marginPct, freshnessOf } from "@/lib/vendor-tracking";
+import { ensureVendorTracking, sellInfoFor, marginPct, freshnessOf, costCreditsFor, costUsdFor, TRACKED_VENDORS } from "@/lib/vendor-tracking";
 import { prisma } from "@/lib/prisma";
 import AdminVendors from "@/components/app/AdminVendors";
 import VendorTracking, { type TrackedVendorView } from "@/components/app/VendorTracking";
@@ -29,6 +29,12 @@ export default async function AdminVendorsPage() {
     const views = rows.map((p) => {
       const sell = sellInfoFor(p.actionKey);
       const fresh = freshnessOf(p.sourceDate, now);
+      // Credits view (§3c): the seed carries a source-stated USD equivalent
+      // for the one non-USD price (Arbyn UK £150 → US $200); without it the
+      // credits cell stays empty rather than guessing an FX rate.
+      const seed = TRACKED_VENDORS.find((v) => v.vendor === prof.vendor)?.prices.find((s) => s.service === p.service);
+      const costCr = costCreditsFor({ price: p.price, currency: p.currency, usdEquivalent: seed?.usdEquivalent });
+      const costUsd = costUsdFor({ price: p.price, currency: p.currency, usdEquivalent: seed?.usdEquivalent });
       return {
         service: p.service,
         actionKey: p.actionKey,
@@ -42,8 +48,12 @@ export default async function AdminVendorsPage() {
         tier: fresh.tier,
         sellLabel: sell?.label ?? null,
         sellUsd: sell?.sellUsd ?? null,
+        sellCredits: sell?.sellCredits ?? null,
         sellable: sell?.sellable ?? true,
-        margin: p.price != null && p.currency === "USD" && sell?.sellUsd ? marginPct(p.price, sell.sellUsd) : null,
+        costCredits: costCr?.credits ?? null,
+        costCreditsApprox: costCr?.approx ?? false,
+        margin: costUsd && sell?.sellUsd ? marginPct(costUsd.usd, sell.sellUsd) : null,
+        marginApprox: costUsd?.approx ?? false,
       };
     });
     const ages = views.map((v) => v.ageDays);
