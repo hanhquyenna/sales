@@ -464,16 +464,23 @@ function FilterRows({ rows }: { rows: Array<[string, string, string]> }) {
   );
 }
 
-/* Window in the middle, two floating cards overlapping its edges on
-   desktop (Clay's arrangement); on smaller screens the cards sit in a
-   plain grid under the window. */
+/* Window in the middle, two floating cards on desktop (Clay's
+   arrangement); on smaller screens the cards sit in a plain grid
+   under the window. AUD-158: the cards used to straddle the window's
+   side edges and cover the mock table's values (the right-hand card
+   clipped the Location column, the left-hand card covered Name/Title
+   cells, on every panel). Both cards now hang from the window's
+   BOTTOM edge instead — tops aligned 16px above the window's bottom,
+   which is inside the window's 24px bottom padding, so no table cell
+   is ever covered — and the band below gives them room (see the
+   lg:pb on the tour band in Showcase). */
 function Composition({ window, cards }: { window: ReactNode; cards: [ReactNode, ReactNode] }) {
   return (
     <div aria-hidden className="pointer-events-none relative mx-auto max-w-[940px]">
       {window}
       <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:contents">
-        <div className="lg:absolute lg:-bottom-10 lg:left-6 lg:z-10 lg:w-[292px]">{cards[0]}</div>
-        <div className="lg:absolute lg:-right-10 lg:top-6 lg:z-10 lg:w-[264px]">{cards[1]}</div>
+        <div className="lg:absolute lg:left-6 lg:top-[calc(100%-16px)] lg:z-10 lg:w-[292px]">{cards[0]}</div>
+        <div className="lg:absolute lg:-right-10 lg:top-[calc(100%-16px)] lg:z-10 lg:w-[264px]">{cards[1]}</div>
       </div>
     </div>
   );
@@ -752,7 +759,10 @@ function Showcase() {
             </button>
           ))}
         </div>
-        <div className={`relative mt-6 rounded-[36px] px-4 py-8 transition-colors duration-500 sm:px-8 md:px-10 md:py-12 ${current.tint}`}>
+        {/* AUD-158: the floating cards hang 177px below the window's bottom
+            edge at most (tallest card 193px minus the 16px straddle), so the
+            band needs room for them on desktop. */}
+        <div className={`relative mt-6 rounded-[36px] px-4 py-8 transition-colors duration-500 sm:px-8 md:px-10 md:py-12 lg:pb-[200px] ${current.tint}`}>
           <div className="grid">
             {TOUR.map((t, i) => (
               <div key={t.id} data-active={i === active} aria-hidden={i !== active} className="tour-layer [grid-area:1/1]">
@@ -1103,10 +1113,16 @@ function Testimonials() {
                   <Image src={t.photo} alt="" fill draggable={false} className="photo-grade object-cover object-[50%_18%]" sizes="(max-width: 640px) 86vw, 2368px" />
                   <div className="photo-veil absolute inset-0" />
                   <div className="absolute inset-x-0 bottom-0 h-2/5 bg-gradient-to-t from-black/45 to-transparent" />
-                  <div className="absolute bottom-0 left-0 p-6 text-white sm:p-8">
-                    <div className="text-[16px] font-semibold sm:text-[17px]">{t.name}</div>
-                    <div className="text-[13.5px] text-white/75">{t.role}</div>
-                  </div>
+                  {/* AUD-158: the card's own attribution sits under the dialog,
+                      whose background is 97% opaque — the name/role showed
+                      through as a faint ghosted duplicate. Hide it while the
+                      dialog is open; the dialog itself shows name + role. */}
+                  {story !== ti && (
+                    <div className="absolute bottom-0 left-0 p-6 text-white sm:p-8">
+                      <div className="text-[16px] font-semibold sm:text-[17px]">{t.name}</div>
+                      <div className="text-[13.5px] text-white/75">{t.role}</div>
+                    </div>
+                  )}
                   {isActive && story !== ti && (
                     <button
                       onClick={() => setStory(ti)}
