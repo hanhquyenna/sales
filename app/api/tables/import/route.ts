@@ -3,6 +3,13 @@ import { prisma } from "@/lib/prisma";
 import { getCurrentWorkspace } from "@/lib/auth";
 import { createJob, finishJob } from "@/lib/vendors";
 import { parseCsv } from "@/lib/csv";
+import {
+  getHubSpotConnection,
+  getList,
+  listMembershipIds,
+  fetchContactsByIds,
+  HubSpotError,
+} from "@/lib/hubspot";
 
 // Working data import (Clay "Import data" / Find-leads panel rows):
 //  - CSV file: parse the uploaded CSV text and create a table with its rows.
@@ -97,7 +104,9 @@ export async function POST(req: Request) {
   const ctx = await getCurrentWorkspace();
   if (!ctx) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   const body = await req.json().catch(() => ({}));
-  const { name, csv, sourceTableId } = body as { name?: string; csv?: string; sourceTableId?: string };
+  const { name, csv, sourceTableId, hubspotListId } = body as {
+    name?: string; csv?: string; sourceTableId?: string; hubspotListId?: string;
+  };
   const wsId = ctx.workspace.id;
 
   // ---- Mode 2: copy rows from an existing table ("Quarry table") ----
@@ -130,6 +139,69 @@ export async function POST(req: Request) {
       return t;
     });
     await finishJob(jobId, { status: "done", vendor: "Quarry table import", costUsd: 0 });
+    return NextResponse.json({ tableId: table.id, rows: kept.length, skippedDuplicates: skipped, jobId });
+  }
+
+  // ---- Mode 3: import a contact list from the connected HubSpot ----
+  // The list's contacts become the rows of a new table (name, email,
+  // company, title, domain where present). The HubSpot contact id rides
+  // along as the hidden "_hubspotId" field (underscore keys are never
+  // rendered as columns) so the table keeps its link to the source.
+  // Same dedupe rule as every other import, applied before insert.
+  if (hubspotListId) {
+    const conn = await getHubSpotConnection(wsId);
+    if (!conn) {
+      return NextResponse.json({ error: "HubSpot is not connected. Add your Service Key in Settings, Connections first." }, { status: 400 });
+    }
+    let listName = "";
+    let records: Record<string, string>[] = [];
+    try {
+      const list = await getList(conn.secret, String(hubspotListId));
+      listName = list?.name ?? "";
+      const ids = await listMembershipIds(conn.secret, String(hubspotListId), MAX_ROWS);
+      const contacts = await fetchContactsByIds(conn.secret, ids);
+      records = contacts.map((c) => {
+        const rec: Record<string, string> = { _hubspotId: c.id };
+        const person = [c.firstName, c.lastName].filter(Boolean).join(" ").trim();
+        if (person) rec.person = person;
+        if (c.email) rec.email = c.email;
+        if (c.company) rec.company = c.company;
+        if (c.title) rec.title = c.title;
+        if (c.domain) rec.domain = c.domain;
+        return rec;
+      }).filter((r) => Object.keys(r).length > 1);
+    } catch (e) {
+      if (e instanceof HubSpotError) return NextResponse.json({ error: e.message }, { status: 502 });
+      return NextResponse.json({ error: "Could not import from HubSpot." }, { status: 502 });
+    }
+    if (records.length === 0) {
+      return NextResponse.json({ error: "That HubSpot list has no contacts to import." }, { status: 400 });
+    }
+    const existing = await workspaceIdentityKeys(wsId);
+    const { kept, skipped } = dedupeRecords(records, existing);
+    const jobId = await createJob({ workspaceId: wsId, type: "import", payload: { hubspotListId } });
+    const table = await prisma.$transaction(async (tx) => {
+      const t = await tx.dataTable.create({
+        data: {
+          workspaceId: wsId,
+          name: String(name || listName || "HubSpot import"),
+          sourceType: "import",
+          filters: JSON.stringify({
+            importedFrom: "hubspot",
+            hubspotListId: String(hubspotListId),
+            hubspotListName: listName,
+            hubspotConnectionId: conn.id,
+          }),
+        },
+      });
+      if (kept.length > 0) {
+        await tx.tableRow.createMany({
+          data: kept.map((r, i) => ({ tableId: t.id, position: i, data: JSON.stringify(r) })),
+        });
+      }
+      return t;
+    });
+    await finishJob(jobId, { status: "done", vendor: "HubSpot import", costUsd: 0 });
     return NextResponse.json({ tableId: table.id, rows: kept.length, skippedDuplicates: skipped, jobId });
   }
 
