@@ -63,7 +63,13 @@ export default function PlanSelectorClient(props: {
   // is open, so the page reads as its own surface with its own back link.
   return (
     <div className="fixed inset-0 z-[70] overflow-y-auto bg-white">
-      <div className="mx-auto max-w-[1120px] px-6 pt-5">
+      {/* Container matches the pricing page's 1328px wrap (AUD-164/RA-04):
+          at the old 1120px the shared PlanCards rendered ~255px wide, so
+          blurbs wrapped to two lines (pushing the plan name up into the
+          overhanging icon tile) and the 18px info-box text wrapped to
+          two lines. At 1328px the cards are ~305px, exactly like
+          /pricing: names sit clear of the tile, info boxes one line. */}
+      <div className="mx-auto max-w-[1328px] px-6 pt-5">
       <div className="flex items-center gap-3">
         <Link href="/app/settings/billing" className="rounded-lg px-2 py-1 text-lg hover:bg-cream-dark" aria-label="Back">←</Link>
         <h1 className="text-lg font-semibold">Plan selection</h1>
@@ -158,7 +164,7 @@ export default function PlanSelectorClient(props: {
       </div>
 
       <div className="fixed inset-x-0 bottom-0 z-[75] border-t border-line bg-white/95 backdrop-blur">
-        <div className="mx-auto flex max-w-[1120px] items-center justify-end gap-2 px-6 py-3.5">
+        <div className="mx-auto flex max-w-[1328px] items-center justify-end gap-2 px-6 py-3.5">
           <Link href="/app/settings/billing" className="rounded-lg border border-line bg-white px-4 py-2 text-sm font-medium hover:bg-cream">
             Cancel
           </Link>

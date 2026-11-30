@@ -9,8 +9,8 @@ import { UseCaseShell, HeroBlock, StepsGrid, CheckList, PricingStrip, Testimonia
 
 const LEAD_ROWS: Array<[string, string, string, string]> = [
   ["Sarah Whitfield", "HR Director", "Northgate Engineering Ltd", "Manchester · North West"],
-  ["James O'Connell", "Hiring Manager", "Pennine Construction Group", "Leeds · North West"],
-  ["Priya Kaur", "Head of People", "Forge & Beam Structures", "Sheffield · North West"],
+  ["James O'Connell", "Hiring Manager", "Pennine Construction Group", "Leeds · Yorkshire"],
+  ["Priya Kaur", "Head of People", "Forge & Beam Structures", "Sheffield · Yorkshire"],
   ["Tom Ellery", "Operations Director", "Midland Precision Works", "Birmingham · West Midlands"],
   ["Laura Baines", "Talent Acquisition Manager", "Atlas Civils Ltd", "Liverpool · North West"],
 ];
