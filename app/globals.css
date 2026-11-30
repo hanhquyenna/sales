@@ -78,7 +78,12 @@ html, body {
 .marquee-track-fast { animation-duration: 46s; }
 .marquee-track-mid { animation-duration: 52s; }
 .marquee-rev { animation-direction: reverse; }
-.marquee-paused:hover .marquee-track { animation-play-state: paused; }
+/* No hover pause on the trusted mosaic: the band fills most of the
+   viewport when centred, so a whole-band :hover freeze kept the drift
+   stopped for the entire time anyone looked at it (owner report,
+   30 Nov 11:21 — measured: pointer on band => all tracks paused,
+   0.0px over 4s). Clay's mosaic drifts continuously (census: JS-driven
+   drift, no hover freeze observed). Reduced-motion still stops it. */
 
 @keyframes quarry-kenburns { from { transform: scale(1.0); } to { transform: scale(1.09); } }
 .kenburns { animation: quarry-kenburns 36s ease-in-out infinite alternate; will-change: transform; }
