@@ -124,7 +124,7 @@ export default function AgentPluginPage() {
                     <li key={t} className="flex items-start gap-2.5 text-[15.5px] font-medium"><Check />{t}</li>
                   ))}
                 </ul>
-                <Link href="/signup" className="mt-8 inline-flex rounded-full bg-ink px-6 py-3 text-[15px] font-semibold text-white transition">
+                <Link href="/signup" className="mt-8 inline-flex btn-site btn-site-primary">
                   Get started <span aria-hidden className="ml-1">→</span>
                 </Link>
               </div>
@@ -201,7 +201,7 @@ export default function AgentPluginPage() {
                 <p className="mt-4 text-[16.5px] leading-relaxed text-ink-soft">
                   Select rows in a table, or send them by API, and place an upgrade order: a booked discovery call, or a held qualified meeting against the brief you wrote - who counts, in your words. The charge is final only once the result is confirmed and the dispute window has passed.
                 </p>
-                <Link href="/pricing" className="mt-7 inline-flex rounded-full bg-white px-6 py-3 text-[15px] font-semibold ring-1 ring-line transition">
+                <Link href="/pricing" className="mt-7 inline-flex btn-site btn-site-secondary">
                   See upgrade pricing <span aria-hidden className="ml-1">→</span>
                 </Link>
               </div>

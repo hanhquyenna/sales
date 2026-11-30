@@ -225,7 +225,7 @@ function Hero() {
               <Link href="/signup" className="cta-cream rounded-full bg-white px-6 py-3 text-[16px] font-semibold text-ink">
                 Start free trial <span aria-hidden>→</span>
               </Link>
-              <Link href="/contact" className="rounded-full bg-lime px-6 py-3 text-[16px] font-semibold text-ink transition-[background-color] duration-300 [transition-timing-function:cubic-bezier(0.075,0.82,0.165,1)] hover:bg-[#c2d63d]">
+              <Link href="/contact" className="btn-site btn-site-lime">
                 Get a demo <span aria-hidden>→</span>
               </Link>
             </div>
@@ -1237,7 +1237,7 @@ function FinalCta() {
                 <Link href="/signup" className="cta-cream rounded-full bg-white px-6 py-3 text-[16px] font-semibold text-ink">
                   Start free trial →
                 </Link>
-                <Link href="/contact" className="rounded-full bg-lime px-6 py-3 text-[16px] font-semibold text-ink transition-[background-color] duration-300 [transition-timing-function:cubic-bezier(0.075,0.82,0.165,1)] hover:bg-[#c2d63d]">
+                <Link href="/contact" className="btn-site btn-site-lime">
                   Get a demo →
                 </Link>
               </div>

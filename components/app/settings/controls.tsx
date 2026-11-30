@@ -135,7 +135,7 @@ export function SelectChip({
         <svg viewBox="0 0 24 24" className="h-3.5 w-3.5 text-[#73726c]" fill="none" stroke="currentColor" strokeWidth={2}><path d="m6 9 6 6 6-6" /></svg>
       </button>
       {open && (
-        <div className="animate-pop absolute left-0 top-full z-40 mt-1.5 min-w-[160px] rounded-lg border border-line bg-white p-1 shadow-xl dark:bg-[#222221] dark:border-[#3a3a38]">
+        <div className="animate-pop absolute left-0 top-full z-40 mt-1.5 min-w-[160px] menu-panel">
           {options.map((o) => (
             <button
               key={o} type="button"

@@ -58,7 +58,7 @@ function StatusTable({ title, head, rows }: { title: string; head: string[]; row
       <div className="border-b border-line px-5 py-3.5 text-[13px] font-bold">{title}</div>
       <table className="w-full text-left text-[13px]">
         <thead>
-          <tr className="border-b border-line text-[11px] uppercase tracking-wide text-ink-soft">
+          <tr className="tbl-head">
             {head.map((h) => <th key={h} className="px-5 py-2.5 font-semibold">{h}</th>)}
           </tr>
         </thead>
@@ -186,7 +186,7 @@ export default function WaterfallPage() {
                     <li key={t} className="flex items-start gap-2.5 text-[15.5px] font-medium"><Check />{t}</li>
                   ))}
                 </ul>
-                <Link href="/signup" className="mt-8 inline-flex rounded-full bg-ink px-6 py-3 text-[15px] font-semibold text-white transition">
+                <Link href="/signup" className="mt-8 inline-flex btn-site btn-site-primary">
                   Start free trial <span aria-hidden className="ml-1">→</span>
                 </Link>
               </div>

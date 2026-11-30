@@ -264,7 +264,7 @@ export default function BillingClient(props: {
                 <input value={form.zip} onChange={(e) => setForm({ ...form, zip: e.target.value })} className={inputCls} /></label>
             </div>
             <div className="mt-6 flex justify-end">
-              <button onClick={saveInfo} disabled={saving} className="rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-white hover:bg-accent-dark disabled:opacity-40">
+              <button onClick={saveInfo} disabled={saving} className="btn-app btn-app-primary">
                 {saving ? "Saving…" : "Save Changes"}
               </button>
             </div>
@@ -298,7 +298,7 @@ export default function BillingClient(props: {
             </div>
             <div className="mt-6 flex justify-end gap-2">
               <button onClick={() => setDialog(null)} className="rounded-lg border border-line bg-white px-4 py-2 text-sm font-medium hover:bg-cream dark:border-[#3a3a38] dark:bg-[#2c2c2b] dark:hover:bg-[#3a3a38]">Cancel</button>
-              <button onClick={saveCard} disabled={saving} className="rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-white hover:bg-accent-dark disabled:opacity-40">
+              <button onClick={saveCard} disabled={saving} className="btn-app btn-app-primary">
                 {saving ? "Saving…" : "Save payment method"}
               </button>
             </div>

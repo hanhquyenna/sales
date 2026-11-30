@@ -28,7 +28,7 @@ function LeadsPanel() {
         </div>
         <table className="w-full text-left text-[13px]">
           <thead>
-            <tr className="border-b border-line text-[11px] uppercase tracking-wide text-ink-soft">
+            <tr className="tbl-head">
               <th className="px-5 py-2.5 font-semibold">Name</th>
               <th className="px-5 py-2.5 font-semibold">Title</th>
               <th className="hidden px-5 py-2.5 font-semibold md:table-cell">Company</th>

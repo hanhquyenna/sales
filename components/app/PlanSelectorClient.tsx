@@ -176,7 +176,7 @@ export default function PlanSelectorClient(props: {
           <button
             onClick={() => setReviewing(true)}
             disabled={!changed}
-            className="rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-white disabled:opacity-40"
+            className="btn-app btn-app-primary"
           >
             Review changes
           </button>
@@ -206,7 +206,7 @@ export default function PlanSelectorClient(props: {
             )}
             <div className="mt-6 flex justify-end gap-2">
               <button onClick={() => setReviewing(false)} className="rounded-lg border border-line bg-white px-4 py-2 text-sm font-medium hover:bg-cream">Back</button>
-              <button onClick={confirm} disabled={saving} className="rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-white disabled:opacity-40">
+              <button onClick={confirm} disabled={saving} className="btn-app btn-app-primary">
                 {saving ? "Applying…" : "Confirm change"}
               </button>
             </div>

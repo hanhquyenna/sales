@@ -52,11 +52,11 @@ export function Eyebrow({ children, beige = false }: { children: ReactNode; tone
 export function HeroCtas({ primary = "Start building for free", secondary = "See pricing" }: { primary?: string; secondary?: string | null }) {
   return (
     <div className="mt-8 flex flex-wrap justify-center gap-3">
-      <Link href="/signup" className="rounded-full bg-ink px-6 py-3 text-[15px] font-semibold text-white transition-[background-color] duration-300 [transition-timing-function:cubic-bezier(0.075,0.82,0.165,1)] hover:bg-[#2e2c22]">
+      <Link href="/signup" className="btn-site btn-site-primary">
         {primary} <span aria-hidden>→</span>
       </Link>
       {secondary && (
-        <Link href="/pricing" className="rounded-full bg-white px-6 py-3 text-[15px] font-semibold ring-1 ring-line transition-[background-color] duration-300 [transition-timing-function:cubic-bezier(0.075,0.82,0.165,1)] hover:bg-[#f3f2ed]">
+        <Link href="/pricing" className="btn-site btn-site-secondary">
           {secondary}
         </Link>
       )}
@@ -92,10 +92,10 @@ export function FinalCta() {
               Start with 150 free credits. Find your first companies and people, fill in the emails, and pay only for what lands.
             </p>
             <div className="mt-8 flex flex-wrap justify-center gap-3">
-              <Link href="/signup" className="rounded-full bg-lime px-6 py-3 text-[15px] font-semibold text-ink transition-[background-color] duration-300 [transition-timing-function:cubic-bezier(0.075,0.82,0.165,1)] hover:bg-[#c2d63d]">
+              <Link href="/signup" className="btn-site btn-site-lime">
                 Start free <span aria-hidden>→</span>
               </Link>
-              <Link href="/pricing" className="rounded-full bg-white px-6 py-3 text-[15px] font-semibold text-ink transition-[background-color] duration-300 [transition-timing-function:cubic-bezier(0.075,0.82,0.165,1)] hover:bg-[#f3f2ed]">
+              <Link href="/pricing" className="btn-site btn-site-secondary">
                 See pricing
               </Link>
             </div>

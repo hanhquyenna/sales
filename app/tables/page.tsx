@@ -37,7 +37,7 @@ function HeroTableMock() {
         </div>
         <table className="w-full text-left text-[13.5px]">
           <thead>
-            <tr className="border-b border-line text-[11px] uppercase tracking-wide text-ink-soft">
+            <tr className="tbl-head">
               <th className="px-5 py-3 font-semibold">Company</th>
               <th className="hidden px-5 py-3 font-semibold md:table-cell">Domain</th>
               <th className="px-5 py-3 font-semibold">Work email</th>
@@ -57,7 +57,7 @@ function HeroTableMock() {
         </table>
         <div className="flex flex-wrap items-center gap-3 border-t border-line px-5 py-3.5">
           <span className="text-[13.5px] font-medium text-ink-soft">4 rows · every price shown before the run</span>
-          <span className="ml-auto rounded-full bg-ink px-4 py-2 text-[13.5px] font-semibold text-white">Run columns</span>
+          <span className="ml-auto btn-site btn-site-primary btn-site-sm">Run columns</span>
         </div>
       </div>
     </div>
@@ -231,7 +231,7 @@ export default function TablesPage() {
                     <li key={t} className="flex items-start gap-2.5 text-[15.5px] font-medium"><Check />{t}</li>
                   ))}
                 </ul>
-                <Link href="/signup" className="mt-8 inline-flex rounded-full bg-ink px-6 py-3 text-[15px] font-semibold text-white transition">
+                <Link href="/signup" className="mt-8 inline-flex btn-site btn-site-primary">
                   Start free trial <span aria-hidden className="ml-1">→</span>
                 </Link>
               </div>

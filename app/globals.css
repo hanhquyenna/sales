@@ -211,6 +211,62 @@ html:not(.dark) .q-app .hover\:bg-cream:hover { background-color: #f4f4f2; }
 html:not(.dark) .q-app .hover\:bg-cream-dark:hover { background-color: #efede8; }
 .q-app input::placeholder, .q-app textarea::placeholder { color: #76746c; opacity: 1; }
 
+/* ---- FIX WAVE F: unified component tokens (owner rule, 30 Nov 2026) ----
+   Every repeated UI type across website + app is ONE spec, defined here
+   once and consumed via these classes / components/ui/*.tsx. Hover on
+   buttons is colour-only, 0.3s cubic-bezier(0.075,0.82,0.165,1). */
+/* Buttons — marketing pill spec (48px, full radius, 15px/600). */
+.btn-site { display: inline-flex; align-items: center; justify-content: center; gap: 6px; border-radius: 9999px; padding: 12px 24px; font-size: 15px; font-weight: 600; line-height: 1.2; transition: background-color .3s cubic-bezier(0.075,0.82,0.165,1), color .3s cubic-bezier(0.075,0.82,0.165,1); }
+.btn-site-primary { background: var(--color-ink); color: #fff; }
+.btn-site-primary:hover { background: #2e2c22; }
+.btn-site-accent { background: var(--color-accent); color: #fff; }
+.btn-site-accent:hover { background: var(--color-accent-dark); }
+.btn-site-secondary { background: #fff; color: var(--color-ink); box-shadow: inset 0 0 0 1px var(--color-line); }
+.btn-site-secondary:hover { background: #f3f2ed; }
+.btn-site-lime { background: var(--color-lime); color: var(--color-ink); }
+.btn-site-lime:hover { background: #c2d63d; }
+.btn-site-sm { padding: 8px 18px; font-size: 13.5px; }
+/* Buttons — app spec (32px height, 6px radius, 13px/500, hairline). */
+.btn-app { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 32px; border-radius: 6px; padding: 0 14px; font-size: 13px; font-weight: 500; background: #fff; color: var(--color-ink); border: 1px solid #d9d9d6; transition: background-color .3s cubic-bezier(0.075,0.82,0.165,1); white-space: nowrap; }
+.btn-app:hover { background: #f4f4f2; }
+.btn-app:disabled { opacity: .5; }
+.dark .btn-app { background: #1a1a19; border-color: #3a3a38; color: #f2f1ec; }
+.dark .btn-app:hover { background: #222221; }
+.btn-app-primary { background: var(--color-accent); border-color: transparent; color: #fff; }
+.btn-app-primary:hover { background: var(--color-accent-dark); }
+.dark .btn-app-primary { background: var(--color-accent); color: #fff; }
+.dark .btn-app-primary:hover { background: var(--color-accent-dark); }
+.btn-icon { display: inline-flex; align-items: center; justify-content: center; height: 32px; width: 32px; border-radius: 6px; color: #73726c; transition: background-color .3s cubic-bezier(0.075,0.82,0.165,1); }
+.btn-icon:hover { background: #f4f4f2; }
+.dark .btn-icon:hover { background: #2c2c2b; }
+/* Fields — the app field spec everywhere (32px, 6px radius, hairline
+   #d9d9d6, white bg, 13px/500; focus via .field-focus dashed outline). */
+.field-app { width: 100%; height: 32px; border-radius: 6px; border: 1px solid #d9d9d6; background: #fff; padding: 0 10px; font-size: 13px; font-weight: 500; color: var(--color-ink); outline: none; }
+.field-app::placeholder { color: #76746c; font-weight: 400; }
+.dark .field-app { background: #1a1a19; border-color: #3a3a38; color: #f2f1ec; }
+textarea.field-app { height: auto; padding: 8px 10px; line-height: 1.45; }
+/* Overlay shell — ONE floating-panel spec: 12px radius (capped in-app),
+   white panel, hairline, the single overlay shadow, pop animation. */
+.menu-panel { border-radius: 12px; border: 1px solid var(--color-line); background: #fff; padding: 4px; box-shadow: 0 12px 32px rgba(23,22,18,.14), 0 2px 8px rgba(23,22,18,.07); }
+.dark .menu-panel { background: #222221; border-color: #3a3a38; }
+.menu-item { display: flex; width: 100%; align-items: center; gap: 8px; height: 28px; padding: 0 10px; border-radius: 6px; text-align: left; font-size: 13px; }
+.menu-item:hover { background: #f4f4f2; }
+.dark .menu-item:hover { background: #2c2c2b; }
+.modal-panel { border-radius: 12px; background: #fff; box-shadow: 0 12px 32px rgba(23,22,18,.14), 0 2px 8px rgba(23,22,18,.07); }
+.dark .modal-panel { background: #1d1d1c; }
+/* Table header row — one chrome for app grids AND marketing mock tables:
+   11px uppercase, ink-soft, hairline bottom border. */
+.tbl-head { border-bottom: 1px solid var(--color-line); font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--color-ink-soft); }
+/* Gated / locked chip — the spec: pale yellow #FDF3D7, ⚡ + lock glyphs,
+   flat rectangle, 6px radius. */
+.badge-gated { display: inline-flex; align-items: center; gap: 4px; border-radius: 6px; background: #fdf3d7; color: #6b5a10; font-size: 11px; font-weight: 700; padding: 1px 7px; white-space: nowrap; }
+/* Marketing card shell — one surface for feature / stat / security /
+   blog cards: #F9F8F6 fill, 24px radius, hairline ring, no shadow. */
+.card-site { border-radius: 24px; background: #f9f8f6; box-shadow: inset 0 0 0 1px rgba(0,0,0,.05); }
+/* Loading spinner — the one spinner (accent ring). */
+.spinner { display: inline-block; width: 16px; height: 16px; border-radius: 9999px; border: 2px solid #e7e5e0; border-top-color: var(--color-accent); animation: quarry-spin .7s linear infinite; }
+@keyframes quarry-spin { to { transform: rotate(360deg); } }
+
 /* AUD-023/024: with scripting disabled, animated/reveal content must stay fully opaque. */
 @media (scripting: none) {
   *, *::before, *::after { animation: none !important; opacity: 1 !important; }

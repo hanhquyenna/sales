@@ -232,7 +232,7 @@ export default function Directory() {
             <img src="/art/spot.png" alt="" className="mx-auto h-28 w-28 object-contain" />
             <div className="mt-5 text-lg font-bold">Nothing matches that search</div>
             <p className="mx-auto mt-2 max-w-sm text-[14.5px] text-ink-soft">Try a shorter name, or clear the filters. Generic webhooks can still connect most tools.</p>
-            <button type="button" onClick={clearAll} className="mt-5 rounded-full bg-ink px-5 py-2.5 text-[13.5px] font-semibold text-white">Clear search and filters</button>
+            <button type="button" onClick={clearAll} className="mt-5 btn-site btn-site-primary btn-site-sm">Clear search and filters</button>
           </div>
         ) : (
           <div className={`grid gap-px overflow-hidden rounded-[12px] bg-line ring-1 ring-line ${shown.length === 1 ? "grid-cols-1" : shown.length === 2 ? "sm:grid-cols-2" : "sm:grid-cols-2 xl:grid-cols-3"}`}>

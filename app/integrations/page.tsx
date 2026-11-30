@@ -62,7 +62,7 @@ export default function IntegrationsPage() {
                 <p className="mx-auto mt-5 max-w-xl text-[17.5px] leading-relaxed text-ink-soft">
                   Browse the tools you can connect to Quarry with your own account, and see exactly what each connection does inside your tables.
                 </p>
-                <a href="#directory" className="mt-8 inline-flex rounded-full bg-ink px-6 py-3 text-[15px] font-semibold text-white transition">
+                <a href="#directory" className="mt-8 inline-flex btn-site btn-site-primary">
                   Browse the directory <span aria-hidden className="ml-1">→</span>
                 </a>
               </div>

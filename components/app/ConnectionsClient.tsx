@@ -242,7 +242,7 @@ export default function ConnectionsClient({ initial, autoConnect }: { initial: C
         <Chevron />
       </button>
       {openMenu === id && (
-        <div className="animate-pop absolute left-0 top-full z-50 mt-1 max-h-64 w-52 overflow-auto rounded-xl border border-line bg-white p-1 shadow-xl ring-1 ring-black/10 dark:bg-[#222221] dark:ring-white/10">
+        <div className="animate-pop absolute left-0 top-full z-50 mt-1 max-h-64 w-52 overflow-auto menu-panel">
           {options.map((o) => (
             <button
               key={o}
@@ -284,7 +284,7 @@ export default function ConnectionsClient({ initial, autoConnect }: { initial: C
             )}
           </button>
           {openMenu === "filters" && (
-            <div className="animate-pop absolute left-0 top-full z-50 mt-1 w-52 rounded-xl border border-line bg-white p-1 shadow-xl ring-1 ring-black/10 dark:bg-[#222221] dark:ring-white/10">
+            <div className="animate-pop absolute left-0 top-full z-50 mt-1 w-52 menu-panel">
               <div className="px-2.5 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-wide text-ink-soft">Status</div>
               {["All", "Connected", "Disconnected"].map((o) => (
                 <button
@@ -312,7 +312,7 @@ export default function ConnectionsClient({ initial, autoConnect }: { initial: C
           </div>
           <button
             onClick={() => { setPickerOpen(true); setSelected(null); setPickerSearch(""); }}
-            className="rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-white hover:bg-accent-dark"
+            className="btn-app btn-app-primary"
           >
             Create
           </button>
@@ -391,7 +391,7 @@ export default function ConnectionsClient({ initial, autoConnect }: { initial: C
                         •••
                       </button>
                       {openMenu === connection.id && (
-                        <div className="animate-pop absolute right-0 top-full z-50 mt-1 w-44 rounded-xl border border-line bg-white p-1 text-left shadow-xl ring-1 ring-black/10 dark:bg-[#222221] dark:ring-white/10">
+                        <div className="animate-pop absolute right-0 top-full z-50 mt-1 w-44 menu-panel">
                           <button onClick={() => rowAction(connection, "default")} className="block w-full rounded-lg px-2.5 py-1.5 text-[13px] hover:bg-cream">Set as default</button>
                           <button onClick={() => openEdit(connection, provider)} className="block w-full rounded-lg px-2.5 py-1.5 text-[13px] hover:bg-cream">Edit</button>
                           <button onClick={() => rowAction(connection, "disconnect")} className="block w-full rounded-lg px-2.5 py-1.5 text-[13px] text-red-700 hover:bg-cream">Disconnect</button>
@@ -408,7 +408,7 @@ export default function ConnectionsClient({ initial, autoConnect }: { initial: C
                         •••
                       </button>
                       {openMenu === `new-${provider.key}` && (
-                        <div className="animate-pop absolute right-0 top-full z-50 mt-1 w-44 rounded-xl border border-line bg-white p-1 text-left shadow-xl ring-1 ring-black/10 dark:bg-[#222221] dark:ring-white/10">
+                        <div className="animate-pop absolute right-0 top-full z-50 mt-1 w-44 menu-panel">
                           <button
                             onClick={() => { setOpenMenu(null); setPickerOpen(true); openConnect(provider); }}
                             className="block w-full rounded-lg px-2.5 py-1.5 text-[13px] hover:bg-cream"
@@ -529,7 +529,7 @@ export default function ConnectionsClient({ initial, autoConnect }: { initial: C
                   <button
                     onClick={save}
                     disabled={saving || (!editing && !formSecret.trim()) || Boolean(editing && !formName.trim())}
-                    className="rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-white hover:bg-accent-dark disabled:opacity-40"
+                    className="btn-app btn-app-primary"
                   >
                     {saving ? "Saving…" : "Save"}
                   </button>

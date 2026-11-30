@@ -148,7 +148,7 @@ export default function SettingsShell({
               <svg viewBox="0 0 24 24" className="h-4 w-4 shrink-0 text-[#73726c]" fill="none" stroke="currentColor" strokeWidth={2}><path d="m8 9 4-4 4 4M8 15l4 4 4-4" /></svg>
             </button>
             {wsOpen && (
-              <div className="animate-pop absolute left-0 top-full z-40 mt-1 w-full min-w-[210px] rounded-xl bg-white p-1 shadow-xl ring-1 ring-black/10 dark:bg-[#222221] dark:ring-white/10">
+              <div className="animate-pop absolute left-0 top-full z-40 mt-1 w-full min-w-[210px] menu-panel">
                 <div className="px-2.5 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-wide text-[#73726c]">Workspaces</div>
                 <div className="flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-sm">
                   {workspaceAvatar ? (
@@ -182,7 +182,7 @@ export default function SettingsShell({
                 <span>Help & support</span>
               </button>
               {helpOpen && (
-                <div className="animate-pop absolute bottom-full left-0 z-40 mb-1 w-[220px] rounded-xl bg-white p-1 shadow-xl ring-1 ring-black/10 dark:bg-[#222221] dark:ring-white/10">
+                <div className="animate-pop absolute bottom-full left-0 z-40 mb-1 w-[220px] menu-panel">
                   <Link href="/contact" className="block rounded-lg px-2.5 py-2 text-sm hover:bg-[#f4f4f2] dark:hover:bg-[#2c2c2b]">Contact support</Link>
                   <Link href="/docs" className="block rounded-lg px-2.5 py-2 text-sm hover:bg-[#f4f4f2] dark:hover:bg-[#2c2c2b]">Learn more at Quarry University</Link>
                   <Link href="/contact" className="block rounded-lg px-2.5 py-2 text-sm hover:bg-[#f4f4f2] dark:hover:bg-[#2c2c2b]">Request a demo</Link>
@@ -216,7 +216,7 @@ export default function SettingsShell({
             <div className="ml-auto flex items-center gap-2">
               <Link
                 href="/app/settings/billing/plan-selector"
-                className="rounded-md bg-accent px-3.5 py-1.5 text-sm font-medium text-white hover:bg-accent-dark"
+                className="btn-app btn-app-primary"
               >
                 Upgrade your plan
               </Link>

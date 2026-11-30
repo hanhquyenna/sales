@@ -45,7 +45,7 @@ function HeroSearchMock() {
           </div>
           <table className="w-full text-left text-[13.5px]">
             <thead>
-              <tr className="border-b border-line text-[11px] uppercase tracking-wide text-ink-soft">
+              <tr className="tbl-head">
                 <th className="px-5 py-3 font-semibold">Name</th>
                 <th className="px-5 py-3 font-semibold">Title</th>
                 <th className="hidden px-5 py-3 font-semibold md:table-cell">Company</th>
@@ -240,7 +240,7 @@ export default function FindPeoplePage() {
                     <li key={t} className="flex items-start gap-2.5 text-[15.5px] font-medium"><Check />{t}</li>
                   ))}
                 </ul>
-                <Link href="/signup" className="mt-8 inline-flex rounded-full bg-ink px-6 py-3 text-[15px] font-semibold text-white transition">
+                <Link href="/signup" className="mt-8 inline-flex btn-site btn-site-primary">
                   Start free trial <span aria-hidden className="ml-1">→</span>
                 </Link>
               </div>

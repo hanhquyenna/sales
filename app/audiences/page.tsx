@@ -55,7 +55,7 @@ function ConnectorDiagram() {
           </div>
           <table className="w-full text-left text-[13px]">
             <thead>
-              <tr className="border-b border-line text-[11px] uppercase tracking-wide text-ink-soft">
+              <tr className="tbl-head">
                 <th className="px-5 py-2.5 font-semibold">Name</th>
                 <th className="px-5 py-2.5 font-semibold">Company</th>
                 <th className="px-5 py-2.5 font-semibold">Fit</th>
@@ -125,7 +125,7 @@ function SegmentBuilderMock() {
         ))}
       </div>
       <div className="flex flex-wrap items-center gap-3 border-t border-line px-6 py-4">
-        <span className="rounded-full bg-ink px-5 py-2.5 text-[13.5px] font-semibold text-white">Create table</span>
+        <span className="btn-site btn-site-primary btn-site-sm">Create table</span>
         <span className="text-[13px] text-ink-soft">You see the match count before a single credit is spent.</span>
       </div>
     </div>
@@ -334,7 +334,7 @@ function SourcesVisual() {
         </div>
         <table className="w-full text-left text-[13px]">
           <thead>
-            <tr className="border-b border-line text-[11px] uppercase tracking-wide text-ink-soft">
+            <tr className="tbl-head">
               <th className="px-5 py-2.5 font-semibold">Name</th>
               <th className="px-5 py-2.5 font-semibold">Company</th>
               <th className="hidden px-5 py-2.5 font-semibold sm:table-cell">Source</th>

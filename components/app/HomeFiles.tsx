@@ -132,7 +132,7 @@ export default function HomeFiles({ firstName, files }: { firstName: string; fil
             placeholder="Search files…"
             className="rounded-md border border-line bg-white px-3 py-1.5 text-sm outline-none placeholder:text-ink-soft dark:bg-[#222221] dark:border-[#2c2c2b] dark:placeholder:text-[#a3a29b]"
           />
-          <Link href="/app/find/companies" className="rounded-md bg-accent px-3.5 py-1.5 text-sm font-medium text-white hover:bg-accent-dark">
+          <Link href="/app/find/companies" className="btn-app btn-app-primary">
             + New
           </Link>
         </div>

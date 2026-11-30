@@ -52,7 +52,7 @@ function HeroSearchMock() {
           </div>
           <table className="w-full text-left text-[13.5px]">
             <thead>
-              <tr className="border-b border-line text-[11px] uppercase tracking-wide text-ink-soft">
+              <tr className="tbl-head">
                 <th className="px-5 py-3 font-semibold">Company</th>
                 <th className="hidden px-5 py-3 font-semibold md:table-cell">Domain</th>
                 <th className="px-5 py-3 font-semibold">Size</th>
@@ -115,7 +115,7 @@ function PeopleNextMock() {
       <div className="border-b border-line px-5 py-3.5 text-[13px] font-bold">Northgate Engineering · people</div>
       <table className="w-full text-left text-[13px]">
         <thead>
-          <tr className="border-b border-line text-[11px] uppercase tracking-wide text-ink-soft">
+          <tr className="tbl-head">
             <th className="px-5 py-2.5 font-semibold">Name</th>
             <th className="px-5 py-2.5 font-semibold">Title</th>
             <th className="px-5 py-2.5 font-semibold">Work email</th>
@@ -235,7 +235,7 @@ export default function FindCompaniesPage() {
                     <li key={t} className="flex items-start gap-2.5 text-[15.5px] font-medium"><Check />{t}</li>
                   ))}
                 </ul>
-                <Link href="/signup" className="mt-8 inline-flex rounded-full bg-ink px-6 py-3 text-[15px] font-semibold text-white transition">
+                <Link href="/signup" className="mt-8 inline-flex btn-site btn-site-primary">
                   Start free trial <span aria-hidden className="ml-1">→</span>
                 </Link>
               </div>
@@ -253,7 +253,7 @@ export default function FindCompaniesPage() {
                     ]} />
                   </div>
                   <div className="mt-5 flex items-center gap-3 border-t border-line pt-4">
-                    <span className="rounded-full bg-ink px-5 py-2.5 text-[13.5px] font-semibold text-white">Create table</span>
+                    <span className="btn-site btn-site-primary btn-site-sm">Create table</span>
                     <span className="text-[13.5px] text-ink-soft">638 matches · 63.8 credits to save them all</span>
                   </div>
                 </div>

@@ -619,7 +619,7 @@ export default function UsageClient(props: {
               one action.
             </p>
             <div className="mt-5 flex justify-end">
-              <button onClick={() => setAboutOpen(false)} className="rounded-lg bg-accent px-4 py-2 text-sm font-semibold text-white">Done</button>
+              <button onClick={() => setAboutOpen(false)} className="btn-app btn-app-primary">Done</button>
             </div>
           </div>
         </div>

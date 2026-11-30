@@ -168,7 +168,7 @@ export default function ChangelogPage() {
                         ))}
                       </ul>
                       <div className="mt-6 border-t border-dashed border-line pt-6">
-                        <Link href={e.href} className="inline-flex rounded-full bg-ink px-5 py-2.5 text-[13.5px] font-semibold text-white transition">
+                        <Link href={e.href} className="inline-flex btn-site btn-site-primary btn-site-sm">
                           Learn more <span aria-hidden className="ml-1">→</span>
                         </Link>
                       </div>

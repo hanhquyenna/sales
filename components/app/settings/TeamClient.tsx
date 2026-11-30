@@ -72,7 +72,7 @@ export default function TeamClient({ members: initial, myRole }: { members: Team
             <svg viewBox="0 0 24 24" className="h-3.5 w-3.5 text-[#73726c]" fill="none" stroke="currentColor" strokeWidth={2}><path d="m6 9 6 6 6-6" /></svg>
           </button>
           {docsOpen && (
-            <div className="animate-pop absolute right-0 top-full z-40 mt-1.5 w-[200px] rounded-xl bg-white p-1 shadow-xl ring-1 ring-black/10 dark:bg-[#222221] dark:ring-white/10">
+            <div className="animate-pop absolute right-0 top-full z-40 mt-1.5 w-[200px] menu-panel">
               <a href="/docs" className="block rounded-lg px-2.5 py-2 text-sm hover:bg-[#f4f4f2] dark:hover:bg-[#2c2c2b]">Members and roles</a>
             </div>
           )}
@@ -184,7 +184,7 @@ function MemberRow({ member: m, isAdmin, onRole, onAccess, onRemove }: {
           <svg viewBox="0 0 24 24" className="h-5 w-5" fill="currentColor"><circle cx="5" cy="12" r="1.8" /><circle cx="12" cy="12" r="1.8" /><circle cx="19" cy="12" r="1.8" /></svg>
         </button>
         {menuOpen && (
-          <div className="animate-pop absolute right-0 top-full z-40 mt-1 w-[180px] rounded-xl bg-white p-1 shadow-xl ring-1 ring-black/10 dark:bg-[#222221] dark:ring-white/10">
+          <div className="animate-pop absolute right-0 top-full z-40 mt-1 w-[180px] menu-panel">
             <button type="button" onClick={() => { setMenuOpen(false); onAccess(); }} className="block w-full rounded-lg px-2.5 py-2 text-left text-sm hover:bg-[#f4f4f2] dark:hover:bg-[#2c2c2b]">View user access</button>
             {isAdmin && !m.isOwner && !m.isSelf && (
               <button
