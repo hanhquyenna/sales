@@ -49,8 +49,13 @@ export function GuideOverlay({
     setOpen(false);
     onClose();
   }
+  // AUD-147: the guide sits BELOW every modal dialog. It used to share
+  // z-[80] with the run-confirm dialog, so on a first visit it rendered
+  // over the money confirmation (same z, later in the DOM wins). Dialogs
+  // start at z-50 (money dialogs z-[80]); the guide at z-[40] stays above
+  // page content (sticky bars z-10) but can never cover a confirmation.
   return (
-    <div className="fixed inset-0 z-[80] flex items-center justify-center bg-ink/50 p-4">
+    <div className="fixed inset-0 z-[40] flex items-center justify-center bg-ink/50 p-4">
       <div className="w-full max-w-md rounded-2xl bg-white p-5 shadow-2xl dark:bg-[#222221]">
         <div className="text-xs font-bold uppercase tracking-wider text-ink-soft dark:text-[#a3a29b]">Guide · {step + 1}/{STEPS.length}</div>
         <h2 className="mt-2 text-xl font-bold">{STEPS[step][0]}</h2>
