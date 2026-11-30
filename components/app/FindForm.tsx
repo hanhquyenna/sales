@@ -210,6 +210,14 @@ export default function FindForm({ kind, variant = "standard" }: { kind: "compan
           className={`flex h-8 items-center rounded-md border border-line px-2.5 font-mono text-xs ${queryOpen ? "bg-ink text-white" : "bg-white hover:bg-[#f9f8f6]"}`}>
           {"</>"}
         </button>
+        {/* AUD-138: Clay's Find People has a Clear search control once
+            filters are applied; ours had none — filters could only be
+            removed field by field. */}
+        {hasFilters && (
+          <button type="button" onClick={() => { setF({}); setSeniority([]); }} className="flex h-8 items-center gap-1 rounded-md border border-line bg-white px-2.5 font-medium hover:bg-[#f9f8f6]">
+            <span aria-hidden>✕</span> Clear search
+          </button>
+        )}
         <span className="text-ink-soft">
           Preview · {previewRows.length} of {fmtUniverse(count)} (~{fmtUniverse(count)} found)
         </span>

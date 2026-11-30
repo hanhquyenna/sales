@@ -41,11 +41,11 @@ export default function PlanCard({
   return (
     <article
       onClick={onCardClick ? () => onCardClick(p) : undefined}
-      className={`relative flex flex-col rounded-[24px] bg-[#F9F8F6] transition duration-300 [transition-timing-function:cubic-bezier(0.075,0.82,0.165,1)] ${selected ? "ring-2 ring-accent" : ""} ${onCardClick ? "cursor-pointer" : ""}`}
+      className={`relative flex flex-col rounded-[18px] bg-[#F9F8F6] transition duration-300 [transition-timing-function:cubic-bezier(0.075,0.82,0.165,1)] ${selected ? "ring-2 ring-accent" : ""} ${onCardClick ? "cursor-pointer" : ""}`}
     >
-      <div className={`relative h-[136px] shrink-0 rounded-[24px] ${p.band}`}>
-        <span className={`absolute -top-4 left-4 block h-14 w-14 overflow-hidden rounded-[14px] ${p.tile} shadow-[0_10px_20px_-6px_rgba(0,0,0,0.28)]`}>
-          <Image src={p.icon} alt="" fill className="object-contain p-1" sizes="56px" />
+      <div className={`relative h-[136px] shrink-0 rounded-[18px] ${p.band}`}>
+        <span className={`absolute -top-4 left-4 block h-[70px] w-[70px] overflow-hidden rounded-[14px] ${p.tile} shadow-[0_10px_20px_-6px_rgba(0,0,0,0.28)]`}>
+          <Image src={p.icon} alt="" fill className="object-contain p-1" sizes="70px" />
         </span>
         {p.recommended && (
           <span className="absolute right-4 top-4 rounded-full bg-white px-3.5 py-1.5 text-[14.5px] font-medium leading-none text-black">Recommended</span>
