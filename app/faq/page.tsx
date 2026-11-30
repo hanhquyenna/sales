@@ -1,6 +1,6 @@
-"use client";
-import { useState } from "react";
 import Nav from "@/components/site/Nav";
+import Faq from "@/components/site/product/Faq";
+import { Eyebrow } from "@/components/site/product/shared";
 import Footer from "@/components/site/Footer";
 
 const FAQS: Array<[string, string]> = [
@@ -16,27 +16,13 @@ const FAQS: Array<[string, string]> = [
 ];
 
 export default function FaqPage() {
-  const [open, setOpen] = useState(0);
   return (
     <div className="min-h-screen bg-white">
       <Nav />
       <section className="mx-auto max-w-3xl px-4 pt-14">
-        <div className="text-center text-[11px] font-bold uppercase tracking-wider text-ink-soft">FAQ</div>
+        <div className="text-center"><Eyebrow>FAQ</Eyebrow></div>
         <h1 className="mt-2 text-center text-5xl font-semibold tracking-tight">Frequently asked questions</h1>
-        <div className="mt-10 space-y-2">
-          {FAQS.map(([q, a], i) => (
-            <div key={q} className="rounded-3xl bg-white ring-1 ring-line">
-              <button onClick={() => setOpen(open === i ? -1 : i)} aria-expanded={open === i} className="flex w-full items-center justify-between px-5 py-4 text-left font-semibold">
-                {q}<span>{open === i ? "−" : "+"}</span>
-              </button>
-              <div className={`grid transition-[grid-template-rows] duration-[350ms] [transition-timing-function:cubic-bezier(0.22,0.9,0.28,1)] ${open === i ? "grid-rows-[1fr]" : "grid-rows-[0fr]"}`} aria-hidden={open !== i}>
-                <div className="min-h-0 overflow-hidden">
-                  <p className="px-5 pb-5 text-sm text-ink-soft">{a}</p>
-                </div>
-              </div>
-            </div>
-          ))}
-        </div>
+        <div className="mt-10"><Faq items={FAQS} /></div>
       </section>
       <div className="pt-16"><Footer /></div>
     </div>

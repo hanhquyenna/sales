@@ -6,10 +6,10 @@ import { useState } from "react";
    ~350ms height transition (grid-rows), matching Clay's FAQ motion -
    it used to snap open instantly because the answer was conditionally
    rendered. Copy is customer-facing only. */
-export default function Faq({ items }: { items: Array<[string, string]> }) {
+export default function Faq({ items, width = "max-w-3xl" }: { items: Array<[string, string]>; width?: string }) {
   const [open, setOpen] = useState(0);
   return (
-    <div className="mx-auto max-w-3xl space-y-3">
+    <div className={`mx-auto ${width} space-y-3`}>
       {items.map(([q, a], i) => {
         const isOpen = open === i;
         return (

@@ -5,6 +5,7 @@ import { useState } from "react";
 import Nav from "@/components/site/Nav";
 import Footer from "@/components/site/Footer";
 import Reveal from "@/components/site/Reveal";
+import Faq from "@/components/site/product/Faq";
 import { PackCards } from "@/components/billing/PackCard";
 import PlanCard from "@/components/billing/PlanCard";
 import { PLANS, PLAN_ORDER, TOPUP_PACKS, fmtUsdWhole, planMonthlyPrice } from "@/lib/pricing";
@@ -104,7 +105,6 @@ const COMPARE_ROWS: Array<{ label: string; values: [CmpVal, CmpVal, CmpVal, CmpV
 
 export default function PricingPage() {
   const [annual, setAnnual] = useState(true);
-  const [openFaq, setOpenFaq] = useState(0);
   const [compareOpen, setCompareOpen] = useState(false);
   return (
     <div className="site-page min-h-screen bg-white">
@@ -350,21 +350,7 @@ export default function PricingPage() {
       <section className={`${WRAP} pt-20`}>
         <Reveal>
           <h2 className="text-center text-[34px] font-semibold tracking-[-0.02em] md:text-[42px]">Frequently asked questions</h2>
-          <div className="mx-auto mt-8 max-w-[820px] space-y-3">
-            {FAQS.map(([q, a], i) => (
-              <div key={q} className="overflow-hidden rounded-[12px] bg-white ring-1 ring-black/5">
-                <button onClick={() => setOpenFaq(openFaq === i ? -1 : i)} aria-expanded={openFaq === i} className="flex w-full items-center justify-between gap-4 px-6 py-4 text-left text-[16.5px] font-semibold transition-colors duration-150 hover:bg-cream/60">
-                  {q}
-                  <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-cream text-[18px] transition-transform duration-300 ${openFaq === i ? "rotate-45" : ""}`}>+</span>
-                </button>
-                <div className={`grid transition-[grid-template-rows] duration-[350ms] [transition-timing-function:cubic-bezier(0.22,0.9,0.28,1)] ${openFaq === i ? "grid-rows-[1fr]" : "grid-rows-[0fr]"}`} aria-hidden={openFaq !== i}>
-                  <div className="min-h-0 overflow-hidden">
-                    <p className="px-6 pb-5 text-[15.5px] leading-relaxed text-ink-soft">{a}</p>
-                  </div>
-                </div>
-              </div>
-            ))}
-          </div>
+          <div className="mt-8"><Faq items={FAQS} width="max-w-[820px]" /></div>
         </Reveal>
       </section>
 
