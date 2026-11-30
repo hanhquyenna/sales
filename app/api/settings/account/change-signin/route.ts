@@ -10,6 +10,9 @@ export async function POST(req: Request) {
   if (!user) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   const body = await req.json().catch(() => ({}));
   const currentPassword = typeof body.currentPassword === "string" ? body.currentPassword : "";
+  if (!user.passwordHash) {
+    return NextResponse.json({ error: "This account signs in with Google, so there is no password to check. Sign in with Google instead." }, { status: 400 });
+  }
   if (!(await verifyPassword(currentPassword, user.passwordHash))) {
     return NextResponse.json({ error: "Your current password is not correct." }, { status: 400 });
   }

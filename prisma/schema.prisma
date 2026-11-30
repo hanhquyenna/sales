@@ -14,7 +14,7 @@ model User {
   email        String      @unique
   role         String      @default("user") // user | admin | operator
   name         String
-  passwordHash String
+  passwordHash String? // null for accounts created with Google sign-in (no password set)
   avatarData   String? // data URL of the profile picture, if uploaded
   theme        String      @default("standard") // standard | system | dark
   guideDismissedAt DateTime? // set when the user dismisses the onboarding guide (server-side, per account)

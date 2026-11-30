@@ -8,7 +8,7 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Email and password are required." }, { status: 400 });
   }
   const user = await prisma.user.findUnique({ where: { email: String(email).toLowerCase() } });
-  if (!user || !(await verifyPassword(String(password), user.passwordHash))) {
+  if (!user || !user.passwordHash || !(await verifyPassword(String(password), user.passwordHash))) {
     return NextResponse.json({ error: "Invalid email or password." }, { status: 401 });
   }
   await createSession(user.id);

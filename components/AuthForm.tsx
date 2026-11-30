@@ -6,12 +6,28 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { SIGNUP_GRANT, fmtCredits } from "@/lib/pricing";
 
-export default function AuthForm({ mode }: { mode: "login" | "signup" }) {
+const GOOGLE_ERRORS: Record<string, string> = {
+  google: "Google sign-in didn't work. Please try again, or use your email and password below.",
+  google_state: "Google sign-in was interrupted. Please try again.",
+  google_unverified: "Google has not verified that email address, so we can't sign you in with Google.",
+};
+
+export default function AuthForm({
+  mode,
+  googleEnabled = false,
+  refCode,
+  authError,
+}: {
+  mode: "login" | "signup";
+  googleEnabled?: boolean;
+  refCode?: string;
+  authError?: string;
+}) {
   const router = useRouter();
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [error, setError] = useState("");
+  const [error, setError] = useState(authError ? (GOOGLE_ERRORS[authError] ?? GOOGLE_ERRORS.google) : "");
   const [busy, setBusy] = useState(false);
 
   async function submit(e: React.FormEvent) {
@@ -47,7 +63,24 @@ export default function AuthForm({ mode }: { mode: "login" | "signup" }) {
         <p className="mt-1 text-center text-sm text-ink-soft">
           {mode === "signup" ? `Start free. ${fmtCredits(SIGNUP_GRANT)} credits included.` : "Log in to your Quarry workspace."}
         </p>
-        <form onSubmit={submit} className="mt-6 space-y-3">
+        {googleEnabled && (
+          <div className="mt-6">
+            <a
+              href={`/api/auth/google${refCode ? `?ref=${encodeURIComponent(refCode)}` : ""}`}
+              className="btn-site btn-site-secondary w-full"
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src="/brand/google-g.svg" alt="" width={18} height={18} />
+              Continue with Google
+            </a>
+            <div className="mt-4 flex items-center gap-3" aria-hidden="true">
+              <span className="h-px flex-1 bg-line" />
+              <span className="text-xs text-ink-soft">or</span>
+              <span className="h-px flex-1 bg-line" />
+            </div>
+          </div>
+        )}
+        <form onSubmit={submit} className={googleEnabled ? "mt-4 space-y-3" : "mt-6 space-y-3"}>
           {mode === "signup" && (
             <label className="block"><span className="mb-1 block text-[13px] font-medium">Full name</span><input value={name} onChange={(e) => setName(e.target.value)} required placeholder="Full name" aria-label="Full name"
               className={`w-full ${fieldCls}`} /></label>

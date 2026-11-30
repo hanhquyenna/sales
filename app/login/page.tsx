@@ -1,2 +1,11 @@
 import AuthForm from "@/components/AuthForm";
-export default function Page() { return <AuthForm mode="login" />; }
+import { googleConfigured } from "@/lib/google";
+
+export default async function Page({
+  searchParams,
+}: {
+  searchParams: Promise<{ error?: string }>;
+}) {
+  const { error } = await searchParams;
+  return <AuthForm mode="login" googleEnabled={googleConfigured()} authError={error} />;
+}
