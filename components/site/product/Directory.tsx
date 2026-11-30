@@ -8,9 +8,10 @@ import Link from "next/link";
    connects. Nothing here claims a connection exists before the user
    makes one in Settings > Connections.
    Logos are the providers' real brand artwork, self-hosted under
-   public/logos/ (same files as Settings > Connections). Two entries
-   have no sourced logo yet (Marketo, HeyReach) and fall back to a
-   neutral monogram tile - never a drawn fake. */
+   public/logos/ (same files as Settings > Connections). Every entry
+   now has a sourced logo; the monogram tile remains only as a safety
+   fallback for any future entry whose logo cannot be sourced - never
+   a drawn fake. */
 
 export type Entry = {
   name: string;
@@ -40,7 +41,7 @@ export const ENTRIES: Entry[] = [
   { name: "Pipedrive", category: "CRM and destinations", method: "API token", logo: "/logos/pipedrive.png", body: "Push rows as people, organizations and leads straight into your Pipedrive pipeline." },
   { name: "Attio", category: "CRM and destinations", method: "API key", logo: "/logos/attio.png", body: "Push rows as people and company records in Attio, matched on email and domain." },
   { name: "Close", category: "CRM and destinations", method: "API key", logo: "/logos/close.png", body: "Push rows as leads and contacts in Close, with activities logged against them." },
-  { name: "Marketo", category: "CRM and destinations", method: "Client ID and secret", body: "Push rows into Marketo as leads, add them to static lists and trigger campaigns." },
+  { name: "Marketo", category: "CRM and destinations", method: "Client ID and secret", logo: "/logos/marketo.svg", body: "Push rows into Marketo as leads, add them to static lists and trigger campaigns." },
   { name: "Airtable", category: "CRM and destinations", method: "Access token", logo: "/logos/airtable.svg", body: "Append or update Quarry rows as records in a base and table you choose." },
   { name: "Notion", category: "CRM and destinations", method: "Connection token", logo: "/logos/notion.svg", body: "Create and update rows in a Notion database you share with the connection." },
   { name: "Coda", category: "CRM and destinations", method: "API token", logo: "/logos/coda.svg", body: "Insert or update rows in a table inside your Coda doc." },
@@ -50,7 +51,7 @@ export const ENTRIES: Entry[] = [
   { name: "Smartlead", category: "Outreach", method: "API key", logo: "/logos/smartlead.png", body: "Push table rows into a Smartlead campaign as leads, ready to send." },
   { name: "Lemlist", category: "Outreach", method: "API key", logo: "/logos/lemlist.png", body: "Push table rows into a Lemlist campaign as leads." },
   { name: "Reply", category: "Outreach", method: "API key", logo: "/logos/reply.png", body: "Push table rows as contacts straight into a Reply sequence." },
-  { name: "HeyReach", category: "Outreach", method: "API key", body: "Push rows with LinkedIn URLs into a HeyReach LinkedIn campaign or list." },
+  { name: "HeyReach", category: "Outreach", method: "API key", logo: "/logos/heyreach.png", body: "Push rows with LinkedIn URLs into a HeyReach LinkedIn campaign or list." },
   { name: "Salesforge", category: "Outreach", method: "API key", logo: "/logos/salesforge.png", body: "Push rows as contacts into a Salesforge sequence." },
   // AI models
   { name: "OpenAI", category: "AI models", method: "API key", logo: "/logos/openai.svg", body: "Power AI columns and agents: classify, summarise, draft outreach and extract fields, billed to your own account." },
