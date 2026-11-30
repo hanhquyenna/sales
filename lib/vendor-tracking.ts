@@ -117,7 +117,7 @@ export const TRACKED_VENDORS: TrackedVendor[] = [
     pipelineStatus: "researched",
     docsUrl: "https://app.findymail.com/docs",
     dashboardUrl: "https://app.findymail.com",
-    notes: "Waterfall #2 for find email today — but see the licence line: routing here for resale needs the API Use Agreement on file.",
+    notes: "Removed from the find_email waterfall 30 Nov 2026 (AUD-168) — resale is banned on standard terms; replaced by LeadMagic as waterfall #2. Re-add only once the API Use Agreement is on file.",
     billingTrigger: "Per found email (1 finder credit, miss free); the verifier charges per attempt, any result",
     paymentTiming: "Prepay — plan credits",
     fixedFees: "Basic $49/mo incl. 1,000 finder credits + 1,000 verifier credits",

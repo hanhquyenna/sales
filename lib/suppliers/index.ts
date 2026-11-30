@@ -184,7 +184,39 @@ export const MillionVerifierAdapter: SupplierAdapter = {
   },
 };
 
-// ---- Findymail: stub (second step of the email waterfall) ----
+// ---- LeadMagic: stub (second step of the email waterfall, AUD-168) ----
+// Resale-allowed fallback for Findymail (§7.3 expressly allows reselling
+// outputs on self-serve plans; licence-gap-closure.md, read 29 Nov 2026).
+// No API wired and no account yet (signup needs a business email + phone —
+// owner action), so this mirrors the FindymailStub pattern: the demo engine
+// underneath, labelled LeadMagic, demo=true. costUsd is the TRACKED sourced
+// price ($0.0071 per valid email, vendor-tracking.ts, 28 Nov 2026) — not
+// invented — and applies only once a live key is set.
+export const LeadMagicStub: SupplierAdapter = {
+  name: "LeadMagic",
+  async findEmail(id) {
+    const r = await DemoAdapter.findEmail(id);
+    return { ...r, supplier: "LeadMagic", costUsd: 0.0071 };
+  },
+  async verifyEmail(email) {
+    return DemoAdapter.verifyEmail(email);
+  },
+  async enrichPerson(id) {
+    return DemoAdapter.enrichPerson(id);
+  },
+  async enrichCompany(domain) {
+    return DemoAdapter.enrichCompany(domain);
+  },
+  async findMobile() {
+    return { status: "not_found", payload: {}, supplier: "LeadMagic", demo: true, costUsd: 0 };
+  },
+};
+
+// ---- Findymail: stub (NOT routed by default since AUD-168, 30 Nov 2026) ----
+// Standard terms ban resale ("internal business purposes"); resale needs a
+// separate API Use Agreement on file. Kept in the registry so an admin can
+// re-add it in /admin/waterfalls once that agreement exists — it must not
+// be the shipped default until then.
 export const FindymailStub: SupplierAdapter = {
   name: "Findymail",
   async findEmail(id) {
@@ -207,11 +239,12 @@ export const FindymailStub: SupplierAdapter = {
   },
 };
 
-// findEmail waterfall: Icypeas → Findymail stub. (Cache is checked by caller.)
+// findEmail waterfall: Icypeas → LeadMagic stub (AUD-168: was Findymail).
+// (Cache is checked by caller.)
 export async function findEmailWaterfall(id: PersonIdentity): Promise<SupplierResult> {
   const first = await IcypeasAdapter.findEmail(id);
   if (first.status === "found") return first;
-  return FindymailStub.findEmail(id);
+  return LeadMagicStub.findEmail(id);
 }
 
 export function liveMode(): { icypeas: boolean; millionVerifier: boolean } {
@@ -225,7 +258,8 @@ export function liveMode(): { icypeas: boolean; millionVerifier: boolean } {
 const REGISTRY: Record<string, SupplierAdapter> = {
   Icypeas: IcypeasAdapter,
   MillionVerifier: MillionVerifierAdapter,
-  "Findymail": FindymailStub,
+  "Findymail": FindymailStub, // kept for admin re-add only (AUD-168: resale banned on standard terms)
+  "LeadMagic": LeadMagicStub, // AUD-168: resale-allowed fallback, demo engine until a key is set
   "People Data Labs": DemoAdapter, // PDL live API not wired; demo engine, labelled
 };
 

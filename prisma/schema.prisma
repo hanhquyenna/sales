@@ -308,7 +308,7 @@ model Job {
 // (apiKeyRef) — never stored or displayed in full.
 model VendorAccount {
   id          String   @id @default(cuid())
-  vendor      String   @unique // Icypeas | MillionVerifier | Findymail (stub) | People Data Labs
+  vendor      String   @unique // Icypeas | MillionVerifier | Findymail (stub) | LeadMagic (stub) | People Data Labs
   label       String
   enabled     Boolean  @default(true)
   apiKeyRef   String? // env var name, e.g. ICYPEAS_API_KEY

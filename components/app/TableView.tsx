@@ -22,7 +22,7 @@ const TOOLS_TABS = ["For you", "Sources", "Enrich", "Signals", "Exports"] as con
 // provider names come from the action descriptions in lib/pricing.ts.
 const PROVIDER_GROUPS: Array<[string, ActionKey[]]> = [
   ["Icypeas", ["find_email"]],
-  ["Findymail", ["find_email"]],
+  ["LeadMagic", ["find_email"]],
   ["MillionVerifier", ["verify_email"]],
   ["People Data Labs", ["enrich_person", "enrich_company"]],
   ["Companies House", ["enrich_company"]],
