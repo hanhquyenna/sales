@@ -100,7 +100,10 @@ function Chevron() {
    AUD-200: the menu flips UPWARD when the row sits near the bottom of the
    table - the table wrapper's overflow-x-auto computes overflow-y:auto,
    so a downward menu on a bottom row is clipped at the wrapper's edge
-   and its lower items are invisible + unclickable with a real mouse. */
+   and its lower items are invisible + unclickable with a real mouse.
+   Flip-up alone is NOT enough (v4 screenshot: the upward menu is then
+   clipped at the wrapper's TOP edge on a 1-row table) - the wrapper
+   carries pb-28 so a downward menu always has room below the last row. */
 function RowActions({
   provider,
   connection,
@@ -121,30 +124,17 @@ function RowActions({
   setPickerOpen: (v: boolean) => void;
 }) {
   const menuId = connection ? connection.id : `new-${provider.key}`;
-  const [up, setUp] = useState(false);
-  function toggle(e: React.MouseEvent<HTMLButtonElement>) {
-    if (openMenu !== menuId) {
-      // AUD-200: measure the space below the toggle inside its scroll
-      // container (the table wrapper, or the viewport on mobile cards);
-      // a 2-item menu needs ~70px, use 120px of headroom.
-      const r = e.currentTarget.getBoundingClientRect();
-      const wrap = e.currentTarget.closest(".overflow-x-auto")?.getBoundingClientRect();
-      const spaceBelow = wrap ? wrap.bottom - r.bottom : window.innerHeight - r.bottom;
-      setUp(spaceBelow < 120);
-    }
-    setOpenMenu(openMenu === menuId ? null : menuId);
-  }
   return (
     <div className="relative inline-block" data-popover>
       <button
-        onClick={toggle}
+        onClick={() => setOpenMenu(openMenu === menuId ? null : menuId)}
         className="rounded-md px-2 py-1 text-ink-soft hover:bg-cream-dark"
         aria-label={`Actions for ${connection?.name ?? provider.name}`}
       >
         •••
       </button>
       {openMenu === menuId && (
-        <div className={`animate-pop absolute right-0 z-50 w-44 menu-panel ${up ? "bottom-full mb-1" : "top-full mt-1"}`}>
+        <div className="animate-pop absolute right-0 top-full z-50 mt-1 w-44 menu-panel">
           {connection ? (
             <>
               <button onClick={() => rowAction(connection, "default")} className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-[13px] hover:bg-cream">
@@ -445,7 +435,7 @@ export default function ConnectionsClient({ initial, autoConnect }: { initial: C
           page-level horizontal overflow (scrollWidth 857 vs 420) and hid
           Status / Credit spend / row actions behind a sideways page
           scroll; the cards show every field with zero page hscroll. */}
-      <div className="mt-4 hidden overflow-x-auto md:block">
+      <div className="mt-4 hidden overflow-x-auto pb-28 md:block">
         <table className="w-full min-w-[880px] border-collapse text-sm">
           <thead>
             <tr className="border-b border-line text-left text-[13px] text-ink-soft">
