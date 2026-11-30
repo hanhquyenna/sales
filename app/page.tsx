@@ -971,11 +971,15 @@ function Testimonials() {
   const [snap, setSnap] = useState(false);
   const [story, setStory] = useState<number | null>(null);
   const [paused, setPaused] = useState(false);
+  /* AUD-170: freeze the auto-advance while the strip is on screen, so the
+     "Read story" target never moves under the user's cursor. */
+  const [inView, setInView] = useState(false);
   const [dragX, setDragX] = useState<number | null>(null);
   const [slideW, setSlideW] = useState(0);
   const [ready, setReady] = useState(false);
   const [reduced, setReduced] = useState(false);
   const trackRef = useRef<HTMLDivElement>(null);
+  const stripRef = useRef<HTMLDivElement>(null);
   const dragStart = useRef<{ x: number; moved: boolean } | null>(null);
   const snapTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const index = (((pos - 1) % count) + count) % count;
@@ -1034,13 +1038,34 @@ function Testimonials() {
   }, []);
 
   /* Gentle auto-advance, Clay-calm: stops for hover, focus, drag, an open
-     story, and reduced motion. */
+     story, and reduced motion. AUD-170: it ALSO stops while the strip is
+     on screen at all — the live gate watched the counter change 6/6 → 1/6
+     → 2/6 → 4/6 → 6/6 across ~1 min with no click, because the timer ran
+     while the user was looking at the strip but not hovering it, and clicks
+     then landed on stale references as the target slid away. While the
+     strip is in view the index only moves when the user steps it (Next /
+     Prev / drag / arrow keys); the timer resumes once the strip scrolls
+     off screen, so returning visitors still see a fresh story. */
   useEffect(() => {
-    if (paused || dragX !== null || story !== null || reduced) return;
+    if (paused || dragX !== null || story !== null || reduced || inView) return;
     const t = setInterval(() => step(1), 6500);
     return () => clearInterval(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [paused, dragX, story, reduced, pos]);
+  }, [paused, dragX, story, reduced, inView, pos]);
+
+  /* AUD-170: track whether any meaningful part of the strip is visible.
+     Threshold 0.25 — below that the card's controls are not meaningfully
+     clickable anyway, so the timer may run. */
+  useEffect(() => {
+    const el = stripRef.current;
+    if (!el || typeof IntersectionObserver === "undefined") return;
+    const obs = new IntersectionObserver(
+      ([entry]) => setInView(entry.isIntersecting),
+      { threshold: 0.25 }
+    );
+    obs.observe(el);
+    return () => obs.disconnect();
+  }, []);
 
   useEffect(() => {
     if (story === null) return;
@@ -1075,8 +1100,14 @@ function Testimonials() {
 
   const active = TESTIMONIALS[index];
 
+  /* AUD-170: scroll-mt keeps every programmatic landing (anchor jump to
+     #customer-stories, scrollIntoView / keyboard focus on the card or its
+     "Read story" button) 84px below the viewport top — clear of the sticky
+     nav pill, whose bottom edge sits at 67-68px. Without it a
+     scrollIntoView(block:"start") on the button parked it at y=0-48, under
+     the pill, and clicks hit the nav instead. */
   return (
-    <section className="pb-6 pt-28" aria-roledescription="carousel" aria-label="Customer stories">
+    <section id="customer-stories" className="scroll-mt-[84px] pb-6 pt-28" aria-roledescription="carousel" aria-label="Customer stories">
       <Reveal>
         <div className={`${WRAP} text-center`}>
           <h2 className="text-[40px] font-semibold tracking-[-0.02em] md:text-[48px]">
@@ -1085,6 +1116,7 @@ function Testimonials() {
         </div>
 
         <div
+          ref={stripRef}
           className="relative mt-12 cursor-grab overflow-hidden active:cursor-grabbing"
           tabIndex={0}
           role="group"
@@ -1118,7 +1150,7 @@ function Testimonials() {
                 <article
                   key={`${t.name}-${p}`}
                   aria-hidden={!isActive}
-                  className="relative aspect-[3/2] w-[86vw] max-w-[1184px] shrink-0 select-none overflow-hidden rounded-[24px] ring-1 ring-black/5 min-[640px]:aspect-[16/9]"
+                  className="relative aspect-[3/2] w-[86vw] max-w-[1184px] shrink-0 select-none scroll-mt-[84px] overflow-hidden rounded-[24px] ring-1 ring-black/5 min-[640px]:aspect-[16/9]"
                 >
                   <Image src={t.photo} alt="" fill draggable={false} className="photo-grade object-cover object-[50%_18%]" sizes="(max-width: 640px) 86vw, 2368px" />
                   <div className="photo-veil absolute inset-0" />
@@ -1137,7 +1169,7 @@ function Testimonials() {
                     <button
                       onClick={() => setStory(ti)}
                       aria-label={`Read ${t.name}'s story`}
-                      className="absolute left-1/2 top-1/2 flex h-12 -translate-x-1/2 -translate-y-1/2 items-center gap-2.5 rounded-[16px] bg-white/90 pl-4 pr-5 text-[15px] font-semibold text-ink shadow-[0_10px_36px_rgba(0,0,0,0.28)] backdrop-blur transition duration-300 [transition-timing-function:cubic-bezier(.075,.82,.165,1)] hover:bg-white"
+                      className="absolute left-1/2 top-1/2 flex h-12 scroll-mt-[84px] -translate-x-1/2 -translate-y-1/2 items-center gap-2.5 rounded-[16px] bg-white/90 pl-4 pr-5 text-[15px] font-semibold text-ink shadow-[0_10px_36px_rgba(0,0,0,0.28)] backdrop-blur transition duration-300 [transition-timing-function:cubic-bezier(.075,.82,.165,1)] hover:bg-white"
                     >
                       <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden className="text-green">
                         <path d="M4.5 6.5h5v5.2c0 3-1.9 5.1-4.4 6l-.8-1.6c1.3-.8 2-1.7 2.1-2.9H4.5v-6.7zm10 0h5v5.2c0 3-1.9 5.1-4.4 6l-.8-1.6c1.3-.8 2-1.7 2.1-2.9h-1.9V6.5z" />
@@ -1150,7 +1182,7 @@ function Testimonials() {
                       <button
                         onClick={() => setStory(null)}
                         aria-label="Close story"
-                        className="absolute right-5 top-5 flex h-10 w-10 items-center justify-center rounded-full bg-white ring-1 ring-line transition duration-200 hover:bg-cream-dark"
+                        className="absolute right-5 top-5 flex h-10 w-10 scroll-mt-[84px] items-center justify-center rounded-full bg-white ring-1 ring-line transition duration-200 hover:bg-cream-dark"
                       >
                         <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" aria-hidden><path d="M5 5l14 14M19 5L5 19" /></svg>
                       </button>
