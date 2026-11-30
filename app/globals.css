@@ -307,3 +307,20 @@ textarea.field-app { height: auto; padding: 8px 10px; line-height: 1.45; }
 html, body { overflow-x: clip; }
 /* AUD-002: feather the cascade chunk edges into the plate so no rectangular seam reads. */
 .band-bob-cascade { -webkit-mask-image: radial-gradient(ellipse 72% 72% at 50% 50%, black 62%, transparent 98%); mask-image: radial-gradient(ellipse 72% 72% at 50% 50%, black 62%, transparent 98%); }
+
+/* BLOG-04: Clay's category grids are a bordered grid with thin light-grey
+   dividers and no outer gap — dividers only between real cells, so a
+   half-filled last row shows no phantom borders. divide-* cannot do this
+   (it borders every child past the first, including row starts), hence
+   explicit nth-child rules per breakpoint (sm = 2 cols, lg = 4 cols). */
+.blog-grid > * + * { border-top: 1px solid var(--color-line); }
+@media (min-width: 640px) {
+  .blog-grid > * + * { border-top: 0; }
+  .blog-grid > *:nth-child(even) { border-left: 1px solid var(--color-line); }
+  .blog-grid > *:nth-child(n+3) { border-top: 1px solid var(--color-line); }
+}
+@media (min-width: 1024px) {
+  .blog-grid > *:nth-child(n+3) { border-top: 0; }
+  .blog-grid > *:nth-child(n+5) { border-top: 1px solid var(--color-line); }
+  .blog-grid > *:nth-child(4n+3) { border-left: 1px solid var(--color-line); }
+}

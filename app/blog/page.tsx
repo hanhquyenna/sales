@@ -12,7 +12,9 @@ const WRAP = "mx-auto w-full max-w-[1328px] px-4 sm:px-6";
 
 const FEATURED_SLUG = "quarry-vs-clay";
 
-export default async function BlogIndex() {
+export default async function BlogIndex({ searchParams }: { searchParams?: Promise<{ category?: string }> }) {
+  const sp = searchParams ? await searchParams : undefined;
+  const initialCategory = sp?.category ?? "All";
   const raw = await getPosts();
   const posts: PostCard[] = raw.map((p) => ({
     slug: p.slug,
@@ -28,19 +30,9 @@ export default async function BlogIndex() {
     <div className="min-h-screen bg-white">
       <Nav />
 
-      {/* Header */}
-      <section className={`${WRAP} pt-16 text-center`}>
-        <div className="text-[11px] font-bold uppercase tracking-wider text-ink-soft">Blog</div>
-        <h1 className="mx-auto mt-3 max-w-3xl text-5xl font-semibold tracking-tight md:text-6xl">Notes on data and outcomes</h1>
-        <p className="mx-auto mt-5 max-w-2xl text-lg leading-relaxed text-ink-soft">
-          How source-by-source enrichment works, what a credit actually buys, and why we price results instead of
-          seats. Short reads, real numbers, nothing padded.
-        </p>
-      </section>
-
-      <div className="pt-12">
-        <BlogIndexClient posts={posts} featuredSlug={FEATURED_SLUG} featuredImage="/art/blog/featured.webp" />
-      </div>
+      {/* Header + featured + grid (BlogIndexClient owns the header so the
+          search field can filter the list client-side — BLOG-01). */}
+      <BlogIndexClient posts={posts} featuredSlug={FEATURED_SLUG} featuredImage="/art/blog/featured.webp" initialCategory={initialCategory} />
 
       {/* Credits callout */}
       <section className={`${WRAP} pt-20`}>
