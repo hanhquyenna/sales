@@ -143,7 +143,7 @@ html, body {
   .band-stage-waterfall { aspect-ratio: 1920 / 867; width: max(100cqw, 221.45cqh); }
   .band-stage-meeting { aspect-ratio: 1920 / 570; width: max(100cqw, 336.84cqh); }
 }
-@keyframes quarry-band-flow { from { transform: translateY(0); } to { transform: translateY(-25%); } }
+@keyframes quarry-band-flow { from { transform: translateY(-25%); } to { transform: translateY(0); } }
 .band-flow-strip { animation: quarry-band-flow 10.5s linear infinite; will-change: transform; }
 @keyframes quarry-band-bob { from { transform: translateY(0); } to { transform: translateY(-3px); } }
 .band-bob { animation: quarry-band-bob 6s ease-in-out infinite alternate; will-change: transform; }
