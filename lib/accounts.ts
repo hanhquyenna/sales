@@ -37,11 +37,14 @@ export async function createAccount(input: {
   const key = generateApiKey();
   const workspace = await prisma.workspace.create({
     data: {
+      // Placeholder name only: the signup flow renames it on the
+      // "Let's Build!" onboarding step (AUD-126) before the app opens.
       name: `${input.name}'s Workspace`,
       ownerId: user.id,
       apiKeyHash: key.hash,
       apiKeyPrefix: key.prefix,
       referredByCode,
+      onboardingRequired: true,
     },
   });
   await prisma.subscription.create({

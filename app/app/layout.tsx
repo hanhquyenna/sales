@@ -13,6 +13,13 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const ctx = await getCurrentWorkspace();
   if (!ctx) redirect("/login");
   const { user, workspace } = ctx;
+  // Signup onboarding gate (AUD-126): a new account that has not named
+  // its workspace and answered the segmentation questions goes back to
+  // onboarding instead of landing in the app. Older workspaces have
+  // onboardingRequired=false and are never gated.
+  if (workspace.onboardingRequired && !workspace.onboardingCompletedAt) {
+    redirect("/onboarding");
+  }
   const balance = await getBalance(workspace.id);
   const notifications = await buildNotifications(workspace.id, balance);
 
