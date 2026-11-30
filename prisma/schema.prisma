@@ -76,6 +76,7 @@ model Workspace {
   connections    Connection[]
   notificationReads NotificationRead[]
   billingProfile BillingProfile?
+  savedSearches SavedSearch[]
 }
 
 // Workspace team membership. The workspace owner is always an Admin member
@@ -387,6 +388,23 @@ model StripeEvent {
 // a second time). AppMeta is the current marker store; QuarryMigration
 // keeps the legacy "_quarry_migrations" table alive until the deploy
 // script has copied its markers into AppMeta.
+// Saved Find searches (AUD-138, "Save and view searches"). Clay's dialog
+// asks for a name (required) + description; the saved filters JSON is
+// the Find form's filters record (flat fields + matchGroups), so loading
+// one restores the search exactly. No delete affordance: Clay's capture
+// shows none, so none is built (do not guess-design).
+model SavedSearch {
+  id          String   @id @default(cuid())
+  workspaceId String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  kind        String // people | companies
+  name        String
+  description String?
+  filters     String // JSON filters record
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
 model AppMeta {
   key       String   @id
   value     String?

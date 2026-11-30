@@ -105,15 +105,89 @@ export function demoCompanyRows(seedText: string, n = 12): DemoRow[] {
 // matching subset (possibly empty). Text criteria are comma-aware - any
 // one term matching is enough, mirroring the placeholders ("e.g.
 // Construction, Engineering").
+//
+// Grouped criteria (AUD-138, from the 30 Nov Mac 2 Clay capture): Find
+// People criteria live in "People match:" groups — a count operator +
+// count + tenure qualifier ("≥ 1 current experience is:") wrapping
+// field/operator/value chips. The preview evaluates that model literally:
+// every demo row has exactly one current experience, so a group matches a
+// row when the row's experience satisfies the group's chips AND the
+// count/tenure qualifier holds for 1 matching experience (0 when the
+// chips don't match, or when tenure is Past — demo rows are current
+// only). Groups combine with AND (ASSUMPTION: the capture did not record
+// how two groups combine; AND is the standard reading). The 12 Job-title
+// operators are Clay's verbatim list from the capture; other fields use
+// "is" only (their operator lists were not captured — do not guess).
 
-export type PreviewFilters = Record<string, string | string[] | undefined>;
+export type PreviewFilters = Record<string, string | string[] | MatchGroupFilter[] | TitleChip[] | undefined>;
 
-function termsOf(v: string | string[] | undefined): string[] {
-  if (Array.isArray(v)) return v.map((s) => s.trim().toLowerCase()).filter(Boolean);
-  return (v ?? "").split(",").map((s) => s.trim().toLowerCase()).filter(Boolean);
+export type TextOperator =
+  | "is" | "is not" | "is similar to" | "is not similar to"
+  | "contains" | "doesn't contain" | "starts with" | "doesn't start with"
+  | "ends with" | "doesn't end with" | "is empty" | "isn't empty";
+
+export const TEXT_OPERATORS: TextOperator[] = [
+  "is", "is not", "is similar to", "is not similar to",
+  "contains", "doesn't contain", "starts with", "doesn't start with",
+  "ends with", "doesn't end with", "is empty", "isn't empty",
+];
+
+export function matchText(value: string, operator: TextOperator, pattern: string): boolean {
+  const v = value.toLowerCase();
+  const p = pattern.trim().toLowerCase();
+  switch (operator) {
+    case "is": return v === p;
+    case "is not": return v !== p;
+    case "is similar to": return p === "" || v.includes(p);
+    case "is not similar to": return p === "" || !v.includes(p);
+    case "contains": return p !== "" && v.includes(p);
+    case "doesn't contain": return p === "" || !v.includes(p);
+    case "starts with": return p !== "" && v.startsWith(p);
+    case "doesn't start with": return p === "" || !v.startsWith(p);
+    case "ends with": return p !== "" && v.endsWith(p);
+    case "doesn't end with": return p === "" || !v.endsWith(p);
+    case "is empty": return v.trim() === "";
+    case "isn't empty": return v.trim() !== "";
+  }
 }
 
-function anyTermIn(haystack: string, v: string | string[] | undefined): boolean {
+export type CountOperator = "≥" | ">" | "≤" | "<" | "=" | "≠" | "no";
+export const COUNT_OPERATORS: CountOperator[] = ["≥", ">", "≤", "<", "=", "≠", "no"];
+export type Tenure = "current" | "past" | "current or past";
+export const TENURES: Tenure[] = ["current", "past", "current or past"];
+
+// A "People match:" group's count/tenure qualifier, evaluated against the
+// number of matching experiences (0 or 1 for demo rows). "no" means zero
+// matching experiences.
+export function matchCount(n: number, op: CountOperator, count: number): boolean {
+  switch (op) {
+    case "≥": return n >= count;
+    case ">": return n > count;
+    case "≤": return n <= count;
+    case "<": return n < count;
+    case "=": return n === count;
+    case "≠": return n !== count;
+    case "no": return n === 0;
+  }
+}
+
+export interface TitleChip { operator: TextOperator; value: string }
+export interface MatchGroupSpec { op: CountOperator; count: number; tenure: Tenure }
+// One "People match:" group as sent to the preview/API (AUD-138): its own
+// chips plus its count/tenure qualifier.
+export interface MatchGroupFilter extends MatchGroupSpec {
+  titleChips: TitleChip[];
+  seniority: string[];
+  countryChips: string[];
+}
+
+function termsOf(v: unknown): string[] {
+  if (Array.isArray(v)) return v.filter((s): s is string => typeof s === "string").map((s) => s.trim().toLowerCase()).filter(Boolean);
+  if (typeof v === "string") return v.split(",").map((s) => s.trim().toLowerCase()).filter(Boolean);
+  return [];
+}
+
+function anyTermIn(haystack: string, v: unknown): boolean {
   const t = termsOf(v);
   if (t.length === 0) return true;
   const h = haystack.toLowerCase();
@@ -122,7 +196,7 @@ function anyTermIn(haystack: string, v: string | string[] | undefined): boolean 
 
 // The sample dataset is UK-only, so UK-wide terms match every row; a
 // devolved nation or a region/city matches against the location string.
-function countryMatches(location: string, v: string | string[] | undefined): boolean {
+function countryMatches(location: string, v: unknown): boolean {
   const t = termsOf(v);
   if (t.length === 0) return true;
   const loc = location.toLowerCase();
@@ -148,11 +222,40 @@ export function filterPreviewRows(kind: "companies" | "people", filters: Preview
       if (!anyTermIn(r.title, filters.title)) return false;
       return true;
     }
+    // Grouped criteria (AUD-138): when the Find form sends matchGroups,
+    // each group is evaluated on its OWN chips — title chips ANDed, a
+    // seniority chip matching the row's seniority, a country chip matching
+    // the row's location — then the group's count/tenure qualifier is
+    // applied to the 0/1 match count; groups combine with AND. Without
+    // groups, the flat fields apply as before (backwards-compatible
+    // fallback for old stored filters and the companies path).
+    const matchGroups = Array.isArray(filters.matchGroups) ? (filters.matchGroups as unknown as MatchGroupFilter[]) : null;
     const seniority = termsOf(filters.seniority);
-    if (seniority.length > 0 && !seniority.includes(r.seniority.toLowerCase())) return false;
-    if (!anyTermIn(r.title, filters.title)) return false;
+    if (matchGroups && matchGroups.length > 0) {
+      const ok = matchGroups.every((g) => {
+        const titleOk = (g.titleChips ?? []).every((c) => matchText(r.title, c.operator, c.value));
+        const senOk = (g.seniority ?? []).length === 0 || (g.seniority ?? []).some((s) => s.toLowerCase() === r.seniority.toLowerCase());
+        const ctryOk = (g.countryChips ?? []).length === 0 || (g.countryChips ?? []).some((c) => countryMatches(r.location, c));
+        const matching = titleOk && senOk && ctryOk ? 1 : 0;
+        const n = g.tenure === "past" ? 0 : matching;
+        return matchCount(n, g.op, g.count);
+      });
+      if (!ok) return false;
+    } else {
+      if (seniority.length > 0 && !seniority.includes(r.seniority.toLowerCase())) return false;
+      const titleChips = Array.isArray(filters.titleChips) ? (filters.titleChips as unknown as TitleChip[]) : null;
+      const chipsMatch = titleChips
+        ? titleChips.every((c) => matchText(r.title, c.operator, c.value))
+        : anyTermIn(r.title, filters.title);
+      if (!chipsMatch) return false;
+      const countryChips = Array.isArray(filters.countryChips) ? (filters.countryChips as unknown as string[]) : null;
+      if (countryChips) {
+        if (countryChips.length > 0 && !countryChips.some((c) => countryMatches(r.location, c))) return false;
+      } else if (!countryMatches(r.location, filters.country)) {
+        return false;
+      }
+    }
     if (!anyTermIn(r.industry, filters.companyIndustry)) return false;
-    if (!countryMatches(r.location, filters.country)) return false;
     if (filters.size && r.size !== filters.size) return false;
     if (!anyTermIn(`${r.company} ${r.domain}`, filters.targetCompanies)) return false;
     const excluded = termsOf(filters.excludedPeople);
