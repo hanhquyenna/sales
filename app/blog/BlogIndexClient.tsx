@@ -17,11 +17,15 @@ function fmtDate(iso: string): string {
   return new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
 }
 
-function Card({ p }: { p: PostCard }) {
+/* AUD-173: the first row of cards sits above the fold — its images are
+   preloaded (priority) like the featured image, so the card never paints
+   as a blank cream block while the optimizer warms up. Cards below the
+   fold stay lazy. */
+function Card({ p, priority }: { p: PostCard; priority?: boolean }) {
   return (
     <Link href={`/blog/${p.slug}`} className="group overflow-hidden rounded-[24px] bg-white ring-1 ring-line transition duration-300 [transition-timing-function:cubic-bezier(0.075,0.82,0.165,1)] hover:ring-accent">
       <div className="relative h-44 overflow-hidden bg-cream">
-        <Image src={p.image} alt={p.title} fill className="object-cover transition-transform duration-300 [transition-timing-function:cubic-bezier(0.075,0.82,0.165,1)] group-hover:scale-[1.04]" sizes="(max-width: 768px) 100vw, 826px" />
+        <Image src={p.image} alt={p.title} fill className="object-cover transition-transform duration-300 [transition-timing-function:cubic-bezier(0.075,0.82,0.165,1)] group-hover:scale-[1.04]" sizes="(max-width: 768px) 100vw, 826px" priority={priority} />
       </div>
       <div className="p-5">
         <div className="flex items-center gap-2 text-xs text-ink-soft">
@@ -85,8 +89,8 @@ export default function BlogIndexClient({ posts, featuredSlug, featuredImage }: 
           </span>
         </div>
         <div className="mt-6 grid gap-5 md:grid-cols-3">
-          {visible.map((p) => (
-            <Card key={p.slug} p={p} />
+          {visible.map((p, i) => (
+            <Card key={p.slug} p={p} priority={i < 3} />
           ))}
         </div>
       </section>
