@@ -298,6 +298,48 @@ model WaterfallConfig {
   @@index([actionKey])
 }
 
+// ---- Admin vendor TRACKING (read-only reference data). ----
+// The tracking layer answers "what does each vendor sell, at what price,
+// on what terms, and how fresh is that knowledge" — it complements the
+// operational layer above (VendorAccount enabled flags + WaterfallConfig
+// order, which the supplier layer actually reads at run time). Prices are
+// seeded from the research files (price book, supplier map, sweeps) with a
+// source + source date per row; they are never edited in admin. Our sell
+// prices stay in lib/pricing.ts; margins are computed at render.
+model VendorProfile {
+  id             String   @id @default(cuid())
+  vendor         String   @unique // matches VendorAccount.vendor where both exist
+  kind           String // data | outcome
+  sells          String // what they sell, one line
+  markets        String   @default("")
+  resale         String   @default("") // Allowed | Banned | Allowed - conditional | Not confirmed | Not stated on disk
+  guaranteeTerms String   @default("") // dispute window / replacement / billing trigger
+  pipelineStatus String   @default("researched") // researched | contacted | replied | connected
+  websiteUrl     String?
+  pricingUrl     String?
+  docsUrl        String?
+  dashboardUrl   String?
+  notes          String   @default("")
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+}
+
+model VendorPrice {
+  id           String   @id @default(cuid())
+  vendor       String // vendor name (joins VendorProfile.vendor / VendorAccount.vendor)
+  actionKey    String   @default("") // lib/pricing.ts ActionKey, or call | meeting, or "" for non-action services (setup, infra, seats)
+  service      String // display label, e.g. "Find work email"
+  price        Float? // null = not tracked (never published / not on disk)
+  currency     String   @default("USD")
+  priceNote    String   @default("") // band, pack, or context behind the number
+  pricingModel String // per result | per call | per attended meeting | per booked call | per month | one-off | free
+  source       String // short citation of the research file the price came from
+  sourceDate   DateTime // date of that source — prices go stale, the age is displayed
+
+  @@unique([vendor, service])
+  @@index([vendor])
+}
+
 // ---- Stripe webhook idempotency. ----
 // One row per processed Stripe event, written in the SAME transaction as
 // the event's effects (credit grant / plan change), so a redelivered event
