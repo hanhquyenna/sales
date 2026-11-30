@@ -56,6 +56,18 @@ export interface TrackedVendor {
   paymentShort?: string; // one-line payment summary shown in the list view
   termsSource?: string;
   termsDate?: string; // ISO date
+  // Connection — how an order reaches the vendor and which account/email
+  // it goes to. Same rule as payment terms: copied from a research file
+  // with a source + date (connectionSource/connectionDate); a field with
+  // nothing on disk stays unset and renders as "Not tracked", never
+  // invented. The connection STATUS (Connected / Manual / Not configured)
+  // and the key status are COMPUTED at render time from these fields plus
+  // the stored Connections rows: "Has key" only when a Connection row is
+  // stored for the vendor; Manual only for email/brief ordering with no API.
+  connectionMethod?: string; // "API key" | "email order" | "manual" | "" (not tracked)
+  connectionAccount?: string; // account / order email used, or its status ("No account yet")
+  connectionSource?: string;
+  connectionDate?: string; // ISO date
   prices: TrackedPrice[];
 }
 
@@ -84,6 +96,10 @@ export const TRACKED_VENDORS: TrackedVendor[] = [
     fixedFees: "Basic plan $19/mo incl. 1,000 credits; larger plans lower the per-credit price",
     intakeMethod: "API — the table rows are the input (first + last name + company domain or company name)",
     paymentShort: "Per found · prepaid credits",
+    connectionMethod: "API key",
+    connectionAccount: "No account yet",
+    connectionSource: `${FIT} + ${SWEEP}`,
+    connectionDate: D29,
     termsSource: `${FIT} + ${SWEEP}`, termsDate: D29,
     prices: [
       { actionKey: "find_email", service: "Find work email", price: 0.019, pricingModel: "per result", priceNote: "1 credit per found email; Basic $19/mo = 1,000 credits ($0.019/credit); miss free", source: `${SWEEP} + ${BOOK}`, sourceDate: D28 },
@@ -107,6 +123,9 @@ export const TRACKED_VENDORS: TrackedVendor[] = [
     fixedFees: "Basic $49/mo incl. 1,000 finder credits + 1,000 verifier credits",
     intakeMethod: "API — full name + domain, or LinkedIn URL",
     paymentShort: "Per found · prepaid plan",
+    connectionMethod: "API key",
+    connectionSource: `${FIT} + ${SWEEP}`,
+    connectionDate: D29,
     termsSource: `${FIT} + ${SWEEP}`, termsDate: D29,
     prices: [
       { actionKey: "find_email", service: "Find work email", price: 0.049, pricingModel: "per result", priceNote: "1 finder credit per email found (miss free); Basic $49/mo incl. 1,000 finder credits", source: SWEEP, sourceDate: D28 },
@@ -127,6 +146,10 @@ export const TRACKED_VENDORS: TrackedVendor[] = [
     fixedFees: "None — packs only, no subscription",
     intakeMethod: "API or file upload — the email address is the only input",
     paymentShort: "Per check · prepaid packs",
+    connectionMethod: "API key",
+    connectionAccount: "Account exists",
+    connectionSource: `${FIT} + ${SWEEP}`,
+    connectionDate: D29,
     termsSource: `${FIT} + ${SWEEP}`, termsDate: D29,
     prices: [
       { actionKey: "verify_email", service: "Verify email", price: 0.0039, pricingModel: "per call", priceNote: "10,000-credit pack $39 (in-account EUR table: 10K = €35). 100,000 pack drops to $0.00149/email", source: `${SWEEP} + ${BOOK}`, sourceDate: D28 },
@@ -146,6 +169,9 @@ export const TRACKED_VENDORS: TrackedVendor[] = [
     fixedFees: "Person Pro from $98/mo (350 credits); Company Pro $100/mo (1,000 records)",
     intakeMethod: "API — identity set: name + company/domain, LinkedIn URL, or email",
     paymentShort: "Per match · subscription",
+    connectionMethod: "API key",
+    connectionSource: `${FIT} + ${SWEEP}`,
+    connectionDate: D29,
     termsSource: `${FIT} + ${SWEEP}`, termsDate: D29,
     prices: [
       { actionKey: "enrich_person", service: "Enrich person", price: 0.28, pricingModel: "per result", priceNote: "Person Pro entry $98/mo = 350 credits ($0.28/credit), 1 credit per successful match", source: SWEEP, sourceDate: D28 },
@@ -165,6 +191,10 @@ export const TRACKED_VENDORS: TrackedVendor[] = [
     paymentTiming: "Prepay — monthly plan credits (Free tier: 100 credits/mo)",
     intakeMethod: "API / web app — search filters build the request",
     paymentShort: "Per result · plan credits",
+    connectionMethod: "API key",
+    connectionAccount: "Account exists",
+    connectionSource: SWEEP,
+    connectionDate: D29,
     termsSource: SWEEP, termsDate: D29,
     prices: [
       { actionKey: "find_company", service: "Find company (search)", price: 0.0007, pricingModel: "per result", priceNote: "Search 1 credit per page of up to 25 results at $0.0184/credit", source: SWEEP, sourceDate: D28 },
@@ -186,6 +216,9 @@ export const TRACKED_VENDORS: TrackedVendor[] = [
     fixedFees: "None",
     intakeMethod: "API — company name or company number",
     paymentShort: "Free",
+    connectionMethod: "API key",
+    connectionSource: SWEEP,
+    connectionDate: D29,
     termsSource: SWEEP, termsDate: D29,
     prices: [
       { actionKey: "find_company", service: "Find company (UK register)", price: 0, pricingModel: "free", priceNote: "Official register API — no per-call price", source: SWEEP, sourceDate: D28 },
@@ -205,6 +238,9 @@ export const TRACKED_VENDORS: TrackedVendor[] = [
     paymentTiming: "Prepay — instant packs ($11.90 / 10,000) or daily plans from $9/mo",
     intakeMethod: "API — the email address",
     paymentShort: "Per check · prepaid packs",
+    connectionMethod: "API key",
+    connectionSource: `${FIT} + ${SWEEP} + ${LICENCE}`,
+    connectionDate: D29,
     termsSource: `${FIT} + ${SWEEP} + ${LICENCE}`, termsDate: D29,
     prices: [
       { actionKey: "verify_email", service: "Verify email", price: 0.00119, pricingModel: "per call", priceNote: "Instant pack $11.90 / 10,000 verifications; daily plans from $9/mo", source: `${SWEEP} + ${LICENCE}`, sourceDate: D29 },
@@ -223,6 +259,10 @@ export const TRACKED_VENDORS: TrackedVendor[] = [
     paymentTiming: "Prepay — pay-as-you-go credits from $0.0071",
     intakeMethod: "API — LinkedIn profile URL, or name + domain",
     paymentShort: "Per valid result · prepaid credits",
+    connectionMethod: "API key",
+    connectionAccount: "No account yet",
+    connectionSource: `${FIT} + ${SWEEP}`,
+    connectionDate: D29,
     termsSource: `${FIT} + ${SWEEP}`, termsDate: D29,
     prices: [
       { actionKey: "find_email", service: "Find work email", price: 0.0071, pricingModel: "per result", priceNote: "Email Finder 1 credit per valid email; credits from $0.0071", source: SWEEP, sourceDate: D28 },
@@ -246,6 +286,10 @@ export const TRACKED_VENDORS: TrackedVendor[] = [
     contactEmail: "contact@vivinsales.ca",
     intakeMethod: "Signed per-program profile (lead agreement): region, size band, industries, titles with authority, need triggers, timing window, suppression list — criteria, copy and call script approved before launch",
     paymentShort: "Bills at held",
+    connectionMethod: "email order",
+    connectionAccount: "contact@vivinsales.ca",
+    connectionSource: `${FIT} + ${FIELDS} + ${OUTREACH}`,
+    connectionDate: D29,
     termsSource: `${FIT} + ${FIELDS} + ${OUTREACH}`, termsDate: D29,
     prices: [
       { actionKey: "meeting", service: "Held meeting", price: 100, pricingModel: "per attended meeting", priceNote: "Published partner band $100–500 per attended meeting; floor shown. UK rate not confirmed", source: "first-outreach-drafts.md + credit-price-book.csv (29 Nov 2026)", sourceDate: D29 },
@@ -266,6 +310,10 @@ export const TRACKED_VENDORS: TrackedVendor[] = [
     contactEmail: "maxime@scaliq.ai",
     intakeMethod: "Written ICP (industry, size, geography, title & seniority, business model, revenue, technologies, hiring activity, buying signals, exclusions) + offer review; outreach runs through a named, authorised client profile",
     paymentShort: "Bills at held · seat ≈$29/mo",
+    connectionMethod: "email order",
+    connectionAccount: "maxime@scaliq.ai",
+    connectionSource: `${FIT} + part5-outcome-suppliers.csv (28 Nov 2026) + ${OUTREACH}`,
+    connectionDate: D29,
     termsSource: `${FIT} + part5-outcome-suppliers.csv (28 Nov 2026) + ${OUTREACH}`, termsDate: D29,
     prices: [
       { actionKey: "meeting", service: "Held meeting", price: 99, pricingModel: "per attended meeting", priceNote: "Published band $99–499; floor shown. Segment-risk case: if our segment prices at $299, full base cost rises to ≈$325 (us-base-cost.md)", source: "first-outreach-drafts.md + credit-price-book.csv (29 Nov 2026)", sourceDate: D29 },
@@ -286,6 +334,10 @@ export const TRACKED_VENDORS: TrackedVendor[] = [
     contactEmail: "info@trynetix.com",
     intakeMethod: "Brief agreed on the intro call (sector, company size, territory, job titles, buying signals); meetings are delivered into the client's CRM",
     paymentShort: "Bills at held",
+    connectionMethod: "email order",
+    connectionAccount: "info@trynetix.com",
+    connectionSource: `${FIT} + ${FIELDS} + ${OUTREACH}`,
+    connectionDate: D29,
     termsSource: `${FIT} + ${FIELDS} + ${OUTREACH}`, termsDate: D29,
     prices: [
       { actionKey: "meeting", service: "Held meeting", price: null, pricingModel: "per attended meeting", priceNote: "Price never published — call-quoted only. A fixed fee was asked for on 29 Nov 2026", source: "first-outreach-drafts.md (29 Nov 2026)", sourceDate: D29 },
@@ -304,6 +356,10 @@ export const TRACKED_VENDORS: TrackedVendor[] = [
     contactEmail: "info@connectleadagency.com",
     intakeMethod: "Fit gate (deal size above $10,000, a defined ICP, a sales team ready to take discovery calls) + strategy call; qualification standard agreed in writing; CRM updated after every interaction",
     paymentShort: "Trigger not tracked · $200/mo infra",
+    connectionMethod: "email order",
+    connectionAccount: "info@connectleadagency.com",
+    connectionSource: `${FIT} + ${FIELDS} + ${OUTREACH}`,
+    connectionDate: D29,
     termsSource: `${FIT} + ${FIELDS} + ${OUTREACH}`, termsDate: D29,
     prices: [
       { actionKey: "meeting", service: "Held meeting", price: 100, pricingModel: "per meeting", priceNote: "Published band $100–300 per meeting; floor shown; billing trigger unconfirmed (see terms)", source: "first-outreach-drafts.md (29 Nov 2026)", sourceDate: D29 },
@@ -323,6 +379,9 @@ export const TRACKED_VENDORS: TrackedVendor[] = [
     fixedFees: "None published — no deposit or prepay for the outcome itself",
     intakeMethod: "15-minute call brief: type of business, size, location / area, exclusions",
     paymentShort: "Bills at held · first free",
+    connectionMethod: "manual",
+    connectionSource: `${FIT} + ${FIELDS}`,
+    connectionDate: D29,
     termsSource: `${FIT} + ${FIELDS}`, termsDate: D29,
     prices: [
       { actionKey: "meeting", service: "Held meeting (US)", price: 200, pricingModel: "per attended meeting", priceNote: "US rate $200 per held meeting, first meeting free", source: "sync-design.md — re-verified on arbyn site (29 Nov 2026)", sourceDate: D29 },
@@ -342,6 +401,9 @@ export const TRACKED_VENDORS: TrackedVendor[] = [
     fixedFees: "Monthly base fee by plan: $0 (Basic) / $1,500 / $2,500",
     intakeMethod: "Qualification criteria agreed before launch; strategy-call inputs (what you sell, who buys it); calendar link required",
     paymentShort: "Bills at booked · $0 base (Basic)",
+    connectionMethod: "manual",
+    connectionSource: `${FIT} + ${FIELDS}`,
+    connectionDate: D29,
     termsSource: `${FIT} + ${FIELDS}`, termsDate: D29,
     prices: [
       { actionKey: "call", service: "Booked discovery call", price: 100, pricingModel: "per booked call", priceNote: "$100 per qualified booked meeting, Basic tier $0/mo base", source: "us-base-cost.md / suppliers.csv (28 Nov 2026)", sourceDate: D28 },
@@ -359,6 +421,8 @@ export const TRACKED_VENDORS: TrackedVendor[] = [
     fixedFees: "$300/mo infrastructure (unit cost ≈$130/meeting at 10 calls/mo)",
     intakeMethod: "Onboarding — detail not published; billing trigger also unconfirmed",
     paymentShort: "Trigger not tracked · $300/mo infra",
+    connectionSource: FIT,
+    connectionDate: D29,
     termsSource: FIT, termsDate: D29,
     prices: [
       { actionKey: "call", service: "Booked discovery call", price: 100, pricingModel: "per booked call", priceNote: "$100 per meeting, before infrastructure amortisation", source: "us-base-cost.md (28 Nov 2026)", sourceDate: D28 },
@@ -378,6 +442,9 @@ export const TRACKED_VENDORS: TrackedVendor[] = [
     minimumCommitment: "3-month initial term",
     intakeMethod: "Kickoff brief — qualification bar set in writing at kickoff; copy written and approved by the client before first send",
     paymentShort: "$750 at signing · 3-mo term",
+    connectionMethod: "manual",
+    connectionSource: `${FIELDS} + ${FIT}`,
+    connectionDate: D29,
     termsSource: `${FIELDS} + ${FIT}`, termsDate: D29,
     prices: [
       { actionKey: "", service: "Setup fee", price: 750, pricingModel: "one-off", priceNote: "USD 750 setup plus the first month of managed infrastructure, invoiced at signing; 3-month initial term", source: "needed_data_fields.csv (29 Nov 2026)", sourceDate: D29 },
@@ -386,6 +453,37 @@ export const TRACKED_VENDORS: TrackedVendor[] = [
     ],
   },
 ];
+
+// ---- Connection status (§AUD-152) ----
+// A tracked vendor maps to a Settings > Connections provider key only
+// when the provider catalog (lib/connections.ts) carries that vendor —
+// the 7 data vendors below. Companies House has no catalog entry and no
+// outcome supplier does, so no stored key can ever match them and their
+// key status stays "Not configured" until a catalog entry exists.
+// The key status is computed at render time from the Connection rows
+// actually stored in the database: "Has key" only when a row exists for
+// the vendor's provider key. Nothing here reads or renders a key value.
+export const CONNECTION_PROVIDER_KEY: Record<string, string> = {
+  "Icypeas": "icypeas",
+  "Findymail": "findymail",
+  "MillionVerifier": "millionverifier",
+  "People Data Labs": "people-data-labs",
+  "Prospeo": "prospeo",
+  "Reoon": "reoon",
+  "LeadMagic": "leadmagic",
+};
+
+export type ConnectionStatus = "Connected" | "Manual" | "Not configured";
+
+export function connectionStatusFor(method: string, hasKey: boolean): ConnectionStatus {
+  if (hasKey) return "Connected";
+  if (method === "email order" || method === "manual") return "Manual";
+  return "Not configured";
+}
+
+export function keyStatusFor(hasKey: boolean): "Has key" | "Not configured" {
+  return hasKey ? "Has key" : "Not configured";
+}
 
 export async function ensureVendorTracking(): Promise<void> {
   for (const v of TRACKED_VENDORS) {
@@ -402,6 +500,9 @@ export async function ensureVendorTracking(): Promise<void> {
       contactEmail: v.contactEmail ?? "", intakeMethod: v.intakeMethod ?? "",
       paymentShort: v.paymentShort ?? "", paymentTermsSource: v.termsSource ?? "",
       paymentTermsDate: v.termsDate ? new Date(v.termsDate) : null,
+      connectionMethod: v.connectionMethod ?? "", connectionAccount: v.connectionAccount ?? "",
+      connectionSource: v.connectionSource ?? "",
+      connectionDate: v.connectionDate ? new Date(v.connectionDate) : null,
     };
     await prisma.vendorProfile.upsert({
       where: { vendor: v.vendor },

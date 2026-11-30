@@ -47,6 +47,14 @@ export interface TrackedVendorView {
   paymentShort: string;
   paymentTermsSource: string;
   paymentTermsDateLabel: string | null;
+  // Connection (AUD-152): method + account/email are seeded from the
+  // research files; status + key status are computed at render time.
+  connectionMethod: string;
+  connectionAccount: string;
+  connectionStatus: "Connected" | "Manual" | "Not configured";
+  keyStatus: "Has key" | "Not configured";
+  connectionSource: string;
+  connectionDateLabel: string | null;
   worstTier: "fresh" | "aging" | "stale";
   oldestAgeDays: number;
 }
@@ -95,6 +103,19 @@ const STATUS_DOT: Record<string, string> = {
   connected: "bg-[#15803d]",
 };
 
+// Connection status: the same dot + text treatment as the pipeline
+// pills, in the same neutral palette — green only for a stored key.
+const CONNECTION_DOT: Record<string, string> = {
+  Connected: "bg-[#15803d]",
+  Manual: "bg-[#d97706]",
+  "Not configured": "bg-[#a8a29e]",
+};
+const CONNECTION_TEXT: Record<string, string> = {
+  Connected: "text-[#14532d]",
+  Manual: "text-[#7a5a00]",
+  "Not configured": "text-[#78716c]",
+};
+
 function Chevron({ openState }: { openState: boolean }) {
   return (
     <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden
@@ -112,6 +133,18 @@ function Term({ label, value }: { label: string; value: string }) {
     <div>
       <div className="text-xs font-semibold uppercase tracking-wide text-ink-soft">{label}</div>
       <div className="mt-0.5">{value || <span className="text-[#a8a49c]">Not tracked</span>}</div>
+    </div>
+  );
+}
+
+// A labelled link in the expanded detail; a missing link is "Not tracked".
+function LinkTerm({ label, link }: { label: string; link?: { label: string; url: string } }) {
+  return (
+    <div>
+      <div className="text-xs font-semibold uppercase tracking-wide text-ink-soft">{label}</div>
+      <div className="mt-0.5">
+        {link ? <a href={link.url} target="_blank" rel="noreferrer" className="font-medium text-accent-dark underline-offset-2 hover:underline">{link.url.replace(/^https?:\/\//, "").replace(/\/$/, "")} ↗</a> : <span className="text-[#a8a49c]">Not tracked</span>}
+      </div>
     </div>
   );
 }
@@ -178,9 +211,9 @@ export default function VendorTracking({ vendors }: { vendors: TrackedVendorView
         <div className="max-h-[72vh] overflow-y-auto">
         <table className="w-full table-fixed text-sm">
           <colgroup>
-            <col className="w-[180px]" /><col className="w-[220px]" /><col className="w-[120px]" />
-            <col className="w-[150px]" /><col className="w-[185px]" /><col className="w-[125px]" />
-            <col className="w-[135px]" /><col /><col className="w-[40px]" />
+            <col className="w-[165px]" /><col className="w-[185px]" /><col className="w-[105px]" />
+            <col className="w-[125px]" /><col className="w-[155px]" /><col className="w-[140px]" />
+            <col className="w-[105px]" /><col className="w-[120px]" /><col /><col className="w-[40px]" />
           </colgroup>
           <thead><tr className="border-b border-line text-left text-xs font-medium text-ink-soft">
             <th className="sticky top-0 z-10 bg-white px-5 py-3">Vendor</th>
@@ -188,6 +221,7 @@ export default function VendorTracking({ vendors }: { vendors: TrackedVendorView
             <th className="sticky top-0 z-10 bg-white px-5 py-3">Markets</th>
             <th className="sticky top-0 z-10 bg-white px-5 py-3">Resale / white-label</th>
             <th className="sticky top-0 z-10 bg-white px-5 py-3">Payment terms</th>
+            <th className="sticky top-0 z-10 bg-white px-5 py-3">Connection</th>
             <th className="sticky top-0 z-10 bg-white px-5 py-3">Status</th>
             <th className="sticky top-0 z-10 bg-white px-5 py-3">Prices</th>
             <th className="sticky top-0 z-10 whitespace-nowrap bg-white px-5 py-3">Oldest source</th>
@@ -207,8 +241,15 @@ export default function VendorTracking({ vendors }: { vendors: TrackedVendorView
                     {v.markets || <span className="text-[#a8a49c]">Not tracked</span>}
                   </td>
                   <td className="max-w-[170px] truncate px-5 py-4 text-ink-soft" title={v.resale.split(" — ")[0]}>{v.resale.split(" — ")[0]}</td>
-                  <td className="max-w-[210px] truncate px-5 py-4" title={v.paymentShort || undefined}>
+                  <td className="max-w-[180px] truncate px-5 py-4" title={v.paymentShort || undefined}>
                     {v.paymentShort || <span className="text-[#a8a49c]">Not tracked</span>}
+                  </td>
+                  <td className="whitespace-nowrap px-5 py-4">
+                    <div className="font-medium">{v.connectionMethod || <span className="font-normal text-[#a8a49c]">Not tracked</span>}</div>
+                    <div className={`mt-0.5 flex items-center gap-1.5 text-xs font-medium ${CONNECTION_TEXT[v.connectionStatus]}`}>
+                      <span className={`h-1.5 w-1.5 rounded-full ${CONNECTION_DOT[v.connectionStatus]}`} />
+                      {v.connectionStatus}
+                    </div>
                   </td>
                   <td className="whitespace-nowrap px-5 py-4">
                     <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold capitalize ${STATUS_STYLE[v.pipelineStatus] ?? "bg-cream"}`}>
@@ -222,7 +263,7 @@ export default function VendorTracking({ vendors }: { vendors: TrackedVendorView
                 </tr>
                 {open === v.vendor && (
                   <tr key={`${v.vendor}-detail`} className="border-b border-line bg-[#fafafa]">
-                    <td colSpan={9} className="px-5 py-5">
+                    <td colSpan={10} className="px-5 py-5">
                       <div className="flex flex-wrap gap-x-6 gap-y-1 text-sm">
                         {v.links.map((l) => (
                           <a key={l.label} href={l.url} target="_blank" rel="noreferrer" className="font-medium text-accent-dark underline-offset-2 hover:underline">{l.label} ↗</a>
@@ -246,6 +287,21 @@ export default function VendorTracking({ vendors }: { vendors: TrackedVendorView
                         </div>
                         {v.paymentTermsSource && (
                           <p className="mt-2 text-xs text-ink-soft">Terms source: {v.paymentTermsSource}{v.paymentTermsDateLabel ? ` · ${v.paymentTermsDateLabel}` : ""}</p>
+                        )}
+                      </div>
+                      <div className="mt-4 border-t border-line pt-4">
+                        <div className="text-xs font-semibold uppercase tracking-wide text-ink">Connection</div>
+                        <div className="mt-2 grid gap-3 text-sm md:grid-cols-3">
+                          <Term label="Method" value={v.connectionMethod} />
+                          <Term label="Account / email" value={v.connectionAccount} />
+                          <Term label="Key status" value={v.keyStatus} />
+                          <Term label="Status" value={v.connectionStatus} />
+                          <LinkTerm label="Dashboard" link={v.links.find((l) => l.label === "Dashboard")} />
+                          <LinkTerm label="API docs" link={v.links.find((l) => l.label === "API / docs")} />
+                          <LinkTerm label="Pricing" link={v.links.find((l) => l.label === "Pricing")} />
+                        </div>
+                        {v.connectionSource && (
+                          <p className="mt-2 text-xs text-ink-soft">Connection source: {v.connectionSource}{v.connectionDateLabel ? ` · ${v.connectionDateLabel}` : ""} · Key status reads “Has key” only when a key is actually stored under Settings → Connections; no key value is ever shown here.</p>
                         )}
                       </div>
                       {v.notes && <p className="mt-3 text-sm text-ink-soft">{v.notes}</p>}
@@ -283,7 +339,7 @@ export default function VendorTracking({ vendors }: { vendors: TrackedVendorView
               </Fragment>
             ))}
             {filtered.length === 0 && (
-              <tr><td colSpan={9} className="px-5 py-8 text-center text-ink-soft">No vendors match these filters.</td></tr>
+              <tr><td colSpan={10} className="px-5 py-8 text-center text-ink-soft">No vendors match these filters.</td></tr>
             )}
           </tbody>
         </table>
@@ -293,7 +349,9 @@ export default function VendorTracking({ vendors }: { vendors: TrackedVendorView
         Read-only tracking. Prices enter from the research files (price book, supplier map, sweeps) — each row shows its source and the
         date it was captured; rows older than 90 days are flagged stale and drop out of routing until re-verified. Payment terms, markets,
         order contacts and intake methods are tracked the same way, per vendor, and stay “Not tracked” where the research files have
-        nothing. Margins are computed
+        nothing. Connection shows how an order reaches each vendor and whether a key is stored for it: “Has key” appears only when a key
+        is actually saved under Settings → Connections, and the account, method and links come from the research files — “Not tracked”
+        where nothing is on disk. Margins are computed
         against our decided sell prices in lib/pricing.ts and are shown for orientation only. Credits use 1 credit = $0.10; a
         non-USD cost converts only via a USD equivalent stated in a research source for the same service (marked ≈) — no FX rate is ever
         guessed. Unpriced rows stay “Not tracked” until a supplier replies.
