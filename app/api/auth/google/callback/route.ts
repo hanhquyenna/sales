@@ -39,7 +39,10 @@ export async function GET(req: NextRequest) {
 
     // Same-email rule: a verified Google email that matches an existing
     // account (password or Google) signs straight into that account.
+    // A brand-new Google account goes through onboarding first (workspace
+    // naming + segmentation, AUD-126), like an email signup.
     let user = await prisma.user.findUnique({ where: { email: identity.email } });
+    const isNew = !user;
     if (!user) {
       user = await createAccount({
         email: identity.email,
@@ -49,7 +52,7 @@ export async function GET(req: NextRequest) {
       });
     }
     await createSession(user.id);
-    return NextResponse.redirect(new URL("/app", origin));
+    return NextResponse.redirect(new URL(isNew ? "/onboarding" : "/app", origin));
   } catch {
     return fail(origin, "google");
   }

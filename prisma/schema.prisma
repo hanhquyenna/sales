@@ -38,6 +38,15 @@ model Workspace {
   aiWebsite      String?
   aiContext      String?
   betaEnrolled   Boolean        @default(false)
+  // Signup onboarding (AUD-126): Clay names the workspace and asks
+  // segmentation questions before the app opens. Accounts created after
+  // this shipped must finish those steps; older workspaces default to
+  // false and are never gated. Answers are JSON: {role, teamSize,
+  // firstJob, markets}. Email verification is NOT tracked here — no mail
+  // provider exists in the repo yet (see the AUD-126 blocker note).
+  onboardingRequired   Boolean   @default(false)
+  onboardingAnswers    String?
+  onboardingCompletedAt DateTime?
   referralCode   String?        @unique // this workspace's own shareable code (Settings > Referrals); generated on first view
   referredByCode String? // the referral code this workspace signed up through, if any
   createdAt      DateTime       @default(now())

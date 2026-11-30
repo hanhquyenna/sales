@@ -1,0 +1,56 @@
+import { NextResponse } from "next/server";
+import { prisma } from "@/lib/prisma";
+import { getCurrentWorkspace } from "@/lib/auth";
+
+/* Signup onboarding persistence (AUD-126). Two calls, one per step:
+   { workspaceName } renames the workspace; { answers } stores the
+   segmentation answers and marks onboarding complete. Email verification
+   is deliberately NOT here: no mail provider exists in the repo (no SMTP,
+   Resend, or other sender in package.json or env), so there is no send
+   path to wire a verification step to. */
+const QUESTIONS = {
+  role: ["Recruitment agency", "SaaS or B2B tech company", "Business services", "Agency or consultancy", "Something else"],
+  teamSize: ["Just me", "2–10 people", "11–50 people", "51+ people"],
+  firstJob: ["Find leads", "Find and verify work emails", "Enrich my lists", "Book discovery calls and meetings"],
+  markets: ["United Kingdom", "United States", "UK and US", "Somewhere else"],
+} as const;
+
+type Answers = { [K in keyof typeof QUESTIONS]: string };
+
+function validAnswers(value: unknown): value is Answers {
+  if (!value || typeof value !== "object") return false;
+  return (Object.keys(QUESTIONS) as (keyof typeof QUESTIONS)[]).every(
+    (key) =>
+      typeof (value as Record<string, unknown>)[key] === "string" &&
+      (QUESTIONS[key] as readonly string[]).includes((value as Record<string, string>)[key]),
+  );
+}
+
+export async function POST(req: Request) {
+  const ctx = await getCurrentWorkspace();
+  if (!ctx) return NextResponse.json({ error: "Not signed in." }, { status: 401 });
+  const { workspace } = ctx;
+  if (!workspace.onboardingRequired || workspace.onboardingCompletedAt) {
+    return NextResponse.json({ error: "Onboarding is already complete." }, { status: 409 });
+  }
+  const body = await req.json().catch(() => ({}));
+  if (typeof body.workspaceName === "string") {
+    const name = body.workspaceName.trim();
+    if (!name || name.length > 80) {
+      return NextResponse.json({ error: "Choose a workspace name of 1–80 characters." }, { status: 400 });
+    }
+    await prisma.workspace.update({ where: { id: workspace.id }, data: { name } });
+    return NextResponse.json({ ok: true });
+  }
+  if (body.answers !== undefined) {
+    if (!validAnswers(body.answers)) {
+      return NextResponse.json({ error: "Answer every question to continue." }, { status: 400 });
+    }
+    await prisma.workspace.update({
+      where: { id: workspace.id },
+      data: { onboardingAnswers: JSON.stringify(body.answers), onboardingCompletedAt: new Date() },
+    });
+    return NextResponse.json({ ok: true });
+  }
+  return NextResponse.json({ error: "Nothing to save." }, { status: 400 });
+}
