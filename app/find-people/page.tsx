@@ -173,7 +173,7 @@ const ROWS: Array<{ eyebrow: string; title: string; body: string; points: string
   {
     eyebrow: "Next steps",
     title: "Every next step happens on the same row",
-    body: "A person in a Quarry table is not a dead record. Find their work email, verify it, enrich the row with role and profile facts, or upgrade the row into a booked discovery call or a held qualified meeting. Each action shows its price first and pays from the same balance.",
+    body: "A person in a BeeBlast table is not a dead record. Find their work email, verify it, enrich the row with role and profile facts, or upgrade the row into a booked discovery call or a held qualified meeting. Each action shows its price first and pays from the same balance.",
     points: ["Find work email at 1 credit per find, no hit, no charge", "Verify at 0.1 credits before anything is sent", "Calls and meetings are actions on the row, not a new tool"],
     visual: <ActionsMock />,
   },

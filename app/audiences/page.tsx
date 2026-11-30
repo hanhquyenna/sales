@@ -6,7 +6,7 @@ import Reveal from "@/components/site/Reveal";
 import { Eyebrow, HeroCtas, FinalCta, SectionHead, Check, WRAP, contourTexture } from "@/components/site/product/shared";
 import Faq from "@/components/site/product/Faq";
 
-/* Audiences - Clay's structure translated to Quarry: hero, an
+/* Audiences - Clay's structure translated to BeeBlast: hero, an
    input -> table -> output connector diagram over a textured green panel,
    a segment-builder mock, steps, a Capabilities section built like Clay's
    (three deep alternating cards over textured orange panels), testimonials,
@@ -255,14 +255,14 @@ function TestimonialBand() {
 
 const STEPS: Array<[string, string, string]> = [
   ["1", "Define the segment", "Use the same simple forms as Find: job title and level for people; industry, size, revenue, founded year and location type for companies."],
-  ["2", "Check the count first", "Quarry shows how many people or companies match before you create anything. Too broad or too narrow, you adjust the filters, not your budget."],
+  ["2", "Check the count first", "BeeBlast shows how many people or companies match before you create anything. Too broad or too narrow, you adjust the filters, not your budget."],
   ["3", "Work the table", "The audience is a table like any other: add find and verify columns, export a CSV, or select rows and upgrade them to booked calls and held meetings."],
 ];
 
 /* ---------- Capabilities (Clay's structure: a plain 44px H2, then three
    deep white cards, each with a textured orange visual panel on one side
    and eyebrow / H3 / paragraph / text link on the other, alternating).
-   Every mock below is built from Quarry's real features only. ---------- */
+   Every mock below is built from BeeBlast's real features only. ---------- */
 
 const AUD_ORANGE = "#F07010";
 
@@ -289,7 +289,7 @@ function OrangePanel({ children }: { children: React.ReactNode }) {
   );
 }
 
-/* Card 1 visual: every way a list enters Quarry, drawn into one table. */
+/* Card 1 visual: every way a list enters BeeBlast, drawn into one table. */
 function SourcesVisual() {
   const sources: Array<[string, string]> = [
     ["CSV import", "Your existing lists, uploaded as a file"],

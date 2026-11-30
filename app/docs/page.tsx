@@ -4,8 +4,8 @@ export default function DocsPage() {
   return (
     <PageShell
       eyebrow="Developer docs"
-      title="Build on Quarry with your workspace API key"
-      intro="Everything an agent or script needs to work with a Quarry workspace: authenticate with the workspace API key, run actions, and read back jobs and results. Keys are created on the API and CLI page inside the app - they are shown once and stored hashed."
+      title="Build on BeeBlast with your workspace API key"
+      intro="Everything an agent or script needs to work with a BeeBlast workspace: authenticate with the workspace API key, run actions, and read back jobs and results. Keys are created on the API and CLI page inside the app - they are shown once and stored hashed."
     >
       <div className="space-y-8 text-left">
         <section>
@@ -13,7 +13,7 @@ export default function DocsPage() {
           <p className="mt-1 text-sm leading-relaxed text-ink-soft">
             Generate a key under <b>API and CLI → API keys</b> in the app. Send it as a bearer token:
           </p>
-          <pre className="mt-2 overflow-x-auto rounded-2xl bg-ink p-4 text-xs leading-relaxed text-white">{`curl https://<your-quarry-host>/api/jobs \\
+          <pre className="mt-2 overflow-x-auto rounded-2xl bg-ink p-4 text-xs leading-relaxed text-white">{`curl https://<your-beeblast-host>/api/jobs \\
   -H "Authorization: Bearer <workspace-api-key>"`}</pre>
           <p className="mt-2 text-sm text-ink-soft">Regenerating a key revokes the previous one immediately.</p>
         </section>

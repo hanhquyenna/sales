@@ -23,7 +23,7 @@ function InstallPill() {
             <svg viewBox="0 0 12 12" className="h-3.5 w-3.5" fill="none"><path d="M6 1.5l4 2.2v4.6L6 10.5l-4-2.3V3.7l4-2.2zM2 3.7l4 2.3 4-2.3M6 6v4.5" stroke="currentColor" strokeWidth="1.1" strokeLinejoin="round" /></svg>
           </span>
         </span>
-        <span className="text-[14.5px] font-semibold">Install the Quarry plugin to start building</span>
+        <span className="text-[14.5px] font-semibold">Install the BeeBlast plugin to start building</span>
         <span className="flex h-8 w-8 items-center justify-center rounded-full bg-cream ring-1 ring-line" aria-hidden>
           <svg viewBox="0 0 16 16" className="h-3.5 w-3.5" fill="none"><path d="M4 6l4 4 4-4" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
         </span>
@@ -37,7 +37,7 @@ function Terminal({ lines }: { lines: Array<[string, string]> }) {
     <div aria-hidden className="overflow-hidden rounded-[12px] bg-[#171713] pointer-events-none">
       <div className="flex items-center gap-1.5 border-b border-white/10 px-4 py-3">
         <span className="h-2.5 w-2.5 rounded-full bg-white/20" /><span className="h-2.5 w-2.5 rounded-full bg-white/20" /><span className="h-2.5 w-2.5 rounded-full bg-white/20" />
-        <span className="ml-3 font-mono text-[11px] text-white/50">quarry · terminal</span>
+        <span className="ml-3 font-mono text-[11px] text-white/50">beeblast · terminal</span>
       </div>
       <div className="space-y-1.5 px-4 py-4 font-mono text-[13.5px] leading-relaxed">
         {lines.map(([cmd, out], i) => (
@@ -66,7 +66,7 @@ function Chip({ children, strong }: { children: React.ReactNode; strong?: boolea
 const FOUNDATION: Array<[string, string, string]> = [
   ["/art/icon-find-companies.webp", "Go 0 to 1 faster", "Rely on the same find, verify and enrich actions the app uses, instead of wiring up a dozen data vendors or triggering actions one by one."],
   ["/art/icon-credits.webp", "Usage you can audit", "Every agent run shows its credit cost in Usage. Searches count exactly like the app, never in a hidden bucket."],
-  ["/art/icon-trust-shield.webp", "Build on Quarry's guardrails", "Dedupe before paid actions, no charge on a miss, and statuses in words are all built in. Your agent inherits the rules, not just the data."],
+  ["/art/icon-trust-shield.webp", "Build on BeeBlast's guardrails", "Dedupe before paid actions, no charge on a miss, and statuses in words are all built in. Your agent inherits the rules, not just the data."],
 ];
 
 export default function AgentPluginPage() {
@@ -80,10 +80,10 @@ export default function AgentPluginPage() {
             <div className="text-center">
               <Eyebrow beige>Agent plugin</Eyebrow>
               <h1 className="mx-auto mt-6 max-w-5xl text-5xl font-semibold leading-none tracking-[-0.025em] md:text-[76px]">
-                Build on Quarry with any{" "}<span className="text-ink-soft">coding agent</span>
+                Build on BeeBlast with any{" "}<span className="text-ink-soft">coding agent</span>
               </h1>
               <p className="mx-auto mt-6 max-w-2xl text-[18px] leading-relaxed text-ink-soft">
-                Use Quarry's API to build data, workflows and tables directly into your system. Build in Quarry via a coding agent with the CLI, or call the API from your own code.
+                Use BeeBlast's API to build data, workflows and tables directly into your system. Build in BeeBlast via a coding agent with the CLI, or call the API from your own code.
               </p>
               <InstallPill />
             </div>
@@ -117,7 +117,7 @@ export default function AgentPluginPage() {
                 <div className="text-[11px] font-bold uppercase tracking-[0.16em] text-ink-soft">Use case 01 · TAM sourcing</div>
                 <h3 className="mt-4 text-4xl font-semibold leading-[1.1] tracking-[-0.02em]">Instant TAM sourcing</h3>
                 <p className="mt-4 text-[16.5px] leading-relaxed text-ink-soft">
-                  Use the API to source and enrich accounts and contacts across every connected source in one run, with waterfall logic validating emails as it goes. Your agent describes the market; Quarry returns the table.
+                  Use the API to source and enrich accounts and contacts across every connected source in one run, with waterfall logic validating emails as it goes. Your agent describes the market; BeeBlast returns the table.
                 </p>
                 <ul className="mt-6 space-y-3">
                   {["One key per workspace, shown once, revocable any time", "Results land as a normal table you can open in the app", "Search use counted the same way you see it in the app"].map((t) => (
@@ -143,8 +143,8 @@ export default function AgentPluginPage() {
                 </div>
                 <div className="mt-5">
                   <Terminal lines={[
-                    ["quarry search companies --industry engineering --size 11-200 --country GB", "1,284 companies · table created"],
-                    ["quarry run find-email --table t_8f2 --stop-on-hit", "running… 1 credit per found email"],
+                    ["beeblast search companies --industry engineering --size 11-200 --country GB", "1,284 companies · table created"],
+                    ["beeblast run find-email --table t_8f2 --stop-on-hit", "running… 1 credit per found email"],
                   ]} />
                 </div>
               </div>

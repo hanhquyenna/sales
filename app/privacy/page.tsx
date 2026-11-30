@@ -8,8 +8,8 @@ const SECTIONS: Array<{ h: string; body: React.ReactNode }> = [
     body: (
       <>
         <p>
-          This policy explains what data Quarry holds when you use the platform, why we hold it, and the choices you
-          have. Quarry is a self-serve platform for building tables of people and companies, enriching them, and
+          This policy explains what data BeeBlast holds when you use the platform, why we hold it, and the choices you
+          have. BeeBlast is a self-serve platform for building tables of people and companies, enriching them, and
           ordering booked calls and held meetings. We keep this document plain on purpose: it describes what the
           product actually does today, not a template borrowed from somewhere else.
         </p>
@@ -23,7 +23,7 @@ const SECTIONS: Array<{ h: string; body: React.ReactNode }> = [
         <p>
           When you create an account we store your email address and your password as a one-way cryptographic hash.
           The plain password is never stored and cannot be read back by us or by you; signing in checks a new hash
-          against the stored one. Your workspace holds the data you create while using Quarry: tables and their
+          against the stored one. Your workspace holds the data you create while using BeeBlast: tables and their
           rows, saved searches and segments, your credit history, your upgrade orders, your plan and billing details,
           and workspace settings such as name, billing email and appearance.
         </p>
@@ -88,9 +88,9 @@ const SECTIONS: Array<{ h: string; body: React.ReactNode }> = [
     body: (
       <>
         <p>
-          Card payments are handled by our payment processor. Quarry itself stores only the card brand, the last
+          Card payments are handled by our payment processor. BeeBlast itself stores only the card brand, the last
           four digits and the expiry date, so you can recognise the card on your billing page. The full card number
-          is never stored in Quarry. Your billing page also shows your plan, your next payment and a transaction
+          is never stored in BeeBlast. Your billing page also shows your plan, your next payment and a transaction
           history drawn from your credit movements.
         </p>
       </>
@@ -127,8 +127,8 @@ const SECTIONS: Array<{ h: string; body: React.ReactNode }> = [
     body: (
       <>
         <p>
-          Quarry sets one httpOnly session cookie to keep you signed in. It is a functional cookie, not a tracking
-          cookie. Quarry does not set advertising trackers and does not sell cookie data. If you block the session
+          BeeBlast sets one httpOnly session cookie to keep you signed in. It is a functional cookie, not a tracking
+          cookie. BeeBlast does not set advertising trackers and does not sell cookie data. If you block the session
           cookie, the site will still load, but you will not be able to stay signed in.
         </p>
       </>

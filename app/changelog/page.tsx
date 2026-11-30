@@ -4,10 +4,10 @@ import Footer from "@/components/site/Footer";
 import Reveal from "@/components/site/Reveal";
 import { FinalCta, WRAP } from "@/components/site/product/shared";
 
-/* Changelog - Clay's chrome in Quarry's furniture: deep-green hero with an
+/* Changelog - Clay's chrome in BeeBlast's furniture: deep-green hero with an
    oversized headline, a highlighted-features card below the band,
    then a dated timeline (date rail, dotted line, entry cards with caps
-   eyebrows and bold-lead bullets). Entries are Quarry's real build
+   eyebrows and bold-lead bullets). Entries are BeeBlast's real build
    history, newest first. */
 
 function TerminalCover({ className = "min-h-[240px]", big = false }: { className?: string; big?: boolean }) {
@@ -16,14 +16,14 @@ function TerminalCover({ className = "min-h-[240px]", big = false }: { className
       {big && <div className="mb-2 text-center text-[40px] font-semibold tracking-tight text-white/90 md:text-[54px]">Agent Plugin</div>}
       <div className="text-center font-mono text-[13px] tracking-wide text-white/45">AGENT PLUGIN</div>
       <div className="mt-5 font-mono text-[12.5px] leading-relaxed">
-        <div><span className="text-lime">$</span> <span className="text-white">quarry tables list</span></div>
+        <div><span className="text-lime">$</span> <span className="text-white">beeblast tables list</span></div>
         <div className="pl-4 text-white/55">North West hiring managers · 1,284 rows</div>
-        <div><span className="text-lime">$</span> <span className="text-white">quarry run find-email --stop-on-hit</span></div>
+        <div><span className="text-lime">$</span> <span className="text-white">beeblast run find-email< --stop-on-hit</span></div>
         <div className="pl-4 text-white/55">312 found · 38 from cache · 293 credits</div>
-        <div><span className="text-lime">$</span> <span className="text-white">quarry run verify-email</span></div>
+        <div><span className="text-lime">$</span> <span className="text-white">beeblast run verify-email</span></div>
         <div className="pl-4 text-white/55">312 checked · 0.1 credits each · risky flagged</div>
       </div>
-      <div className="mt-auto pt-6 font-mono text-[13px] text-white/40">Welcome to Quarry. Use the API to build tables from any coding agent.</div>
+      <div className="mt-auto pt-6 font-mono text-[13px] text-white/40">Welcome to BeeBlast. Use the API to build tables from any coding agent.</div>
     </div>
   );
 }
@@ -120,8 +120,8 @@ export default function ChangelogPage() {
         <section className="relative pb-24 md:pb-28" style={{ backgroundColor: "#02492a" }}>
           <div className={`${WRAP} pt-16 md:pt-20`}>
             <Reveal>
-              <div className="text-[12px] font-bold uppercase tracking-[0.22em] text-white/85">Quarry changelog</div>
-              <h1 className="mt-4 text-[48px] font-semibold leading-[1.0] tracking-[-0.03em] text-white md:text-[64px]">New at Quarry</h1>
+              <div className="text-[12px] font-bold uppercase tracking-[0.22em] text-white/85">BeeBlast changelog</div>
+              <h1 className="mt-4 text-[48px] font-semibold leading-[1.0] tracking-[-0.03em] text-white md:text-[64px]">New at BeeBlast</h1>
             </Reveal>
           </div>
         </section>

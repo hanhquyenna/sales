@@ -164,7 +164,7 @@ const ROWS: Array<{ eyebrow: string; title: string; body: string; points: string
   {
     eyebrow: "UK register",
     title: "UK companies checked against the live register",
-    body: "For UK companies, Quarry queries the Companies House register live, so the facts on the row are current: the company is registered, still active, and filed under the industry and address shown. Dead companies and wrong industries are easy to filter out before you spend anything on people or emails.",
+    body: "For UK companies, BeeBlast queries the Companies House register live, so the facts on the row are current: the company is registered, still active, and filed under the industry and address shown. Dead companies and wrong industries are easy to filter out before you spend anything on people or emails.",
     points: ["Companies House queried live for UK companies", "Registration status, industry and address on the row", "Filter out inactive companies before you pay for more"],
     visual: <RegisterMock />,
     flip: true,

@@ -60,7 +60,7 @@ export default function IntegrationsPage() {
                   Explore our growing library of integrations
                 </h1>
                 <p className="mx-auto mt-5 max-w-xl text-[17.5px] leading-relaxed text-ink-soft">
-                  Browse the tools you can connect to Quarry with your own account, and see exactly what each connection does inside your tables.
+                  Browse the tools you can connect to BeeBlast with your own account, and see exactly what each connection does inside your tables.
                 </p>
                 <a href="#directory" className="mt-8 inline-flex btn-site btn-site-primary">
                   Browse the directory <span aria-hidden className="ml-1">→</span>
@@ -105,7 +105,7 @@ export default function IntegrationsPage() {
           <SectionHead eyebrow="Questions" title="Integrations, answered" />
           <div className="mt-10">
             <Faq items={[
-              ["Does Quarry charge extra for integrations?", "No. Connecting a tool is free. What you spend is your own plan or credits at that provider, plus Quarry credits only when a Quarry action runs."],
+              ["Does BeeBlast charge extra for integrations?", "No. Connecting a tool is free. What you spend is your own plan or credits at that provider, plus BeeBlast credits only when a BeeBlast action runs."],
               ["Are these connections live for everyone?", "Each connection is yours alone: it exists when you paste your own key in Settings. This page lists what can be connected, not connections we hold on your behalf."],
               ["Why is a big provider not listed?", "Some tools only connect through an OAuth app review, or need several setup fields instead of one key. Those are deliberately second-wave, and generic webhooks cover many of them today."],
               ["Can I push results into my CRM automatically?", "Yes. Connect your CRM, then push enriched rows from any table, deduped by email before anything is written, so your CRM never fills with copies."],

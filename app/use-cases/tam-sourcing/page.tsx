@@ -55,7 +55,7 @@ export default function TamSourcingPage() {
       <HeroBlock
         eyebrow="Use case · Finding your whole market"
         title={<>Find everyone{" "}<span className="text-ink-soft">in your market</span></>}
-        sub="Most teams sell to a sample of their market and call it the list. Quarry builds the whole thing: every company that matches your filters, in one table, counted before you spend, ready to fill with people, emails, calls and meetings."
+        sub="Most teams sell to a sample of their market and call it the list. BeeBlast builds the whole thing: every company that matches your filters, in one table, counted before you spend, ready to fill with people, emails, calls and meetings."
       >
         <MarketPanel />
       </HeroBlock>
@@ -98,7 +98,7 @@ export default function TamSourcingPage() {
         />
         <StepsGrid steps={[
           ["1", "Define the market", "Use the Find companies filters: industry, country, company size, company type, yearly revenue, year founded and location type. Narrow or widen until the market on screen is the market you mean."],
-          ["2", "Check the count first", "Quarry shows how many companies match before anything is created. The count is the contract: if 3,683 companies match, the table will hold 3,683 rows."],
+          ["2", "Check the count first", "BeeBlast shows how many companies match before anything is created. The count is the contract: if 3,683 companies match, the table will hold 3,683 rows."],
           ["3", "Build and work the table", "Creating the table costs 0.1 credits per row. Then fill it in place: find the people, find and verify their work emails, export, or upgrade rows to booked calls and held meetings."],
         ]} />
       </section>

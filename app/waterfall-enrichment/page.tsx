@@ -9,7 +9,7 @@ import Faq from "@/components/site/product/Faq";
 /* Waterfall enrichment - rebuilt to Clay's page structure: centred hero,
    bespoke diagram, "how it works" split with the real Tools-panel visual,
    per-data-point rows, source grid, pricing strip, FAQ, final CTA.
-   Copy is Quarry's own and names no supplier as our supply. */
+   Copy is BeeBlast's own and names no supplier as our supply. */
 
 function ToolsPanelMock() {
   const rows: Array<[string, string, string]> = [
@@ -91,7 +91,7 @@ const DATA_POINTS: Array<{ anchor: string; eyebrow: string; title: string; body:
     anchor: "find-emails",
     eyebrow: "Work email",
     title: "Emails found one source at a time",
-    body: "Add a Find work email column and Quarry checks your saved results first, then each finder in order. The first hit wins, the rest are never asked, and the winning value lands in the cell with its status in words.",
+    body: "Add a Find work email column and BeeBlast checks your saved results first, then each finder in order. The first hit wins, the rest are never asked, and the winning value lands in the cell with its status in words.",
     points: ["1 credit per found email, never per row tried", "Saved results come back at 0.5 credits, tagged CACHE", "Duplicates are skipped before any paid step runs"],
     visual: <StatusTable title="Find work email" head={["Person", "Company", "Work email"]} rows={[
       ["Amelia Hart", "Northgate Engineering", "Found"],
@@ -223,7 +223,7 @@ export default function WaterfallPage() {
           <SectionHead
             eyebrow="Behind the waterfall"
             title={<>Many kinds of sources,{" "}<span className="text-ink-soft">one run</span></>}
-            sub="Quarry is an aggregator. A single column run can draw on all of these, in the order you set, and you see one price and one bill."
+            sub="BeeBlast is an aggregator. A single column run can draw on all of these, in the order you set, and you see one price and one bill."
           />
           <div className="mt-12 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
             {SOURCE_KINDS.map(([name, dot, body]) => (

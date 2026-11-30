@@ -64,7 +64,7 @@ export default function BusinessServicesPage() {
         <SectionHead
           eyebrow="How it works"
           title={<>From target accounts{" "}<span className="text-ink-soft">to held meetings</span></>}
-          sub="Services are sold in conversations with named people. Quarry is built backwards from that meeting: the list, the person and the email are one table, and the meeting is an order away."
+          sub="Services are sold in conversations with named people. BeeBlast is built backwards from that meeting: the list, the person and the email are one table, and the meeting is an order away."
         />
         <StepsGrid steps={[
           ["1", "Build the account list", "Search companies by industry, size, revenue and location. Creating the table costs 0.1 credits per row, and the match count is shown before you spend anything."],

@@ -73,7 +73,7 @@ export default function RecruitmentAgenciesPage() {
                 Winning a new client means reaching the person who signs off hiring, and that person is rarely on a job board. Consultants end up working stale lists, guessing email formats, and rebuilding the same patch from scratch for every campaign.
               </p>
               <p className="mt-4 text-[17px] leading-relaxed text-ink-soft">
-                Quarry builds the employer list once, in one table: every engineering and construction company in the North West and West Midlands that matches your size and sector filters, with the hiring manager found and their work email checked before you spend anything on outreach.
+                BeeBlast builds the employer list once, in one table: every engineering and construction company in the North West and West Midlands that matches your size and sector filters, with the hiring manager found and their work email checked before you spend anything on outreach.
               </p>
             </div>
           </Reveal>

@@ -63,7 +63,7 @@ export default function SaasTeamsPage() {
         <SectionHead
           eyebrow="How it works"
           title={<>From ICP to meetings{" "}<span className="text-ink-soft">in one balance</span></>}
-          sub="Data and meetings usually live in three tools with three bills. On Quarry the table is the product, and everything after it, from an email check to a held meeting, spends from the same credits."
+          sub="Data and meetings usually live in three tools with three bills. On BeeBlast the table is the product, and everything after it, from an email check to a held meeting, spends from the same credits."
         />
         <StepsGrid steps={[
           ["1", "Build the account table", "Search US companies by industry, size, revenue and location type. Creating the table costs 0.1 credits per row, and you see the match count before a credit moves."],
@@ -113,9 +113,9 @@ export default function SaasTeamsPage() {
       <FaqSection
         title="SaaS teams, answered"
         items={[
-          ["How is this different from a data subscription?", "A subscription charges for access and seats. Quarry charges per result: per row created, per email found, per meeting held. The prices are on the pricing page before you run anything, and a check that finds nothing is not charged."],
+          ["How is this different from a data subscription?", "A subscription charges for access and seats. BeeBlast charges per result: per row created, per email found, per meeting held. The prices are on the pricing page before you run anything, and a check that finds nothing is not charged."],
           ["Can we use our own provider keys?", "Yes. Connect your own keys in Settings under Connections, and runs can spend through them. A connection only reads as connected once a key is really saved."],
-          ["Does Quarry replace our sequencer?", "No. Tables export as clean CSVs at no charge, ready for the sequencer you already run. Quarry is the table and the meeting order, not another sending tool."],
+          ["Does BeeBlast replace our sequencer?", "No. Tables export as clean CSVs at no charge, ready for the sequencer you already run. BeeBlast is the table and the meeting order, not another sending tool."],
           ["How do we start?", "Sign up free and build your first ICP table with the 150 sign-up credits. Order a first booked call from rows you already trust, and scale from what comes back."],
         ]}
       />

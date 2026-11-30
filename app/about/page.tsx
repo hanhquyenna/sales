@@ -8,13 +8,13 @@ const WRAP = "mx-auto w-full max-w-[1328px] px-4 sm:px-6";
 
 const STEPS: Array<[string, string, string]> = [
   ["1", "Build a table", "Find people or companies with filters, or import a list from a CSV or your CRM. Every row lands in one table, and duplicates are removed on arrival, matched on email, company domain and LinkedIn URL."],
-  ["2", "Add the columns you need", "Add a find work email column, a verify column or an enrich column. Each action runs across the sources behind Quarry, one after another, until one returns a result."],
+  ["2", "Add the columns you need", "Add a find work email column, a verify column or an enrich column. Each action runs across the sources behind BeeBlast, one after another, until one returns a result."],
   ["3", "Pay per result, not per attempt", "Results land in the table and are charged from your one credit balance at the price shown before you run. A lookup that returns nothing costs nothing. A repeat lookup served from cache costs less."],
   ["4", "Upgrade a row into a meeting", "Select rows and place an upgrade order: a booked discovery call, or a held qualified meeting. You set the rules for what counts as booked or held up front. The charge is final only when the meeting is held."],
 ];
 
 const MODEL: Array<[string, string]> = [
-  ["No data inventory", "Quarry does not buy contact data in bulk and keep it in stock. Nothing sits in a warehouse file going out of date. When you run an action, the data is pulled live, per request, from the sources that hold it."],
+  ["No data inventory", "BeeBlast does not buy contact data in bulk and keep it in stock. Nothing sits in a warehouse file going out of date. When you run an action, the data is pulled live, per request, from the sources that hold it."],
   ["One balance for everything", "Searches, email finds, verifications, enrichments, booked calls and held meetings all draw on a single credit balance, priced in credits before you run anything. One wallet, one bill, no second currency for outcomes."],
   ["Outcomes carry a guarantee", "Upgrade orders are checked against the rules you set. A status only changes when the result is confirmed with evidence, and a held meeting opens a 7-day dispute window before its charge becomes final."],
   ["Dedup before spend", "Imports and results are deduplicated against your table on email, company domain and LinkedIn URL before any paid action runs, so you never pay twice for the same contact."],
@@ -30,8 +30,8 @@ export default function AboutPage() {
         <div className="text-[11px] font-bold uppercase tracking-wider text-ink-soft">Company</div>
         <h1 className="mx-auto mt-3 max-w-3xl text-5xl font-semibold tracking-tight md:text-6xl">Every source. One table.</h1>
         <p className="mx-auto mt-5 max-w-2xl text-lg leading-relaxed text-ink-soft">
-          Quarry exists because buying business data meant juggling five subscriptions, three credit systems and a
-          spreadsheet, and still not knowing what one finished lead really cost. Quarry is one platform that sells
+          BeeBlast exists because buying business data meant juggling five subscriptions, three credit systems and a
+          spreadsheet, and still not knowing what one finished lead really cost. BeeBlast is one platform that sells
           leads: every source sits behind one table, and everything on it, from a single email lookup to a held
           meeting, is paid from one credit balance.
         </p>
@@ -48,7 +48,7 @@ export default function AboutPage() {
         <Reveal>
           <div className="group relative overflow-hidden rounded-[40px] bg-band-deep">
             <div className="relative h-[340px] md:h-[420px]">
-              <Image src="/art/hero-grid.webp" alt="Layered clay strata terraces in deep green, cream and ink, the Quarry brand landscape" fill className="object-cover" sizes="2656px" priority />
+              <Image src="/art/hero-grid.webp" alt="Layered clay strata terraces in deep green, cream and ink, the BeeBlast brand landscape" fill className="object-cover" sizes="2656px" priority />
             </div>
             <div className="px-8 py-7 text-white md:px-12 md:py-9">
               <div className="max-w-xl text-[24px] font-semibold leading-snug tracking-[-0.02em] md:text-[30px]">
@@ -59,19 +59,19 @@ export default function AboutPage() {
         </Reveal>
       </section>
 
-      {/* What Quarry is */}
+      {/* What BeeBlast is */}
       <section className={`${WRAP} py-20`}>
         <div className="max-w-3xl">
-          <h2 className="text-[32px] font-semibold leading-tight tracking-[-0.02em] md:text-[40px]">What Quarry is</h2>
+          <h2 className="text-[32px] font-semibold leading-tight tracking-[-0.02em] md:text-[40px]">What BeeBlast is</h2>
           <p className="mt-4 text-[16.5px] leading-relaxed text-ink-soft">
-            Quarry is a self-serve platform for building lists of people and companies you want to sell to. You sign
+            BeeBlast is a self-serve platform for building lists of people and companies you want to sell to. You sign
             up, build a table, set your filters, add find, verify and enrich columns, and press run. Results land in
             the table, priced per result in credits. When a list is ready, the same table can go further: selected
             rows become upgrade orders for a booked discovery call or a held qualified meeting, paid from the same
             balance.
           </p>
           <p className="mt-4 text-[16.5px] leading-relaxed text-ink-soft">
-            Behind each run, Quarry checks the sources across the market live, one at a time, and you pay the
+            Behind each run, BeeBlast checks the sources across the market live, one at a time, and you pay the
             published credit price only for results that land in your table. Behind each upgrade order, a call or
             meeting is marked booked or held only when the evidence matches the rules you set. You see one
             platform, one credit balance and one bill. The checking happens behind the table, not in your spreadsheet.
@@ -79,9 +79,9 @@ export default function AboutPage() {
         </div>
         <div className="mt-10 grid gap-4 md:grid-cols-3">
           {[
-            ["Every source, one table", "Company registers, people and email sources, verification and enrichment sit behind a single table interface. You set filters once; Quarry translates them for each source."],
+            ["Every source, one table", "Company registers, people and email sources, verification and enrichment sit behind a single table interface. You set filters once; BeeBlast translates them for each source."],
             ["Credits for everything", "A find costs 1 credit. A verification costs 0.1 credits. A booked call costs 2,250 credits and a held meeting 3,990. One credit is $0.10, and every price is published before you run."],
-            ["Outcomes are products too", "Most data tools stop at the list. Quarry sells the next step as well: a call that is booked and confirmed, or a meeting that actually happens, each with its status tracked in your workspace."],
+            ["Outcomes are products too", "Most data tools stop at the list. BeeBlast sells the next step as well: a call that is booked and confirmed, or a meeting that actually happens, each with its status tracked in your workspace."],
           ].map(([h, b]) => (
             <div key={h} className="rounded-[24px] bg-white p-6 ring-1 ring-line">
               <div className="text-lg font-bold">{h}</div>
@@ -125,9 +125,9 @@ export default function AboutPage() {
 
       {/* Who it is for */}
       <section className={`${WRAP} pb-20`}>
-        <h2 className="text-[32px] font-semibold leading-tight tracking-[-0.02em] md:text-[40px]">Who Quarry is built for</h2>
+        <h2 className="text-[32px] font-semibold leading-tight tracking-[-0.02em] md:text-[40px]">Who BeeBlast is built for</h2>
         <p className="mt-4 max-w-3xl text-[16.5px] leading-relaxed text-ink-soft">
-          Quarry is built first for recruitment agencies: small and mid-sized firms that need hiring managers at the
+          BeeBlast is built first for recruitment agencies: small and mid-sized firms that need hiring managers at the
           companies they want to place into, without a data team or a stack of separate subscriptions. The first
           shelf of the platform, its sample tables and its upgrade definitions, is shaped around that job: find the
           employers, find the people who hire, verify the emails, then turn the right rows into calls and meetings.

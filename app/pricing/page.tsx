@@ -23,7 +23,7 @@ const WRAP = "mx-auto w-full max-w-[1328px] px-4 sm:px-6";
    components/billing/ (owner rule, 30 Nov 2026: money surfaces share
    ONE component). All plan/pack data - bands, tiles, icons, prices,
    credits - comes from lib/pricing.ts (PLANS / TOPUP_PACKS). Plan
-   icons are an escalating collection in Quarry's strata/credits
+   icons are an escalating collection in BeeBlast's strata/credits
    language (owner addition 29 Nov 2026, mirroring Clay's escalating
    shapes): Free = one strata block, Launch = block + disc stack,
    Growth = blocks + sphere, Enterprise = full cluster + star. Tile
@@ -81,7 +81,7 @@ const SECURITY = [
 
 const FAQS: Array<[string, string]> = [
   ["How do I get started?", "Start on the free workspace: it comes with 150 credits so you can run every action and see exactly what each one costs. When you need more, add a top-up pack or subscribe. Every price is on this page."],
-  ["What are credits? How do they work?", "Credits are the single balance for everything on Quarry. A search costs 0.1 credits per row, finding a work email costs 1, verifying one costs 0.1, filling in details costs 2.5 to 5, and upgrades cost 2,250 for a booked call and 3,990 for a held meeting. 1 credit = $0.10."],
+  ["What are credits? How do they work?", "Credits are the single balance for everything on BeeBlast. A search costs 0.1 credits per row, finding a work email costs 1, verifying one costs 0.1, filling in details costs 2.5 to 5, and upgrades cost 2,250 for a booked call and 3,990 for a held meeting. 1 credit = $0.10."],
   ["Do unused credits expire?", "Top-up credits do not expire. Subscription credits are granted monthly. The free sign-up grant is valid for 30 days; any unused part is then removed, and that removal is written in the same list of credit movements, so your balance always explains itself."],
   ["Do subscription credits pay for upgrade orders?", "No. Subscription credits pay for data actions: searches, emails, checks and enrichment. Upgrade orders for booked calls and held meetings are paid from top-up credits, so a monthly plan can never be drained by one meeting."],
   ["Will I be charged when nothing is found?", "No. A check or a fill-in that returns no result is not charged. A result we already hold is charged at the lower saved rate of 0.5 credits and marked as saved."],

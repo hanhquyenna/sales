@@ -3,7 +3,7 @@ import { Eyebrow, SectionHead, WRAP, contourTexture } from "@/components/site/pr
 import { UseCaseShell, HeroBlock, StepsGrid, CheckList, PricingStrip, TestimonialBand, FaqSection } from "../_shared";
 
 /* Use case: the held qualified meeting upgrade. The strictest product
-   on Quarry: the buyer defines qualification before ordering, and the
+   on BeeBlast: the buyer defines qualification before ordering, and the
    full price is paid only when the meeting is held and qualifies.
    Rules mirror the settled upgrade terms on the pricing page. */
 

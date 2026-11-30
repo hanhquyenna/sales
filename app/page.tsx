@@ -238,7 +238,7 @@ function Hero() {
           </h1>
           <div className="max-w-[440px] lg:justify-self-end">
             <p className="text-[20px] leading-snug text-white/95 md:text-[22px]">
-              Quarry finds the people you want to sell to, fills in their work emails, and can turn a row into a booked call or a held meeting.
+              BeeBlast finds the people you want to sell to, fills in their work emails, and can turn a row into a booked call or a held meeting.
             </p>
             <div className="mt-7 flex flex-wrap gap-3">
               <Link href="/signup" className="cta-cream rounded-full bg-white px-6 py-3 text-[16px] font-semibold text-ink">
@@ -267,7 +267,7 @@ function Hero() {
 /* Clay's trusted band: a cream panel whose mixed tiles — full-colour logos,
    stats, wide quote tiles — drift in rows at different speeds and
    directions, edges fading into the panel. Tile content is only decided
-   Quarry material: the 12 placeholder logos, the four decided numbers
+   BeeBlast material: the 12 placeholder logos, the four decided numbers
    (£99 UK 25-pack, 0.1 credits per email check, 150 signup credits,
    38 connections) and quotes reused from the testimonial band's
    TESTIMONIALS below. No invented stats, no Clay numbers. */
@@ -694,9 +694,9 @@ const TOUR: Array<{ id: string; label: string; tint: string; sub: string; visual
         window={
           <TourWindow title="API and CLI" badge="Usage counted like the app">
             <div className="rounded-[12px] bg-ink p-4 font-mono text-[13.5px] leading-[1.9] text-[#e9e7de]">
-              <div><span className="text-mist">$</span> quarry find people --industry Engineering --seniority Director</div>
+              <div><span className="text-mist">$</span> beeblast find people --industry Engineering --seniority Director</div>
               <div className="text-white/55">312 people added to your table · 31.2 credits</div>
-              <div><span className="text-mist">$</span> quarry find-emails --table &quot;UK Engineering Employers&quot;</div>
+              <div><span className="text-mist">$</span> beeblast find-emails --table &quot;UK Engineering Employers&quot;</div>
               <div className="text-white/55">212 emails found · 212 credits · 0 charged on a miss</div>
             </div>
           </TourWindow>
@@ -756,7 +756,7 @@ function Showcase() {
         <h2 className="text-center text-[52px] font-semibold leading-[1.05] tracking-[-0.03em] md:text-[72px]">
           Sales teams
           <br />
-          <span className="text-ink/45">build on Quarry</span>
+          <span className="text-ink/45">build on BeeBlast</span>
         </h2>
         <div className="mx-auto mt-5 grid max-w-[620px] text-center">
           {TOUR.map((t, i) => (
@@ -1243,8 +1243,8 @@ function Testimonials() {
 /* ================================ LEARN =============================== */
 const LEARN = [
   {
-    img: "/art/blog/quarry-vs-clay.webp", tag: "Compare", title: "Quarry vs Clay: one credit balance vs actions plus data credits", href: "/blog/quarry-vs-clay",
-    excerpt: "Clay splits its bill into actions and data credits and charges per seat. Quarry runs everything, searches, emails, even held meetings, from a single credit balance, priced per result.",
+    img: "/art/blog/quarry-vs-clay.webp", tag: "Compare", title: "BeeBlast vs Clay: one credit balance vs actions plus data credits", href: "/blog/quarry-vs-clay",
+    excerpt: "Clay splits its bill into actions and data credits and charges per seat. BeeBlast runs everything, searches, emails, even held meetings, from a single credit balance, priced per result.",
   },
   {
     img: "/art/blog/waterfall.webp", tag: "How it works", title: "How checking source after source works", href: "/blog/how-waterfall-enrichment-works",

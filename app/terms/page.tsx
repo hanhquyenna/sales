@@ -8,9 +8,9 @@ const SECTIONS: Array<{ h: string; body: React.ReactNode }> = [
     body: (
       <>
         <p>
-          Quarry is a self-serve platform for building tables of people and companies, finding and verifying contact
+          BeeBlast is a self-serve platform for building tables of people and companies, finding and verifying contact
           details, enriching records, and ordering booked discovery calls and held qualified meetings. These terms
-          govern your use of Quarry. By creating an account you agree to them. Prices mentioned here are the prices
+          govern your use of BeeBlast. By creating an account you agree to them. Prices mentioned here are the prices
           published on the <Link href="/pricing" className="font-semibold text-accent underline">pricing page</Link>,
           which is part of these terms.
         </p>
@@ -35,7 +35,7 @@ const SECTIONS: Array<{ h: string; body: React.ReactNode }> = [
     body: (
       <>
         <p>
-          Everything in Quarry is paid from one credit balance. One credit equals $0.10. Data actions are charged
+          Everything in BeeBlast is paid from one credit balance. One credit equals $0.10. Data actions are charged
           per result at the price listed on the pricing page: for example, finding a company or a person costs 0.1
           credits per row, finding a work email costs 1 credit per result, verifying an email costs 0.1 credits per
           result, and enriching a person or a company costs 5 or 2.5 credits per result. A lookup or enrichment that
@@ -70,9 +70,9 @@ const SECTIONS: Array<{ h: string; body: React.ReactNode }> = [
       <>
         <p>
           You can top up your balance at any time. Top-up packs are 1,000 credits for $100, 5,000 credits for $500
-          and 10,000 credits for $1,000. Top-up credits do not expire and can pay for anything in Quarry, including
+          and 10,000 credits for $1,000. Top-up credits do not expire and can pay for anything in BeeBlast, including
           upgrade orders. The sign-up grant of 150 credits is valid for 30 days from sign-up; any unused part is
-          then removed by an entry in your credit movements that says so. Credits are a balance for use inside Quarry only. They have
+          then removed by an entry in your credit movements that says so. Credits are a balance for use inside BeeBlast only. They have
           no cash value, cannot be transferred between accounts, and are not refundable for cash, except where an
           order is refunded under the upgrade guarantee below or the law requires a refund.
         </p>
@@ -112,9 +112,9 @@ const SECTIONS: Array<{ h: string; body: React.ReactNode }> = [
     body: (
       <>
         <p>
-          Data you import into Quarry stays yours. You are responsible for having a lawful basis to hold and use the
-          contact data you import and obtain through Quarry, and for complying with the outreach, marketing and
-          privacy laws that apply to you and to the people you contact. Do not use Quarry to break the law, to send
+          Data you import into BeeBlast stays yours. You are responsible for having a lawful basis to hold and use the
+          contact data you import and obtain through BeeBlast, and for complying with the outreach, marketing and
+          privacy laws that apply to you and to the people you contact. Do not use BeeBlast to break the law, to send
           unlawful bulk communications, to harass anyone, or to resell raw data dumps in breach of the terms under
           which the data was supplied. We may suspend an account that does any of these things.
         </p>
@@ -138,8 +138,8 @@ const SECTIONS: Array<{ h: string; body: React.ReactNode }> = [
     body: (
       <>
         <p>
-          We work to keep Quarry available and its results accurate, but data about people and companies changes
-          constantly and no source is complete. Quarry is provided as is, without a promise that every lookup will
+          We work to keep BeeBlast available and its results accurate, but data about people and companies changes
+          constantly and no source is complete. BeeBlast is provided as is, without a promise that every lookup will
           find a result or that the service will never be interrupted. We may change features and prices; price
           changes are published on the pricing page before they apply to new runs and new orders.
         </p>
@@ -153,7 +153,7 @@ const SECTIONS: Array<{ h: string; body: React.ReactNode }> = [
         <p>
           If something goes wrong, the upgrade guarantee and the refund rules above are the remedy for orders, and
           mischarged credits are corrected in your credit movements. To the extent the law allows, our total liability for any
-          claim connected to Quarry is limited to the amount you paid Quarry in the three months before the claim.
+          claim connected to BeeBlast is limited to the amount you paid BeeBlast in the three months before the claim.
           Nothing in these terms limits liability that cannot be limited by law.
         </p>
       </>
@@ -164,7 +164,7 @@ const SECTIONS: Array<{ h: string; body: React.ReactNode }> = [
     body: (
       <>
         <p>
-          You can stop using Quarry and cancel your plan at any time in Settings. If you ask us to delete your
+          You can stop using BeeBlast and cancel your plan at any time in Settings. If you ask us to delete your
           account through the Contact page, your workspace data is deleted as described in the{" "}
           <Link href="/privacy" className="font-semibold text-accent underline">privacy policy</Link>. Unused
           top-up credits are not refunded on closure, except where the law requires it.

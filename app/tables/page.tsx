@@ -149,7 +149,7 @@ const ROWS: Array<{ eyebrow: string; title: string; body: string; points: string
   {
     eyebrow: "Columns",
     title: "Columns that do the work, not just hold text",
-    body: "A Quarry column is an action. Add one from the Tools panel, pick what it should find, and the price per row is printed on the column before anything runs. Press run and the cells fill in row by row, each with its status in plain words next to the value.",
+    body: "A BeeBlast column is an action. Add one from the Tools panel, pick what it should find, and the price per row is printed on the column before anything runs. Press run and the cells fill in row by row, each with its status in plain words next to the value.",
     points: ["Every action is a column: find, verify, enrich, book", "The price per row is shown before the run, never after", "Found, Not found, CACHE: the status is always in words"],
     visual: <ToolsPanelMock />,
   },
@@ -268,7 +268,7 @@ export default function TablesPage() {
           <SectionHead
             eyebrow="Why one table"
             title={<>Built so a list is never{" "}<span className="text-ink-soft">a dead end</span></>}
-            sub="Most tools hand you a file. Quarry hands you a table that keeps working: every next step happens on the same rows, paid from the same balance."
+            sub="Most tools hand you a file. BeeBlast hands you a table that keeps working: every next step happens on the same rows, paid from the same balance."
           />
           <div className="mt-12 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
             {FEATURES.map(([name, dot, body]) => (
@@ -322,7 +322,7 @@ export default function TablesPage() {
               ["What happens when my import has duplicates?", "Before any paid action, rows are matched against the table on email, company domain and LinkedIn URL. Matches are merged or skipped and you see the counts up front, so the same contact is never paid for twice."],
               ["What is Sandbox Mode?", "A safe copy of your table where you can add columns and run them without spending credits. When the copy does what you wanted, publish it over the original, or delete it and nothing has changed."],
               ["What does Sculptor do?", "Sculptor is the AI panel beside your table. Describe the column you want in plain words, for example finding and verifying the hiring manager's email, and it builds the columns for you to review before a real run."],
-              ["Can I take my table out of Quarry?", "Yes. Export any table as a CSV, free, any time, with every column and status included. There is no export fee and no locked format."],
+              ["Can I take my table out of BeeBlast?", "Yes. Export any table as a CSV, free, any time, with every column and status included. There is no export fee and no locked format."],
             ]} />
           </div>
         </section>

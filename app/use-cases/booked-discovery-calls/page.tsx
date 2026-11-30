@@ -88,7 +88,7 @@ export default function BookedDiscoveryCallsPage() {
               <Eyebrow>What booked means</Eyebrow>
               <h2 className="mt-5 text-4xl font-semibold leading-[1.08] tracking-[-0.02em] md:text-[44px]">An accepted invite,{" "}<span className="text-ink-soft">with proof</span></h2>
               <p className="mt-5 text-[17px] leading-relaxed text-ink-soft">
-                Booked has a precise meaning on Quarry: an invitation was sent to the person you selected, and that person accepted it. The acceptance is recorded on the order, so you can see exactly what you paid for, and the call sits on your calendar at a time you opened.
+                Booked has a precise meaning on BeeBlast: an invitation was sent to the person you selected, and that person accepted it. The acceptance is recorded on the order, so you can see exactly what you paid for, and the call sits on your calendar at a time you opened.
               </p>
               <p className="mt-4 text-[17px] leading-relaxed text-ink-soft">
                 It is also honest about its limit. Booked is not held. People cancel, calendars move, and when a booked call does not happen, the cover below applies automatically.
