@@ -20,16 +20,39 @@ export interface ConnectionView {
 
 const SPEND_PERIODS = ["Last 30 days", "Last 7 days", "Last 90 days"] as const;
 
+/* AUD-159: a logo tile used to be a blank white box until its image
+   arrived (seconds on a cold first paint). Show the provider's
+   coloured monogram in the slot until the logo loads, and fall back
+   to it permanently if the logo fails — the slot never reads blank. */
 function Tile({ provider, size = 34 }: { provider: ProviderDef; size?: number }) {
-  if (provider.logo) {
+  const [loaded, setLoaded] = useState(false);
+  const [failed, setFailed] = useState(false);
+  if (provider.logo && !failed) {
     return (
       <span
-        className="inline-flex shrink-0 items-center justify-center overflow-hidden rounded-lg bg-white ring-1 ring-line"
+        className="relative inline-flex shrink-0 items-center justify-center overflow-hidden rounded-lg bg-white ring-1 ring-line"
         style={{ width: size, height: size, padding: Math.max(3, Math.round(size * 0.14)) }}
         aria-hidden
       >
+        {!loaded && (
+          <span
+            className="absolute inset-0 flex items-center justify-center font-bold text-white"
+            style={{ background: provider.hue, fontSize: size * 0.36 }}
+          >
+            {providerMonogram(provider.name)}
+          </span>
+        )}
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={provider.logo} alt="" className="max-h-full max-w-full object-contain" draggable={false} />
+        <img
+          src={provider.logo}
+          alt=""
+          width={size}
+          height={size}
+          onLoad={() => setLoaded(true)}
+          onError={() => setFailed(true)}
+          className="relative max-h-full max-w-full object-contain"
+          draggable={false}
+        />
       </span>
     );
   }
