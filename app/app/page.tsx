@@ -18,7 +18,10 @@ export default async function AppHome() {
     id: t.id, name: t.name, sourceType: t.sourceType, favorite: t.favorite,
     rows: t._count.rows, created: fmt(t.createdAt), updated: fmt(t.updatedAt), ownerName: user.name,
   }));
-  // Greet by workspace name, not the account name's first token (an account
-  // called "Quarry Test" would otherwise be greeted as "Hey Quarry").
-  return <HomeFiles firstName={workspace.name} files={files} />;
+  // AUD-178: greet by the user's own first name — the workspace name is
+  // the team's name ("Quarry Test's Workspace"), not a person. When the
+  // account carries no usable first name, pass null so the greeting stays
+  // neutral instead of inventing a name.
+  const firstName = user.name.trim().split(/\s+/)[0] || null;
+  return <HomeFiles firstName={firstName} files={files} />;
 }
