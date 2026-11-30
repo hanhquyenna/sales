@@ -1,5 +1,6 @@
 "use client";
 import { useState } from "react";
+import { EmptyLine } from "@/components/ui/EmptyState";
 import { useToasts } from "./Toasts";
 
 export interface ExportTable {
@@ -33,7 +34,7 @@ export default function ExportsClient({ tables }: { tables: ExportTable[] }) {
     push("CSV exported", `${t.name} - ${lines.length - 1} rows.`);
   }
   if (tables.length === 0) {
-    return <div className="rounded-[24px] bg-white py-16 text-center text-sm text-ink-soft ring-1 ring-line">No results</div>;
+    return <div className="rounded-[24px] bg-white ring-1 ring-line"><EmptyLine>No results</EmptyLine></div>;
   }
   return (
     <div className="space-y-3">

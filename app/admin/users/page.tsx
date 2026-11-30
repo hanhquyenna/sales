@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { EmptyLine } from "@/components/ui/EmptyState";
 import { getBalance } from "@/lib/credits";
 import { fmtCredits } from "@/lib/pricing";
 
@@ -15,7 +16,7 @@ export default async function AdminUsersPage() {
       <h1 className="text-[28px] font-semibold leading-tight">Users & workspaces</h1>
       <div className="mt-5 overflow-hidden rounded-2xl bg-white ring-1 ring-line">
         {rows.length === 0 ? (
-          <div className="py-16 text-center text-sm text-ink-soft">No results</div>
+          <EmptyLine>No results</EmptyLine>
         ) : (
           <table className="w-full text-sm">
             <thead><tr className="border-b border-line text-left text-xs uppercase tracking-wide text-ink-soft">

@@ -87,3 +87,25 @@ export function PackCards({
     </div>
   );
 }
+
+/* Compact pack chip for narrow surfaces (the AppShell top-up modal,
+   max-w-sm): the full PackCard cannot fit three-across at that width,
+   so the modal renders this chip instead — SAME pack data
+   (lib/pricing.ts TOPUP_PACKS), SAME card-family tokens (PACK_TILE
+   icon tile, 14px radius = the card CTA radius, hairline ring, the
+   card CTA hover #EFEEE9). Named exception: FIX WAVE F, family 3 —
+   token-matched compact variant, not the full card. */
+export function PackChip({ pack, onAction }: { pack: TopupPack; onAction: (credits: number) => void }) {
+  return (
+    <button
+      type="button"
+      onClick={() => onAction(pack.credits)}
+      className="flex flex-col items-center gap-1.5 rounded-[14px] bg-white px-3 py-3 text-sm font-semibold ring-1 ring-black/10 transition duration-300 [transition-timing-function:cubic-bezier(0.075,0.82,0.165,1)] hover:bg-[#EFEEE9] dark:bg-[#2c2c2b] dark:ring-[#3a3a38] dark:hover:bg-[#3a3a38]"
+    >
+      <span className={`relative block h-9 w-9 overflow-hidden rounded-[10px] ${PACK_TILE}`}>
+        <Image src={pack.icon} alt="" fill className="object-contain p-0.5" sizes="36px" />
+      </span>
+      +{fmtCredits(pack.credits)}
+    </button>
+  );
+}

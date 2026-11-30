@@ -24,3 +24,13 @@ export default function EmptyState({
     </div>
   );
 }
+
+/* The ONE loading pattern: shared spinner token + line, centred. */
+export function LoadingLine({ children = "Loading…" }: { children?: ReactNode }) {
+  return (
+    <div className="flex items-center justify-center gap-2 py-8 text-center text-sm text-ink-soft dark:text-[#a3a29b]" role="status">
+      <span className="spinner" aria-hidden />
+      {children}
+    </div>
+  );
+}

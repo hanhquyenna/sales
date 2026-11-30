@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { EmptyLine } from "@/components/ui/EmptyState";
 import { useMemo, useState } from "react";
 import { useToasts } from "./Toasts";
 
@@ -126,7 +127,7 @@ export default function ApiCliClient({ apiKeyPrefix, searchUsed, jobs }: {
             </div>
 
             {filteredJobs.length === 0 ? (
-              <div className="py-10 text-center text-sm text-ink-soft">No results</div>
+              <EmptyLine>No results</EmptyLine>
             ) : (
               <>
                 <div className="mt-4 overflow-x-auto">
@@ -198,7 +199,7 @@ export default function ApiCliClient({ apiKeyPrefix, searchUsed, jobs }: {
           </div>
         )}
         {tab === "Webhooks" && (
-          <div className="py-10 text-center text-sm text-ink-soft">No results - no webhooks configured. Webhook delivery arrives with the external-agent API (roadmap).</div>
+          <EmptyLine>No results - no webhooks configured. Webhook delivery arrives with the external-agent API (roadmap).</EmptyLine>
         )}
       </div>
     </div>

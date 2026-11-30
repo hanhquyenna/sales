@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { EmptyLine } from "@/components/ui/EmptyState";
 import { prisma } from "@/lib/prisma";
 import { getCurrentWorkspace } from "@/lib/auth";
 import { fmtCredits, LOW_BALANCE_THRESHOLD, UPGRADES } from "@/lib/pricing";
@@ -82,7 +83,7 @@ export default async function UsagePage() {
         <div className="font-bold">Spend by action</div>
         <p className="mt-1 text-sm text-ink-soft">What you have spent on each kind of action. Credits added and refunds are not counted as spend.</p>
         {spendRows.length === 0 ? (
-          <div className="py-8 text-center text-sm text-ink-soft">No spend yet</div>
+          <EmptyLine>No spend yet</EmptyLine>
         ) : (
           <table className="mt-3 w-full text-sm">
             <thead><tr className="border-b border-line text-left text-xs uppercase tracking-wide text-ink-soft">
@@ -119,7 +120,7 @@ export default async function UsagePage() {
         <div className="font-bold">Runs by table</div>
         <p className="mt-1 text-sm text-ink-soft">How much each of your tables has run. Running one column on a table counts as one run per row.</p>
         {tableRows.length === 0 ? (
-          <div className="py-8 text-center text-sm text-ink-soft">No runs yet</div>
+          <EmptyLine>No runs yet</EmptyLine>
         ) : (
           <table className="mt-3 w-full text-sm">
             <thead><tr className="border-b border-line text-left text-xs uppercase tracking-wide text-ink-soft">
@@ -145,7 +146,7 @@ export default async function UsagePage() {
       <h2 className="mt-8 text-lg font-bold">Credit history</h2>
       <div className="mt-3 overflow-hidden rounded-[24px] bg-white ring-1 ring-line">
         {ledger.length === 0 ? (
-          <div className="py-16 text-center text-sm text-ink-soft">No results</div>
+          <EmptyLine>No results</EmptyLine>
         ) : (
           <table className="w-full text-sm">
             <thead><tr className="border-b border-line text-left text-xs uppercase tracking-wide text-ink-soft">

@@ -1,5 +1,6 @@
 "use client";
 import { useMemo, useState } from "react";
+import { EmptyLine } from "@/components/ui/EmptyState";
 import { useRouter } from "next/navigation";
 import { useToasts } from "./Toasts";
 
@@ -69,7 +70,7 @@ export default function AdminJobs({ jobs }: { jobs: JobRow[] }) {
       )}
       <div className="mt-4 overflow-hidden rounded-2xl bg-white ring-1 ring-line">
         {visible.length === 0 ? (
-          <div className="py-16 text-center text-sm text-ink-soft">No results</div>
+          <EmptyLine>No results</EmptyLine>
         ) : (
           <table className="w-full text-sm">
             <thead><tr className="border-b border-line text-left text-xs tracking-wide text-ink-soft">

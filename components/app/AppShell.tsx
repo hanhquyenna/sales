@@ -1,5 +1,6 @@
 "use client";
 import Image from "next/image";
+import { PackChip } from "@/components/billing/PackCard";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
@@ -518,17 +519,15 @@ export default function AppShell({ data, children }: { data: ShellData; children
       {topupOpen && (
         <div className="fixed inset-0 z-[70] flex items-center justify-center p-4">
           <div className="absolute inset-0 bg-ink/40" onClick={() => setPanel(null)} />
-          <div data-popover className="relative w-full max-w-sm rounded-[24px] bg-white p-6 shadow-2xl dark:bg-[#222221]">
+          <div data-popover className="modal-panel relative w-full max-w-sm p-6">
             <div className="font-bold">Buy more credits</div>
             <p className="mt-1 text-sm text-ink-soft dark:text-[#a3a29b]">1 credit = $0.10. You pay through secure checkout and the credits are added as soon as the payment completes.</p>
             <div className="mt-4 grid grid-cols-3 gap-2">
               {TOPUP_PACKS.map((p) => (
-                <button key={p.credits} onClick={() => topup(p.credits)} className="rounded-2xl bg-cream px-3 py-3 text-sm font-semibold ring-1 ring-line hover:bg-cream-dark dark:bg-[#2c2c2b] dark:ring-[#3a3a38] dark:hover:bg-[#3a3a38]">
-                  +{fmtCredits(p.credits)}
-                </button>
+                <PackChip key={p.credits} pack={p} onAction={topup} />
               ))}
             </div>
-            <button onClick={() => setPanel(null)} className="mt-4 w-full rounded-md border border-line bg-white py-1.5 text-sm font-medium dark:bg-[#2c2c2b] dark:border-[#3a3a38]">Close</button>
+            <button onClick={() => setPanel(null)} className="btn-app mt-4 w-full">Close</button>
           </div>
         </div>
       )}

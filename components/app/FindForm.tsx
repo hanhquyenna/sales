@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import Badge from "@/components/ui/Badge";
 import { fieldCls } from "@/components/ui/fields";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
@@ -35,13 +36,7 @@ function Field({ id, label, children }: { id: string; label: string; children: R
 const inputCls = `w-full ${fieldCls}`;
 
 function GatedChip({ label }: { label: string }) {
-  return (
-    <span className="inline-flex items-center gap-1.5 rounded-md bg-[#fdf3d7] px-2 py-1 text-xs text-[#6b5a10]" title="Upgrade required">
-      {label}
-      <svg viewBox="0 0 24 24" fill="currentColor" className="h-3 w-3 shrink-0" aria-hidden="true"><path d="M11 4l.95 4.05L16 9l-4.05.95L11 14l-.95-4.05L6 9l4.05-.95L11 4zM18.5 13l.6 2.4L21.5 16l-2.4.6-.6 2.4-.6-2.4-2.4-.6 2.4-.6.6-2.4z" /></svg>
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" className="h-3 w-3 shrink-0" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></svg>
-    </span>
-  );
+  return <Badge variant="gated" title="Upgrade required">{label}</Badge>;
 }
 
 function ChipIcon({ name }: { name: "industry" | "country" | "size" | "description" }) {

@@ -1,5 +1,7 @@
 "use client";
 import Link from "next/link";
+import { LoadingLine } from "@/components/ui/EmptyState";
+import Badge from "@/components/ui/Badge";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ACTIONS, COLUMN_ACTIONS, UPGRADES, fmtCredits, type ActionKey } from "@/lib/pricing";
@@ -31,21 +33,15 @@ const PROVIDER_GROUPS: Array<[string, ActionKey[]]> = [
 // on Find People): pale yellow, ⚡ and a lock. (AUD-078: the Sculptor
 // "Coming soon" chip was pale pink/red; this is the shared replacement.)
 function LockedChip({ label }: { label: string }) {
-  return (
-    <span className="inline-flex items-center gap-1 rounded-md bg-[#fdf3d7] px-1.5 py-0.5 text-[10px] font-bold text-[#6b5a10]">
-      {label}
-      <svg viewBox="0 0 24 24" fill="currentColor" className="h-3 w-3 shrink-0" aria-hidden="true"><path d="M11 4l.95 4.05L16 9l-4.05.95L11 14l-.95-4.05L6 9l4.05-.95L11 4zM18.5 13l.6 2.4L21.5 16l-2.4.6-.6 2.4-.6-2.4-2.4-.6 2.4-.6.6-2.4z" /></svg>
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" className="h-3 w-3 shrink-0" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2" /><path d="M8 11V8a4 4 0 0 1 8 0v3" /></svg>
-    </span>
-  );
+  return <Badge variant="gated">{label}</Badge>;
 }
 
 // Compact dropdown-menu system, matched to Clay's column menus
 // (clay2/table/column-menu-*.jpg): left-aligned 13px labels, ~28px
 // rows, a small icon at the left edge, tight panel padding.
-const MENU_ITEM = "flex w-full items-center gap-2 rounded-lg px-2.5 py-[5px] text-left text-[13px] font-normal leading-[18px] hover:bg-cream";
-const MENU_ITEM_DANGER = "flex w-full items-center gap-2 rounded-lg px-2.5 py-[5px] text-left text-[13px] font-normal leading-[18px] text-[#b3261e] hover:bg-cream";
-const MENU_PANEL = "rounded-2xl bg-white p-1 shadow-2xl ring-1 ring-line";
+const MENU_ITEM = "menu-item"; /* FIX WAVE F: shared menu-item token (28px rows) */
+const MENU_ITEM_DANGER = "menu-item text-[#b3261e]";
+const MENU_PANEL = "menu-panel"; /* FIX WAVE F: shared overlay shell token */
 
 function MenuIcon({ name }: { name: "rename" | "edit" | "left" | "right" | "duplicate" | "sortAsc" | "sortDesc" | "filter" | "pin" | "hide" | "delete" }) {
   const paths: Record<string, React.ReactNode> = {
@@ -1357,7 +1353,7 @@ export default function TableView({
             <p className="mt-1 text-sm text-ink-soft">Differences between this sandbox copy and the full table. Publishing replaces the full table&apos;s rows with the sandbox rows.</p>
             <div className="mt-4">
               {reviewChanges === null ? (
-                <div className="py-8 text-center text-sm text-ink-soft">Loading…</div>
+                <LoadingLine />
               ) : reviewChanges.length === 0 ? (
                 <div className="py-8 text-center text-sm text-ink-soft">No changes yet - edit the sandbox copy and they will show up here.</div>
               ) : (

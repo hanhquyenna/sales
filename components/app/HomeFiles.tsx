@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { EmptyLine } from "@/components/ui/EmptyState";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { useToasts } from "./Toasts";
@@ -176,7 +177,7 @@ export default function HomeFiles({ firstName, files }: { firstName: string; fil
 
       <div className="mt-3 overflow-hidden border-t border-line bg-white dark:border-[#2c2c2b] dark:bg-[#1d1d1c]">
         {visible.length === 0 ? (
-          <div className="py-16 text-center text-sm text-ink-soft dark:text-[#a3a29b]">No results</div>
+          <EmptyLine>No results</EmptyLine>
         ) : (
           <table className="w-full text-sm">
             <thead>

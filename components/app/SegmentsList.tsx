@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { EmptyLine } from "@/components/ui/EmptyState";
 import { useMemo, useState } from "react";
 
 export interface SegmentRow {
@@ -16,7 +17,7 @@ function fmtDate(iso: string) {
 
 function SegmentTable({ tables }: { tables: SegmentRow[] }) {
   if (tables.length === 0) {
-    return <div className="py-10 text-center text-sm text-ink-soft">No segments found</div>;
+    return <EmptyLine>No segments found</EmptyLine>;
   }
   return (
     <table className="w-full text-sm">
