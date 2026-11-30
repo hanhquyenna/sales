@@ -11,6 +11,8 @@ import {
 } from "@/lib/demo";
 import { ACTIONS, creditWord, fmtCredits } from "@/lib/pricing";
 import { useToasts } from "./Toasts";
+import { MultiTypeahead, SingleTypeahead } from "./Typeahead";
+import { COUNTRIES, INDUSTRIES, JOB_TITLES, CITIES, REVENUE_RANGES, FOUNDED_OPTIONS } from "@/lib/find-fields";
 
 // Clay field-map (29 Nov 2026): the 11 confirmed Seniority values, in
 // Clay's recorded order. "Director" was NOT observed in Clay's list.
@@ -32,6 +34,18 @@ function Field({ id, label, children }: { id: string; label: string; children: R
       <span className="text-sm font-medium">{label}</span>
       <div className="mt-1">{children}</div>
     </label>
+  );
+}
+
+// Same shell as Field but a <div>: the multi-select typeahead carries its
+// own buttons (chips, dropdown items), which must not sit inside a
+// <label> — a label forwards clicks to its first control.
+function FieldDiv({ id, label, children }: { id: string; label: string; children: React.ReactNode }) {
+  return (
+    <div id={`f-${id}`} className="block scroll-mt-4">
+      <span className="text-sm font-medium">{label}</span>
+      <div className="mt-1">{children}</div>
+    </div>
   );
 }
 /* Clay app control spec: 32px tall, 6px radius, white fill, 1px hairline
@@ -62,7 +76,7 @@ function QuickChip({ label, target, icon }: { label: string; target: string; ico
     const el = document.getElementById(`f-${target}`);
     if (!el) return;
     el.scrollIntoView({ behavior: "smooth", block: "center" });
-    const input = el.querySelector("input, select, button") as HTMLElement | null;
+    const input = el.querySelector("input, select, button:not([data-chip-remove])") as HTMLElement | null;
     input?.focus();
   }
   return (
@@ -231,7 +245,7 @@ export default function FindForm({ kind, variant = "standard" }: { kind: "compan
     const el = document.getElementById(`f-${target}`);
     if (!el) return;
     el.scrollIntoView({ behavior: "smooth", block: "center" });
-    const input = el.querySelector("input, select, button") as HTMLElement | null;
+    const input = el.querySelector("input, select, button:not([data-chip-remove])") as HTMLElement | null;
     input?.focus();
   }
   useEffect(() => {
@@ -248,6 +262,12 @@ export default function FindForm({ kind, variant = "standard" }: { kind: "compan
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const set = (k: string) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setF({ ...f, [k]: e.target.value });
+  // Multi-select typeaheads (companies) store their values in the same
+  // comma-separated filter strings the free-text boxes used — the
+  // preview/API matching already splits on commas with OR semantics, so
+  // the filter behaviour is unchanged.
+  const csvValues = (s?: string) => (s ?? "").split(",").map((x) => x.trim()).filter(Boolean);
+  const setCsv = (k: string) => (vals: string[]) => setF({ ...f, [k]: vals.join(", ") });
 
   // --- grouped criteria helpers (people) ---------------------------------
   const pruneEmpty = (gs: MatchGroup[]) => gs.filter((g) => g.chips.length > 0);
@@ -286,6 +306,22 @@ export default function FindForm({ kind, variant = "standard" }: { kind: "compan
   const primaryChips = (field: ChipField) => (groups[0]?.chips ?? []).filter((c) => c.field === field);
   const flatValue = (field: ChipField) => primaryChips(field)[0]?.value ?? "";
   const flatSeniority = () => primaryChips("seniority").map((c) => c.value);
+  // Country is a multi-select in Clay (typeahead over the full country
+  // list): the flat field edits ALL country chips of the primary group,
+  // keeping chips that are already there (and their disabled state).
+  const countryValues = () => primaryChips("country").map((c) => c.value);
+  function setCountryValues(next: string[]) {
+    setGroups((prev) => {
+      const base = prev.length > 0 ? prev : [newGroup()];
+      const g0 = base[0];
+      const existing = new Map(g0.chips.filter((c) => c.field === "country").map((c) => [c.value, c]));
+      const chips = [
+        ...g0.chips.filter((c) => c.field !== "country"),
+        ...next.map((v) => existing.get(v) ?? { id: newId(), field: "country" as const, operator: "is" as TextOperator, value: v, disabled: false }),
+      ];
+      return pruneEmpty([{ ...g0, chips }, ...base.slice(1)]);
+    });
+  }
   function patchGroup(groupId: string, patch: Partial<MatchGroup>) {
     setGroups((prev) => prev.map((g) => (g.id === groupId ? { ...g, ...patch } : g)));
   }
@@ -802,8 +838,16 @@ export default function FindForm({ kind, variant = "standard" }: { kind: "compan
             <div className="mt-4 space-y-3">
               {kind === "companies" && variant === "standard" && (
                 <>
-                  {showField("Industry") && <Field id="industry" label="Industry"><input value={f.industry ?? ""} onChange={set("industry")} placeholder="e.g. Construction, Engineering" className={inputCls} /></Field>}
-                  {showField("Country") && <Field id="country" label="Country"><input value={f.country ?? ""} onChange={set("country")} placeholder="e.g. United Kingdom" className={inputCls} /></Field>}
+                  {showField("Industry") && (
+                    <FieldDiv id="industry" label="Industry">
+                      <MultiTypeahead options={INDUSTRIES} values={csvValues(f.industry)} onChange={setCsv("industry")} placeholder="Search industries" ariaLabel="Industry" />
+                    </FieldDiv>
+                  )}
+                  {showField("Country") && (
+                    <FieldDiv id="country" label="Country">
+                      <MultiTypeahead options={COUNTRIES} values={csvValues(f.country)} onChange={setCsv("country")} placeholder="Search countries" ariaLabel="Country" />
+                    </FieldDiv>
+                  )}
                   {showField("Company size") && (
                     <Field id="size" label="Company size">
                       <select value={f.size ?? ""} onChange={set("size")} className={inputCls}>
@@ -821,15 +865,29 @@ export default function FindForm({ kind, variant = "standard" }: { kind: "compan
                       </select>
                     </Field>
                   )}
-                  {showField("Annual revenue") && <Field id="revenue" label="Annual revenue"><input value={f.revenue ?? ""} onChange={set("revenue")} placeholder="e.g. £1M – £10M" className={inputCls} /></Field>}
-                  {showField("Year founded") && <Field id="founded" label="Year founded"><input value={f.founded ?? ""} onChange={set("founded")} placeholder="e.g. after 2000" className={inputCls} /></Field>}
+                  {showField("Annual revenue") && (
+                    <Field id="revenue" label="Annual revenue">
+                      <select value={f.revenue ?? ""} onChange={set("revenue")} className={inputCls}>
+                        <option value="">Any revenue</option>
+                        {REVENUE_RANGES.map((r) => <option key={r} value={r}>{r}</option>)}
+                      </select>
+                    </Field>
+                  )}
+                  {showField("Year founded") && (
+                    <Field id="founded" label="Year founded">
+                      <select value={f.founded ?? ""} onChange={set("founded")} className={inputCls}>
+                        <option value="">Any year</option>
+                        {FOUNDED_OPTIONS.map((y) => <option key={y} value={y}>{y}</option>)}
+                      </select>
+                    </Field>
+                  )}
                   {showField("Location") && (
                     <Field id="location" label="Location">
                       <div className="flex gap-1.5">
                         <select value={f.locationType ?? "City"} onChange={set("locationType")} className={`w-32 shrink-0 ${fieldCls}`}>
                           {LOCATION_TYPES.map((t) => <option key={t}>{t}</option>)}
                         </select>
-                        <input value={f.location ?? ""} onChange={set("location")} placeholder="e.g. Manchester" className={inputCls} />
+                        <SingleTypeahead options={CITIES} value={f.location ?? ""} onChange={(v) => setF({ ...f, location: v })} placeholder="e.g. Manchester" ariaLabel="Location" className="min-w-0 flex-1" />
                       </div>
                     </Field>
                   )}
@@ -840,7 +898,11 @@ export default function FindForm({ kind, variant = "standard" }: { kind: "compan
                 <>
                   {showField("Job title") && <Field id="title" label="Job title contains"><input value={f.title ?? ""} onChange={set("title")} placeholder="e.g. Hiring Manager" className={inputCls} /></Field>}
                   {showField("Company") && <Field id="company" label="Company"><input value={f.company ?? ""} onChange={set("company")} placeholder="Company name" className={inputCls} /></Field>}
-                  {showField("Location") && <Field id="location" label="Location"><input value={f.location ?? ""} onChange={set("location")} placeholder="e.g. Manchester" className={inputCls} /></Field>}
+                  {showField("Location") && (
+                    <Field id="location" label="Location">
+                      <SingleTypeahead options={CITIES} value={f.location ?? ""} onChange={(v) => setF({ ...f, location: v })} placeholder="e.g. Manchester" ariaLabel="Location" />
+                    </Field>
+                  )}
                   {showField("Posted within") && (
                     <Field id="posted" label="Posted within">
                       <select value={f.posted ?? ""} onChange={set("posted")} className={inputCls}>
@@ -864,7 +926,11 @@ export default function FindForm({ kind, variant = "standard" }: { kind: "compan
                       </select>
                     </Field>
                   )}
-                  {showField("Country") && <Field id="country" label="Country"><input value={f.country ?? ""} onChange={set("country")} placeholder="e.g. Netherlands" className={inputCls} /></Field>}
+                  {showField("Country") && (
+                    <FieldDiv id="country" label="Country">
+                      <MultiTypeahead options={COUNTRIES} values={csvValues(f.country)} onChange={setCsv("country")} placeholder="Search countries" ariaLabel="Country" />
+                    </FieldDiv>
+                  )}
                 </>
               )}
 
@@ -872,8 +938,16 @@ export default function FindForm({ kind, variant = "standard" }: { kind: "compan
                 <>
                   {showField("Seed company") && <Field id="seedCompany" label="Seed company"><input value={f.seedCompany ?? ""} onChange={set("seedCompany")} placeholder="A company you already sell to" className={inputCls} /></Field>}
                   {showField("Seed domain") && <Field id="seedDomain" label="Seed domain"><input value={f.seedDomain ?? ""} onChange={set("seedDomain")} placeholder="e.g. acme.co.uk" className={inputCls} /></Field>}
-                  {showField("Industry") && <Field id="industry" label="Industry"><input value={f.industry ?? ""} onChange={set("industry")} placeholder="e.g. Engineering" className={inputCls} /></Field>}
-                  {showField("Country") && <Field id="country" label="Country"><input value={f.country ?? ""} onChange={set("country")} placeholder="e.g. United Kingdom" className={inputCls} /></Field>}
+                  {showField("Industry") && (
+                    <FieldDiv id="industry" label="Industry">
+                      <MultiTypeahead options={INDUSTRIES} values={csvValues(f.industry)} onChange={setCsv("industry")} placeholder="Search industries" ariaLabel="Industry" />
+                    </FieldDiv>
+                  )}
+                  {showField("Country") && (
+                    <FieldDiv id="country" label="Country">
+                      <MultiTypeahead options={COUNTRIES} values={csvValues(f.country)} onChange={setCsv("country")} placeholder="Search countries" ariaLabel="Country" />
+                    </FieldDiv>
+                  )}
                   {showField("Company size") && (
                     <Field id="size" label="Company size">
                       <select value={f.size ?? ""} onChange={set("size")} className={inputCls}>
@@ -887,7 +961,11 @@ export default function FindForm({ kind, variant = "standard" }: { kind: "compan
 
               {kind === "people" && (
                 <>
-                  {showField("Job title") && <Field id="title" label="Job title"><input value={flatValue("title")} onChange={(e) => upsertChip("title", e.target.value)} placeholder="e.g. Hiring Manager, HR Director" className={inputCls} /></Field>}
+                  {showField("Job title") && (
+                    <Field id="title" label="Job title">
+                      <SingleTypeahead options={JOB_TITLES} value={flatValue("title")} onChange={(v) => upsertChip("title", v)} placeholder="e.g. Hiring Manager, HR Director" ariaLabel="Job title" />
+                    </Field>
+                  )}
                   {showField("Seniority") && (
                     <div id="f-seniority" className="scroll-mt-4">
                       <span className="text-sm font-medium">Seniority</span>
@@ -902,7 +980,11 @@ export default function FindForm({ kind, variant = "standard" }: { kind: "compan
                       </div>
                     </div>
                   )}
-                  {showField("Country") && <Field id="country" label="Country"><input value={flatValue("country")} onChange={(e) => upsertChip("country", e.target.value)} placeholder="e.g. United Kingdom" className={inputCls} /></Field>}
+                  {showField("Country") && (
+                    <FieldDiv id="country" label="Country">
+                      <MultiTypeahead options={COUNTRIES} values={countryValues()} onChange={setCountryValues} placeholder="Search countries" ariaLabel="Country" />
+                    </FieldDiv>
+                  )}
                   {showField("Languages") && <Field id="languages" label="Languages"><input value={f.languages ?? ""} onChange={set("languages")} placeholder="e.g. English" className={inputCls} /></Field>}
                   {showField("Target companies") && <Field id="targetCompanies" label="Target companies"><input value={f.targetCompanies ?? ""} onChange={set("targetCompanies")} placeholder="Company names or domains, comma-separated" className={inputCls} /></Field>}
                   {showField("Excluded people") && <Field id="excludedPeople" label="Excluded people"><input value={f.excludedPeople ?? ""} onChange={set("excludedPeople")} placeholder="People to leave out, comma-separated" className={inputCls} /></Field>}
