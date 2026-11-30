@@ -328,7 +328,9 @@ export default function HomeFiles({ firstName, files, folders }: { firstName: st
             + New
           </button>
           {newMenuOpen && (
-            <div className="absolute right-0 top-10 z-40 w-44 rounded-2xl bg-white p-1.5 shadow-2xl ring-1 ring-line dark:bg-[#222221] dark:ring-[#2c2c2b]">
+            <>
+              <div className="fixed inset-0 z-30" onClick={() => setNewMenuOpen(false)} aria-hidden="true" />
+              <div className="absolute right-0 top-10 z-40 w-44 rounded-2xl bg-white p-1.5 shadow-2xl ring-1 ring-line dark:bg-[#222221] dark:ring-[#2c2c2b]">
               <button onClick={createWorkbook} className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-sm hover:bg-cream dark:hover:bg-[#2c2c2b]">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} className="h-4 w-4" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M3 10h18M9 10v10M15 10v10" /></svg>
                 Workbook
@@ -337,7 +339,8 @@ export default function HomeFiles({ firstName, files, folders }: { firstName: st
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} className="h-4 w-4" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z" /></svg>
                 Folder
               </button>
-            </div>
+              </div>
+            </>
           )}
         </div>
       </div>
@@ -374,7 +377,9 @@ export default function HomeFiles({ firstName, files, folders }: { firstName: st
           </span>
         )}
         {filtersOpen && (
-          <div className="absolute left-0 top-10 z-40 w-60 rounded-3xl bg-white p-1.5 shadow-2xl ring-1 ring-line dark:bg-[#222221] dark:ring-[#2c2c2b]">
+          <>
+            <div className="fixed inset-0 z-30" onClick={() => { setFiltersOpen(false); setFilterSection(null); }} aria-hidden="true" />
+            <div className="absolute left-0 top-10 z-40 w-60 rounded-3xl bg-white p-1.5 shadow-2xl ring-1 ring-line dark:bg-[#222221] dark:ring-[#2c2c2b]">
             {!filterSection && (
               <>
                 <button onClick={() => setFilterSection("owner")} className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-sm hover:bg-cream dark:hover:bg-[#2c2c2b]">
@@ -430,12 +435,13 @@ export default function HomeFiles({ firstName, files, folders }: { firstName: st
                 )}
               </div>
             )}
-          </div>
+            </div>
+          </>
         )}
         </div>
       </div>
 
-      <div className="mt-3 overflow-hidden border-t border-line bg-white dark:border-[#2c2c2b] dark:bg-[#1d1d1c]">
+      <div className="mt-3 border-t border-line bg-white dark:border-[#2c2c2b] dark:bg-[#1d1d1c]">
         {visible.length === 0 && visibleFolders.length === 0 ? (
           // AUD-190: Clay's Favorites empty state — copy + "View all files"
           // button — instead of the generic "No results" line.
@@ -497,10 +503,13 @@ export default function HomeFiles({ firstName, files, folders }: { firstName: st
                   <td className="relative px-5 py-2">
                     <button onClick={() => setFolderMenuId(folderMenuId === fo.id ? null : fo.id)} className="text-ink-soft dark:text-[#a3a29b]">•••</button>
                     {folderMenuId === fo.id && (
-                      <div className="absolute right-4 top-9 z-40 w-44 rounded-2xl bg-white p-1.5 shadow-2xl ring-1 ring-line dark:bg-[#222221] dark:ring-[#2c2c2b]">
-                        <button onClick={() => { setFolderMenuId(null); setRenameName(fo.name); setRenameTarget({ kind: "folder", id: fo.id, name: fo.name }); }} className="block w-full rounded-xl px-3 py-2 text-left text-sm hover:bg-cream dark:hover:bg-[#2c2c2b]">Rename</button>
-                        <button onClick={() => deleteFolder(fo)} className="block w-full rounded-xl px-3 py-2 text-left text-sm text-[#b3261e] hover:bg-cream dark:text-[#f28b82] dark:hover:bg-[#2c2c2b]">Delete</button>
-                      </div>
+                      <>
+                        <div className="fixed inset-0 z-30" onClick={() => setFolderMenuId(null)} aria-hidden="true" />
+                        <div className="absolute right-4 top-9 z-40 w-44 rounded-2xl bg-white p-1.5 shadow-2xl ring-1 ring-line dark:bg-[#222221] dark:ring-[#2c2c2b]">
+                          <button onClick={() => { setFolderMenuId(null); setRenameName(fo.name); setRenameTarget({ kind: "folder", id: fo.id, name: fo.name }); }} className="block w-full rounded-xl px-3 py-2 text-left text-sm hover:bg-cream dark:hover:bg-[#2c2c2b]">Rename</button>
+                          <button onClick={() => deleteFolder(fo)} className="block w-full rounded-xl px-3 py-2 text-left text-sm text-[#b3261e] hover:bg-cream dark:text-[#f28b82] dark:hover:bg-[#2c2c2b]">Delete</button>
+                        </div>
+                      </>
                     )}
                   </td>
                 </tr>
@@ -541,8 +550,10 @@ export default function HomeFiles({ firstName, files, folders }: { firstName: st
                   <td className="relative px-5 py-2">
                     <button onClick={() => setMenuId(menuId === t.id ? null : t.id)} className="text-ink-soft dark:text-[#a3a29b]">•••</button>
                     {menuId === t.id && (
-                      // AUD-189: Clay's 8-item row menu, in Clay's order.
-                      <div className="absolute right-4 top-9 z-40 w-48 rounded-2xl bg-white p-1.5 shadow-2xl ring-1 ring-line dark:bg-[#222221] dark:ring-[#2c2c2b]">
+                      <>
+                        <div className="fixed inset-0 z-30" onClick={() => { setMenuId(null); setMoveTarget(null); }} aria-hidden="true" />
+                        {/* AUD-189: Clay's 8-item row menu, in Clay's order. */}
+                        <div className="absolute right-4 top-9 z-40 w-48 rounded-2xl bg-white p-1.5 shadow-2xl ring-1 ring-line dark:bg-[#222221] dark:ring-[#2c2c2b]">
                         <button onClick={() => { setMenuId(null); setDetailsTable(t); }} className="block w-full rounded-xl px-3 py-2 text-left text-sm hover:bg-cream dark:hover:bg-[#2c2c2b]">Workbook details</button>
                         <button onClick={() => { setMenuId(null); setRenameName(t.name); setRenameTarget({ kind: "table", id: t.id, name: t.name }); }} className="block w-full rounded-xl px-3 py-2 text-left text-sm hover:bg-cream dark:hover:bg-[#2c2c2b]">Rename</button>
                         <button onClick={() => { setMenuId(null); toggleFavorite(t); }} className="block w-full rounded-xl px-3 py-2 text-left text-sm hover:bg-cream dark:hover:bg-[#2c2c2b]">
@@ -566,7 +577,8 @@ export default function HomeFiles({ firstName, files, folders }: { firstName: st
                         <button onClick={() => openCreditUsage(t)} className="block w-full rounded-xl px-3 py-2 text-left text-sm hover:bg-cream dark:hover:bg-[#2c2c2b]">Credit usage</button>
                         <button onClick={() => { setMenuId(null); setTagInput(""); setTagTarget(t); }} className="block w-full rounded-xl px-3 py-2 text-left text-sm hover:bg-cream dark:hover:bg-[#2c2c2b]">Tag...</button>
                         <button onClick={() => deleteTable(t)} className="block w-full rounded-xl px-3 py-2 text-left text-sm text-[#b3261e] hover:bg-cream dark:text-[#f28b82] dark:hover:bg-[#2c2c2b]">Delete</button>
-                      </div>
+                        </div>
+                      </>
                     )}
                   </td>
                 </tr>
