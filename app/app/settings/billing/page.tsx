@@ -12,7 +12,13 @@ export default async function BillingPage() {
   if (!ctx) return null;
   const wsId = ctx.workspace.id;
   const sub = ctx.workspace.subscription;
-  const planName = (sub?.planName ?? "Free") as PlanKey;
+  // AUD-181/182: resolve the plan through the plan table (unknown legacy
+  // plan names, e.g. a seeded "Demo" row, fall back to Free) so the billing
+  // page agrees with the plan selector, which already does this. The
+  // monthly figure is the plan's allowance — a one-time signup grant is
+  // ledger credit, never a monthly allowance.
+  const planKey = (PLANS[sub?.planName as PlanKey] ? sub?.planName : "Free") as PlanKey;
+  const planName = planKey;
   const plan = PLANS[planName] ?? PLANS.Free;
   const period = sub?.billingPeriod === "annual" ? "annual" : "monthly";
 
@@ -43,7 +49,7 @@ export default async function BillingPage() {
   return (
     <BillingClient
       planName={planName}
-      monthlyCredits={sub?.monthlyGrant ?? plan.monthlyCredits}
+      monthlyCredits={plan.monthlyCredits}
       billingEmail={ctx.user.email}
       profile={{
         fullName: profile?.fullName ?? "",

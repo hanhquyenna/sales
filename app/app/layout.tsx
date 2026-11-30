@@ -23,14 +23,19 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const balance = await getBalance(workspace.id);
   const notifications = await buildNotifications(workspace.id, balance);
 
+  // AUD-181/182: resolve the plan through the plan table (unknown legacy
+  // plan names fall back to Free) so the shell popover agrees with the
+  // billing page and the plan selector. The monthly figure is the plan's
+  // allowance — a one-time signup grant is ledger credit, never monthly.
+  const planKey = (PLANS[(workspace.subscription?.planName ?? "Free") as PlanKey] ? workspace.subscription?.planName : "Free") as PlanKey;
   const data: ShellData = {
     userName: user.name,
     userEmail: user.email,
     role: user.role,
     workspaceName: workspace.name,
     balance,
-    planName: workspace.subscription?.planName ?? "Free",
-    monthlyGrant: workspace.subscription?.monthlyGrant ?? PLANS[(workspace.subscription?.planName ?? "Free") as PlanKey]?.monthlyCredits ?? 150,
+    planName: planKey,
+    monthlyGrant: PLANS[planKey].monthlyCredits,
     notifications,
     guideDismissed: !!user.guideDismissedAt,
   };

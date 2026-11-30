@@ -391,6 +391,11 @@ export default function AppShell({ data, children }: { data: ShellData; children
                     style={{ width: `${data.monthlyGrant > 0 ? Math.min(100, Math.max(0, (balance / data.monthlyGrant) * 100)) : 0}%` }}
                   />
                 </div>
+                {balance > data.monthlyGrant && (
+                  <div className="mt-1.5 text-[13px] text-ink-soft dark:text-[#a3a29b]">
+                    Includes {fmtCredits(balance - data.monthlyGrant)} above your plan&apos;s {fmtCredits(data.monthlyGrant)} monthly credits.
+                  </div>
+                )}
                 <div className="mt-4 flex gap-2">
                   <Link href="/app/usage" onClick={() => setPanel(null)} className="flex-1 rounded-lg border border-line px-3 py-2 text-center text-sm font-medium hover:bg-cream dark:border-[#3a3a38] dark:hover:bg-[#2c2c2b]">View usage</Link>
                   <Link href="/app/settings/billing/plan-selector" onClick={() => setPanel(null)} className="flex-1 rounded-lg bg-accent px-3 py-2 text-center text-sm font-medium text-white hover:bg-accent-dark">⚡ Upgrade to a paid plan</Link>

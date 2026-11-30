@@ -268,7 +268,9 @@ export async function processStripeEvent(event: Stripe.Event): Promise<ProcessRe
               where: { workspaceId },
               data: {
                 planName: "Free",
-                monthlyGrant: SIGNUP_GRANT,
+                // AUD-181: on cancel the workspace returns to the Free
+                // plan's monthly allowance — not the signup grant.
+                monthlyGrant: PLANS.Free.monthlyCredits,
                 priceUsdPerMonth: 0,
                 stripeStatus: "canceled",
                 cancelAtPeriodEnd: false,

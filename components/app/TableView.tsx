@@ -870,7 +870,10 @@ export default function TableView({
     const made = j.orders?.length ?? 0;
     push(
       `Placed ${def.label} × ${made}`,
-      `Nothing charged - credits are deducted only when a meeting is held.${(j.rejected?.length ?? 0) > 0 ? ` ${j.rejected.length} contacts could not be added - see the reasons in the order.` : ""}`,
+      // AUD-183: per-product charge timing, matching the Terms — a booked
+      // call is charged when booked (invitation sent and accepted); a held
+      // meeting only when held and qualified. Never collapse the two.
+      `${def.key === "call" ? "Nothing charged - credits are deducted when the call is booked (invitation sent and accepted)." : "Nothing charged - credits are deducted only when the meeting is held and qualifies."}${(j.rejected?.length ?? 0) > 0 ? ` ${j.rejected.length} contacts could not be added - see the reasons in the order.` : ""}`,
     );
     setRejections(j.rejected ?? []);
     if (made > 0) { setSelected(new Set()); setUpgradeType(null); router.refresh(); }
@@ -1541,7 +1544,9 @@ export default function TableView({
               {selected.size} {selected.size === 1 ? "person" : "people"} · {fmtCredits(UPGRADES[upgradeType].credits)} credits per person. Tell us exactly who you want to meet - the titles, seniority and kind of company below. We book against these details: a meeting only counts as booked when the other side confirms a time with someone who matches, and it only counts as held when the meeting actually takes place.
             </p>
             <p className="mt-2 rounded-lg bg-cream px-3 py-2 text-sm font-medium">
-              Nothing is charged to place this order - credits are deducted only when the meeting is held. If your balance is below the order price then, top up first.
+              {upgradeType === "call"
+                ? "Nothing is charged to place this order - credits are deducted when the call is booked (invitation sent and accepted). If your balance is below the order price then, top up first."
+                : "Nothing is charged to place this order - credits are deducted only when the meeting is held and qualifies. If your balance is below the order price then, top up first."}
             </p>
             <div className="mt-4 space-y-3 text-sm">
               <label className="block">
