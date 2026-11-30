@@ -164,15 +164,15 @@ export const LEGACY_SIGNUP_GRANT_REASON = "Demo grant on sign-up";
 // Launch $149/mo and Growth $399/mo, annual billing saves 10%. Credits are
 // data-action credits only (the structural fence: subscription credits never
 // pay for call/meeting upgrades - those stay on the settled packages).
-// Action allowances mirror the tiers on Clay's captured plan selector
-// (Free 500/mo, Launch from 15,000/mo, Growth from 40,000/mo).
+// ONE balance: Quarry charges everything in credits (1 credit = $0.10).
+// There is no second "actions" allowance - Clay's actions bucket is
+// Clay's model, not ours (AUD-165).
 export type PlanKey = "Free" | "Launch" | "Growth" | "Enterprise";
 
 export interface PlanDef {
   key: PlanKey;
   priceUsdPerMonth: number | null; // null = Custom (Enterprise)
   monthlyCredits: number;
-  monthlyActions: number;
   description: string;
   // Card display fields - the ONE source for every plan card surface
   // (pricing page plan cards, Settings > Billing plan selector). Band and
@@ -199,7 +199,6 @@ export const PLANS: Record<PlanKey, PlanDef> = {
     key: "Free",
     priceUsdPerMonth: 0,
     monthlyCredits: SIGNUP_GRANT,
-    monthlyActions: 500,
     description:
       "Run your prospecting workflow - build lists, enrich, and sequence in one platform.",
     band: "bg-[#3F58F0]", bandHex: "#3F58F0", tile: "bg-[#C4DEFA]", tileHex: "#C4DEFA",
@@ -213,7 +212,6 @@ export const PLANS: Record<PlanKey, PlanDef> = {
     key: "Launch",
     priceUsdPerMonth: 149,
     monthlyCredits: 2000,
-    monthlyActions: 15000,
     description:
       "Run your prospecting workflow - build lists, enrich, and sequence in one platform.",
     band: "bg-[#2C6742]", bandHex: "#2C6742", tile: "bg-[#9CE5AA]", tileHex: "#9CE5AA",
@@ -227,7 +225,6 @@ export const PLANS: Record<PlanKey, PlanDef> = {
     key: "Growth",
     priceUsdPerMonth: 399,
     monthlyCredits: 5500,
-    monthlyActions: 40000,
     description:
       "Supercharge your CRM with up-to-date enrichments and run signal-driven campaigns at scale.",
     band: "bg-[#BB299A]", bandHex: "#BB299A", tile: "bg-[#EEBCE1]", tileHex: "#EEBCE1",
@@ -241,7 +238,6 @@ export const PLANS: Record<PlanKey, PlanDef> = {
     key: "Enterprise",
     priceUsdPerMonth: null,
     monthlyCredits: 0,
-    monthlyActions: 0,
     description:
       "Orchestrate large databases and complex GTM with enterprise security, control, and dedicated support.",
     band: "bg-[#684DCE]", bandHex: "#684DCE", tile: "bg-[#D7D0FB]", tileHex: "#D7D0FB",

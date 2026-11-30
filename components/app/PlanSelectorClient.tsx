@@ -11,7 +11,6 @@ type Period = "monthly" | "annual";
 export default function PlanSelectorClient(props: {
   currentPlan: PlanKey;
   currentPeriod: Period;
-  actionsUsed: number;
   creditBalance: number;
   paymentMethodOnFile: boolean;
 }) {
@@ -27,9 +26,6 @@ export default function PlanSelectorClient(props: {
   const changed = selected !== props.currentPlan || (selected !== "Enterprise" && period !== props.currentPeriod);
   const chosenPrice = planMonthlyPrice(chosen, period);
 
-  const actionsPct = current.monthlyActions > 0
-    ? Math.min(100, Math.round((props.actionsUsed / current.monthlyActions) * 100))
-    : 0;
   const creditsPct = current.monthlyCredits > 0
     ? Math.min(100, Math.round((props.creditBalance / current.monthlyCredits) * 100))
     : 0;
@@ -74,7 +70,7 @@ export default function PlanSelectorClient(props: {
       </div>
 
       <h2 className="mt-8 text-xl font-semibold">Your current plan</h2>
-      <div className="mt-3 grid grid-cols-1 items-center gap-6 rounded-[24px] bg-white px-6 py-5 ring-1 ring-line sm:grid-cols-[140px_1fr_1fr]">
+      <div className="mt-3 grid grid-cols-1 items-center gap-6 rounded-[24px] bg-white px-6 py-5 ring-1 ring-line sm:grid-cols-[140px_1fr]">
         <div>
           <div className="text-[13px] text-ink-soft">Base plan</div>
           <div className="mt-0.5 flex items-center gap-2 text-[15px] font-medium">
@@ -83,18 +79,7 @@ export default function PlanSelectorClient(props: {
           </div>
         </div>
         <div>
-          <div className="text-[13px] text-ink-soft">Monthly actions</div>
-          <div className="mt-0.5 flex items-center gap-3">
-            <span className="text-[15px] font-medium">
-              {props.actionsUsed.toLocaleString("en-US")} of {current.monthlyActions.toLocaleString("en-US")}
-            </span>
-            <span className="h-2 flex-1 rounded-full bg-cream-dark">
-              <span className="block h-2 rounded-full bg-accent" style={{ width: `${actionsPct}%` }} />
-            </span>
-          </div>
-        </div>
-        <div>
-          <div className="text-[13px] text-ink-soft">Monthly data credits</div>
+          <div className="text-[13px] text-ink-soft">Monthly credits</div>
           <div className="mt-0.5 flex items-center gap-3">
             <span className="text-[15px] font-medium">
               {fmtCredits(props.creditBalance)} of {fmtCredits(current.monthlyCredits)}
@@ -128,9 +113,9 @@ export default function PlanSelectorClient(props: {
         </div>
       </div>
       <p className="mt-3 max-w-3xl text-sm leading-relaxed text-ink-soft">
-        Quarry helps you orchestrate GTM data. Data credits pay for the lookups, enrichments
-        and upgrades you run, and Actions measure your orchestration activity, including new
-        information acquired and pushed to third party destinations.
+        Quarry runs everything from one credit balance. Credits pay for the lookups, enrichments
+        and upgrades you run — one credit equals $0.10 — so there is a single balance to watch,
+        not a separate allowance to reconcile.
       </p>
 
       {/* Plan cards: the SAME shared PlanCard component as the pricing
