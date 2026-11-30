@@ -68,6 +68,11 @@ export default async function AdminVendorsPage() {
       vendor: prof.vendor, kind: prof.kind as "data" | "outcome", sells: prof.sells,
       markets: prof.markets, resale: prof.resale, guaranteeTerms: prof.guaranteeTerms,
       pipelineStatus: prof.pipelineStatus, notes: prof.notes, links, prices: views,
+      billingTrigger: prof.billingTrigger, paymentTiming: prof.paymentTiming,
+      fixedFees: prof.fixedFees, minimumCommitment: prof.minimumCommitment,
+      contactEmail: prof.contactEmail, intakeMethod: prof.intakeMethod,
+      paymentShort: prof.paymentShort, paymentTermsSource: prof.paymentTermsSource,
+      paymentTermsDateLabel: prof.paymentTermsDate ? prof.paymentTermsDate.toISOString().slice(0, 10) : null,
       worstTier: worst as TrackedVendorView["worstTier"],
       oldestAgeDays: ages.length ? Math.max(...ages) : 0,
     };

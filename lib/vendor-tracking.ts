@@ -44,12 +44,27 @@ export interface TrackedVendor {
   docsUrl?: string;
   dashboardUrl?: string;
   notes?: string;
+  // Payment terms — same rule as prices: copied from a research file with
+  // a source + date (termsSource/termsDate); a field with nothing on disk
+  // stays unset and renders as "Not tracked", never invented.
+  billingTrigger?: string; // when the charge lands (at held / at booked / per result…)
+  paymentTiming?: string; // prepay / postpay / net days
+  fixedFees?: string; // setup / infrastructure / seat fees
+  minimumCommitment?: string;
+  contactEmail?: string; // order contact, from the outreach files
+  intakeMethod?: string; // how a brief / order reaches the vendor
+  paymentShort?: string; // one-line payment summary shown in the list view
+  termsSource?: string;
+  termsDate?: string; // ISO date
   prices: TrackedPrice[];
 }
 
 const SWEEP = "api_mcp_sweep.csv (28 Nov 2026)";
 const BOOK = "credit-price-book.csv (29 Nov 2026)";
 const LICENCE = "licence-gap-closure.md (29 Nov 2026)";
+const FIT = "vendor-input-fit-20261130/report.md (sources captured 29 Nov 2026)";
+const FIELDS = "needed_data_fields.csv (29 Nov 2026)";
+const OUTREACH = "first-outreach-drafts.md (29 Nov 2026)";
 const D28 = "2026-11-28";
 const D29 = "2026-11-29";
 
@@ -64,6 +79,12 @@ export const TRACKED_VENDORS: TrackedVendor[] = [
     websiteUrl: "https://icypeas.com",
     docsUrl: "https://api-doc.icypeas.com/getting-started/",
     notes: "Our primary find-email route (waterfall #1). No account yet — signup rejects Gmail; needs the beeblast.co mailbox.",
+    billingTrigger: "Per found result, charged at find — a miss is free (search: per result returned)",
+    paymentTiming: "Prepay — credits are bought on a plan before use",
+    fixedFees: "Basic plan $19/mo incl. 1,000 credits; larger plans lower the per-credit price",
+    intakeMethod: "API — the table rows are the input (first + last name + company domain or company name)",
+    paymentShort: "Per found · prepaid credits",
+    termsSource: `${FIT} + ${SWEEP}`, termsDate: D29,
     prices: [
       { actionKey: "find_email", service: "Find work email", price: 0.019, pricingModel: "per result", priceNote: "1 credit per found email; Basic $19/mo = 1,000 credits ($0.019/credit); miss free", source: `${SWEEP} + ${BOOK}`, sourceDate: D28 },
       { actionKey: "find_company", service: "Find company (search)", price: 0.0004, pricingModel: "per result", priceNote: "People/Company Search 0.02 credit per result at $0.019/credit", source: SWEEP, sourceDate: D28 },
@@ -81,6 +102,12 @@ export const TRACKED_VENDORS: TrackedVendor[] = [
     docsUrl: "https://app.findymail.com/docs",
     dashboardUrl: "https://app.findymail.com",
     notes: "Waterfall #2 for find email today — but see the licence line: routing here for resale needs the API Use Agreement on file.",
+    billingTrigger: "Per found email (1 finder credit, miss free); the verifier charges per attempt, any result",
+    paymentTiming: "Prepay — plan credits",
+    fixedFees: "Basic $49/mo incl. 1,000 finder credits + 1,000 verifier credits",
+    intakeMethod: "API — full name + domain, or LinkedIn URL",
+    paymentShort: "Per found · prepaid plan",
+    termsSource: `${FIT} + ${SWEEP}`, termsDate: D29,
     prices: [
       { actionKey: "find_email", service: "Find work email", price: 0.049, pricingModel: "per result", priceNote: "1 finder credit per email found (miss free); Basic $49/mo incl. 1,000 finder credits", source: SWEEP, sourceDate: D28 },
       { actionKey: "verify_email", service: "Verify email", price: 0.049, pricingModel: "per call", priceNote: "1 verifier credit per attempt, any result; Basic plan incl. 1,000 verifier credits", source: SWEEP, sourceDate: D28 },
@@ -95,6 +122,12 @@ export const TRACKED_VENDORS: TrackedVendor[] = [
     websiteUrl: "https://millionverifier.com",
     docsUrl: "https://developer.millionverifier.com",
     notes: "Our verify route. Account exists with 0 credits — first pack purchase needs owner approval.",
+    billingTrigger: "Per verification call",
+    paymentTiming: "Prepay — one-off credit packs, never expire (10,000-credit pack $39)",
+    fixedFees: "None — packs only, no subscription",
+    intakeMethod: "API or file upload — the email address is the only input",
+    paymentShort: "Per check · prepaid packs",
+    termsSource: `${FIT} + ${SWEEP}`, termsDate: D29,
     prices: [
       { actionKey: "verify_email", service: "Verify email", price: 0.0039, pricingModel: "per call", priceNote: "10,000-credit pack $39 (in-account EUR table: 10K = €35). 100,000 pack drops to $0.00149/email", source: `${SWEEP} + ${BOOK}`, sourceDate: D28 },
     ],
@@ -108,6 +141,12 @@ export const TRACKED_VENDORS: TrackedVendor[] = [
     websiteUrl: "https://peopledatalabs.com",
     docsUrl: "https://docs.peopledatalabs.com",
     notes: "Our enrich route. Free tier: 100 credits/mo, contact fields obfuscated.",
+    billingTrigger: "Per successful match — no match (404) is free",
+    paymentTiming: "Prepay — monthly subscription credits",
+    fixedFees: "Person Pro from $98/mo (350 credits); Company Pro $100/mo (1,000 records)",
+    intakeMethod: "API — identity set: name + company/domain, LinkedIn URL, or email",
+    paymentShort: "Per match · subscription",
+    termsSource: `${FIT} + ${SWEEP}`, termsDate: D29,
     prices: [
       { actionKey: "enrich_person", service: "Enrich person", price: 0.28, pricingModel: "per result", priceNote: "Person Pro entry $98/mo = 350 credits ($0.28/credit), 1 credit per successful match", source: SWEEP, sourceDate: D28 },
       { actionKey: "enrich_company", service: "Enrich company", price: 0.10, pricingModel: "per result", priceNote: "Company Pro $100/mo = 1,000 records ($0.10/credit)", source: SWEEP, sourceDate: D28 },
@@ -122,6 +161,11 @@ export const TRACKED_VENDORS: TrackedVendor[] = [
     websiteUrl: "https://prospeo.io",
     docsUrl: "https://prospeo.io/api-docs",
     notes: "Account exists (Free, 100 credits/mo) — internal testing only while the resale ban stands. Named as a find source in our pricing copy; routing must read the licence flag.",
+    billingTrigger: "Per search page (up to 25 results) / per enriched record",
+    paymentTiming: "Prepay — monthly plan credits (Free tier: 100 credits/mo)",
+    intakeMethod: "API / web app — search filters build the request",
+    paymentShort: "Per result · plan credits",
+    termsSource: SWEEP, termsDate: D29,
     prices: [
       { actionKey: "find_company", service: "Find company (search)", price: 0.0007, pricingModel: "per result", priceNote: "Search 1 credit per page of up to 25 results at $0.0184/credit", source: SWEEP, sourceDate: D28 },
       { actionKey: "find_people", service: "Find people (search)", price: 0.0007, pricingModel: "per result", priceNote: "Search 1 credit per page of up to 25 results at $0.0184/credit", source: SWEEP, sourceDate: D28 },
@@ -137,6 +181,12 @@ export const TRACKED_VENDORS: TrackedVendor[] = [
     websiteUrl: "https://find-and-update.company-information.service.gov.uk",
     docsUrl: "https://developer.company-information.service.gov.uk",
     notes: "Free UK base data. Named in our enrich-company copy but not yet in the waterfall — cheapest-match routing puts it first for UK companies.",
+    billingTrigger: "Free — no charge",
+    paymentTiming: "Free under the Open Government Licence v3.0",
+    fixedFees: "None",
+    intakeMethod: "API — company name or company number",
+    paymentShort: "Free",
+    termsSource: SWEEP, termsDate: D29,
     prices: [
       { actionKey: "find_company", service: "Find company (UK register)", price: 0, pricingModel: "free", priceNote: "Official register API — no per-call price", source: SWEEP, sourceDate: D28 },
       { actionKey: "enrich_company", service: "Enrich company (UK register)", price: 0, pricingModel: "free", priceNote: "Official register API — no per-call price", source: SWEEP, sourceDate: D28 },
@@ -151,6 +201,11 @@ export const TRACKED_VENDORS: TrackedVendor[] = [
     websiteUrl: "https://emailverifier.reoon.com",
     docsUrl: "https://emailverifier.reoon.com",
     notes: "Licence-clean recurring verify pool — covers the free-sample engine alongside Companies House + Icypeas trial.",
+    billingTrigger: "Per verification — unknown results are refunded",
+    paymentTiming: "Prepay — instant packs ($11.90 / 10,000) or daily plans from $9/mo",
+    intakeMethod: "API — the email address",
+    paymentShort: "Per check · prepaid packs",
+    termsSource: `${FIT} + ${SWEEP} + ${LICENCE}`, termsDate: D29,
     prices: [
       { actionKey: "verify_email", service: "Verify email", price: 0.00119, pricingModel: "per call", priceNote: "Instant pack $11.90 / 10,000 verifications; daily plans from $9/mo", source: `${SWEEP} + ${LICENCE}`, sourceDate: D29 },
     ],
@@ -164,6 +219,11 @@ export const TRACKED_VENDORS: TrackedVendor[] = [
     websiteUrl: "https://leadmagic.io",
     docsUrl: "https://leadmagic.io/docs/v1/introduction",
     notes: "Cheapest resale-clean find-email and the only priced resale-clean mobile route. No account yet (signup needs a business email + phone).",
+    billingTrigger: "Per valid result only",
+    paymentTiming: "Prepay — pay-as-you-go credits from $0.0071",
+    intakeMethod: "API — LinkedIn profile URL, or name + domain",
+    paymentShort: "Per valid result · prepaid credits",
+    termsSource: `${FIT} + ${SWEEP}`, termsDate: D29,
     prices: [
       { actionKey: "find_email", service: "Find work email", price: 0.0071, pricingModel: "per result", priceNote: "Email Finder 1 credit per valid email; credits from $0.0071", source: SWEEP, sourceDate: D28 },
       { actionKey: "verify_email", service: "Verify email", price: 0.0018, pricingModel: "per call", priceNote: "Email Validation 0.25 credits per conclusive result at $0.0071/credit (≈$0.0018)", source: SWEEP, sourceDate: D28 },
@@ -181,6 +241,12 @@ export const TRACKED_VENDORS: TrackedVendor[] = [
     websiteUrl: "https://vivinsales.ca",
     pricingUrl: "https://vivinsales.ca/pay-per-appointment/",
     notes: "The only Tier A supplier in the 165-name map. Emailed 29 Nov 2026 (contact@vivinsales.ca): UK delivery + a fixed rate inside the band. No reply on disk.",
+    billingTrigger: "At held — per attended meeting (5-business-day dispute window; replacement, not refund)",
+    fixedFees: "$497/mo infrastructure on pay-per-close programs only; none stated for appointment programs",
+    contactEmail: "contact@vivinsales.ca",
+    intakeMethod: "Signed per-program profile (lead agreement): region, size band, industries, titles with authority, need triggers, timing window, suppression list — criteria, copy and call script approved before launch",
+    paymentShort: "Bills at held",
+    termsSource: `${FIT} + ${FIELDS} + ${OUTREACH}`, termsDate: D29,
     prices: [
       { actionKey: "meeting", service: "Held meeting", price: 100, pricingModel: "per attended meeting", priceNote: "Published partner band $100–500 per attended meeting; floor shown. UK rate not confirmed", source: "first-outreach-drafts.md + credit-price-book.csv (29 Nov 2026)", sourceDate: D29 },
     ],
@@ -195,6 +261,12 @@ export const TRACKED_VENDORS: TrackedVendor[] = [
     pricingUrl: "https://scaliq.ai/pay-per-meeting",
     docsUrl: "https://docs.scaliq.ai",
     notes: "Cheapest held-meeting floor in the model. Emailed 29 Nov 2026 (maxime@scaliq.ai): fixed floor rate + white-label scope + dispute window. No reply on disk.",
+    billingTrigger: "At held — per qualified attended meeting (no published dispute window)",
+    fixedFees: "White-label platform seat ≈$29/mo per seat; a paid workspace is required for API access",
+    contactEmail: "maxime@scaliq.ai",
+    intakeMethod: "Written ICP (industry, size, geography, title & seniority, business model, revenue, technologies, hiring activity, buying signals, exclusions) + offer review; outreach runs through a named, authorised client profile",
+    paymentShort: "Bills at held · seat ≈$29/mo",
+    termsSource: `${FIT} + part5-outcome-suppliers.csv (28 Nov 2026) + ${OUTREACH}`, termsDate: D29,
     prices: [
       { actionKey: "meeting", service: "Held meeting", price: 99, pricingModel: "per attended meeting", priceNote: "Published band $99–499; floor shown. Segment-risk case: if our segment prices at $299, full base cost rises to ≈$325 (us-base-cost.md)", source: "first-outreach-drafts.md + credit-price-book.csv (29 Nov 2026)", sourceDate: D29 },
       { actionKey: "", service: "White-label platform seat", price: 29, pricingModel: "per month", priceNote: "≈$29/mo per partner seat (Oct 2026 read)", source: "part5-outcome-suppliers.csv (28 Nov 2026)", sourceDate: D28 },
@@ -209,6 +281,12 @@ export const TRACKED_VENDORS: TrackedVendor[] = [
     pipelineStatus: "contacted",
     websiteUrl: "https://trynetix.com",
     notes: "Emailed 29 Nov 2026 (info@trynetix.com): fixed per-held-meeting fee for UK delivery + written resale + window. No reply on disk.",
+    billingTrigger: "At held — held-only billing (dispute / replacement window not published)",
+    fixedFees: "None published — no deposit or prepay for the outcome itself",
+    contactEmail: "info@trynetix.com",
+    intakeMethod: "Brief agreed on the intro call (sector, company size, territory, job titles, buying signals); meetings are delivered into the client's CRM",
+    paymentShort: "Bills at held",
+    termsSource: `${FIT} + ${FIELDS} + ${OUTREACH}`, termsDate: D29,
     prices: [
       { actionKey: "meeting", service: "Held meeting", price: null, pricingModel: "per attended meeting", priceNote: "Price never published — call-quoted only. A fixed fee was asked for on 29 Nov 2026", source: "first-outreach-drafts.md (29 Nov 2026)", sourceDate: D29 },
     ],
@@ -222,6 +300,11 @@ export const TRACKED_VENDORS: TrackedVendor[] = [
     websiteUrl: "https://www.connectleadagency.com",
     pricingUrl: "https://www.connectleadagency.com/pricing/",
     notes: "Emailed 29 Nov 2026 (info@connectleadagency.com): written resale + which trigger bills + fixed rate incl. infra. No reply on disk. Not routable until resale + trigger are confirmed.",
+    fixedFees: "$200/mo infrastructure — runs regardless of meeting volume; no setup fee or retainer",
+    contactEmail: "info@connectleadagency.com",
+    intakeMethod: "Fit gate (deal size above $10,000, a defined ICP, a sales team ready to take discovery calls) + strategy call; qualification standard agreed in writing; CRM updated after every interaction",
+    paymentShort: "Trigger not tracked · $200/mo infra",
+    termsSource: `${FIT} + ${FIELDS} + ${OUTREACH}`, termsDate: D29,
     prices: [
       { actionKey: "meeting", service: "Held meeting", price: 100, pricingModel: "per meeting", priceNote: "Published band $100–300 per meeting; floor shown; billing trigger unconfirmed (see terms)", source: "first-outreach-drafts.md (29 Nov 2026)", sourceDate: D29 },
       { actionKey: "", service: "Infrastructure fee", price: 200, pricingModel: "per month", priceNote: "$200/month, runs regardless of meeting volume", source: "needed_data_fields.csv (29 Nov 2026)", sourceDate: D29 },
@@ -236,6 +319,11 @@ export const TRACKED_VENDORS: TrackedVendor[] = [
     pipelineStatus: "researched",
     websiteUrl: "https://meetarbyn.pl",
     notes: "Cheapest *verified* held-meeting route after re-verification on its own site (29 Nov 2026). Not yet contacted.",
+    billingTrigger: "At held — per held meeting (a billable meeting lasts at least 10 minutes); first meeting free",
+    fixedFees: "None published — no deposit or prepay for the outcome itself",
+    intakeMethod: "15-minute call brief: type of business, size, location / area, exclusions",
+    paymentShort: "Bills at held · first free",
+    termsSource: `${FIT} + ${FIELDS}`, termsDate: D29,
     prices: [
       { actionKey: "meeting", service: "Held meeting (US)", price: 200, pricingModel: "per attended meeting", priceNote: "US rate $200 per held meeting, first meeting free", source: "sync-design.md — re-verified on arbyn site (29 Nov 2026)", sourceDate: D29 },
       { actionKey: "meeting", service: "Held meeting (UK)", price: 150, currency: "GBP", usdEquivalent: 200, pricingModel: "per attended meeting", priceNote: "UK rate £150 per held meeting, first meeting free. Credits use the US rate for the same service ($200, credit-price-book.csv row 11) as the USD equivalent — no FX rate invented", source: "sync-design.md — re-verified on arbyn site (29 Nov 2026)", sourceDate: D29 },
@@ -250,6 +338,11 @@ export const TRACKED_VENDORS: TrackedVendor[] = [
     pipelineStatus: "researched",
     websiteUrl: "https://www.therevenueinbox.com",
     notes: "Price-book primary for the booked-call package. Bills at booked while we collect at held — we carry the no-show gap on this route.",
+    billingTrigger: "At booked — per qualified booked meeting (we collect at held, so the no-show gap sits with us)",
+    fixedFees: "Monthly base fee by plan: $0 (Basic) / $1,500 / $2,500",
+    intakeMethod: "Qualification criteria agreed before launch; strategy-call inputs (what you sell, who buys it); calendar link required",
+    paymentShort: "Bills at booked · $0 base (Basic)",
+    termsSource: `${FIT} + ${FIELDS}`, termsDate: D29,
     prices: [
       { actionKey: "call", service: "Booked discovery call", price: 100, pricingModel: "per booked call", priceNote: "$100 per qualified booked meeting, Basic tier $0/mo base", source: "us-base-cost.md / suppliers.csv (28 Nov 2026)", sourceDate: D28 },
     ],
@@ -263,6 +356,10 @@ export const TRACKED_VENDORS: TrackedVendor[] = [
     pipelineStatus: "researched",
     websiteUrl: "https://prospectout.com",
     notes: "US-confirmed alternative for the booked-call package; the $300/mo infra makes its unit cost volume-dependent ($130/meeting at 10 calls/mo).",
+    fixedFees: "$300/mo infrastructure (unit cost ≈$130/meeting at 10 calls/mo)",
+    intakeMethod: "Onboarding — detail not published; billing trigger also unconfirmed",
+    paymentShort: "Trigger not tracked · $300/mo infra",
+    termsSource: FIT, termsDate: D29,
     prices: [
       { actionKey: "call", service: "Booked discovery call", price: 100, pricingModel: "per booked call", priceNote: "$100 per meeting, before infrastructure amortisation", source: "us-base-cost.md (28 Nov 2026)", sourceDate: D28 },
       { actionKey: "", service: "Infrastructure", price: 300, pricingModel: "per month", priceNote: "$300/month infrastructure, amortised into the unit cost at program volume", source: "us-base-cost.md (28 Nov 2026)", sourceDate: D28 },
@@ -276,6 +373,12 @@ export const TRACKED_VENDORS: TrackedVendor[] = [
     pipelineStatus: "researched",
     websiteUrl: "https://outboundwell.com",
     notes: "No public email found in the roster — the one supplier of the five not emailed on 29 Nov.",
+    paymentTiming: "Prepay — setup plus the first month of managed infrastructure, invoiced at signing",
+    fixedFees: "$750 one-off setup; managed infrastructure $249–999/mo by tier",
+    minimumCommitment: "3-month initial term",
+    intakeMethod: "Kickoff brief — qualification bar set in writing at kickoff; copy written and approved by the client before first send",
+    paymentShort: "$750 at signing · 3-mo term",
+    termsSource: `${FIELDS} + ${FIT}`, termsDate: D29,
     prices: [
       { actionKey: "", service: "Setup fee", price: 750, pricingModel: "one-off", priceNote: "USD 750 setup plus the first month of managed infrastructure, invoiced at signing; 3-month initial term", source: "needed_data_fields.csv (29 Nov 2026)", sourceDate: D29 },
       { actionKey: "", service: "Managed infrastructure", price: 249, pricingModel: "per month", priceNote: "USD 249–999/month by tier; floor shown", source: "needed_data_fields.csv (29 Nov 2026)", sourceDate: D29 },
@@ -286,15 +389,24 @@ export const TRACKED_VENDORS: TrackedVendor[] = [
 
 export async function ensureVendorTracking(): Promise<void> {
   for (const v of TRACKED_VENDORS) {
+    // The seed is the source of truth for every research-controlled field
+    // (admin never edits tracking data), so re-seeding refreshes them —
+    // same pattern as VendorPrice below.
+    const profileData = {
+      kind: v.kind, sells: v.sells, markets: v.markets ?? "",
+      resale: v.resale, guaranteeTerms: v.guaranteeTerms ?? "", pipelineStatus: v.pipelineStatus,
+      websiteUrl: v.websiteUrl ?? null, pricingUrl: v.pricingUrl ?? null,
+      docsUrl: v.docsUrl ?? null, dashboardUrl: v.dashboardUrl ?? null, notes: v.notes ?? "",
+      billingTrigger: v.billingTrigger ?? "", paymentTiming: v.paymentTiming ?? "",
+      fixedFees: v.fixedFees ?? "", minimumCommitment: v.minimumCommitment ?? "",
+      contactEmail: v.contactEmail ?? "", intakeMethod: v.intakeMethod ?? "",
+      paymentShort: v.paymentShort ?? "", paymentTermsSource: v.termsSource ?? "",
+      paymentTermsDate: v.termsDate ? new Date(v.termsDate) : null,
+    };
     await prisma.vendorProfile.upsert({
       where: { vendor: v.vendor },
-      create: {
-        vendor: v.vendor, kind: v.kind, sells: v.sells, markets: v.markets ?? "",
-        resale: v.resale, guaranteeTerms: v.guaranteeTerms ?? "", pipelineStatus: v.pipelineStatus,
-        websiteUrl: v.websiteUrl ?? null, pricingUrl: v.pricingUrl ?? null,
-        docsUrl: v.docsUrl ?? null, dashboardUrl: v.dashboardUrl ?? null, notes: v.notes ?? "",
-      },
-      update: {},
+      create: { vendor: v.vendor, ...profileData },
+      update: profileData,
     });
     for (const p of v.prices) {
       await prisma.vendorPrice.upsert({
