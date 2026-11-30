@@ -8,6 +8,12 @@ import { useToasts } from "./Toasts";
 export interface FileRow {
   id: string; name: string; sourceType: string; favorite: boolean;
   rows: number; created: string; updated: string; ownerName: string;
+  // AUD-188/189/192: workbook description, tags, folder membership.
+  tags: string[]; description: string | null; folderId: string | null;
+}
+
+export interface FolderRow {
+  id: string; name: string; created: string; tables: number;
 }
 
 type CardIconName = "find" | "import" | "segment" | "export";
@@ -33,7 +39,7 @@ const CARDS: Array<[CardIconName, string, string, string]> = [
   ["export", "Export a table", "Download any table as a CSV file.", "/app/exports"],
 ];
 
-export default function HomeFiles({ firstName, files }: { firstName: string | null; files: FileRow[] }) {
+export default function HomeFiles({ firstName, files, folders }: { firstName: string | null; files: FileRow[]; folders: FolderRow[] }) {
   const router = useRouter();
   const { push } = useToasts();
   const [showLess, setShowLess] = useState(false);
@@ -49,18 +55,83 @@ export default function HomeFiles({ firstName, files }: { firstName: string | nu
   const [typeFilter, setTypeFilter] = useState<string>("all");
   const [favOnly, setFavOnly] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const [filterSection, setFilterSection] = useState<"owner" | "type" | "tags" | null>(null);
+  const [tagFilter, setTagFilter] = useState<string | null>(null);
   const [menuId, setMenuId] = useState<string | null>(null);
   const [localFiles, setLocalFiles] = useState(files);
+  const [localFolders, setLocalFolders] = useState(folders);
+  // AUD-188: folder the list is currently showing (null = All Files root).
+  const [currentFolder, setCurrentFolder] = useState<string | null>(null);
+  // AUD-191: Clay's All Files headers are sort buttons ("Name ↓" arrow on
+  // sort). Null = server order (updated desc); clicking a header sorts.
+  type SortKey = "name" | "favorite" | "created" | "updated" | "owner";
+  const [sortKey, setSortKey] = useState<SortKey | null>(null);
+  const [sortDir, setSortDir] = useState<"asc" | "desc">("asc");
+  function toggleSort(key: SortKey) {
+    if (sortKey === key) setSortDir((d) => (d === "asc" ? "desc" : "asc"));
+    else { setSortKey(key); setSortDir("asc"); }
+  }
+  // AUD-188/189: menus + dialogs.
+  const [newMenuOpen, setNewMenuOpen] = useState(false);
+  const [folderDialogOpen, setFolderDialogOpen] = useState(false);
+  const [folderName, setFolderName] = useState("");
+  const [renameTarget, setRenameTarget] = useState<{ kind: "table" | "folder"; id: string; name: string } | null>(null);
+  const [renameName, setRenameName] = useState("");
+  const [detailsTable, setDetailsTable] = useState<FileRow | null>(null);
+  const [tagTarget, setTagTarget] = useState<FileRow | null>(null);
+  const [tagInput, setTagInput] = useState("");
+  const [moveTarget, setMoveTarget] = useState<FileRow | null>(null);
+  const [creditTarget, setCreditTarget] = useState<FileRow | null>(null);
+  const [creditData, setCreditData] = useState<{ runs: Array<{ type: string; label: string; count: number; creditsPerRun: number; credits: number }>; totalCredits: number; orders: Array<{ id: string; type: string; personName: string; companyName: string; credits: number }> } | null>(null);
+  const [folderMenuId, setFolderMenuId] = useState<string | null>(null);
+
+  const allTags = useMemo(() => {
+    const s = new Set<string>();
+    for (const f of localFiles) for (const t of f.tags) s.add(t);
+    return [...s].sort((a, b) => a.localeCompare(b));
+  }, [localFiles]);
 
   const visible = useMemo(() => {
     let out = [...localFiles];
+    if (currentFolder) out = out.filter((f) => f.folderId === currentFolder);
+    else out = out.filter((f) => !f.folderId);
     if (tab === "favorites" || favOnly) out = out.filter((f) => f.favorite);
     if (tab === "recent") out = out.sort((a, b) => +new Date(b.updated) - +new Date(a.updated)).slice(0, 5);
     if (ownerFilter === "me") out = out; // single-user workspace: all files are the owner's
     if (typeFilter !== "all") out = out.filter((f) => f.sourceType === typeFilter);
+    if (tagFilter) out = out.filter((f) => f.tags.includes(tagFilter));
     if (query) out = out.filter((f) => f.name.toLowerCase().includes(query.toLowerCase()));
+    if (sortKey) {
+      const dir = sortDir === "asc" ? 1 : -1;
+      const by: Record<SortKey, (f: FileRow) => string | number> = {
+        name: (f) => f.name.toLowerCase(),
+        favorite: (f) => (f.favorite ? 0 : 1),
+        created: (f) => +new Date(f.created),
+        updated: (f) => +new Date(f.updated),
+        owner: (f) => f.ownerName.toLowerCase(),
+      };
+      const get = by[sortKey];
+      out = [...out].sort((a, b) => {
+        const va = get(a); const vb = get(b);
+        return (typeof va === "number" && typeof vb === "number" ? va - vb : String(va).localeCompare(String(vb))) * dir;
+      });
+    }
     return out;
-  }, [localFiles, tab, query, typeFilter, favOnly, ownerFilter]);
+  }, [localFiles, currentFolder, tab, query, typeFilter, tagFilter, favOnly, ownerFilter, sortKey, sortDir]);
+
+  // Folders show as rows at the All Files root, like Clay's file list.
+  const visibleFolders = useMemo(() => {
+    if (currentFolder || tab !== "all" || typeFilter !== "all" || tagFilter || query || favOnly) return [];
+    return localFolders;
+  }, [localFolders, currentFolder, tab, typeFilter, tagFilter, query, favOnly]);
+
+  async function patchTable(id: string, body: Record<string, unknown>) {
+    const res = await fetch(`/api/tables/${id}`, {
+      method: "PATCH", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    return res.ok;
+  }
 
   async function toggleFavorite(f: FileRow) {
     const next = !f.favorite;
@@ -81,6 +152,113 @@ export default function HomeFiles({ firstName, files }: { firstName: string | nu
       router.refresh();
     } else push("Delete failed", "");
   }
+
+  // AUD-188: "+ New → Workbook" creates a blank workbook and opens it.
+  async function createWorkbook() {
+    setNewMenuOpen(false);
+    const res = await fetch("/api/tables", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name: "Untitled workbook", sourceType: "companies", ...(currentFolder ? { folderId: currentFolder } : {}) }),
+    });
+    if (!res.ok) { push("Could not create workbook", ""); return; }
+    const { table } = await res.json();
+    router.push(`/app/tables/${table.id}`);
+  }
+
+  async function createFolder() {
+    const name = folderName.trim();
+    if (!name) return;
+    const res = await fetch("/api/folders", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name }),
+    });
+    if (!res.ok) { push("Could not create folder", ""); return; }
+    const { folder } = await res.json();
+    setLocalFolders((fs) => [{ id: folder.id, name: folder.name, created: new Date().toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }), tables: 0 }, ...fs]);
+    setFolderDialogOpen(false);
+    setFolderName("");
+    push("Folder created", `“${name}” is ready — move tables into it from the ••• menu.`);
+  }
+
+  async function saveRename() {
+    if (!renameTarget) return;
+    const name = renameName.trim();
+    if (!name) return;
+    if (renameTarget.kind === "table") {
+      if (await patchTable(renameTarget.id, { name })) {
+        setLocalFiles((fs) => fs.map((x) => (x.id === renameTarget.id ? { ...x, name } : x)));
+      }
+    } else {
+      const res = await fetch(`/api/folders/${renameTarget.id}`, {
+        method: "PATCH", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name }),
+      });
+      if (res.ok) setLocalFolders((fs) => fs.map((x) => (x.id === renameTarget.id ? { ...x, name } : x)));
+    }
+    setRenameTarget(null);
+  }
+
+  async function duplicateTable(f: FileRow) {
+    setMenuId(null);
+    const res = await fetch(`/api/tables/${f.id}/duplicate`, { method: "POST" });
+    if (!res.ok) { push("Could not duplicate", ""); return; }
+    const { table } = await res.json();
+    setLocalFiles((fs) => [{
+      id: table.id, name: table.name, sourceType: table.sourceType, favorite: false,
+      rows: f.rows, created: new Date().toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }),
+      updated: new Date().toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" }),
+      ownerName: f.ownerName, tags: [...f.tags], description: f.description, folderId: f.folderId,
+    }, ...fs]);
+    push("Workbook duplicated", `“Copy of ${f.name}” was created.`);
+  }
+
+  async function moveTable(f: FileRow, folderId: string | null) {
+    if (await patchTable(f.id, { folderId })) {
+      setLocalFiles((fs) => fs.map((x) => (x.id === f.id ? { ...x, folderId } : x)));
+      setLocalFolders((ls) => ls.map((x) => ({
+        ...x,
+        tables: x.tables + (folderId === x.id ? 1 : 0) - (f.folderId === x.id ? 1 : 0),
+      })));
+      push("Moved", folderId ? `“${f.name}” moved to “${localFolders.find((x) => x.id === folderId)?.name ?? "folder"}”.` : `“${f.name}” moved to All Files.`);
+    }
+    setMoveTarget(null);
+    setMenuId(null);
+  }
+
+  async function deleteFolder(folder: FolderRow) {
+    setFolderMenuId(null);
+    if (!confirm(`Delete the folder “${folder.name}”? Its tables move back to All Files.`)) return;
+    const res = await fetch(`/api/folders/${folder.id}`, { method: "DELETE" });
+    if (res.ok) {
+      setLocalFolders((fs) => fs.filter((x) => x.id !== folder.id));
+      setLocalFiles((fs) => fs.map((x) => (x.folderId === folder.id ? { ...x, folderId: null } : x)));
+      if (currentFolder === folder.id) setCurrentFolder(null);
+      push("Folder deleted", `“${folder.name}” was deleted; its tables are in All Files.`);
+    } else push("Delete failed", "");
+  }
+
+  async function setTags(f: FileRow, tags: string[]) {
+    if (await patchTable(f.id, { tags })) {
+      setLocalFiles((fs) => fs.map((x) => (x.id === f.id ? { ...x, tags } : x)));
+      setDetailsTable((d) => (d && d.id === f.id ? { ...d, tags } : d));
+      setTagTarget((d) => (d && d.id === f.id ? { ...d, tags } : d));
+    }
+  }
+
+  async function openCreditUsage(f: FileRow) {
+    setMenuId(null);
+    setCreditTarget(f);
+    setCreditData(null);
+    const res = await fetch(`/api/tables/${f.id}/credit-usage`);
+    if (res.ok) setCreditData(await res.json());
+  }
+
+  function clearAllFilters() {
+    setFavOnly(false); setTypeFilter("all"); setOwnerFilter("all"); setQuery("");
+    setTagFilter(null); setCurrentFolder(null); setTab("all");
+  }
+
+  const currentFolderName = currentFolder ? localFolders.find((f) => f.id === currentFolder)?.name : null;
 
   return (
     <div>
@@ -128,17 +306,39 @@ export default function HomeFiles({ firstName, files }: { firstName: string | nu
       )}
 
       <div className="mt-10 flex flex-wrap items-center gap-3">
-        <h2 className="whitespace-nowrap text-xl font-bold">All Files</h2>
-        <div className="ml-auto flex items-center gap-2">
+        <h2 className="whitespace-nowrap text-xl font-bold">
+          {currentFolder ? (
+            <>
+              <button onClick={() => setCurrentFolder(null)} className="hover:underline">All Files</button>
+              <span className="text-ink-soft dark:text-[#a3a29b]"> / </span>
+              {currentFolderName ?? "Folder"}
+            </>
+          ) : "All Files"}
+        </h2>
+        <div className="relative ml-auto flex items-center gap-2">
           <input
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Search files…"
             className="rounded-md border border-line bg-white px-3 py-1.5 text-sm outline-none placeholder:text-ink-soft dark:bg-[#222221] dark:border-[#2c2c2b] dark:placeholder:text-[#a3a29b]"
           />
-          <Link href="/app/find/companies" className="btn-app btn-app-primary">
+          {/* AUD-188: "+ New" opens Clay's menu — Workbook or Folder — it
+              is not a link to Find. */}
+          <button onClick={() => setNewMenuOpen((v) => !v)} className="btn-app btn-app-primary">
             + New
-          </Link>
+          </button>
+          {newMenuOpen && (
+            <div className="absolute right-0 top-10 z-40 w-44 rounded-2xl bg-white p-1.5 shadow-2xl ring-1 ring-line dark:bg-[#222221] dark:ring-[#2c2c2b]">
+              <button onClick={createWorkbook} className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-sm hover:bg-cream dark:hover:bg-[#2c2c2b]">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} className="h-4 w-4" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M3 10h18M9 10v10M15 10v10" /></svg>
+                Workbook
+              </button>
+              <button onClick={() => { setNewMenuOpen(false); setFolderDialogOpen(true); }} className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-sm hover:bg-cream dark:hover:bg-[#2c2c2b]">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} className="h-4 w-4" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z" /></svg>
+                Folder
+              </button>
+            </div>
+          )}
         </div>
       </div>
       <div className="relative mt-3">
@@ -150,7 +350,7 @@ export default function HomeFiles({ firstName, files }: { firstName: string | nu
             </button>
           ))}
         </div>
-        <div className="relative mt-2 flex items-center gap-2">
+        <div className="relative mt-2 flex flex-wrap items-center gap-2">
         <select value={ownerFilter} onChange={(e) => setOwnerFilter(e.target.value as "all" | "me")}
           className="rounded-md border border-line bg-white px-2.5 py-1.5 text-sm outline-none dark:bg-[#222221] dark:border-[#2c2c2b]">
           <option value="all">Owner · All</option>
@@ -164,33 +364,147 @@ export default function HomeFiles({ firstName, files }: { firstName: string | nu
           <option value="demo">Sample</option>
           <option value="import">Import</option>
         </select>
-        <button onClick={() => setFiltersOpen((v) => !v)} className="rounded-md border border-line bg-white px-2.5 py-1.5 text-sm dark:bg-[#222221] dark:border-[#2c2c2b]">⧩ Filters</button>
+        {/* AUD-192: Filters is Clay's ADD-FILTER menu (Owner, Resource type,
+            Tags) — the panel below picks one filter at a time. */}
+        <button onClick={() => { setFiltersOpen((v) => !v); setFilterSection(null); }} className="rounded-md border border-line bg-white px-2.5 py-1.5 text-sm dark:bg-[#222221] dark:border-[#2c2c2b]">⧩ Filters</button>
+        {tagFilter && (
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1.5 text-sm ring-1 ring-line dark:bg-[#222221] dark:ring-[#2c2c2b]">
+            Tag: {tagFilter}
+            <button onClick={() => setTagFilter(null)} className="text-ink-soft hover:text-ink dark:text-[#a3a29b] dark:hover:text-[#f2f1ec]" title="Clear Tag">×</button>
+          </span>
+        )}
         {filtersOpen && (
-          <div className="absolute right-0 top-10 z-40 w-60 rounded-3xl bg-white p-4 shadow-2xl ring-1 ring-line dark:bg-[#222221] dark:ring-[#2c2c2b]">
-            <label className="flex items-center gap-2 text-sm">
-              <input type="checkbox" checked={favOnly} onChange={(e) => setFavOnly(e.target.checked)} className="accent-[#0a7a44]" />
-              Favorites only
-            </label>
-            <button onClick={() => { setFavOnly(false); setTypeFilter("all"); setOwnerFilter("all"); setQuery(""); }}
-              className="mt-3 text-sm font-medium text-accent dark:text-[#4cc38a]">Clear all filters</button>
+          <div className="absolute left-0 top-10 z-40 w-60 rounded-3xl bg-white p-1.5 shadow-2xl ring-1 ring-line dark:bg-[#222221] dark:ring-[#2c2c2b]">
+            {!filterSection && (
+              <>
+                <button onClick={() => setFilterSection("owner")} className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-sm hover:bg-cream dark:hover:bg-[#2c2c2b]">
+                  <span className="text-ink-soft dark:text-[#a3a29b]">◯</span> Owner {ownerFilter === "me" ? "· Me ✓" : ""}
+                </button>
+                <button onClick={() => setFilterSection("type")} className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-sm hover:bg-cream dark:hover:bg-[#2c2c2b]">
+                  <span className="text-ink-soft dark:text-[#a3a29b]">▦</span> Resource type {typeFilter !== "all" ? `· ${typeFilter} ✓` : ""}
+                </button>
+                <button onClick={() => setFilterSection("tags")} className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-sm hover:bg-cream dark:hover:bg-[#2c2c2b]">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} className="h-4 w-4 text-ink-soft dark:text-[#a3a29b]" aria-hidden="true"><path d="M3 3h7l11 11-7 7L3 10V3z" /><circle cx="8" cy="8" r="1.5" /></svg> Tags {tagFilter ? `· ${tagFilter} ✓` : ""}
+                </button>
+                {(favOnly || typeFilter !== "all" || ownerFilter !== "all" || tagFilter || query) && (
+                  <button onClick={() => { clearAllFilters(); setFiltersOpen(false); }}
+                    className="mt-1 w-full rounded-xl px-3 py-2 text-left text-sm font-medium text-accent dark:text-[#4cc38a] hover:bg-cream dark:hover:bg-[#2c2c2b]">Clear all filters</button>
+                )}
+              </>
+            )}
+            {filterSection === "owner" && (
+              <div className="p-1.5">
+                <button onClick={() => setFilterSection(null)} className="mb-1 px-2 text-xs text-ink-soft dark:text-[#a3a29b]">← Filters</button>
+                {(["all", "me"] as const).map((o) => (
+                  <button key={o} onClick={() => { setOwnerFilter(o); setFiltersOpen(false); }}
+                    className="block w-full rounded-xl px-3 py-2 text-left text-sm hover:bg-cream dark:hover:bg-[#2c2c2b]">
+                    {o === "all" ? "All owners" : "Me"} {ownerFilter === o ? "✓" : ""}
+                  </button>
+                ))}
+              </div>
+            )}
+            {filterSection === "type" && (
+              <div className="p-1.5">
+                <button onClick={() => setFilterSection(null)} className="mb-1 px-2 text-xs text-ink-soft dark:text-[#a3a29b]">← Filters</button>
+                {(["all", "companies", "people", "demo", "import"] as const).map((o) => (
+                  <button key={o} onClick={() => { setTypeFilter(o); setFiltersOpen(false); }}
+                    className="block w-full rounded-xl px-3 py-2 text-left text-sm hover:bg-cream dark:hover:bg-[#2c2c2b]">
+                    {o === "all" ? "All types" : o === "demo" ? "Sample" : o.charAt(0).toUpperCase() + o.slice(1)} {typeFilter === o ? "✓" : ""}
+                  </button>
+                ))}
+              </div>
+            )}
+            {filterSection === "tags" && (
+              <div className="p-1.5">
+                <button onClick={() => setFilterSection(null)} className="mb-1 px-2 text-xs text-ink-soft dark:text-[#a3a29b]">← Filters</button>
+                {allTags.length === 0 && <p className="px-3 py-2 text-sm text-ink-soft dark:text-[#a3a29b]">No tags yet — add one from a workbook&apos;s ••• menu.</p>}
+                {allTags.map((t) => (
+                  <button key={t} onClick={() => { setTagFilter(t === tagFilter ? null : t); setFiltersOpen(false); }}
+                    className="block w-full rounded-xl px-3 py-2 text-left text-sm hover:bg-cream dark:hover:bg-[#2c2c2b]">
+                    {t} {tagFilter === t ? "✓" : ""}
+                  </button>
+                ))}
+                {tagFilter && (
+                  <button onClick={() => { setTagFilter(null); setFiltersOpen(false); }}
+                    className="mt-1 w-full rounded-xl px-3 py-2 text-left text-sm font-medium text-accent dark:text-[#4cc38a] hover:bg-cream dark:hover:bg-[#2c2c2b]">Clear Tag</button>
+                )}
+              </div>
+            )}
           </div>
         )}
         </div>
       </div>
 
       <div className="mt-3 overflow-hidden border-t border-line bg-white dark:border-[#2c2c2b] dark:bg-[#1d1d1c]">
-        {visible.length === 0 ? (
-          <EmptyLine>No results</EmptyLine>
+        {visible.length === 0 && visibleFolders.length === 0 ? (
+          // AUD-190: Clay's Favorites empty state — copy + "View all files"
+          // button — instead of the generic "No results" line.
+          tab === "favorites" || favOnly ? (
+            <div className="py-16 text-center">
+              <p className="text-sm text-ink-soft dark:text-[#a3a29b]">You haven&apos;t favorited anything in this workspace yet!</p>
+              <button
+                onClick={clearAllFilters}
+                className="mt-4 rounded-full border border-line bg-white px-4 py-1.5 text-sm font-medium hover:bg-[#f4f4f2] dark:bg-[#222221] dark:border-[#2c2c2b] dark:hover:bg-[#2c2c2b]"
+              >
+                View all files
+              </button>
+            </div>
+          ) : (
+            <EmptyLine>No results</EmptyLine>
+          )
         ) : (
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b border-line text-left text-xs text-ink-soft dark:border-[#2c2c2b] dark:text-[#a3a29b]">
-                <th className="px-5 py-2">Name</th><th className="px-5 py-2">Favorite</th><th className="px-5 py-2">Tags</th>
-                <th className="px-5 py-2">Created</th><th className="px-5 py-2">Last opened by me</th>
-                <th className="px-5 py-2">Owner</th><th className="px-5 py-2">Access</th><th className="px-5 py-2"></th>
+                {/* AUD-191: headers are sort buttons, like Clay's ("Name ↓"). */}
+                {([
+                  ["Name", "name"], ["Favorite", "favorite"], ["Tags", null],
+                  ["Created", "created"], ["Last opened by me", "updated"],
+                  ["Owner", "owner"], ["Access", null],
+                ] as Array<[string, SortKey | null]>).map(([label, key]) => (
+                  <th key={label} className="px-5 py-2 font-normal">
+                    {key ? (
+                      <button
+                        onClick={() => toggleSort(key)}
+                        className="inline-flex items-center gap-1 hover:text-ink dark:hover:text-[#f2f1ec]"
+                        aria-sort={sortKey === key ? (sortDir === "asc" ? "ascending" : "descending") : "none"}
+                      >
+                        {label}
+                        {sortKey === key && <span aria-hidden="true">{sortDir === "asc" ? "↑" : "↓"}</span>}
+                      </button>
+                    ) : label}
+                  </th>
+                ))}
+                <th className="px-5 py-2"></th>
               </tr>
             </thead>
             <tbody>
+              {visibleFolders.map((fo) => (
+                <tr key={`folder-${fo.id}`} className="border-b border-line/60 hover:bg-cream/60 dark:border-[#2c2c2b] dark:hover:bg-[#232322]">
+                  <td className="px-5 py-2">
+                    <button onClick={() => setCurrentFolder(fo.id)} className="font-medium hover:underline">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} className="mr-1.5 inline h-4 w-4 align-[-2px] text-ink-soft dark:text-[#a3a29b]" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7z" /></svg>
+                      {fo.name}
+                    </button>
+                    <span className="ml-2 text-xs text-ink-soft dark:text-[#a3a29b]">{fo.tables} {fo.tables === 1 ? "table" : "tables"}</span>
+                  </td>
+                  <td className="px-5 py-2 text-ink-soft dark:text-[#a3a29b]">-</td>
+                  <td className="px-5 py-2 text-ink-soft dark:text-[#a3a29b]">-</td>
+                  <td className="px-5 py-2">{fo.created}</td>
+                  <td className="px-5 py-2 text-ink-soft dark:text-[#a3a29b]">-</td>
+                  <td className="px-5 py-2 text-ink-soft dark:text-[#a3a29b]">-</td>
+                  <td className="px-5 py-2 text-ink-soft dark:text-[#a3a29b]">-</td>
+                  <td className="relative px-5 py-2">
+                    <button onClick={() => setFolderMenuId(folderMenuId === fo.id ? null : fo.id)} className="text-ink-soft dark:text-[#a3a29b]">•••</button>
+                    {folderMenuId === fo.id && (
+                      <div className="absolute right-4 top-9 z-40 w-44 rounded-2xl bg-white p-1.5 shadow-2xl ring-1 ring-line dark:bg-[#222221] dark:ring-[#2c2c2b]">
+                        <button onClick={() => { setFolderMenuId(null); setRenameName(fo.name); setRenameTarget({ kind: "folder", id: fo.id, name: fo.name }); }} className="block w-full rounded-xl px-3 py-2 text-left text-sm hover:bg-cream dark:hover:bg-[#2c2c2b]">Rename</button>
+                        <button onClick={() => deleteFolder(fo)} className="block w-full rounded-xl px-3 py-2 text-left text-sm text-[#b3261e] hover:bg-cream dark:text-[#f28b82] dark:hover:bg-[#2c2c2b]">Delete</button>
+                      </div>
+                    )}
+                  </td>
+                </tr>
+              ))}
               {visible.map((t) => (
                 <tr key={t.id} className="border-b border-line/60 hover:bg-cream/60 dark:border-[#2c2c2b] dark:hover:bg-[#232322]">
                   <td className="px-5 py-2">
@@ -206,7 +520,17 @@ export default function HomeFiles({ firstName, files }: { firstName: string | nu
                       {t.favorite ? "★" : "☆"}
                     </button>
                   </td>
-                  <td className="px-5 py-2 text-ink-soft dark:text-[#a3a29b]">-</td>
+                  {/* AUD-192: Tags column shows the workbook's tags, not "-". */}
+                  <td className="px-5 py-2 text-ink-soft dark:text-[#a3a29b]">
+                    {t.tags.length === 0 ? "-" : (
+                      <span className="inline-flex flex-wrap gap-1">
+                        {t.tags.slice(0, 2).map((tag) => (
+                          <span key={tag} className="rounded-full bg-[#f0f0ea] px-2 py-0.5 text-xs text-ink dark:bg-[#2c2c2b] dark:text-[#f2f1ec]">{tag}</span>
+                        ))}
+                        {t.tags.length > 2 && <span className="text-xs">+{t.tags.length - 2}</span>}
+                      </span>
+                    )}
+                  </td>
                   <td className="px-5 py-2">{t.created}</td>
                   <td className="px-5 py-2">{t.updated}</td>
                   <td className="px-5 py-2">
@@ -217,11 +541,30 @@ export default function HomeFiles({ firstName, files }: { firstName: string | nu
                   <td className="relative px-5 py-2">
                     <button onClick={() => setMenuId(menuId === t.id ? null : t.id)} className="text-ink-soft dark:text-[#a3a29b]">•••</button>
                     {menuId === t.id && (
-                      <div className="absolute right-4 top-9 z-40 w-44 rounded-2xl bg-white p-1.5 shadow-2xl ring-1 ring-line dark:bg-[#222221] dark:ring-[#2c2c2b]">
-                        <Link href={`/app/tables/${t.id}`} className="block rounded-xl px-3 py-2 text-sm hover:bg-cream dark:hover:bg-[#2c2c2b]">Open</Link>
+                      // AUD-189: Clay's 8-item row menu, in Clay's order.
+                      <div className="absolute right-4 top-9 z-40 w-48 rounded-2xl bg-white p-1.5 shadow-2xl ring-1 ring-line dark:bg-[#222221] dark:ring-[#2c2c2b]">
+                        <button onClick={() => { setMenuId(null); setDetailsTable(t); }} className="block w-full rounded-xl px-3 py-2 text-left text-sm hover:bg-cream dark:hover:bg-[#2c2c2b]">Workbook details</button>
+                        <button onClick={() => { setMenuId(null); setRenameName(t.name); setRenameTarget({ kind: "table", id: t.id, name: t.name }); }} className="block w-full rounded-xl px-3 py-2 text-left text-sm hover:bg-cream dark:hover:bg-[#2c2c2b]">Rename</button>
                         <button onClick={() => { setMenuId(null); toggleFavorite(t); }} className="block w-full rounded-xl px-3 py-2 text-left text-sm hover:bg-cream dark:hover:bg-[#2c2c2b]">
-                          {t.favorite ? "Remove favorite" : "Add favorite"}
+                          {t.favorite ? "Remove from favorites" : "Add to favorites"}
                         </button>
+                        <button onClick={() => duplicateTable(t)} className="block w-full rounded-xl px-3 py-2 text-left text-sm hover:bg-cream dark:hover:bg-[#2c2c2b]">Duplicate</button>
+                        <button onClick={() => setMoveTarget(moveTarget?.id === t.id ? null : t)} className="block w-full rounded-xl px-3 py-2 text-left text-sm hover:bg-cream dark:hover:bg-[#2c2c2b]">Move {moveTarget?.id === t.id ? "▴" : "▸"}</button>
+                        {moveTarget?.id === t.id && (
+                          <div className="ml-3 border-l border-line pl-1 dark:border-[#2c2c2b]">
+                            <button onClick={() => moveTable(t, null)} className="block w-full rounded-xl px-3 py-1.5 text-left text-sm hover:bg-cream dark:hover:bg-[#2c2c2b]">
+                              All Files {t.folderId ? "" : "✓"}
+                            </button>
+                            {localFolders.map((fo) => (
+                              <button key={fo.id} onClick={() => moveTable(t, fo.id)} className="block w-full rounded-xl px-3 py-1.5 text-left text-sm hover:bg-cream dark:hover:bg-[#2c2c2b]">
+                                {fo.name} {t.folderId === fo.id ? "✓" : ""}
+                              </button>
+                            ))}
+                            {localFolders.length === 0 && <p className="px-3 py-1.5 text-xs text-ink-soft dark:text-[#a3a29b]">No folders yet — create one from + New.</p>}
+                          </div>
+                        )}
+                        <button onClick={() => openCreditUsage(t)} className="block w-full rounded-xl px-3 py-2 text-left text-sm hover:bg-cream dark:hover:bg-[#2c2c2b]">Credit usage</button>
+                        <button onClick={() => { setMenuId(null); setTagInput(""); setTagTarget(t); }} className="block w-full rounded-xl px-3 py-2 text-left text-sm hover:bg-cream dark:hover:bg-[#2c2c2b]">Tag...</button>
                         <button onClick={() => deleteTable(t)} className="block w-full rounded-xl px-3 py-2 text-left text-sm text-[#b3261e] hover:bg-cream dark:text-[#f28b82] dark:hover:bg-[#2c2c2b]">Delete</button>
                       </div>
                     )}
@@ -232,6 +575,218 @@ export default function HomeFiles({ firstName, files }: { firstName: string | nu
           </table>
         )}
       </div>
+
+      {/* AUD-188: Folder name dialog ("+ New → Folder"). */}
+      {folderDialogOpen && (
+        <div className="fixed inset-0 z-50 flex items-start justify-center bg-ink/40 pt-[10vh]" onClick={() => setFolderDialogOpen(false)}>
+          <div className="w-full max-w-md rounded-2xl bg-white p-5 shadow-2xl dark:bg-[#222221]" onClick={(e) => e.stopPropagation()}>
+            <h3 className="text-base font-bold">New folder</h3>
+            <input
+              autoFocus
+              value={folderName}
+              onChange={(e) => setFolderName(e.target.value)}
+              onKeyDown={(e) => { if (e.key === "Enter") createFolder(); }}
+              placeholder="Folder name"
+              className="mt-3 w-full rounded-md border border-line bg-white px-3 py-2 text-sm outline-none dark:bg-[#1d1d1c] dark:border-[#2c2c2b]"
+            />
+            <div className="mt-4 flex justify-end gap-2">
+              <button onClick={() => setFolderDialogOpen(false)} className="rounded-md border border-line px-3.5 py-1.5 text-sm font-medium dark:border-[#2c2c2b]">Cancel</button>
+              <button onClick={createFolder} className="btn-app btn-app-primary">Create</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* AUD-189: Rename dialog — Clay's "Rename workbook": one pre-filled
+          focused field, Cancel / Save; Save renames, Cancel changes nothing. */}
+      {renameTarget && (
+        <div className="fixed inset-0 z-50 flex items-start justify-center bg-ink/40 pt-[10vh]" onClick={() => setRenameTarget(null)}>
+          <div className="w-full max-w-md rounded-2xl bg-white p-5 shadow-2xl dark:bg-[#222221]" onClick={(e) => e.stopPropagation()}>
+            <h3 className="text-base font-bold">Rename {renameTarget.kind === "folder" ? "folder" : "workbook"}</h3>
+            <input
+              autoFocus
+              value={renameName}
+              onChange={(e) => setRenameName(e.target.value)}
+              onKeyDown={(e) => { if (e.key === "Enter") saveRename(); }}
+              className="mt-3 w-full rounded-md border border-line bg-white px-3 py-2 text-sm outline-none dark:bg-[#1d1d1c] dark:border-[#2c2c2b]"
+            />
+            <div className="mt-4 flex justify-end gap-2">
+              <button onClick={() => setRenameTarget(null)} className="rounded-md border border-line px-3.5 py-1.5 text-sm font-medium dark:border-[#2c2c2b]">Cancel</button>
+              <button onClick={saveRename} className="btn-app btn-app-primary">Save</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* AUD-189: Tag editor ("Tag..."). */}
+      {tagTarget && (
+        <div className="fixed inset-0 z-50 flex items-start justify-center bg-ink/40 pt-[10vh]" onClick={() => setTagTarget(null)}>
+          <div className="w-full max-w-md rounded-2xl bg-white p-5 shadow-2xl dark:bg-[#222221]" onClick={(e) => e.stopPropagation()}>
+            <h3 className="text-base font-bold">Tag &ldquo;{tagTarget.name}&rdquo;</h3>
+            <div className="mt-3 flex flex-wrap gap-1.5">
+              {tagTarget.tags.map((tag) => (
+                <span key={tag} className="inline-flex items-center gap-1 rounded-full bg-[#f0f0ea] px-2.5 py-1 text-sm dark:bg-[#2c2c2b]">
+                  {tag}
+                  <button onClick={() => setTags(tagTarget, tagTarget.tags.filter((x) => x !== tag))} className="text-ink-soft hover:text-ink dark:text-[#a3a29b]" title={`Remove ${tag}`}>×</button>
+                </span>
+              ))}
+              {tagTarget.tags.length === 0 && <p className="text-sm text-ink-soft dark:text-[#a3a29b]">No tags yet.</p>}
+            </div>
+            <div className="mt-3 flex gap-2">
+              <input
+                value={tagInput}
+                onChange={(e) => setTagInput(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && tagInput.trim()) {
+                    const next = [...new Set([...tagTarget.tags, tagInput.trim()])];
+                    setTagInput("");
+                    setTags(tagTarget, next);
+                  }
+                }}
+                placeholder="Add a tag…"
+                className="flex-1 rounded-md border border-line bg-white px-3 py-2 text-sm outline-none dark:bg-[#1d1d1c] dark:border-[#2c2c2b]"
+              />
+              <button
+                onClick={() => {
+                  if (!tagInput.trim()) return;
+                  const next = [...new Set([...tagTarget.tags, tagInput.trim()])];
+                  setTagInput("");
+                  setTags(tagTarget, next);
+                }}
+                className="btn-app btn-app-primary"
+              >
+                Add
+              </button>
+            </div>
+            <div className="mt-4 flex justify-end">
+              <button onClick={() => setTagTarget(null)} className="btn-app btn-app-primary">Done</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* AUD-189: Credit usage dialog. */}
+      {creditTarget && (
+        <div className="fixed inset-0 z-50 flex items-start justify-center bg-ink/40 pt-[10vh]" onClick={() => { setCreditTarget(null); setCreditData(null); }}>
+          <div className="w-full max-w-md rounded-2xl bg-white p-5 shadow-2xl dark:bg-[#222221]" onClick={(e) => e.stopPropagation()}>
+            <h3 className="text-base font-bold">Credit usage — &ldquo;{creditTarget.name}&rdquo;</h3>
+            {!creditData ? (
+              <p className="mt-4 py-8 text-center text-sm text-ink-soft dark:text-[#a3a29b]">Loading…</p>
+            ) : creditData.runs.length === 0 && creditData.orders.length === 0 ? (
+              <p className="mt-4 text-sm text-ink-soft dark:text-[#a3a29b]">No runs yet — credits are charged when a column runs on this workbook.</p>
+            ) : (
+              <>
+                {creditData.runs.length > 0 && (
+                  <table className="mt-4 w-full text-sm">
+                    <thead>
+                      <tr className="border-b border-line text-left text-xs text-ink-soft dark:border-[#2c2c2b] dark:text-[#a3a29b]">
+                        <th className="py-1.5 font-normal">Action</th><th className="py-1.5 font-normal">Runs</th><th className="py-1.5 font-normal">Per run</th><th className="py-1.5 text-right font-normal">Credits</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {creditData.runs.map((r) => (
+                        <tr key={r.type} className="border-b border-line/60 dark:border-[#2c2c2b]">
+                          <td className="py-1.5">{r.label}</td><td className="py-1.5">{r.count}</td><td className="py-1.5">{r.creditsPerRun}</td><td className="py-1.5 text-right">{r.credits}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                )}
+                <p className="mt-3 text-sm"><span className="font-bold">Total: {creditData.totalCredits} credits</span></p>
+                {creditData.orders.length > 0 && (
+                  <p className="mt-2 text-sm text-ink-soft dark:text-[#a3a29b]">
+                    {creditData.orders.length} upgrade {creditData.orders.length === 1 ? "order" : "orders"} on this workbook — 0 credits deducted (billed separately).
+                  </p>
+                )}
+              </>
+            )}
+            <p className="mt-3 text-xs text-ink-soft dark:text-[#a3a29b]">
+              Cached runs are charged 0.5 credits instead of the list price; table-creation charges (Find, 0.1 credits/row) are in the workspace ledger — see Usage for the exact record.
+            </p>
+            <div className="mt-4 flex justify-end">
+              <button onClick={() => { setCreditTarget(null); setCreditData(null); }} className="btn-app btn-app-primary">Done</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* AUD-189: Workbook details panel — Clay's right-side panel: header,
+          Workbook settings, Description, Tables, Tags + "+ New tag". */}
+      {detailsTable && (
+        <>
+          <div className="fixed inset-0 z-40 bg-ink/20" onClick={() => setDetailsTable(null)} />
+          <aside className="fixed right-0 top-0 z-50 h-full w-[340px] max-w-[85vw] overflow-y-auto border-l border-line bg-white p-5 shadow-2xl dark:bg-[#222221] dark:border-[#2c2c2b]">
+            <div className="flex items-start justify-between gap-2">
+              <h3 className="flex items-center gap-2 text-base font-bold">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} className="h-5 w-5 shrink-0" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M3 10h18M9 10v10M15 10v10" /></svg>
+                <span className="break-words">{detailsTable.name}</span>
+              </h3>
+              <button onClick={() => setDetailsTable(null)} className="rounded-md px-2 py-1 text-ink-soft hover:bg-cream dark:text-[#a3a29b] dark:hover:bg-[#2c2c2b]" title="Close">×</button>
+            </div>
+            <Link href={`/app/tables/${detailsTable.id}`} className="mt-4 flex w-full items-center justify-center gap-2 rounded-md border border-line px-3 py-2 text-sm font-medium hover:bg-cream dark:border-[#2c2c2b] dark:hover:bg-[#2c2c2b]">
+              Workbook settings
+            </Link>
+            <h4 className="mt-6 text-sm font-bold">Description</h4>
+            <textarea
+              defaultValue={detailsTable.description ?? ""}
+              placeholder="Briefly describe what this workbook contains"
+              rows={3}
+              onBlur={(e) => {
+                const v = e.target.value.trim();
+                if (v !== (detailsTable.description ?? "")) {
+                  patchTable(detailsTable.id, { description: v });
+                  setLocalFiles((fs) => fs.map((x) => (x.id === detailsTable.id ? { ...x, description: v || null } : x)));
+                  setDetailsTable((d) => (d ? { ...d, description: v || null } : d));
+                }
+              }}
+              className="mt-2 w-full resize-y rounded-md border border-line bg-white px-3 py-2 text-sm outline-none dark:bg-[#1d1d1c] dark:border-[#2c2c2b]"
+            />
+            <h4 className="mt-6 text-sm font-bold">Tables</h4>
+            <Link href={`/app/tables/${detailsTable.id}`} className="mt-2 flex items-center justify-between rounded-md border border-line px-3 py-2 text-sm hover:bg-cream dark:border-[#2c2c2b] dark:hover:bg-[#2c2c2b]">
+              <span>{detailsTable.name}</span>
+              <span className="text-xs text-ink-soft dark:text-[#a3a29b]">{detailsTable.rows} rows</span>
+            </Link>
+            <h4 className="mt-6 text-sm font-bold">Tags</h4>
+            <div className="mt-2 flex flex-wrap gap-1.5">
+              {detailsTable.tags.map((tag) => (
+                <span key={tag} className="inline-flex items-center gap-1 rounded-full bg-[#f0f0ea] px-2.5 py-1 text-sm dark:bg-[#2c2c2b]">
+                  {tag}
+                  <button onClick={() => setTags(detailsTable, detailsTable.tags.filter((x) => x !== tag))} className="text-ink-soft hover:text-ink dark:text-[#a3a29b]" title={`Remove ${tag}`}>×</button>
+                </span>
+              ))}
+            </div>
+            <div className="mt-2 flex gap-2">
+              <input
+                value={tagInput}
+                onChange={(e) => setTagInput(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" && tagInput.trim()) {
+                    const next = [...new Set([...detailsTable.tags, tagInput.trim()])];
+                    setTagInput("");
+                    setTags(detailsTable, next);
+                  }
+                }}
+                placeholder="+ New tag"
+                className="flex-1 rounded-md border border-line bg-white px-3 py-1.5 text-sm outline-none dark:bg-[#1d1d1c] dark:border-[#2c2c2b]"
+              />
+              <button
+                onClick={() => {
+                  if (!tagInput.trim()) return;
+                  const next = [...new Set([...detailsTable.tags, tagInput.trim()])];
+                  setTagInput("");
+                  setTags(detailsTable, next);
+                }}
+                className="rounded-md border border-line px-3 py-1.5 text-sm font-medium dark:border-[#2c2c2b]"
+              >
+                Add
+              </button>
+            </div>
+            <p className="mt-6 text-xs text-ink-soft dark:text-[#a3a29b]">
+              Created {detailsTable.created} · Last opened {detailsTable.updated} · {detailsTable.rows} rows
+            </p>
+          </aside>
+        </>
+      )}
     </div>
   );
 }
