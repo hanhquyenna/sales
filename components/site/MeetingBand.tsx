@@ -11,6 +11,11 @@ import Image from "next/image";
    from the same clip) is the loading state, the reduced-motion state and
    the failure state — if the video cannot load, the band still reads as a
    full-bleed office photograph and nothing on the page breaks.
+   AUD-127 (30 Nov 2026): the poster <Image> lazy-loaded, so first paint
+   was flat bg-cream #f7f4ec with the poster still arriving ~1.5s after
+   networkidle0. The poster is now eager (priority) and the loading
+   background is the poster's own average tone #8a8c7e — a neutral
+   grey-green, never cream — so first paint already shows the still.
 
    Footage: "A male worker conducts a meeting by showing statistics",
    Coverr (coverr.co) — real shoot, free under the Coverr licence
@@ -48,13 +53,15 @@ export default function MeetingBand() {
   }, []);
 
   return (
-    <div className="absolute inset-0 bg-cream">
+    <div className="absolute inset-0 bg-[#8a8c7e]">
       <Image
         src="/art/band-meeting-poster.webp"
         alt="A team meeting in a bright modern office: one colleague presents charts on a wall screen while another takes notes"
         fill
         className="object-cover"
         sizes="100vw"
+        priority
+        fetchPriority="high"
       />
       {!reduced && !failed && (
         <video
