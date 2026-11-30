@@ -1,7 +1,6 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getCurrentWorkspace } from "@/lib/auth";
-import { getBalance } from "@/lib/credits";
 import { UPGRADES, type UpgradeKey } from "@/lib/pricing";
 import { createJob, finishJob } from "@/lib/vendors";
 import {
@@ -26,10 +25,13 @@ export async function GET() {
 //  - duplicate protection: no second OPEN order for the same contact + type,
 //    and a contact already delivered as a HELD meeting cannot be re-sold one.
 // Charge timing (ONE story, matching the modal + orders copy): placing an
-// order requires the full amount to be AVAILABLE as an affordability check
-// but deducts NOTHING. Credits are deducted only when the meeting is marked
-// "held" (see report route). A no-show or a failed order therefore never
-// costs anything and needs no refund (see resolve route).
+// order requires NOTHING available and deducts NOTHING (AUD-153: a fresh
+// 150-credit workspace must be able to place an order). Credits are deducted
+// only when the meeting is marked "held" (see report route). If the
+// workspace is short at held time, the held transition fails with a 402 and
+// the customer tops up first - the placement gate must never come back. A
+// no-show or a failed order therefore never costs anything and needs no
+// refund (see resolve route).
 export async function POST(req: Request) {
   const ctx = await getCurrentWorkspace();
   if (!ctx) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
@@ -77,12 +79,11 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "All selected contacts were rejected by the guarantee guards.", rejected }, { status: 400 });
   }
 
-  const total = def.credits * accepted.length;
-  // Affordability check ONLY: the full amount must be available to place
-  // the order, but nothing is deducted at placement. The deduction happens
-  // when the meeting is marked held (report route).
-  const balance = await getBalance(wsId);
-  if (balance < total) return NextResponse.json({ error: "insufficient_credits", balance, rejected }, { status: 402 });
+  // AUD-153: NO affordability gate at placement. An order places with 0
+  // deducted regardless of the current balance; the deduction happens only
+  // when the meeting is marked held (report route), which refuses the held
+  // transition if the balance is short then. The 402 below is gone on
+  // purpose - do not re-add a balance check here.
 
   const jobId = await createJob({ workspaceId: wsId, type: def.key === "call" ? "upgrade_call" : "upgrade_meeting", payload: { tableId, rowIds: accepted.map((r) => r.id) } });
   const created = await prisma.$transaction(async (tx) => {
@@ -115,5 +116,5 @@ export async function POST(req: Request) {
     return out;
   });
   await finishJob(jobId, { status: "done", vendor: "Supplier (manual fulfilment)", costUsd: 0 });
-  return NextResponse.json({ orders: created, charged: 0, requiredAvailable: total, rejected, jobId });
+  return NextResponse.json({ orders: created, charged: 0, rejected, jobId });
 }

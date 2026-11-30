@@ -9,7 +9,7 @@ import {
   TEXT_OPERATORS, COUNT_OPERATORS, TENURES,
   type TextOperator, type CountOperator, type Tenure, type MatchGroupFilter,
 } from "@/lib/demo";
-import { ACTIONS, fmtCredits } from "@/lib/pricing";
+import { ACTIONS, creditWord, fmtCredits } from "@/lib/pricing";
 import { useToasts } from "./Toasts";
 
 // Clay field-map (29 Nov 2026): the 11 confirmed Seniority values, in
@@ -454,7 +454,7 @@ export default function FindForm({ kind, variant = "standard" }: { kind: "compan
     setCreating(false);
     if (res.status === 402) { push("Out of credits", "Your balance is not enough to create this table."); return; }
     if (!res.ok) { push("Could not create table", j.error || ""); return; }
-    push("Table created", `Charged ${fmtCredits(j.charged)} credits (${fmtCredits(kind === "people" ? ACTIONS.find_people.credits : ACTIONS.find_company.credits)} credit/row).`);
+    push("Table created", `Charged ${fmtCredits(j.charged)} ${creditWord(j.charged)} (${fmtCredits(kind === "people" ? ACTIONS.find_people.credits : ACTIONS.find_company.credits)} credit/row).`);
     router.push(`/app/tables/${j.tableId}`);
     // The find charged the workspace, but the shared app layout (which
     // owns the header/sidebar credit counter) is NOT refetched by a
