@@ -251,7 +251,7 @@ export default function PricingPage() {
                     <td className="px-6 py-4">
                       {price}
                       {note === "NOT ON SALE YET" && (
-                        <span className="ml-2 rounded-[6px] bg-tint-peach px-2.5 py-0.5 align-middle text-[11px] font-bold uppercase tracking-[0.06em] text-ink">Not on sale yet</span>
+                        <span className="ml-2 whitespace-nowrap rounded-[6px] bg-tint-peach px-2.5 py-0.5 align-middle text-[11px] font-bold uppercase tracking-[0.06em] text-ink">Not on sale yet</span>
                       )}
                     </td>
                     <td className="hidden px-6 py-4 text-ink-soft md:table-cell">{note === "NOT ON SALE YET" ? "Listed so the full price list stays honest." : note}</td>
