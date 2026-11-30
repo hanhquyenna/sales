@@ -59,7 +59,7 @@ jobs:
         id: meta
         uses: docker/metadata-action@v5
         with:
-          images: ghcr.io/beeblastco/beeblast
+          images: ghcr.io/hanhquyenna/beeblast
           tags: |
             type=sha,format=short,prefix=sha-
             type=ref,event=branch
