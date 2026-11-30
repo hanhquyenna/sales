@@ -8,7 +8,10 @@ import { useState } from "react";
    "Let's Build! Choose a name for your workspace". Step 2 asks Quarry's
    segmentation questions in Quarry's own words: Clay's question text was
    never captured (the auth README records only that the questions exist),
-   so nothing here pretends to be Clay's wording. */
+   so nothing here pretends to be Clay's wording. When mail is configured,
+   a verification step runs first (step 0): the user clicks the link in
+   their inbox, then continues. Google sign-ins skip it — Google already
+   verified the address. */
 
 const QUESTIONS = [
   {
@@ -35,13 +38,55 @@ const QUESTIONS = [
 
 type Answers = Record<string, string>;
 
-export default function OnboardingFlow({ initialName }: { initialName: string }) {
+export default function OnboardingFlow({
+  initialName,
+  email,
+  requireVerification = false,
+}: {
+  initialName: string;
+  email?: string;
+  requireVerification?: boolean;
+}) {
   const router = useRouter();
-  const [step, setStep] = useState<1 | 2>(1);
+  const [step, setStep] = useState<0 | 1 | 2>(requireVerification ? 0 : 1);
   const [workspaceName, setWorkspaceName] = useState(initialName);
   const [answers, setAnswers] = useState<Answers>({});
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [verifyNote, setVerifyNote] = useState("");
+  const [resendBusy, setResendBusy] = useState(false);
+
+  // Verification step (AUD-126): the link was sent at signup. "I've
+  // verified" polls the server so the step advances the moment the
+  // inbox link is clicked; Resend issues a fresh link (1/minute).
+  async function checkVerified() {
+    setBusy(true);
+    setError("");
+    const res = await fetch("/api/auth/verification-status");
+    const json = await res.json().catch(() => ({}));
+    setBusy(false);
+    if (json.verified) {
+      setStep(1);
+      router.refresh();
+      return;
+    }
+    setError("We haven't seen the verification yet — click the link in your inbox, then try again.");
+  }
+
+  async function resendVerification() {
+    setResendBusy(true);
+    setVerifyNote("");
+    setError("");
+    const res = await fetch("/api/auth/resend-verification", { method: "POST" });
+    const json = await res.json().catch(() => ({}));
+    setResendBusy(false);
+    if (!res.ok) {
+      setError(json.error || "Something went wrong.");
+      return;
+    }
+    setVerifyNote(json.alreadyVerified ? "Your email is already verified." : "A new verification email is on its way.");
+    if (json.alreadyVerified) setStep(1);
+  }
 
   async function saveStep1(e: React.FormEvent) {
     e.preventDefault();
@@ -81,11 +126,30 @@ export default function OnboardingFlow({ initialName }: { initialName: string })
   }
 
   const allAnswered = QUESTIONS.every((q) => answers[q.key]);
+  const totalSteps = requireVerification ? 3 : 2;
+  const stepLabel = requireVerification ? step + 1 : step;
 
   return (
     <div>
-      <p className="text-xs font-semibold uppercase tracking-wide text-ink-soft">Step {step} of 2</p>
-      {step === 1 ? (
+      <p className="text-xs font-semibold uppercase tracking-wide text-ink-soft">Step {stepLabel} of {totalSteps}</p>
+      {step === 0 ? (
+        <>
+          <h1 className="mt-2 text-2xl font-bold">Check your inbox</h1>
+          <p className="mt-1.5 text-sm text-ink-soft">
+            We sent a verification link to <span className="font-medium text-ink">{email}</span>. Click it, then continue below.
+          </p>
+          <div className="mt-6 space-y-3">
+            {error && <div className="rounded-xl bg-[#fbe7e4] px-3.5 py-2.5 text-sm text-[#b3261e]">{error}</div>}
+            {verifyNote && <div className="rounded-xl bg-[#e6f4ea] px-3.5 py-2.5 text-sm text-[#137333]">{verifyNote}</div>}
+            <button onClick={checkVerified} disabled={busy} className="btn-site btn-site-primary w-full disabled:opacity-60">
+              {busy ? "Checking…" : "I've verified my email — continue"}
+            </button>
+            <button onClick={resendVerification} disabled={resendBusy} className="w-full text-center text-sm font-medium text-ink-soft hover:text-ink disabled:opacity-60">
+              {resendBusy ? "Sending…" : "Resend the verification email"}
+            </button>
+          </div>
+        </>
+      ) : step === 1 ? (
         <>
           <h1 className="mt-2 text-2xl font-bold">Let&rsquo;s Build!</h1>
           <p className="mt-1.5 text-sm text-ink-soft">Choose a name for your workspace</p>

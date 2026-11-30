@@ -1,13 +1,15 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getCurrentWorkspace } from "@/lib/auth";
+import { mailConfigured } from "@/lib/email";
 
 /* Signup onboarding persistence (AUD-126). Two calls, one per step:
    { workspaceName } renames the workspace; { answers } stores the
-   segmentation answers and marks onboarding complete. Email verification
-   is deliberately NOT here: no mail provider exists in the repo (no SMTP,
-   Resend, or other sender in package.json or env), so there is no send
-   path to wire a verification step to. */
+   segmentation answers and marks onboarding complete. The email
+   verification step itself lives in the onboarding page (lib/email.ts
+   sends the link via Resend); this route refuses to complete onboarding
+   while the address is unverified when mail is configured, so the step
+   cannot be skipped by posting here directly. */
 const QUESTIONS = {
   role: ["Recruitment agency", "SaaS or B2B tech company", "Business services", "Agency or consultancy", "Something else"],
   teamSize: ["Just me", "2–10 people", "11–50 people", "51+ people"],
@@ -29,7 +31,7 @@ function validAnswers(value: unknown): value is Answers {
 export async function POST(req: Request) {
   const ctx = await getCurrentWorkspace();
   if (!ctx) return NextResponse.json({ error: "Not signed in." }, { status: 401 });
-  const { workspace } = ctx;
+  const { user, workspace } = ctx;
   if (!workspace.onboardingRequired || workspace.onboardingCompletedAt) {
     return NextResponse.json({ error: "Onboarding is already complete." }, { status: 409 });
   }
@@ -45,6 +47,12 @@ export async function POST(req: Request) {
   if (body.answers !== undefined) {
     if (!validAnswers(body.answers)) {
       return NextResponse.json({ error: "Answer every question to continue." }, { status: 400 });
+    }
+    // Verification gate (AUD-126): completing onboarding requires a
+    // verified address while mail is configured. Without a key the step
+    // does not exist, so dev signups are never blocked.
+    if (mailConfigured() && !user.emailVerifiedAt) {
+      return NextResponse.json({ error: "Verify your email first — check your inbox for the link." }, { status: 403 });
     }
     await prisma.workspace.update({
       where: { id: workspace.id },

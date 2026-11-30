@@ -14,6 +14,10 @@ export async function createAccount(input: {
   name: string;
   passwordHash: string | null;
   ref?: string | null;
+  // Google sign-in passes true: Google has already verified the address
+  // (verifyGoogleIdToken rejects unverified emails). Email signups pass
+  // nothing and verify via the Resend link instead (AUD-126).
+  emailVerified?: boolean;
 }) {
   const email = input.email.toLowerCase();
   const user = await prisma.user.create({
@@ -22,6 +26,7 @@ export async function createAccount(input: {
       role: process.env.ADMIN_EMAIL && email === process.env.ADMIN_EMAIL.toLowerCase() ? "admin" : "user",
       name: input.name,
       passwordHash: input.passwordHash,
+      emailVerifiedAt: input.emailVerified ? new Date() : null,
     },
   });
   // Referral capture (Settings > Referrals): keep the code only when it

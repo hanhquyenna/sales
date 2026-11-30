@@ -49,6 +49,14 @@ export async function GET(req: NextRequest) {
         name: identity.name,
         passwordHash: null,
         ref,
+        emailVerified: true, // Google verified this address (AUD-126)
+      });
+    } else if (!user.emailVerifiedAt) {
+      // Same-email rule: signing in with a Google-verified address
+      // proves ownership of it, so it verifies the account too.
+      user = await prisma.user.update({
+        where: { id: user.id },
+        data: { emailVerifiedAt: new Date() },
       });
     }
     await createSession(user.id);
