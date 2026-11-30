@@ -1,4 +1,5 @@
 import { prisma } from "../prisma";
+import { CHAINS } from "./chains";
 import { cacheKeyFor } from "./cache-key";
 import type { RouterActionKey, RoutedRow, RowInput } from "./types";
 
@@ -109,9 +110,10 @@ export interface ClaimedJob {
 
 // Claim the oldest queued job. The status flip is a conditional update
 // so two workers racing get exactly one winner.
-export async function claimNextJob(workerId: string, chainVendors: string[]): Promise<ClaimedJob | null> {
+export async function claimNextJob(workerId: string): Promise<ClaimedJob | null> {
   const candidate = await prisma.routerJob.findFirst({ where: { status: "queued" }, orderBy: { createdAt: "asc" } });
   if (!candidate) return null;
+  const chainVendors = [...new Set((CHAINS[candidate.actionKey as RouterActionKey] ?? []).map((s) => s.vendor))];
   const now = new Date();
   const flipped = await prisma.routerJob.updateMany({
     where: { id: candidate.id, status: "queued" },

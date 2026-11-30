@@ -297,7 +297,7 @@ export async function runRoutedJob(
             // Balance / staleness / availability / reservation — one
             // locked section so parallel rows cannot oversubscribe a
             // pool or double-spend a balance.
-            const gate = await write(async (): Promise<{ ok: true } | { ok: false; reason: string }> => {
+            const gate: { ok: true } | { ok: false; reason: string } = await write(async (): Promise<{ ok: true } | { ok: false; reason: string }> => {
               const fresh = (await store.listAccounts(step.vendor)).find((a) => a.id === account.id) ?? account;
               const balance = pool === "free" ? fresh.freeBalanceNative : fresh.balanceNative;
               if (balance == null) return { ok: false, reason: "balance_untracked" };

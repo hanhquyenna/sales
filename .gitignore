@@ -43,3 +43,6 @@ next-env.d.ts
 # local dev database (contains smoke-test data)
 prisma/*.db
 prisma/*.db-journal
+
+# router worker build output
+/.worker-build/

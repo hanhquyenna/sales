@@ -1,0 +1,31 @@
+{
+  "compilerOptions": {
+    "esModuleInterop": true,
+    "forceConsistentCasingInFileNames": true,
+    "lib": [
+      "ES2022",
+      "DOM"
+    ],
+    "module": "commonjs",
+    "moduleResolution": "node",
+    "outDir": ".worker-build",
+    "resolveJsonModule": true,
+    "rootDir": ".",
+    "skipLibCheck": true,
+    "strict": true,
+    "target": "ES2022",
+    "types": [
+      "node"
+    ]
+  },
+  "include": [
+    "worker/**/*.ts",
+    "scripts/router-harness.ts",
+    "lib/router/**/*.ts",
+    "lib/prisma.ts",
+    "lib/credits.ts",
+    "lib/pricing.ts",
+    "lib/vendors.ts",
+    "app/api/worker/**/*.ts"
+  ]
+}
