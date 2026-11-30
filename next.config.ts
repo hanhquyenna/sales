@@ -1,6 +1,10 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  // Self-hosted container build (k3s/GHCR): emit a standalone server bundle
+  // (.next/standalone/server.js) so the runner image needs no full install.
+  // Vercel ignores this setting; local `next dev`/`next start` are unaffected.
+  output: "standalone",
   images: {
     remotePatterns: [],
     // Serve >=2x display variants site-wide (AUD-004/005/029/031/045/046-049/051):
