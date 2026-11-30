@@ -53,13 +53,15 @@ export default function AuthForm({
       setError(json.error || "Something went wrong.");
       return;
     }
-    router.push("/app");
+    // Signup continues to onboarding (workspace naming + segmentation,
+    // AUD-126); login goes straight to the app.
+    router.push(mode === "signup" ? "/onboarding" : "/app");
     router.refresh();
   }
 
   return (
     <div>
-      <h1 className="text-2xl font-bold">{mode === "signup" ? "Create your workspace" : "Welcome back"}</h1>
+      <h1 className="text-2xl font-bold">{mode === "signup" ? "Create your account" : "Welcome back!"}</h1>
       <p className="mt-1.5 text-sm text-ink-soft">
         {mode === "signup" ? `Start free. ${fmtCredits(SIGNUP_GRANT)} credits included.` : "Log in to your Quarry workspace."}
       </p>
@@ -71,11 +73,11 @@ export default function AuthForm({
           >
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src="/brand/google-g.svg" alt="" width={18} height={18} />
-            Continue with Google
+            Sign in with Google
           </a>
           <div className="mt-4 flex items-center gap-3" aria-hidden="true">
             <span className="h-px flex-1 bg-line" />
-            <span className="text-xs text-ink-soft">or</span>
+            <span className="text-xs text-ink-soft">OR</span>
             <span className="h-px flex-1 bg-line" />
           </div>
         </div>
