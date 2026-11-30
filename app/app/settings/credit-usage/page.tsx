@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { getCurrentWorkspace } from "@/lib/auth";
 import { getBalance } from "@/lib/credits";
+import { COLUMN_RUN_TYPES } from "@/lib/vendors";
 import UsageClient, { type JobRow, type LedgerRow } from "@/components/app/UsageClient";
 
 export const dynamic = "force-dynamic";
@@ -19,8 +20,12 @@ export default async function CreditUsagePage() {
       orderBy: { createdAt: "desc" },
       take: 1000,
     }),
+    // AUD-172: Workbooks "Runs" counts column runs ONLY. Upgrade orders
+    // create a Job with the table's tableId and vendor "Supplier (manual
+    // fulfilment)", and were counted as a run (inflating Runs, active days
+    // and the vendor filter) on this tab too.
     prisma.job.findMany({
-      where: { workspaceId: wsId },
+      where: { workspaceId: wsId, type: { in: [...COLUMN_RUN_TYPES] } },
       orderBy: { createdAt: "desc" },
       take: 1000,
     }),
