@@ -1070,11 +1070,13 @@ function Testimonials() {
   /* AUD-170: track whether any meaningful part of the strip is visible.
      Threshold 0.25 — below that the card's controls are not meaningfully
      clickable anyway, so the timer may run. */
+  /* AUD-174 follow-up: last entry of each batch (see MeetingBand) — a
+     stale first entry could wrongly freeze the auto-advance timer. */
   useEffect(() => {
     const el = stripRef.current;
     if (!el || typeof IntersectionObserver === "undefined") return;
     const obs = new IntersectionObserver(
-      ([entry]) => setInView(entry.isIntersecting),
+      (entries) => setInView(entries[entries.length - 1].isIntersecting),
       { threshold: 0.25 }
     );
     obs.observe(el);
