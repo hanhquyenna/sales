@@ -18,10 +18,24 @@ model User {
   avatarData   String? // data URL of the profile picture, if uploaded
   theme        String      @default("standard") // standard | system | dark
   guideDismissedAt DateTime? // set when the user dismisses the onboarding guide (server-side, per account)
+  emailVerifiedAt DateTime? // set when the email is verified (AUD-126): via the Resend verification link for email signups, or at Google sign-in (Google already verifies the address). Null for accounts created before verification shipped — they are never gated.
   createdAt    DateTime    @default(now())
   updatedAt    DateTime    @updatedAt @default(now())
   sessions     Session[]
   workspaces   Workspace[]
+  verificationTokens EmailVerificationToken[]
+}
+
+// One-shot email-verification tokens (AUD-126). Only the sha256 hash is
+// stored; the raw token travels in the verification link only. A token is
+// single-use (deleted on verify) and expires after 24 hours.
+model EmailVerificationToken {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash String   @unique
+  expiresAt DateTime
+  createdAt DateTime @default(now())
 }
 
 model Workspace {
@@ -42,8 +56,11 @@ model Workspace {
   // segmentation questions before the app opens. Accounts created after
   // this shipped must finish those steps; older workspaces default to
   // false and are never gated. Answers are JSON: {role, teamSize,
-  // firstJob, markets}. Email verification is NOT tracked here — no mail
-  // provider exists in the repo yet (see the AUD-126 blocker note).
+  // firstJob, markets}. Email verification (AUD-126) is tracked on the
+  // User (emailVerifiedAt) and sent via Resend (lib/email.ts); the
+  // verification step gates onboarding only while mail is configured
+  // (RESEND_API_KEY set) — without a key the step is skipped, never
+  // blocking signups in dev.
   onboardingRequired   Boolean   @default(false)
   onboardingAnswers    String?
   onboardingCompletedAt DateTime?

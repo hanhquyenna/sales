@@ -1,7 +1,9 @@
-import { NextResponse } from "next/server";
+import { NextResponse, after } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { createSession, hashPassword } from "@/lib/auth";
 import { createAccount } from "@/lib/accounts";
+import { sendVerificationEmail } from "@/lib/email";
+import { issueVerificationToken } from "@/lib/verification";
 
 export async function POST(req: Request) {
   const { email, password, name, ref } = await req.json().catch(() => ({}));
@@ -22,5 +24,21 @@ export async function POST(req: Request) {
     ref: typeof ref === "string" ? ref : null,
   });
   await createSession(user.id);
+  // Email verification (AUD-126): issue a token and send the link in the
+  // background (after() — the signup response never waits on the mail
+  // provider). A send failure never fails the signup — the onboarding
+  // step offers a resend, and the user can still be verified.
+  const origin = new URL(req.url).origin;
+  const userEmail = user.email;
+  const userName = user.name;
+  const userId = user.id;
+  after(async () => {
+    try {
+      const token = await issueVerificationToken(userId);
+      await sendVerificationEmail({ email: userEmail, name: userName, token, origin });
+    } catch (err) {
+      console.error("[email] verification send failed at signup:", err);
+    }
+  });
   return NextResponse.json({ ok: true });
 }
