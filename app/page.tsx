@@ -21,7 +21,10 @@ const WRAP = "mx-auto w-full max-w-[1328px] px-4 sm:px-6";
    public/logos/marquee/, in one consistent treatment: white tile, 22px
    radius, same hover behaviour everywhere. Each logo's display
    height is tuned so every mark carries the same optical weight: wide
-   wordmarks sit lower, compact glyphs sit taller. */
+   wordmarks sit lower, compact glyphs sit taller. Tiles hug their
+   logo (w-auto, AUD-161): a fixed 196px tile left 40-80px of empty
+   margin each side, so a tile crossing the band edge showed as a
+   near-blank sliver long before its mark appeared. */
 const LOGOS: Record<string, { src: string; h: number }> = {
   Vanta: { src: "/logos/marquee/vanta.svg", h: 44 },
   Datadog: { src: "/logos/marquee/datadog.svg", h: 58 },
@@ -52,10 +55,10 @@ function TileArrow() {
   );
 }
 
-function LogoTile({ name, wide = false }: { name: string; wide?: boolean }) {
+function LogoTile({ name }: { name: string }) {
   const logo = LOGOS[name];
   return (
-    <div className={`${TILE_CLS} flex h-[104px] items-center justify-center px-6 ${wide ? "w-[300px]" : "w-[196px]"}`}>
+    <div className={`${TILE_CLS} flex h-[104px] w-auto items-center justify-center px-6`}>
       <TileArrow />
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
@@ -63,18 +66,18 @@ function LogoTile({ name, wide = false }: { name: string; wide?: boolean }) {
         alt={name}
         draggable={false}
         style={{ height: logo.h }}
-        className={`w-auto object-contain ${wide ? "max-w-[236px]" : "max-w-[148px]"}`}
+        className="w-auto max-w-[236px] object-contain"
       />
     </div>
   );
 }
 
-function StatTile({ big, label, wide = false }: { big: string; label: string; wide?: boolean }) {
+function StatTile({ big, label }: { big: string; label: string }) {
   return (
-    <div className={`${TILE_CLS} flex h-[104px] flex-col items-start justify-center px-6 ${wide ? "w-[300px]" : "w-[196px]"}`}>
+    <div className={`${TILE_CLS} flex h-[104px] w-auto flex-col items-start justify-center px-6`}>
       <TileArrow />
       <span className="text-[32px] font-semibold leading-none tracking-tight">{big}</span>
-      <span className="mt-1.5 text-[10px] font-semibold uppercase leading-tight tracking-[0.12em] text-ink-soft">{label}</span>
+      <span className="mt-1.5 whitespace-nowrap text-[10px] font-semibold uppercase leading-tight tracking-[0.12em] text-ink-soft">{label}</span>
     </div>
   );
 }
@@ -255,14 +258,14 @@ function Hero() {
    38 connections) and quotes reused from the testimonial band's
    TESTIMONIALS below. No invented stats, no Clay numbers. */
 type MosaicTile =
-  | { kind: "logo"; name: string; wide?: boolean }
-  | { kind: "stat"; big: string; label: string; wide?: boolean }
+  | { kind: "logo"; name: string }
+  | { kind: "stat"; big: string; label: string }
   | { kind: "quote"; who: number; feature?: boolean };
 
 const ROW_A: MosaicTile[] = [
   { kind: "logo", name: "Vanta" },
   { kind: "stat", big: "£99", label: "25 verified leads, UK pack" },
-  { kind: "logo", name: "Datadog", wide: true },
+  { kind: "logo", name: "Datadog" },
   { kind: "quote", who: 4 },
   { kind: "logo", name: "Notion" },
   { kind: "logo", name: "Google" },
@@ -272,11 +275,11 @@ const ROW_B: MosaicTile[] = [
   { kind: "quote", who: 1 },
   { kind: "logo", name: "HubSpot" },
   { kind: "stat", big: "150", label: "Free credits on sign-up" },
-  { kind: "logo", name: "Intercom", wide: true },
+  { kind: "logo", name: "Intercom" },
   { kind: "quote", who: 0, feature: true },
 ];
 const ROW_C: MosaicTile[] = [
-  { kind: "logo", name: "Anthropic", wide: true },
+  { kind: "logo", name: "Anthropic" },
   { kind: "stat", big: "0.1", label: "Credits per email check" },
   { kind: "quote", who: 2 },
   { kind: "logo", name: "Stripe" },
@@ -290,8 +293,8 @@ function MosaicRow({ tiles, prefix }: { tiles: MosaicTile[]; prefix: string }) {
     <>
       {tiles.map((t, i) => {
         const key = `${prefix}-${i}`;
-        if (t.kind === "logo") return <LogoTile key={key} name={t.name} wide={t.wide} />;
-        if (t.kind === "stat") return <StatTile key={key} big={t.big} label={t.label} wide={t.wide} />;
+        if (t.kind === "logo") return <LogoTile key={key} name={t.name} />;
+        if (t.kind === "stat") return <StatTile key={key} big={t.big} label={t.label} />;
         return <QuoteTile key={key} t={TESTIMONIALS[t.who]} feature={t.feature} />;
       })}
     </>

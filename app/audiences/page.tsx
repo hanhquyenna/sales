@@ -135,44 +135,44 @@ function SegmentBuilderMock() {
 /* ---------- Trusted mosaic (same tiles, treatment and placeholder
    customer logos as the homepage band; stat tiles carry product facts,
    never invented customer numbers). ---------- */
-function LogoTile({ name, wide = false }: { name: string; wide?: boolean }) {
+function LogoTile({ name }: { name: string }) {
   return (
-    <div className={`flex h-[104px] shrink-0 items-center justify-center rounded-[22px] bg-white px-6 transition duration-300 ${wide ? "w-[300px]" : "w-[196px]"}`}>
+    <div className="flex h-[104px] w-auto shrink-0 items-center justify-center rounded-[22px] bg-white px-6 transition duration-300">
       <span className="whitespace-nowrap text-[21px] font-semibold tracking-[-0.01em] text-ink/55">{name}</span>
     </div>
   );
 }
 
-function StatTile({ big, label, wide = false }: { big: string; label: string; wide?: boolean }) {
+function StatTile({ big, label }: { big: string; label: string }) {
   return (
-    <div className={`flex h-[104px] shrink-0 flex-col items-start justify-center rounded-[22px] bg-white px-6 transition duration-300 ${wide ? "w-[300px]" : "w-[196px]"}`}>
+    <div className="flex h-[104px] w-auto shrink-0 flex-col items-start justify-center rounded-[22px] bg-white px-6 transition duration-300">
       <span className="text-[32px] font-semibold leading-none tracking-tight">{big}</span>
-      <span className="mt-1.5 text-[10px] font-semibold uppercase leading-tight tracking-[0.12em] text-ink-soft">{label}</span>
+      <span className="mt-1.5 whitespace-nowrap text-[10px] font-semibold uppercase leading-tight tracking-[0.12em] text-ink-soft">{label}</span>
     </div>
   );
 }
 
 type TrustedTile =
-  | { kind: "logo"; name: string; wide?: boolean }
-  | { kind: "stat"; big: string; label: string; wide?: boolean };
+  | { kind: "logo"; name: string }
+  | { kind: "stat"; big: string; label: string };
 
 const TRUSTED_ROW_A: TrustedTile[] = [
   { kind: "logo", name: "HubSpot" },
   { kind: "stat", big: "0.1", label: "Credits per row to create a table" },
-  { kind: "logo", name: "Stripe", wide: true },
+  { kind: "logo", name: "Stripe" },
   { kind: "logo", name: "Notion" },
   { kind: "logo", name: "Figma" },
-  { kind: "stat", big: "0", label: "Charged for contacts you already own", wide: true },
+  { kind: "stat", big: "0", label: "Charged for contacts you already own" },
   { kind: "logo", name: "Intercom" },
   { kind: "logo", name: "Vanta" },
 ];
 const TRUSTED_ROW_B: TrustedTile[] = [
   { kind: "logo", name: "Canva" },
-  { kind: "logo", name: "Datadog", wide: true },
+  { kind: "logo", name: "Datadog" },
   { kind: "stat", big: "1", label: "Table for every next step" },
-  { kind: "logo", name: "Anthropic", wide: true },
+  { kind: "logo", name: "Anthropic" },
   { kind: "logo", name: "Okta" },
-  { kind: "stat", big: "Free", label: "CSV export, any time", wide: true },
+  { kind: "stat", big: "Free", label: "CSV export, any time" },
   { kind: "logo", name: "Ramp" },
   { kind: "logo", name: "Google" },
 ];
@@ -182,8 +182,8 @@ function TrustedRow({ tiles, prefix }: { tiles: TrustedTile[]; prefix: string })
     <>
       {tiles.map((t, i) =>
         t.kind === "logo"
-          ? <LogoTile key={`${prefix}-${i}`} name={t.name} wide={t.wide} />
-          : <StatTile key={`${prefix}-${i}`} big={t.big} label={t.label} wide={t.wide} />
+          ? <LogoTile key={`${prefix}-${i}`} name={t.name} />
+          : <StatTile key={`${prefix}-${i}`} big={t.big} label={t.label} />
       )}
     </>
   );
@@ -197,7 +197,7 @@ function TrustedMosaic() {
           <p className="mx-auto max-w-[560px] px-6 text-center text-[24px] leading-snug text-ink/70 md:text-[26px]">
             Trusted by teams who build their market once. Inspired by our{" "}<span className="font-semibold text-ink">customers</span>. Built with love.
           </p>
-          <div className="relative mt-9 space-y-4 [mask-image:linear-gradient(90deg,transparent,#000_6%,#000_94%,transparent)]">
+          <div className="relative mt-9 space-y-4 [mask-image:linear-gradient(90deg,transparent,transparent_10%,#000_16%,#000_84%,transparent_90%,transparent)]">
             {/* Two copies per track with unique keys per copy so the
                 translateX(-50%) loop is seamless. */}
             <div className="marquee-track flex w-max gap-4 pr-4">
