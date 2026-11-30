@@ -59,7 +59,7 @@ export const PROVIDERS: ProviderDef[] = [
   { key: "smartlead", name: "Smartlead", category: "Outreach", keyLabel: "API key", hint: "Find it in Smartlead under Settings, API. The API is on the Pro plan and up.", logo: "/logos/smartlead.png", hue: "#0ea5e9" },
   { key: "lemlist", name: "Lemlist", category: "Outreach", keyLabel: "API key", hint: "Find it in Lemlist under Settings, Integrations, API.", logo: "/logos/lemlist.png", hue: "#f97316" },
   { key: "reply", name: "Reply.io", category: "Outreach", keyLabel: "API key", hint: "Find it in Reply under Settings, API.", logo: "/logos/reply.png", hue: "#16a34a" },
-  { key: "heyreach", name: "HeyReach", category: "Outreach", keyLabel: "API key", hint: "Find it in HeyReach under Settings, API.", hue: "#7c3aed" },
+  { key: "heyreach", name: "HeyReach", category: "Outreach", keyLabel: "API key", hint: "Find it in HeyReach under Settings, API.", logo: "/logos/heyreach.png", hue: "#7c3aed" },
   { key: "salesforge", name: "Salesforge", category: "Outreach", keyLabel: "API key", hint: "Find it in Salesforge under Settings, API. The API is on the Growth plan.", logo: "/logos/salesforge.png", hue: "#b45309" },
 
   // ---- AI models ----
@@ -95,7 +95,8 @@ export function maskSecret(secret: string): string {
 }
 
 // Two-letter monogram, used as the tile fallback for the rare provider
-// whose real logo could not be obtained (currently only HeyReach).
+// whose real logo could not be obtained (no provider currently lacks
+// one; every provider has a self-hosted logo under public/logos/).
 export function providerMonogram(name: string): string {
   const words = name.replace(/[^A-Za-z0-9 ]/g, "").split(" ").filter(Boolean);
   if (words.length >= 2) return (words[0][0] + words[1][0]).toUpperCase();
