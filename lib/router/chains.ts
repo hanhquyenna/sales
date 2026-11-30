@@ -1,0 +1,68 @@
+import type { RouterActionKey } from "./types";
+
+// Fallback chains per action (spec §E), ACCOUNT-level (owner
+// clarification, 30 Nov 2026): a step names a vendor + pool and expands
+// to that vendor's accounts — the router tries accounts in order,
+// falls back account-to-account within the vendor, and only then moves
+// to the next vendor. A step may pin one account (accountKey) or ask
+// for round-robin spreading across the vendor's accounts (roundRobin).
+//
+// Tier order follows §D with our economics (free first):
+//   tier 1 — free pools / free APIs, tier 2 — cheapest paid,
+//   tier 3 — premium (People Data Labs, Coresignal).
+// The cache is step 0 and is handled by the engine before the chain.
+//
+// Findymail appears in NO chain: its standard terms ban resale
+// (AUD-168). Find mobile has NO chain — no licensed route exists, so
+// the action stays unsellable (the engine refuses it).
+
+export interface ChainStep {
+  vendor: string;
+  pool: "free" | "paid" | "any";
+  accountKey?: string; // pin this step to one account
+  roundRobin?: boolean; // spread across the vendor's accounts
+  asyncOnly?: boolean; // never on a synchronous path (keyless sources)
+}
+
+export const KEYLESS_VENDOR = "Keyless (Mac 2)";
+
+export const CHAINS: Record<RouterActionKey, ChainStep[]> = {
+  find_email: [
+    { vendor: "Icypeas", pool: "free" },
+    { vendor: "Icypeas", pool: "paid" },
+    { vendor: "LeadMagic", pool: "any" },
+    { vendor: "People Data Labs", pool: "any" },
+    { vendor: KEYLESS_VENDOR, pool: "any", asyncOnly: true },
+  ],
+  verify_email: [
+    { vendor: "Reoon", pool: "free" },
+    { vendor: "MillionVerifier", pool: "paid" },
+    { vendor: "Reoon", pool: "paid" },
+  ],
+  find_company: [
+    { vendor: "Companies House", pool: "free" },
+    { vendor: "People Data Labs", pool: "any" },
+    { vendor: "Coresignal", pool: "any" },
+  ],
+  find_people: [
+    { vendor: "People Data Labs", pool: "any" },
+    { vendor: "Coresignal", pool: "any" },
+  ],
+  enrich_person: [
+    { vendor: "People Data Labs", pool: "any" },
+    { vendor: "Coresignal", pool: "any" },
+  ],
+  enrich_company: [
+    { vendor: "People Data Labs", pool: "any" },
+    { vendor: "Coresignal", pool: "any" },
+  ],
+  find_mobile: [],
+};
+
+export const PREMIUM_VENDORS = new Set(["People Data Labs", "Coresignal"]);
+
+export function tierFor(vendor: string, pool: "free" | "paid"): number {
+  if (pool === "free") return 1;
+  if (PREMIUM_VENDORS.has(vendor)) return 3;
+  return 2;
+}

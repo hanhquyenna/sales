@@ -329,6 +329,8 @@ model VendorAccount {
   // Router account state (spec §C/§F of backend-automation-plan-20261130):
   balanceNative     Float? // paid balance in the vendor's native units; null = not tracked
   freeBalanceNative Float? // trial / free-tier pool remaining, native units; null = no free pool tracked
+  balanceBaselineNative     Float? // paid balance AT LAST SYNC — the quota bar's "total"; the router's local decrements drain balanceNative away from this baseline immediately, the baseline only moves on a real sync / dashboard recording
+  freeBaselineNative        Float? // free-pool balance at last sync (quota bar total for the free pool)
   balanceUnit       String   @default("") // native unit label, e.g. "credits", "verifications"
   nativeToUsd       Float? // USD value of 1 native unit (tracked price book); null = unpriced
   freeResetsAt      DateTime? // when the free pool resets / the trial expires
@@ -375,6 +377,8 @@ model RouterJob {
   heartbeatAt DateTime?
   totalRows   Int       @default(0)
   foundRows   Int       @default(0) // coverage summary: found X of Y (spec §E)
+  durationMs  Int? // wall-clock of the routing run (speed is a hard requirement — measured, not assumed)
+  rowsPerSec  Float? // totalRows / duration, recorded with durationMs at completion
   error       String?
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
@@ -449,7 +453,7 @@ model RoutingLog {
   accountKey      String? // denormalised; survives account deletion
   tier            Int           @default(0) // 1 free | 2 cheapest paid | 3 premium (spec §D)
   actionKey       String
-  outcome         String // hit | miss | error | skipped | not_found
+  outcome         String // hit | miss | error | skipped | not_found | summary (job-level timing/cost rollup, rowKey null)
   fallbackReason  String        @default("")
   costNative      Float         @default(0) // vendor units the vendor charged for this attempt
   costUsd         Float         @default(0)
