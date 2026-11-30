@@ -206,6 +206,9 @@ export default function OnboardingFlow({
             <button disabled={busy || !allAnswered} className="btn-site btn-site-primary w-full disabled:opacity-60">
               {busy ? "Please wait…" : "Start using BeeBlast"}
             </button>
+            {!busy && !allAnswered && (
+              <p className="mt-2 text-center text-sm text-ink-soft">Answer all four questions to continue.</p>
+            )}
             <button type="button" onClick={() => setStep(1)} className="w-full text-center text-sm font-medium text-ink-soft hover:text-ink">
               Back
             </button>

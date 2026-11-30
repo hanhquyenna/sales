@@ -1,7 +1,7 @@
 import { prisma } from "./prisma";
 import { generateApiKey } from "./auth";
 import { applyCredits } from "./credits";
-import { SIGNUP_GRANT, SIGNUP_GRANT_REASON } from "./pricing";
+import { PLANS, SIGNUP_GRANT, SIGNUP_GRANT_REASON } from "./pricing";
 import { demoEmployerRows } from "./demo";
 
 // The one account-creation path, shared by email signup and Google sign-in:
@@ -53,7 +53,10 @@ export async function createAccount(input: {
     },
   });
   await prisma.subscription.create({
-    data: { workspaceId: workspace.id, planName: "Free", monthlyGrant: SIGNUP_GRANT, priceUsdPerMonth: null },
+    // AUD-181: the monthly figure is the plan's allowance (150 for Free),
+    // NOT the signup grant — the grant is one-time ledger credit (applied
+    // below), never a monthly allowance.
+    data: { workspaceId: workspace.id, planName: "Free", monthlyGrant: PLANS.Free.monthlyCredits, priceUsdPerMonth: null },
   });
   await prisma.$transaction(async (tx) => {
     await applyCredits(tx, workspace.id, SIGNUP_GRANT, SIGNUP_GRANT_REASON);

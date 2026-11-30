@@ -26,8 +26,8 @@ export default async function OrdersPage() {
         Booked discovery calls and held meetings, arranged for you. A call counts as booked when the other
         side confirms a time, and as held only when the meeting actually happens - booked is not held.
         Placing an order costs nothing - a discovery call is {fmtCredits(UPGRADES.call.credits)} credits
-        per person and a held meeting {fmtCredits(UPGRADES.meeting.credits)} per person, charged only
-        when the meeting is held.
+        per person, charged when the call is booked (invitation sent and accepted), and a held meeting
+        {fmtCredits(UPGRADES.meeting.credits)} per person, charged only when the meeting is held and qualifies.
       </>} />
       <div className="mt-5 overflow-hidden rounded-[24px] bg-white ring-1 ring-line">
         {orders.length === 0 ? (
@@ -55,7 +55,7 @@ export default async function OrdersPage() {
               <div className="rounded-2xl bg-cream p-4 ring-1 ring-line">
                 <div className="text-xs font-bold uppercase tracking-wider text-ink-soft">Step 3</div>
                 <div className="mt-1 font-semibold">Pay only when it happens</div>
-                <p className="mt-1 text-sm text-ink-soft">Nothing is charged to place the order - credits are deducted only when the meeting is held. If your balance is below the order price then, top up first. A call that never happens is never charged.</p>
+                <p className="mt-1 text-sm text-ink-soft">Nothing is charged to place the order - a booked call is charged when it is booked, a held meeting only when it is held and qualifies. If your balance is below the order price then, top up first. A call that never happens is never charged.</p>
               </div>
             </div>
             <div className="mt-6 text-center">
