@@ -39,7 +39,12 @@ export default function MeetingBand() {
       return;
     }
     const io = new IntersectionObserver(
-      ([entry]) => {
+      (entries) => {
+        // AUD-174 follow-up: take the LAST entry of each batch — a clipped
+        // screenshot delivers a stale {isIntersecting:false} followed by the
+        // real true in one batch, and the first entry would freeze the video
+        // paused forever while in view.
+        const entry = entries[entries.length - 1];
         if (entry.isIntersecting) {
           video.play().catch(() => setFailed(true));
         } else {
