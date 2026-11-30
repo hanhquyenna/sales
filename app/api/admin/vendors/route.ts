@@ -1,8 +1,75 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
-import { ensureVendorDefaults } from "@/lib/vendors";
+import { ensureVendorDefaults, SUPPORTED_ACCOUNT_VENDORS } from "@/lib/vendors";
 import { DbStore } from "@/lib/router/store-db";
+
+function slugifyKey(s: string): string {
+  return s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 48);
+}
+
+// Create a vendor account (admin "Add account" flow). The account stores
+// only the key's env-var NAME (apiKeyRef) — the key value itself lives
+// in ~/quarry-keys/.env on Mac 1 and is read by the worker in place; it
+// never reaches this API or the database. Balances start untracked
+// (null) unless the admin records a starting balance copied from the
+// vendor dashboard, which goes through recordSyncedBalance like any
+// other dashboard recording (sets balance + baseline + sync stamp).
+export async function POST(req: Request) {
+  const user = await getCurrentUser();
+  if (!user || user.role !== "admin") return NextResponse.json({ error: "forbidden" }, { status: 403 });
+  await ensureVendorDefaults();
+  const body = await req.json().catch(() => ({}));
+  const spec = SUPPORTED_ACCOUNT_VENDORS.find((v) => v.vendor === body?.vendor);
+  if (!spec) return NextResponse.json({ error: "unsupported vendor" }, { status: 400 });
+  const label = String(body?.label ?? "").trim() || spec.defaultLabel;
+  const apiKeyRef = String(body?.apiKeyRef ?? "").trim() || null;
+  if (apiKeyRef && !/^[A-Za-z_][A-Za-z0-9_]*$/.test(apiKeyRef)) {
+    return NextResponse.json({ error: "Key name must look like an environment variable name, e.g. ICYPEAS_API_KEY_2" }, { status: 400 });
+  }
+  // Unique accountKey from vendor + label, deduped with -2, -3, …
+  const base = slugifyKey(`${spec.vendor} ${label}`) || slugifyKey(spec.vendor) || "account";
+  let accountKey = base;
+  for (let n = 2; await prisma.vendorAccount.findUnique({ where: { accountKey } }); n++) {
+    accountKey = `${base}-${n}`;
+  }
+  const account = await prisma.vendorAccount.create({
+    data: {
+      accountKey,
+      vendor: spec.vendor,
+      label,
+      apiKeyRef,
+      balanceUnit: spec.balanceUnit,
+      nativeToUsd: spec.nativeToUsd,
+      enabled: true,
+      status: "not_configured",
+    },
+  });
+  const start: { balanceNative?: number; freeBalanceNative?: number } = {};
+  if (typeof body?.balanceNative === "number" && body.balanceNative >= 0) start.balanceNative = body.balanceNative;
+  if (typeof body?.freeBalanceNative === "number" && body.freeBalanceNative >= 0) start.freeBalanceNative = body.freeBalanceNative;
+  if (start.balanceNative !== undefined || start.freeBalanceNative !== undefined) {
+    await new DbStore().recordSyncedBalance(account.id, { ...start, source: "dashboard" });
+  }
+  const created = await prisma.vendorAccount.findUnique({ where: { id: account.id } });
+  return NextResponse.json({ account: created });
+}
+
+// Remove a vendor account. Reservations cascade-delete with the
+// account; routing-log rows keep their copied accountKey string and
+// lose only the account link (onDelete: SetNull), so run history stays
+// readable after an account is removed.
+export async function DELETE(req: Request) {
+  const user = await getCurrentUser();
+  if (!user || user.role !== "admin") return NextResponse.json({ error: "forbidden" }, { status: 403 });
+  const body = await req.json().catch(() => ({}));
+  const accountKey = String(body?.accountKey ?? "");
+  if (!accountKey) return NextResponse.json({ error: "account required" }, { status: 400 });
+  const account = await prisma.vendorAccount.findUnique({ where: { accountKey } });
+  if (!account) return NextResponse.json({ error: "account not found" }, { status: 404 });
+  await prisma.vendorAccount.delete({ where: { id: account.id } });
+  return NextResponse.json({ ok: true });
+}
 
 export async function PATCH(req: Request) {
   const user = await getCurrentUser();
@@ -33,10 +100,16 @@ export async function PATCH(req: Request) {
     });
   }
 
+  // Re-enabling an account the router disabled (e.g. a rejected key,
+  // since fixed in the key file) clears the disable: without this the
+  // toggle would flip `enabled` while the status — and the router —
+  // kept reading "disabled".
+  const reenable = enabled === true && account.status === "disabled";
   const updated = await prisma.vendorAccount.update({
     where: { id: account.id },
     data: {
       ...(typeof enabled === "boolean" ? { enabled } : {}),
+      ...(reenable ? { status: account.lastSyncedAt ? "connected" : "not_configured", statusReason: "" } : {}),
       ...(monthlyCreditsBalance === null || typeof monthlyCreditsBalance === "number" ? { monthlyCreditsBalance } : {}),
       ...(label ? { label: String(label) } : {}),
     },
