@@ -44,7 +44,7 @@ export default function EnrichmentsClient({
     <div>
       <h1 className="text-[22px] font-semibold tracking-tight">Enrichments</h1>
       <p className="mt-1 max-w-[560px] text-sm text-[#73726c] dark:text-[#a3a29b]">
-        Manage the saved data Quarry keeps for your workspace. When a lookup finds a result,
+        Manage the saved data BeeBlast keeps for your workspace. When a lookup finds a result,
         the result is saved; running the same lookup again is served from your saved data at
         the saved-result price instead of a fresh lookup.
       </p>

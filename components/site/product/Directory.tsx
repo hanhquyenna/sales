@@ -25,8 +25,8 @@ const CATEGORIES = ["All", "Data", "CRM and destinations", "Outreach", "AI model
 
 export const ENTRIES: Entry[] = [
   // Data (user's own accounts)
-  { name: "Icypeas", category: "Data", method: "API key", logo: "/logos/icypeas.png", body: "Run find-email and verify columns on your own Icypeas credits, inside your Quarry tables." },
-  { name: "Apollo", category: "Data", method: "API key", logo: "/logos/apollo.png", body: "Search and enrich from your own Apollo account inside Quarry. Your account, your data, your terms." },
+  { name: "Icypeas", category: "Data", method: "API key", logo: "/logos/icypeas.png", body: "Run find-email and verify columns on your own Icypeas credits, inside your BeeBlast tables." },
+  { name: "Apollo", category: "Data", method: "API key", logo: "/logos/apollo.png", body: "Search and enrich from your own Apollo account inside BeeBlast. Your account, your data, your terms." },
   { name: "Prospeo", category: "Data", method: "API key", logo: "/logos/prospeo.png", body: "Find email and mobile columns powered by your own Prospeo plan." },
   { name: "Findymail", category: "Data", method: "API key", logo: "/logos/findymail.png", body: "Find and verify email columns on your own Findymail credits." },
   { name: "Hunter", category: "Data", method: "API key", logo: "/logos/hunter.png", body: "Find and verify email columns on your own Hunter plan." },
@@ -42,10 +42,10 @@ export const ENTRIES: Entry[] = [
   { name: "Attio", category: "CRM and destinations", method: "API key", logo: "/logos/attio.png", body: "Push rows as people and company records in Attio, matched on email and domain." },
   { name: "Close", category: "CRM and destinations", method: "API key", logo: "/logos/close.png", body: "Push rows as leads and contacts in Close, with activities logged against them." },
   { name: "Marketo", category: "CRM and destinations", method: "Client ID and secret", logo: "/logos/marketo.svg", body: "Push rows into Marketo as leads, add them to static lists and trigger campaigns." },
-  { name: "Airtable", category: "CRM and destinations", method: "Access token", logo: "/logos/airtable.svg", body: "Append or update Quarry rows as records in a base and table you choose." },
+  { name: "Airtable", category: "CRM and destinations", method: "Access token", logo: "/logos/airtable.svg", body: "Append or update BeeBlast rows as records in a base and table you choose." },
   { name: "Notion", category: "CRM and destinations", method: "Connection token", logo: "/logos/notion.svg", body: "Create and update rows in a Notion database you share with the connection." },
   { name: "Coda", category: "CRM and destinations", method: "API token", logo: "/logos/coda.svg", body: "Insert or update rows in a table inside your Coda doc." },
-  { name: "Typeform", category: "CRM and destinations", method: "Access token", logo: "/logos/typeform.svg", body: "Pull form responses straight into a Quarry table as new lead rows, ready to enrich." },
+  { name: "Typeform", category: "CRM and destinations", method: "Access token", logo: "/logos/typeform.svg", body: "Pull form responses straight into a BeeBlast table as new lead rows, ready to enrich." },
   // Outreach
   { name: "Instantly", category: "Outreach", method: "API key", logo: "/logos/instantly.png", body: "Push table rows into an Instantly campaign or lead list, up to 1,000 leads per call." },
   { name: "Smartlead", category: "Outreach", method: "API key", logo: "/logos/smartlead.png", body: "Push table rows into a Smartlead campaign as leads, ready to send." },
@@ -61,13 +61,13 @@ export const ENTRIES: Entry[] = [
   { name: "Mistral", category: "AI models", method: "API key", logo: "/logos/mistral.svg", body: "EU-hosted AI columns and agents, plus OCR models that turn documents into rows." },
   // Scraping and capture
   { name: "Apify", category: "Scraping and capture", method: "API token", logo: "/logos/apify.svg", body: "Run Store actors for Maps, LinkedIn, Instagram and crawlers from a table; results land as rows." },
-  { name: "PhantomBuster", category: "Scraping and capture", method: "API key", logo: "/logos/phantombuster.svg", body: "Launch your own Phantoms from Quarry and land their output in the table." },
+  { name: "PhantomBuster", category: "Scraping and capture", method: "API key", logo: "/logos/phantombuster.svg", body: "Launch your own Phantoms from BeeBlast and land their output in the table." },
   { name: "Bright Data", category: "Scraping and capture", method: "API key", logo: "/logos/bright-data.png", body: "Pull structured records from LinkedIn, Maps and social sources into tables." },
   { name: "ZenRows", category: "Scraping and capture", method: "API key", logo: "/logos/zenrows.svg", body: "Turn any URL in a table into clean HTML, Markdown or JSON." },
   // Notifications and automation
   { name: "Slack", category: "Notifications and automation", method: "Webhook URL", logo: "/logos/slack.svg", body: "Post a card to a channel when a run finishes: 500 verified leads ready." },
   { name: "Microsoft Teams", category: "Notifications and automation", method: "Webhook URL", logo: "/logos/microsoft-teams.svg", body: "Post a card to a Teams channel or chat when runs finish or rows land." },
-  { name: "Webhooks", category: "Notifications and automation", method: "Your HTTPS URL", logo: "/logos/webhooks.svg", body: "Quarry posts signed events to any URL you give it, which also covers Zapier and Make catch hooks." },
+  { name: "Webhooks", category: "Notifications and automation", method: "Your HTTPS URL", logo: "/logos/webhooks.svg", body: "BeeBlast posts signed events to any URL you give it, which also covers Zapier and Make catch hooks." },
 ];
 
 const METHODS = ["All methods", ...Array.from(new Set(ENTRIES.map((e) => e.method)))];

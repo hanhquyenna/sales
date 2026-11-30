@@ -217,7 +217,7 @@ export default function SettingsShell({
               {helpOpen && (
                 <div className="animate-pop absolute bottom-full left-0 z-40 mb-1 w-[220px] menu-panel">
                   <Link href="/contact" className="block rounded-lg px-2.5 py-2 text-sm hover:bg-[#f4f4f2] dark:hover:bg-[#2c2c2b]">Contact support</Link>
-                  <Link href="/docs" className="block rounded-lg px-2.5 py-2 text-sm hover:bg-[#f4f4f2] dark:hover:bg-[#2c2c2b]">Learn more at Quarry University</Link>
+                  <Link href="/docs" className="block rounded-lg px-2.5 py-2 text-sm hover:bg-[#f4f4f2] dark:hover:bg-[#2c2c2b]">Learn more at BeeBlast University</Link>
                   <Link href="/contact" className="block rounded-lg px-2.5 py-2 text-sm hover:bg-[#f4f4f2] dark:hover:bg-[#2c2c2b]">Request a demo</Link>
                 </div>
               )}

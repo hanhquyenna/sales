@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from "react";
 // Marketing nav, rebuilt to Clay's measured chrome (Nov 2026 captures):
 // a floating white pill, ~56px tall, nearly full width; Product opens a
 // wide mega-menu panel (grouped columns + one featured card), the other
-// items open slim dropdowns. Menu content is Quarry's own product set only.
+// items open slim dropdowns. Menu content is BeeBlast's own product set only.
 
 type Item = { label: string; desc: string; href: string; icon?: string };
 type Group = { title: string; items: Item[] };
@@ -32,7 +32,7 @@ const PRODUCT_GROUPS: Group[] = [
   {
     title: "Build",
     items: [
-      { label: "API and CLI", desc: "Let your agent use Quarry", href: "/agent-plugin", icon: "/art/icon-trust-shield.webp" },
+      { label: "API and CLI", desc: "Let your agent use BeeBlast", href: "/agent-plugin", icon: "/art/icon-trust-shield.webp" },
       { label: "Pricing", desc: "One balance pays for everything", href: "/pricing", icon: "/art/icon-credits.webp" },
       { label: "Docs", desc: "Guides and API docs", href: "/docs", icon: "/art/icon-verified-email.webp" },
     ],
@@ -55,7 +55,7 @@ const RESOURCES_MENU: Item[] = [
 ];
 
 const COMPANY_MENU: Item[] = [
-  { label: "About", desc: "Why Quarry exists", href: "/about" },
+  { label: "About", desc: "Why BeeBlast exists", href: "/about" },
   { label: "Contact", desc: "Talk to us", href: "/contact" },
   { label: "Blog", desc: "Notes on finding customers", href: "/blog" },
 ];
@@ -112,11 +112,11 @@ export default function Nav() {
   return (
     <div ref={rootRef} className="sticky top-3 z-40 flex justify-center px-3 sm:px-4">
       <nav className="relative flex w-full max-w-[1408px] items-center gap-0.5 rounded-full bg-white py-2 pl-4 pr-2 ring-1 ring-black/5">
-        <Link href="/" className="mr-2 flex items-center gap-2" aria-label="Quarry home">
+        <Link href="/" className="mr-2 flex items-center gap-2" aria-label="BeeBlast home">
           <span className="block h-8 w-8 overflow-hidden">
             <Image src="/brand/quarry-mark.webp" alt="" width={128} height={128} className="h-8 w-8 scale-[1.12] object-contain" priority />
           </span>
-          <span className="text-[23px] font-bold leading-none tracking-[-0.02em]">Quarry</span>
+          <span className="text-[23px] font-bold leading-none tracking-[-0.02em]">BeeBlast</span>
         </Link>
 
         <div className="hidden items-center gap-0.5 lg:flex">
@@ -259,7 +259,7 @@ export default function Nav() {
               autoFocus
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search Quarry…"
+              placeholder="Search BeeBlast…"
               className="w-full border-b border-line px-5 py-4 text-[15px] outline-none"
             />
             <div className="max-h-80 overflow-y-auto p-2">

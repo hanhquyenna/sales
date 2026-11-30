@@ -25,7 +25,7 @@ const TYPE_LABELS: Record<string, string> = {
 const PROGRESS: Record<string, number> = { done: 100, running: 50, queued: 0, failed: 0 };
 const PAGE_SIZE = 10;
 
-const AGENT_PROMPT = `Install the Quarry agent plugin and use my workspace API key to search and enrich leads from my tables. Always check for cached results first - they cost fewer credits.`;
+const AGENT_PROMPT = `Install the BeeBlast agent plugin and use my workspace API key to search and enrich leads from my tables. Always check for cached results first - they cost fewer credits.`;
 
 export default function ApiCliClient({ apiKeyPrefix, searchUsed, jobs }: {
   workspaceName: string; apiKeyPrefix: string | null; searchUsed: number; jobs: JobRow[];
@@ -70,9 +70,9 @@ export default function ApiCliClient({ apiKeyPrefix, searchUsed, jobs }: {
       {/* Agent plugin + usage - two cards in a 3fr / 2fr grid */}
       <div className="mt-5 grid grid-cols-5 gap-4">
         <div className="col-span-3 rounded-[24px] bg-white p-6 ring-1 ring-line">
-          <div className="font-bold">Let your agent use Quarry</div>
+          <div className="font-bold">Let your agent use BeeBlast</div>
           <p className="mt-1 max-w-2xl text-sm text-ink-soft">
-            Give your AI agent (Claude Code, Cursor, Codex…) this prompt - it installs the Quarry plugin and connects with your workspace API key.
+            Give your AI agent (Claude Code, Cursor, Codex…) this prompt - it installs the BeeBlast plugin and connects with your workspace API key.
           </p>
           <div className="mt-3 flex items-start gap-2">
             <code className="min-w-0 flex-1 rounded-2xl bg-cream p-4 text-xs leading-relaxed ring-1 ring-line">{AGENT_PROMPT}</code>

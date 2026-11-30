@@ -293,9 +293,9 @@ export default function AppShell({ data, children }: { data: ShellData; children
     <div className="q-app flex min-h-screen overflow-x-clip bg-white dark:bg-[#141413] dark:text-[#f2f1ec]">
       {isRail ? (
         <aside className="sticky top-0 flex h-screen w-[52px] shrink-0 flex-col items-center border-r border-line bg-white py-3 dark:border-[#2c2c2b] dark:bg-[#191918]">
-          <Link href="/app" title="Quarry" className="mb-3 flex items-center justify-center">
+          <Link href="/app" title="BeeBlast" className="mb-3 flex items-center justify-center">
             {/* AUD-173: the rail mark is above the fold on every app page — preload it. */}
-            <Image src="/brand/quarry-mark.webp" alt="Quarry" width={64} height={58} className="h-[26px] w-[26px] rounded object-contain" priority />
+            <Image src="/brand/quarry-mark.webp" alt="BeeBlast" width={64} height={58} className="h-[26px] w-[26px] rounded object-contain" priority />
           </Link>
           <nav className="flex flex-1 flex-col items-center gap-0.5 overflow-y-auto">
             {railItems.map((item) => (
@@ -328,8 +328,8 @@ export default function AppShell({ data, children }: { data: ShellData; children
         <aside className="sticky top-0 flex h-screen w-[52px] shrink-0 flex-col border-r border-line bg-white px-1.5 py-4 dark:border-[#2c2c2b] dark:bg-[#191918] md:w-[224px] md:px-3">
           <Link href="/app" className="mb-4 flex items-center justify-center gap-2 px-1 md:justify-start">
             {/* AUD-173: the sidebar mark is above the fold on every app page — preload it. */}
-            <Image src="/brand/quarry-mark.webp" alt="Quarry" width={64} height={58} className="h-[26px] w-[26px] rounded object-contain" priority />
-            <span className="hidden text-lg font-extrabold tracking-tight md:inline">Quarry</span>
+            <Image src="/brand/quarry-mark.webp" alt="BeeBlast" width={64} height={58} className="h-[26px] w-[26px] rounded object-contain" priority />
+            <span className="hidden text-lg font-extrabold tracking-tight md:inline">BeeBlast</span>
           </Link>
           <nav className="flex-1 space-y-0.5 overflow-y-auto">
             <NavItem href="/app" label="Home" icon="home" active={pathname === "/app"} />
@@ -577,12 +577,12 @@ export default function AppShell({ data, children }: { data: ShellData; children
                 <div className="text-xs text-ink-soft dark:text-[#a3a29b]">Upload a CSV of people or companies and turn it into a table.</div>
               </Link>
               <Link href="/app/import" onClick={() => setPanel(null)} className="block rounded-2xl px-3 py-2 hover:bg-cream dark:hover:bg-[#2c2c2b]">
-                <div className="text-sm font-semibold">Quarry table</div>
+                <div className="text-sm font-semibold">BeeBlast table</div>
                 <div className="text-xs text-ink-soft dark:text-[#a3a29b]">Pull rows from an existing table as a one-time import.</div>
               </Link>
               <Link href="/integrations" onClick={() => setPanel(null)} className="block rounded-2xl px-3 py-2 hover:bg-cream dark:hover:bg-[#2c2c2b]">
                 <div className="text-sm font-semibold">Browse all sources</div>
-                <div className="text-xs text-ink-soft dark:text-[#a3a29b]">Every data source Quarry routes to, on the integrations page.</div>
+                <div className="text-xs text-ink-soft dark:text-[#a3a29b]">Every data source BeeBlast routes to, on the integrations page.</div>
               </Link>
             </div>
             <div className="mt-3 border-t border-line pt-3 dark:border-[#2c2c2b]">

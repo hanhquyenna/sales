@@ -32,7 +32,7 @@ export default function AiContextForm({ website, context }: { website: string; c
       <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[#eef4ea] text-[#0a7a44] dark:bg-[#1d2b1d]">
         <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round"><path d="M12 3l1.8 4.7L18.5 9l-4.7 1.8L12 15.5l-1.8-4.7L5.5 9l4.7-1.3L12 3z" /><path d="M19 15.5l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8.8-2.2z" /></svg>
       </div>
-      <h1 className="mt-4 text-[22px] font-semibold tracking-tight">Quarry works better when it knows your business</h1>
+      <h1 className="mt-4 text-[22px] font-semibold tracking-tight">BeeBlast works better when it knows your business</h1>
       <p className="mx-auto mt-2 max-w-[440px] text-sm text-[#73726c] dark:text-[#a3a29b]">
         Add a website and a few details about your strategy, customers, and products.
       </p>

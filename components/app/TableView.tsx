@@ -1663,7 +1663,7 @@ export default function TableView({
                 <>
                   <div className="grid grid-cols-2 gap-2">
                     {([
-                      ["New in Quarry", "M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3z"],
+                      ["New in BeeBlast", "M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3z"],
                       ["Build with AI", "M15 4V2m0 20v-2m7-13h2M2 7h2m14.5-3.5L20 2M4 20l1.5-1.5M19 15l-1.2 4.2L14 12l4.2-1.2L19 15zM7 10l.9 2.6L10.5 13.5 7.9 14.4 7 17l-.9-2.6L3.5 13.5l2.6-.9L7 10z"],
                       ["CRM connections", "M9 15l6-6M11 5l1.5-1.5a4.24 4.24 0 0 1 6 6L17 11M13 19l-1.5 1.5a4.24 4.24 0 0 1-6-6L7 13"],
                       ["Waterfalls", "M12 3l9 5-9 5-9-5 9-5zM3 13l9 5 9-5"],
@@ -1701,11 +1701,11 @@ export default function TableView({
                   <div className="mt-3 space-y-1">
                     <Link href="/app/find/companies" className="block rounded-md px-3 py-2.5 hover:bg-[#f4f4f2]">
                       <div className="text-sm font-semibold">Find companies</div>
-                      <div className="text-xs text-ink-soft">Source · By Quarry - {fmtCredits(ACTIONS.find_company.credits)} credit / row</div>
+                      <div className="text-xs text-ink-soft">Source · By BeeBlast - {fmtCredits(ACTIONS.find_company.credits)} credit / row</div>
                     </Link>
                     <Link href="/app/find/people" className="block rounded-md px-3 py-2.5 hover:bg-[#f4f4f2]">
                       <div className="text-sm font-semibold">Find people</div>
-                      <div className="text-xs text-ink-soft">Source · By Quarry - {fmtCredits(ACTIONS.find_people.credits)} credit / row</div>
+                      <div className="text-xs text-ink-soft">Source · By BeeBlast - {fmtCredits(ACTIONS.find_people.credits)} credit / row</div>
                     </Link>
                   </div>
                 </>
@@ -1713,7 +1713,7 @@ export default function TableView({
               {toolsTab === "Enrich" && (
                 <>
                   <div className="flex flex-wrap gap-3 text-sm font-medium">
-                    {([["popular", "Most popular in Quarry"], ["provider", "Browse by provider"], ["connections", "Connections"], ["favorites", "Favorites"]] as const).map(([k, label]) => (
+                    {([["popular", "Most popular in BeeBlast"], ["provider", "Browse by provider"], ["connections", "Connections"], ["favorites", "Favorites"]] as const).map(([k, label]) => (
                       <button key={k} onClick={() => setEnrichSection(k)} className={enrichSection === k ? "text-accent" : "text-ink-soft hover:text-ink"}>
                         {label}
                       </button>
@@ -1746,15 +1746,15 @@ export default function TableView({
                     <div className="mt-3 space-y-1">
                       <Link href="/app/find/companies" className="block rounded-md px-3 py-2.5 hover:bg-[#f4f4f2]">
                         <div className="text-sm font-semibold">Find companies</div>
-                        <div className="text-xs text-ink-soft">Connected source · By Quarry</div>
+                        <div className="text-xs text-ink-soft">Connected source · By BeeBlast</div>
                       </Link>
                       <Link href="/app/find/people" className="block rounded-md px-3 py-2.5 hover:bg-[#f4f4f2]">
                         <div className="text-sm font-semibold">Find people</div>
-                        <div className="text-xs text-ink-soft">Connected source · By Quarry</div>
+                        <div className="text-xs text-ink-soft">Connected source · By BeeBlast</div>
                       </Link>
                       <Link href="/app/import" className="block rounded-md px-3 py-2.5 hover:bg-[#f4f4f2]">
                         <div className="text-sm font-semibold">Import data</div>
-                        <div className="text-xs text-ink-soft">Connection · CSV file or Quarry table</div>
+                        <div className="text-xs text-ink-soft">Connection · CSV file or BeeBlast table</div>
                       </Link>
                       <Link href="/app/api-cli" className="block rounded-md px-3 py-2.5 hover:bg-[#f4f4f2]">
                         <div className="text-sm font-semibold">API and CLI</div>
@@ -1811,7 +1811,7 @@ export default function TableView({
               <button onClick={() => setSculptorOpen(false)} className="rounded-md border border-line bg-white px-3 py-1 text-sm">Close</button>
             </div>
             <div className="flex-1 overflow-y-auto p-5">
-              <p className="text-sm font-medium">I&apos;m Sculptor, your AI assistant for Quarry.</p>
+              <p className="text-sm font-medium">I&apos;m Sculptor, your AI assistant for BeeBlast.</p>
               <p className="mt-1 text-sm text-ink-soft">I can help you build your table, find the right data, or troubleshoot anything in your way.</p>
               <div className="mt-3 rounded-lg bg-[#eef4ff] px-3.5 py-2.5 text-sm text-ink-soft">
                 The suggestions below add real enrichment columns to this table ({rows.length} rows, {columns.length} added so far).

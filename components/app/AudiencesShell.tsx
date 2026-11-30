@@ -161,7 +161,7 @@ export function AudiencesEmptyState({ section }: { section: AudiencesSection }) 
       ICONS.list,
     ],
     ["CSV file", "Upload a CSV of people or companies as a one-time import.", "/app/import", ICONS.hub],
-    ["Quarry table", "Pull rows from an existing Quarry table as a one-time import.", "/app/import", ICONS.building],
+    ["BeeBlast table", "Pull rows from an existing BeeBlast table as a one-time import.", "/app/import", ICONS.building],
   ];
   return (
     <div className="mx-auto max-w-3xl pt-16 text-center">

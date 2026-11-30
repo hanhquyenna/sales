@@ -42,7 +42,7 @@ export default function ReferralsClient({
     <div>
       <h1 className="text-[22px] font-semibold tracking-tight">Referrals</h1>
       <p className="mt-1 max-w-[560px] text-sm text-[#73726c] dark:text-[#a3a29b]">
-        Invite your friends to use Quarry. Everyone who signs up through your referral link
+        Invite your friends to use BeeBlast. Everyone who signs up through your referral link
         starts with the standard {grantLabel}-credit sign-up grant. When a workspace you
         referred takes its first paid subscription, you get {rewardLabel} credits - one
         reward per referred workspace.

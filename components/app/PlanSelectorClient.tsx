@@ -153,7 +153,7 @@ export default function PlanSelectorClient(props: {
         </div>
       </div>
       <p className="mt-3 max-w-3xl text-sm leading-relaxed text-ink-soft">
-        Quarry runs everything from one credit balance. Credits pay for the lookups, enrichments
+        BeeBlast runs everything from one credit balance. Credits pay for the lookups, enrichments
         and upgrades you run — one credit equals $0.10 — so there is a single balance to watch,
         not a separate allowance to reconcile.
       </p>

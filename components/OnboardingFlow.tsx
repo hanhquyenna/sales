@@ -5,8 +5,8 @@ import { useState } from "react";
 
 /* Signup onboarding, steps 1–2 of Clay's flow (AUD-126), in the shared
    split-side auth shell. Step 1 uses Clay's own wording verbatim —
-   "Let's Build! Choose a name for your workspace". Step 2 asks Quarry's
-   segmentation questions in Quarry's own words: Clay's question text was
+   "Let's Build! Choose a name for your workspace". Step 2 asks BeeBlast's
+   segmentation questions in BeeBlast's own words: Clay's question text was
    never captured (the auth README records only that the questions exist),
    so nothing here pretends to be Clay's wording. When mail is configured,
    a verification step runs first (step 0): the user clicks the link in
@@ -26,7 +26,7 @@ const QUESTIONS = [
   },
   {
     key: "firstJob",
-    label: "What should Quarry do first?",
+    label: "What should BeeBlast do first?",
     options: ["Find leads", "Find and verify work emails", "Enrich my lists", "Book discovery calls and meetings"],
   },
   {
@@ -175,7 +175,7 @@ export default function OnboardingFlow({
       ) : (
         <>
           <h1 className="mt-2 text-2xl font-bold">Tell us about your team</h1>
-          <p className="mt-1.5 text-sm text-ink-soft">A few quick questions so Quarry starts with the right leads.</p>
+          <p className="mt-1.5 text-sm text-ink-soft">A few quick questions so BeeBlast starts with the right leads.</p>
           <form onSubmit={saveStep2} className="mt-6 space-y-5">
             {QUESTIONS.map((q) => (
               <fieldset key={q.key}>
@@ -204,7 +204,7 @@ export default function OnboardingFlow({
             ))}
             {error && <div className="rounded-xl bg-[#fbe7e4] px-3.5 py-2.5 text-sm text-[#b3261e]">{error}</div>}
             <button disabled={busy || !allAnswered} className="btn-site btn-site-primary w-full disabled:opacity-60">
-              {busy ? "Please wait…" : "Start using Quarry"}
+              {busy ? "Please wait…" : "Start using BeeBlast"}
             </button>
             <button type="button" onClick={() => setStep(1)} className="w-full text-center text-sm font-medium text-ink-soft hover:text-ink">
               Back

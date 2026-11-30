@@ -1,6 +1,6 @@
 import { Check, Cross, contourTexture } from "./shared";
 
-/* Quarry's waterfall diagram, composed the way Clay composes theirs:
+/* BeeBlast's waterfall diagram, composed the way Clay composes theirs:
    three saturated source columns on a textured sand panel, chunky cells,
    and a thin arrow drawn from each winning cell across to the result
    column, which sits on its own grey rail under a black logo tile.
@@ -110,7 +110,7 @@ export default function WaterfallDiagram() {
         <div className="flex flex-[1.18] flex-col gap-2 rounded-[12px] bg-[#dcd8cc] p-1.5 md:p-2">
           <div className={`flex ${HEAD_H} items-center justify-center gap-2 rounded-[9px] bg-ink px-2 text-white`}>
             <span className="inline-block h-4 w-4 rounded-[4px] bg-[linear-gradient(180deg,#7a9a01_0_33%,#e8913a_33%_66%,#065231_66%)]" aria-hidden />
-            <span className="text-[13px] font-semibold tracking-tight md:text-[16px]">Quarry</span>
+            <span className="text-[13px] font-semibold tracking-tight md:text-[16px]">BeeBlast</span>
           </div>
           {ROWS.map((r) => (
             <div key={r.name} className={`flex ${CELL_H} items-center justify-center rounded-[9px] px-1.5 text-center text-[10.5px] font-bold text-ink md:text-[13px] ${COLS[r.win].result}`}>

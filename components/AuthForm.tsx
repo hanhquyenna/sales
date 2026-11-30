@@ -63,7 +63,7 @@ export default function AuthForm({
     <div>
       <h1 className="text-2xl font-bold">{mode === "signup" ? "Create your account" : "Welcome back!"}</h1>
       <p className="mt-1.5 text-sm text-ink-soft">
-        {mode === "signup" ? `Start free. ${fmtCredits(SIGNUP_GRANT)} credits included.` : "Log in to your Quarry workspace."}
+        {mode === "signup" ? `Start free. ${fmtCredits(SIGNUP_GRANT)} credits included.` : "Log in to your BeeBlast workspace."}
       </p>
       {googleEnabled && (
         <div className="mt-6">

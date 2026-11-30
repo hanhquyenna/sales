@@ -21,7 +21,7 @@ const COLS: Array<[string, Array<[string, string]>]> = [
     ["Pricing", "/pricing"],
   ]],
   ["Blog", [
-    ["Quarry vs Clay", "/blog/quarry-vs-clay"],
+    ["BeeBlast vs Clay", "/blog/quarry-vs-clay"],
     ["How waterfall enrichment works", "/blog/how-waterfall-enrichment-works"],
     ["Pay per result, not per seat", "/blog/pay-per-result-not-per-seat"],
     ["All posts", "/blog"],
@@ -68,9 +68,9 @@ export default function Footer() {
         </div>
         <div className="mt-10 flex flex-wrap items-center gap-4 border-t border-line pt-5">
           <span className="block h-7 w-7 overflow-hidden">
-            <Image src="/brand/quarry-mark.webp" alt="Quarry" width={128} height={128} className="h-7 w-7 scale-[1.12] object-contain" />
+            <Image src="/brand/quarry-mark.webp" alt="BeeBlast" width={128} height={128} className="h-7 w-7 scale-[1.12] object-contain" />
           </span>
-          <span className="text-xs text-ink-soft">© 2026 Quarry. Every source. One table.</span>
+          <span className="text-xs text-ink-soft">© 2026 BeeBlast. Every source. One table.</span>
           <span className="ml-auto flex gap-4 text-xs text-ink-soft">
             <Link href="/blog" className="transition-colors duration-100 hover:text-ink">Blog</Link>
             <Link href="/about" className="transition-colors duration-100 hover:text-ink">About</Link>

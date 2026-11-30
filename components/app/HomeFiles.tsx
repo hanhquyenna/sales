@@ -110,7 +110,7 @@ export default function HomeFiles({ firstName, files }: { firstName: string | nu
               value={ask}
               onChange={(e) => setAsk(e.target.value)}
               onKeyDown={(e) => { if (e.key === "Enter") submitAsk(); }}
-              placeholder="Ask me anything about Quarry or describe what you'd like to do…"
+              placeholder="Ask me anything about BeeBlast or describe what you'd like to do…"
               className="flex-1 bg-transparent text-sm outline-none dark:placeholder:text-[#a3a29b]"
             />
             <button onClick={submitAsk} title="Search people with this job title" className="flex h-7 w-7 items-center justify-center rounded-full bg-ink text-sm text-white dark:bg-[#f2f1ec] dark:text-[#141413]">↑</button>

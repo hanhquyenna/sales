@@ -67,7 +67,7 @@ export default function ImportData({ initialTables }: { initialTables?: TableOpt
   return (
     <div className="mx-auto max-w-3xl">
       <h1 className="text-2xl font-bold">Import data</h1>
-      <p className="mt-1 text-sm text-ink-soft">Add a list from your CRM or a CSV file, or pull rows from an existing Quarry table. Importing is free - credits are charged only when you run columns on the rows.</p>
+      <p className="mt-1 text-sm text-ink-soft">Add a list from your CRM or a CSV file, or pull rows from an existing BeeBlast table. Importing is free - credits are charged only when you run columns on the rows.</p>
 
       {/* CSV file - Clay "CSV file" row */}
       <div className="mt-6 rounded-[24px] bg-white p-6 ring-1 ring-line">
@@ -93,9 +93,9 @@ export default function ImportData({ initialTables }: { initialTables?: TableOpt
         </button>
       </div>
 
-      {/* Quarry table - reference "table" source row, renamed for our brand */}
+      {/* BeeBlast table - reference "table" source row, renamed for our brand */}
       <div className="mt-4 rounded-[24px] bg-white p-6 ring-1 ring-line">
-        <div className="font-bold">Quarry table</div>
+        <div className="font-bold">BeeBlast table</div>
         <p className="mt-1 text-sm text-ink-soft">Pull rows from an existing table as a one-time import - the copy becomes its own table you can enrich independently.</p>
         {!tablesLoaded ? (
           <p className="mt-3 text-sm text-ink-soft">Loading your tables…</p>
