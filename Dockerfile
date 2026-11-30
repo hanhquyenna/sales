@@ -1,0 +1,72 @@
+# syntax=docker/dockerfile:1
+#
+# BeeBlast platform container for the BeeBlast k3s cluster.
+# The cluster's generic Helm app chart expects an image serving on
+# containerPort 3000 (Service 80 -> targetPort 3000).
+#
+# Prisma provider: the committed schema targets sqlite for local dev.
+# Only the COPY inside this build is flipped to postgresql (same sed the
+# Vercel build command uses) — the repo schema, `npm run dev`, and the
+# Vercel zip recipe are untouched.
+
+# ---- deps ---------------------------------------------------------------
+FROM node:22-alpine AS deps
+# libc6-compat + openssl: Prisma engines on Alpine.
+RUN apk add --no-cache libc6-compat openssl
+WORKDIR /app
+COPY package.json package-lock.json ./
+# Schema must be present before install: package.json postinstall runs
+# `prisma generate`.
+COPY prisma ./prisma
+RUN npm ci
+
+# ---- build --------------------------------------------------------------
+FROM node:22-alpine AS builder
+RUN apk add --no-cache libc6-compat openssl
+WORKDIR /app
+COPY --from=deps /app/node_modules ./node_modules
+COPY . .
+# Flip ONLY this build-stage copy of the schema to Postgres, regenerate the
+# client against it, then build the standalone bundle.
+RUN sed -i 's/provider = "sqlite"/provider = "postgresql"/' prisma/schema.prisma \
+  && npx prisma generate \
+  && npm run build
+
+# ---- runner -------------------------------------------------------------
+FROM node:22-alpine AS runner
+RUN apk add --no-cache libc6-compat openssl
+WORKDIR /app
+ENV NODE_ENV=production
+ENV PORT=3000
+ENV HOSTNAME=0.0.0.0
+
+RUN addgroup -S nodejs && adduser -S nextjs -G nodejs
+
+# Standalone server bundle: server.js + traced node_modules (incl. the
+# generated Prisma client for Postgres) + package.json.
+COPY --from=builder --chown=nextjs:nodejs /app/.next/standalone ./
+COPY --from=builder --chown=nextjs:nodejs /app/.next/static ./.next/static
+COPY --from=builder --chown=nextjs:nodejs /app/public ./public
+# Blog posts are read at runtime from process.cwd()/content/blog
+# (lib/blog.ts); the standalone tracer cannot follow the dynamic readdir,
+# so ship the markdown explicitly.
+COPY --from=builder --chown=nextjs:nodejs /app/content ./content
+
+# Deploy-time migrations (see docker-entrypoint.sh): the standalone trace
+# carries @prisma/client but not the prisma CLI, so copy the CLI + engines,
+# the (Postgres-flipped) schema, and the data-migration script.
+COPY --from=builder --chown=nextjs:nodejs /app/prisma ./prisma
+COPY --from=builder --chown=nextjs:nodejs /app/scripts/migrate-div10.mjs ./scripts/migrate-div10.mjs
+COPY --from=builder --chown=nextjs:nodejs /app/node_modules/prisma ./node_modules/prisma
+COPY --from=builder --chown=nextjs:nodejs /app/node_modules/@prisma ./node_modules/@prisma
+# COPY does not recreate npm's .bin symlinks; the entrypoint calls
+# `npx prisma`, so link the CLI bin by hand.
+RUN mkdir -p node_modules/.bin \
+  && ln -s ../prisma/build/index.js node_modules/.bin/prisma
+
+COPY --chown=nextjs:nodejs docker-entrypoint.sh ./docker-entrypoint.sh
+RUN chmod +x docker-entrypoint.sh
+
+USER nextjs
+EXPOSE 3000
+ENTRYPOINT ["./docker-entrypoint.sh"]
