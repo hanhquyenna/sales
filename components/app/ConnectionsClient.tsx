@@ -75,6 +75,60 @@ function Chevron() {
   );
 }
 
+/* Row actions menu - one implementation shared by the desktop table cell
+   and the mobile stacked card (AUD-163/RA-03): the same ••• menu, the
+   same handlers, so the two layouts can never drift apart. */
+function RowActions({
+  provider,
+  connection,
+  openMenu,
+  setOpenMenu,
+  rowAction,
+  openEdit,
+  openConnect,
+  setPickerOpen,
+}: {
+  provider: ProviderDef;
+  connection: ConnectionView | null;
+  openMenu: string | null;
+  setOpenMenu: (id: string | null) => void;
+  rowAction: (c: ConnectionView, action: "default" | "disconnect") => void;
+  openEdit: (c: ConnectionView, p: ProviderDef) => void;
+  openConnect: (p: ProviderDef) => void;
+  setPickerOpen: (v: boolean) => void;
+}) {
+  const menuId = connection ? connection.id : `new-${provider.key}`;
+  return (
+    <div className="relative inline-block" data-popover>
+      <button
+        onClick={() => setOpenMenu(openMenu === menuId ? null : menuId)}
+        className="rounded-md px-2 py-1 text-ink-soft hover:bg-cream-dark"
+        aria-label={`Actions for ${connection?.name ?? provider.name}`}
+      >
+        •••
+      </button>
+      {openMenu === menuId && (
+        <div className="animate-pop absolute right-0 top-full z-50 mt-1 w-44 menu-panel">
+          {connection ? (
+            <>
+              <button onClick={() => rowAction(connection, "default")} className="block w-full rounded-lg px-2.5 py-1.5 text-[13px] hover:bg-cream">Set as default</button>
+              <button onClick={() => openEdit(connection, provider)} className="block w-full rounded-lg px-2.5 py-1.5 text-[13px] hover:bg-cream">Edit</button>
+              <button onClick={() => rowAction(connection, "disconnect")} className="block w-full rounded-lg px-2.5 py-1.5 text-[13px] text-red-700 hover:bg-cream">Disconnect</button>
+            </>
+          ) : (
+            <button
+              onClick={() => { setOpenMenu(null); setPickerOpen(true); openConnect(provider); }}
+              className="block w-full rounded-lg px-2.5 py-1.5 text-[13px] hover:bg-cream"
+            >
+              Connect
+            </button>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export default function ConnectionsClient({ initial, autoConnect }: { initial: ConnectionView[]; autoConnect?: string }) {
   const router = useRouter();
   const { push } = useToasts();
@@ -342,7 +396,13 @@ export default function ConnectionsClient({ initial, autoConnect }: { initial: C
         </div>
       </div>
 
-      <div className="mt-4 overflow-x-auto">
+      {/* Desktop table (md+): the 880px min-width table scrolls inside
+          this local container. Below md it is replaced by the stacked
+          cards below (AUD-163/RA-03) - at 420px the wide table forced
+          page-level horizontal overflow (scrollWidth 857 vs 420) and hid
+          Status / Credit spend / row actions behind a sideways page
+          scroll; the cards show every field with zero page hscroll. */}
+      <div className="mt-4 hidden overflow-x-auto md:block">
         <table className="w-full min-w-[880px] border-collapse text-sm">
           <thead>
             <tr className="border-b border-line text-left text-[13px] text-ink-soft">
@@ -404,44 +464,16 @@ export default function ConnectionsClient({ initial, autoConnect }: { initial: C
                 <td className="py-3 pr-3 text-ink-soft">—</td>
                 <td className="py-3 pr-3 text-ink-soft">{connection ? connection.addedBy : "—"}</td>
                 <td className="py-3 text-right">
-                  {connection ? (
-                    <div className="relative inline-block" data-popover>
-                      <button
-                        onClick={() => setOpenMenu(openMenu === connection.id ? null : connection.id)}
-                        className="rounded-md px-2 py-1 text-ink-soft hover:bg-cream-dark"
-                        aria-label={`Actions for ${connection.name}`}
-                      >
-                        •••
-                      </button>
-                      {openMenu === connection.id && (
-                        <div className="animate-pop absolute right-0 top-full z-50 mt-1 w-44 menu-panel">
-                          <button onClick={() => rowAction(connection, "default")} className="block w-full rounded-lg px-2.5 py-1.5 text-[13px] hover:bg-cream">Set as default</button>
-                          <button onClick={() => openEdit(connection, provider)} className="block w-full rounded-lg px-2.5 py-1.5 text-[13px] hover:bg-cream">Edit</button>
-                          <button onClick={() => rowAction(connection, "disconnect")} className="block w-full rounded-lg px-2.5 py-1.5 text-[13px] text-red-700 hover:bg-cream">Disconnect</button>
-                        </div>
-                      )}
-                    </div>
-                  ) : (
-                    <div className="relative inline-block" data-popover>
-                      <button
-                        onClick={() => setOpenMenu(openMenu === `new-${provider.key}` ? null : `new-${provider.key}`)}
-                        className="rounded-md px-2 py-1 text-ink-soft hover:bg-cream-dark"
-                        aria-label={`Actions for ${provider.name}`}
-                      >
-                        •••
-                      </button>
-                      {openMenu === `new-${provider.key}` && (
-                        <div className="animate-pop absolute right-0 top-full z-50 mt-1 w-44 menu-panel">
-                          <button
-                            onClick={() => { setOpenMenu(null); setPickerOpen(true); openConnect(provider); }}
-                            className="block w-full rounded-lg px-2.5 py-1.5 text-[13px] hover:bg-cream"
-                          >
-                            Connect
-                          </button>
-                        </div>
-                      )}
-                    </div>
-                  )}
+                  <RowActions
+                    provider={provider}
+                    connection={connection}
+                    openMenu={openMenu}
+                    setOpenMenu={setOpenMenu}
+                    rowAction={rowAction}
+                    openEdit={openEdit}
+                    openConnect={openConnect}
+                    setPickerOpen={setPickerOpen}
+                  />
                 </td>
               </tr>
             ))}
@@ -454,6 +486,56 @@ export default function ConnectionsClient({ initial, autoConnect }: { initial: C
             )}
           </tbody>
         </table>
+      </div>
+
+      {/* Mobile stacked layout (below md): one card per provider with
+          every table field visible - provider, connection name, account
+          type, status, credit spend, added by, actions - so nothing at
+          420px needs a sideways scroll (AUD-163/RA-03). */}
+      <div className="mt-4 space-y-3 md:hidden">
+        {rows.map(({ provider, connection }) => (
+          <div key={provider.key + (connection?.id ?? "-new")} className="rounded-xl bg-white px-4 py-3.5 ring-1 ring-line">
+            <div className="flex items-center gap-2.5">
+              <Tile provider={provider} />
+              <div className="min-w-0 flex-1">
+                <div className="truncate text-sm font-semibold">{provider.name}</div>
+                <div className="flex items-center gap-2 truncate text-[13px] text-ink-soft">
+                  <span className="truncate">{connection ? connection.name : `${provider.name} account`}</span>
+                  {connection?.isDefault && <span className="pill pill-grey shrink-0">Default</span>}
+                </div>
+              </div>
+              {connection ? (
+                <span className="pill pill-green shrink-0">● Connected</span>
+              ) : (
+                <span className="pill pill-grey shrink-0">● Disconnected</span>
+              )}
+              <RowActions
+                provider={provider}
+                connection={connection}
+                openMenu={openMenu}
+                setOpenMenu={setOpenMenu}
+                rowAction={rowAction}
+                openEdit={openEdit}
+                openConnect={openConnect}
+                setPickerOpen={setPickerOpen}
+              />
+            </div>
+            <div className="mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-line/60 pt-2.5 text-[13px] text-ink-soft">
+              <span>Personal account</span>
+              <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-md border border-line bg-[#f9f8f6] px-2 py-0.5 text-xs">
+                <svg width="11" height="11" viewBox="0 0 24 24" fill="none" aria-hidden>
+                  <circle cx="12" cy="12" r="8.5" stroke="currentColor" strokeWidth="2" />
+                  <circle cx="12" cy="12" r="3.5" stroke="currentColor" strokeWidth="2" />
+                </svg>
+                0 credits · {spendPeriod}
+              </span>
+              <span>Added by {connection ? connection.addedBy : "—"}</span>
+            </div>
+          </div>
+        ))}
+        {rows.length === 0 && (
+          <p className="py-10 text-center text-sm text-ink-soft">No connections match your filters.</p>
+        )}
       </div>
 
       {disconnectFor && (
