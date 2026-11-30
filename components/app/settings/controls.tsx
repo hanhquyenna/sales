@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useToasts } from "../Toasts";
+import { fieldCls } from "@/components/ui/fields";
 
 // Shared building blocks for the Settings area, styled after Clay's
 // settings pages: 13px labels, hairline dividers, border-first surfaces,
@@ -98,8 +99,9 @@ export function FieldLabel({ children, helper }: { children: React.ReactNode; he
 
 // Settings form text is 13px / 500 (AUD-089): .q-app maps text-sm to 13px,
 // and font-medium supplies the 500 weight the spec calls for.
-export const inputCls =
-  "w-full max-w-[480px] rounded-md border border-[#d9d9d6] bg-white px-2.5 py-1.5 text-sm font-medium outline-none placeholder:text-[#76746c] focus:border-accent focus:ring-2 focus:ring-accent/15 dark:border-[#3a3a38] dark:bg-[#1a1a19]";
+/* FIX WAVE F: the settings field is the ONE shared field spec
+   (components/ui/fields.ts), capped at the settings measure. */
+export const inputCls = "w-full max-w-[480px] " + fieldCls;
 
 export function IconInput({ icon, ...props }: { icon: React.ReactNode } & React.InputHTMLAttributes<HTMLInputElement>) {
   return (

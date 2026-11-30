@@ -241,7 +241,7 @@ html:not(.dark) .q-app .hover\:bg-cream-dark:hover { background-color: #efede8; 
 .dark .btn-icon:hover { background: #2c2c2b; }
 /* Fields — the app field spec everywhere (32px, 6px radius, hairline
    #d9d9d6, white bg, 13px/500; focus via .field-focus dashed outline). */
-.field-app { width: 100%; height: 32px; border-radius: 6px; border: 1px solid #d9d9d6; background: #fff; padding: 0 10px; font-size: 13px; font-weight: 500; color: var(--color-ink); outline: none; }
+.field-app { height: 32px; border-radius: 6px; border: 1px solid #d9d9d6; background: #fff; padding: 0 10px; font-size: 13px; font-weight: 500; color: var(--color-ink); outline: none; }
 .field-app::placeholder { color: #76746c; font-weight: 400; }
 .dark .field-app { background: #1a1a19; border-color: #3a3a38; color: #f2f1ec; }
 textarea.field-app { height: auto; padding: 8px 10px; line-height: 1.45; }

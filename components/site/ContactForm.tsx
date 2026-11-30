@@ -1,5 +1,6 @@
 "use client";
 import { useState } from "react";
+import { fieldCls } from "@/components/ui/fields";
 
 export default function ContactForm() {
   const [form, setForm] = useState({ name: "", email: "", message: "" });
@@ -23,7 +24,7 @@ export default function ContactForm() {
       </div>
     );
   }
-  const cls = "w-full rounded-xl border border-line bg-cream px-3.5 py-2.5 text-sm outline-none focus:ring-2 focus:ring-accent/40";
+  const cls = `w-full ${fieldCls}`;
   return (
     <form onSubmit={submit} className="space-y-4 rounded-[24px] bg-white p-6 ring-1 ring-line">
       <label className="block"><span className="text-sm font-semibold">Name</span>
@@ -33,7 +34,7 @@ export default function ContactForm() {
       <label className="block"><span className="text-sm font-semibold">Message</span>
         <textarea required rows={5} value={form.message} onChange={(e) => setForm({ ...form, message: e.target.value })} className={`mt-1.5 ${cls}`} /></label>
       {error && <p className="text-sm font-medium text-[#b3261e]">{error}</p>}
-      <button className="w-full rounded-full bg-ink py-3 text-sm font-semibold text-white">Send message</button>
+      <button className="btn-site btn-site-primary w-full">Send message</button>
     </form>
   );
 }

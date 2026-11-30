@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { fieldCls } from "@/components/ui/fields";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { previewCount, fmtUniverse, filterPreviewRows } from "@/lib/demo";
@@ -30,7 +31,7 @@ function Field({ id, label, children }: { id: string; label: string; children: R
 }
 /* Clay app control spec: 32px tall, 6px radius, white fill, 1px hairline
    border (#E8E6E1 family = border-line), 13px text (via .q-app text-sm). */
-const fieldCls = "h-8 rounded-md border border-line bg-white px-2.5 text-sm outline-none focus:border-[#b9b7b0]";
+/* Field spec unified in components/ui/fields.ts (FIX WAVE F). */
 const inputCls = `w-full ${fieldCls}`;
 
 function GatedChip({ label }: { label: string }) {

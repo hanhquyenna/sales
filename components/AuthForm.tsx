@@ -1,5 +1,6 @@
 "use client";
 import Image from "next/image";
+import { fieldCls } from "@/components/ui/fields";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -49,14 +50,14 @@ export default function AuthForm({ mode }: { mode: "login" | "signup" }) {
         <form onSubmit={submit} className="mt-6 space-y-3">
           {mode === "signup" && (
             <label className="block"><span className="mb-1 block text-[13px] font-medium">Full name</span><input value={name} onChange={(e) => setName(e.target.value)} required placeholder="Full name" aria-label="Full name"
-              className="field-focus w-full rounded-xl border border-line bg-white px-3.5 py-2.5 text-sm" /></label>
+              className={`w-full ${fieldCls}`} /></label>
           )}
           <label className="block"><span className="mb-1 block text-[13px] font-medium">Work email</span><input value={email} onChange={(e) => setEmail(e.target.value)} required type="email" placeholder="Work email" aria-label="Work email"
-            className="field-focus w-full rounded-xl border border-line bg-white px-3.5 py-2.5 text-sm" /></label>
+            className={`w-full ${fieldCls}`} /></label>
           <label className="block"><span className="mb-1 block text-[13px] font-medium">Password</span><input value={password} onChange={(e) => setPassword(e.target.value)} required type="password" placeholder="Password (8+ characters)" aria-label="Password"
-            className="field-focus w-full rounded-xl border border-line bg-white px-3.5 py-2.5 text-sm" /></label>
+            className={`w-full ${fieldCls}`} /></label>
           {error && <div className="rounded-xl bg-[#fbe7e4] px-3.5 py-2.5 text-sm text-[#b3261e]">{error}</div>}
-          <button disabled={busy} className="w-full rounded-full bg-ink py-2.5 text-sm font-semibold text-white disabled:opacity-60">
+          <button disabled={busy} className="btn-site btn-site-primary w-full disabled:opacity-60">
             {busy ? "Please wait…" : mode === "signup" ? "Start free trial" : "Log in"}
           </button>
         </form>
