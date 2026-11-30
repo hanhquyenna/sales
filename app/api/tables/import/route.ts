@@ -6,7 +6,7 @@ import { parseCsv } from "@/lib/csv";
 
 // Working data import (Clay "Import data" / Find-leads panel rows):
 //  - CSV file: parse the uploaded CSV text and create a table with its rows.
-//  - Quarry table: copy rows from an existing table in this workspace.
+//  - BeeBlast table: copy rows from an existing table in this workspace.
 // Importing your own data is free - credits are charged when you run
 // find/verify/enrich columns on the rows, not for bringing them in.
 
@@ -100,7 +100,7 @@ export async function POST(req: Request) {
   const { name, csv, sourceTableId } = body as { name?: string; csv?: string; sourceTableId?: string };
   const wsId = ctx.workspace.id;
 
-  // ---- Mode 2: copy rows from an existing table ("Quarry table") ----
+  // ---- Mode 2: copy rows from an existing table ("BeeBlast table") ----
   if (sourceTableId) {
     const src = await prisma.dataTable.findFirst({
       where: { id: sourceTableId, workspaceId: wsId },
@@ -129,7 +129,7 @@ export async function POST(req: Request) {
       });
       return t;
     });
-    await finishJob(jobId, { status: "done", vendor: "Quarry table import", costUsd: 0 });
+    await finishJob(jobId, { status: "done", vendor: "BeeBlast table import", costUsd: 0 });
     return NextResponse.json({ tableId: table.id, rows: kept.length, skippedDuplicates: skipped, jobId });
   }
 
