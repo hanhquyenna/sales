@@ -221,7 +221,7 @@ export default function TableView({
   const [dragId, setDragId] = useState<string | null>(null);
   // Credit system (F11): live balance + cost-preview confirmation before a run.
   const [balance, setBalance] = useState<number | null>(null);
-  const [runConfirm, setRunConfirm] = useState<{ col: ColDef; pending: number; reruns: number; est: number } | null>(null);
+  const [runConfirm, setRunConfirm] = useState<{ col: ColDef; pending: number; reruns: number; est: number; total: number; scope: string } | null>(null);
 
   async function refreshBalance() {
     try {
@@ -685,6 +685,21 @@ export default function TableView({
     return out;
   }, [rows, rowQuery, statusFilter, sortSpec, baseKeys, columns, rowFilters, uniCols]);
 
+  // AUD-154 (D2): the run scope is the rows the user actually means.
+  // A selection wins (run only the ticked rows); otherwise the run covers
+  // exactly the rows currently visible after search / filter / sort - never
+  // the whole table when the user narrowed it down.
+  const runScopeRows = useMemo(
+    () => (selected.size > 0 ? rows.filter((r) => selected.has(r.id)) : displayRows),
+    [rows, selected, displayRows],
+  );
+  const runScopeLabel =
+    selected.size > 0
+      ? `${selected.size} selected ${selected.size === 1 ? "row" : "rows"}`
+      : displayRows.length < rows.length
+        ? `${displayRows.length} visible ${displayRows.length === 1 ? "row" : "rows"} (search / filter applied)`
+        : `all ${rows.length} rows`;
+
   // Tools panel lists, filtered by the panel search box.
   const matchesQuery = (k: ActionKey) => {
     if (!toolsQuery) return true;
@@ -719,25 +734,28 @@ export default function TableView({
   }
 
   // Cost preview first (F11): per-row price + estimated total for the rows
-  // that still need running, shown before anything is charged.
+  // that still need running, shown before anything is charged. AUD-154:
+  // the counts cover the RUN SCOPE only (selected rows, else visible rows).
   function requestRun(col: ColDef) {
     if (runningCol) return;
-    const pending = rows.filter((r) => cellNeedsRun(r, col.id)).length;
+    const pending = runScopeRows.filter((r) => cellNeedsRun(r, col.id)).length;
     if (pending === 0) {
-      push("Column already complete", "Every row already has a result - nothing left to run.");
+      push("Column already complete", "Every row in scope already has a result - nothing left to run.");
       return;
     }
     const def = ACTIONS[col.actionKey as ActionKey];
-    const reruns = rows.filter((r) => r.data[`col_${col.id}`]?.status === "not_found").length;
-    setRunConfirm({ col, pending, reruns, est: sandbox ? 0 : pending * def.credits });
+    const reruns = runScopeRows.filter((r) => r.data[`col_${col.id}`]?.status === "not_found").length;
+    setRunConfirm({ col, pending, reruns, est: sandbox ? 0 : pending * def.credits, total: runScopeRows.length, scope: runScopeLabel });
   }
 
   async function runColumn(col: ColDef) {
     if (runningCol) return;
     stopRef.current = false;
     setRunningCol(col.id);
+    // AUD-154: run only the scope the dialog previewed - never the whole table.
+    const scopeRows = [...runScopeRows];
     let charged = 0, cachedCount = 0, done = 0;
-    for (const row of rows) {
+    for (const row of scopeRows) {
       if (stopRef.current) break;
       if (row.data[`col_${col.id}`] && row.data[`col_${col.id}`].status !== "not_found") { done++; continue; } // AUD-146: not_found cells re-run
       // Progressive per-cell progress (Clay shows % in the cell while running)
@@ -766,8 +784,8 @@ export default function TableView({
     push(
       `Completed column “${col.label}”`,
       sandbox
-        ? `${done}/${rows.length} rows · SANDBOX - no credits charged, cache not used.`
-        : `${done}/${rows.length} rows · charged ${fmtCredits(charged)} ${creditWord(charged)}${cachedCount ? ` · ${cachedCount} rows from CACHE` : ""}.`,
+        ? `${done}/${scopeRows.length} rows · SANDBOX - no credits charged, cache not used.`
+        : `${done}/${scopeRows.length} rows · charged ${fmtCredits(charged)} ${creditWord(charged)}${cachedCount ? ` · ${cachedCount} rows from CACHE` : ""}.`,
     );
     router.refresh();
   }
@@ -1474,7 +1492,8 @@ export default function TableView({
                     {def.cachedCredits !== undefined && (
                       <div className="flex justify-between"><span className="text-ink-soft">Cached rows</span><b>{fmtCredits(def.cachedCredits)} {creditWord(def.cachedCredits)}</b></div>
                     )}
-                    <div className="flex justify-between"><span className="text-ink-soft">Rows to run</span><b>{runConfirm.pending} of {rows.length}</b></div>
+                    <div className="flex justify-between"><span className="text-ink-soft">Rows to run</span><b>{runConfirm.pending} of {runConfirm.total}</b></div>
+                    <div className="flex justify-between"><span className="text-ink-soft">Scope</span><b>{runConfirm.scope}</b></div>
                     {runConfirm.reruns > 0 && (
                       <div className="flex justify-between"><span className="text-ink-soft">Re-running “Not found” rows</span><b>{runConfirm.reruns}</b></div>
                     )}
