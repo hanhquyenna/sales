@@ -122,12 +122,20 @@ export default function TableView({
   const [rows, setRows] = useState(initialRows);
   const [columns, setColumns] = useState(initialColumns);
   const [colState, setColState] = useState<ColumnState>(() => parseColumnState(initialColumnState));
-  // Column-header menu (one at a time) + inline header rename + the
-  // per-column filter the menu can set.
+  // Column-header menu (one at a time) + inline header rename.
   const [colMenuId, setColMenuId] = useState<string | null>(null);
   const [renamingColId, setRenamingColId] = useState<string | null>(null);
   const [renameText, setRenameText] = useState("");
-  const [colFilter, setColFilter] = useState<{ id: string; query: string } | null>(null);
+  // Row filters (AUD-155 filter builder): one condition per row, ANDed.
+  // A filter set from a column-header menu lands here as a "contains"
+  // condition on that column, ready to type a value.
+  type RowFilterOp = "contains" | "equals" | "starts" | "empty" | "not_empty";
+  type RowFilter = { id: string; colId: string; op: RowFilterOp; value: string };
+  const [rowFilters, setRowFilters] = useState<RowFilter[]>([]);
+  // Builder draft: the column / operator / value the panel is composing.
+  const [filterColId, setFilterColId] = useState<string>("");
+  const [filterOp, setFilterOp] = useState<RowFilterOp>("contains");
+  const [filterValue, setFilterValue] = useState("");
   const [colVisOpen, setColVisOpen] = useState(false);
   // "Edit column" dialog: label editing plus the column's real facts.
   const [editColId, setEditColId] = useState<string | null>(null);
@@ -620,8 +628,23 @@ export default function TableView({
 
   function filterByColumn(c: UniCol) {
     setColMenuId(null);
-    setColFilter({ id: c.id, query: colFilter?.id === c.id ? colFilter.query : "" });
+    // Pre-select the column in the filter builder and open the panel so
+    // the user can type the value (AUD-155).
+    setFilterColId(c.id);
+    setFilterOp("contains");
+    setFilterValue("");
     setFilterOpen(true);
+  }
+
+  // AUD-155: add the builder's draft as one more AND condition. A
+  // value-taking operator with an empty value adds nothing.
+  function addRowFilter() {
+    const colId = filterColId || uniCols[0]?.id;
+    if (!colId) return;
+    if ((filterOp === "contains" || filterOp === "equals" || filterOp === "starts") && !filterValue.trim()) return;
+    const id = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+    setRowFilters((fs) => [...fs, { id, colId, op: filterOp, value: filterValue }]);
+    setFilterValue("");
   }
 
   // Toolbar view of the rows (search / filter / sort) - `rows` itself stays
@@ -638,11 +661,19 @@ export default function TableView({
         return statusFilter === "with" ? has : !has;
       });
     }
-    if (colFilter && colFilter.query.trim()) {
-      const c = uniCols.find((x) => x.id === colFilter.id);
-      if (c) {
-        const q = colFilter.query.toLowerCase();
-        out = out.filter((r) => colCellText(r, c).toLowerCase().includes(q));
+    if (rowFilters.length) {
+      for (const f of rowFilters) {
+        const c = uniCols.find((x) => x.id === f.colId);
+        if (!c) continue;
+        const q = f.value.toLowerCase();
+        out = out.filter((r) => {
+          const text = colCellText(r, c).toLowerCase();
+          if (f.op === "empty") return text === "";
+          if (f.op === "not_empty") return text !== "";
+          if (f.op === "equals") return text === q;
+          if (f.op === "starts") return text.startsWith(q);
+          return text.includes(q);
+        });
       }
     }
     if (sortSpec) {
@@ -652,7 +683,7 @@ export default function TableView({
       }
     }
     return out;
-  }, [rows, rowQuery, statusFilter, sortSpec, baseKeys, columns, colFilter, uniCols]);
+  }, [rows, rowQuery, statusFilter, sortSpec, baseKeys, columns, rowFilters, uniCols]);
 
   // Tools panel lists, filtered by the panel search box.
   const matchesQuery = (k: ActionKey) => {
@@ -971,7 +1002,7 @@ export default function TableView({
         <span className="rounded-md border border-line bg-white px-2.5 py-1">{displayRows.length}/{rows.length} rows</span>
         <span className="ml-auto flex gap-1.5">
           <button data-popover="toolbar" onClick={() => toggleBar("filter")} title="Filter rows"
-            className={`flex h-8 w-8 items-center justify-center rounded-md border border-line ${filterOpen || statusFilter !== "all" ? "bg-ink text-white" : "bg-white"}`}>⧩</button>
+            className={`flex h-8 w-8 items-center justify-center rounded-md border border-line ${filterOpen || statusFilter !== "all" || rowFilters.length > 0 ? "bg-ink text-white" : "bg-white"}`}>⧩</button>
           <span className="relative" data-popover="sort">
             <button onClick={() => toggleMenu("sort")} title="Sort rows"
               className={`flex h-8 w-8 items-center justify-center rounded-md border border-line ${sortOpen || sortSpec !== null ? "bg-ink text-white" : "bg-white"}`}>⇅</button>
@@ -1009,23 +1040,65 @@ export default function TableView({
                   {label}
                 </button>
               ))}
+              {/* AUD-155 filter builder: column + operator + value, one
+                  condition per click; conditions AND together and filter
+                  the visible rows immediately. */}
+              <span className="flex flex-wrap items-center gap-1.5">
+                <select
+                  value={filterColId || uniCols[0]?.id || ""}
+                  onChange={(e) => setFilterColId(e.target.value)}
+                  aria-label="Filter column"
+                  className="rounded-md border border-line bg-white px-2 py-1.5 text-sm outline-none"
+                >
+                  {uniCols.map((c) => (
+                    <option key={c.id} value={c.id}>{c.label}</option>
+                  ))}
+                </select>
+                <select
+                  value={filterOp}
+                  onChange={(e) => setFilterOp(e.target.value as RowFilterOp)}
+                  aria-label="Filter operator"
+                  className="rounded-md border border-line bg-white px-2 py-1.5 text-sm outline-none"
+                >
+                  <option value="contains">contains</option>
+                  <option value="equals">equals</option>
+                  <option value="starts">starts with</option>
+                  <option value="empty">is empty</option>
+                  <option value="not_empty">is not empty</option>
+                </select>
+                {filterOp !== "empty" && filterOp !== "not_empty" && (
+                  <input
+                    value={filterValue}
+                    onChange={(e) => setFilterValue(e.target.value)}
+                    onKeyDown={(e) => { if (e.key === "Enter") addRowFilter(); }}
+                    placeholder="Filter value…"
+                    aria-label="Filter value"
+                    className="w-44 rounded-md border border-line bg-white px-2.5 py-1.5 text-sm outline-none"
+                  />
+                )}
+                <button
+                  onClick={addRowFilter}
+                  disabled={uniCols.length === 0}
+                  className="rounded-md bg-ink px-3 py-1.5 text-xs font-medium text-white disabled:opacity-50"
+                >
+                  Add filter
+                </button>
+              </span>
+              {rowFilters.map((f) => {
+                const c = uniCols.find((x) => x.id === f.colId);
+                if (!c) return null;
+                const opLabel = f.op === "contains" ? "contains" : f.op === "equals" ? "equals" : f.op === "starts" ? "starts with" : f.op === "empty" ? "is empty" : "is not empty";
+                return (
+                  <span key={f.id} className="flex items-center gap-1.5 rounded-md border border-line bg-cream px-2 py-1 text-xs">
+                    <span><b>{c.label}</b> {opLabel}{f.op !== "empty" && f.op !== "not_empty" ? ` “${f.value}”` : ""}</span>
+                    <button onClick={() => setRowFilters((fs) => fs.filter((x) => x.id !== f.id))} aria-label={`Remove filter on ${c.label}`} className="font-bold text-ink-soft">✕</button>
+                  </span>
+                );
+              })}
             </>
           )}
-          {filterOpen && colFilter && (() => {
-            const c = uniCols.find((x) => x.id === colFilter.id);
-            if (!c) return null;
-            return (
-              <span className="flex items-center gap-1.5">
-                <span className="text-xs font-bold uppercase tracking-wider text-ink-soft">{c.label} contains</span>
-                <input autoFocus value={colFilter.query} onChange={(e) => setColFilter({ id: colFilter.id, query: e.target.value })}
-                  placeholder="Filter value…"
-                  className="w-44 rounded-md border border-line bg-white px-2.5 py-1.5 text-sm outline-none" />
-                <button onClick={() => setColFilter(null)} className="text-xs font-medium text-accent">Remove filter</button>
-              </span>
-            );
-          })()}
-          {(rowQuery || statusFilter !== "all") && (
-            <button onClick={() => { setRowQuery(""); setStatusFilter("all"); }} className="text-xs font-medium text-accent">Clear</button>
+          {(rowQuery || statusFilter !== "all" || rowFilters.length > 0) && (
+            <button onClick={() => { setRowQuery(""); setStatusFilter("all"); setRowFilters([]); }} className="text-xs font-medium text-accent">Clear</button>
           )}
           <span className="ml-auto text-xs text-ink-soft">{displayRows.length} of {rows.length} rows shown</span>
         </div>
