@@ -60,6 +60,25 @@ export async function getWaterfall(actionKey: string): Promise<string[]> {
   return order.filter((v) => enabled.has(v));
 }
 
+// Column-run job types — one Job per row a column action runs on
+// (find/verify/enrich). Other Job rows are NOT column runs: upgrade orders
+// (upgrade_call / upgrade_meeting) and imports also create Jobs, but they
+// must never be counted as runs in Usage (AUD-172: an upgrade order placed
+// at 09:17 showed up as a third run with LAST RUN = the order time).
+// Every "runs" counter in the app must filter to these types.
+export const COLUMN_RUN_TYPES = [
+  "find_company",
+  "find_people",
+  "find_email",
+  "verify_email",
+  "enrich_person",
+  "enrich_company",
+] as const;
+
+export function isColumnRunType(type: string): boolean {
+  return (COLUMN_RUN_TYPES as readonly string[]).includes(type);
+}
+
 export async function createJob(data: {
   workspaceId: string;
   type: string;

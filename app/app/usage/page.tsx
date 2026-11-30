@@ -3,6 +3,7 @@ import { EmptyLine } from "@/components/ui/EmptyState";
 import { prisma } from "@/lib/prisma";
 import { getCurrentWorkspace } from "@/lib/auth";
 import { fmtCredits, LOW_BALANCE_THRESHOLD, UPGRADES } from "@/lib/pricing";
+import { COLUMN_RUN_TYPES } from "@/lib/vendors";
 import TopupPacks from "@/components/app/TopupPacks";
 
 export const dynamic = "force-dynamic";
@@ -16,7 +17,11 @@ export default async function UsagePage() {
   const wsId = ctx.workspace.id;
   const [ledger, jobs] = await Promise.all([
     prisma.creditLedger.findMany({ where: { workspaceId: wsId }, orderBy: { createdAt: "desc" }, take: 500 }),
-    prisma.job.findMany({ where: { workspaceId: wsId }, orderBy: { createdAt: "desc" }, take: 200 }),
+    // AUD-172: count column runs ONLY. Upgrade orders create a Job too
+    // (upgrade_call / upgrade_meeting, payload carries tableId, finished
+    // "done" at placement) and were counted as a run, inflating RUNS /
+    // COMPLETED and moving LAST RUN to the order time.
+    prisma.job.findMany({ where: { workspaceId: wsId, type: { in: [...COLUMN_RUN_TYPES] } }, orderBy: { createdAt: "desc" }, take: 200 }),
   ]);
   const balance = ledger[0]?.balanceAfter ?? 0;
   const lowBalance = balance < LOW_BALANCE_THRESHOLD;

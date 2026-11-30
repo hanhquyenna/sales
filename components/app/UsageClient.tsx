@@ -94,7 +94,9 @@ export default function UsageClient(props: {
   // AUD-165: ONE credit balance only. The "Actions" balance panel (a
   // second currency with a monthly allowance) was removed - nothing in
   // Quarry charges "actions" and no decided number backs an allowance.
-  // Run counts below are plain counts of jobs, charged in credits.
+  // Run counts below count column-run jobs only (find/verify/enrich) -
+  // the page passes only those; upgrade orders and imports are Jobs too
+  // but are not runs (AUD-172).
   const [tab, setTab] = useState<(typeof TABS)[number]>("Overview");
   const [mode, setMode] = useState<"balance" | "spend">("balance");
   const [when, setWhen] = useState<string>("This month");
