@@ -81,7 +81,7 @@ export default async function BlogIndex() {
       <section className={`${WRAP} py-24`}>
         <Reveal>
           <div className="group relative overflow-hidden rounded-[40px]">
-            <div className="relative h-[420px] md:h-[480px]">
+            <div className="relative h-[420px] bg-cream md:h-[480px]">
               <Image src="/art/hero-cta.webp" alt="Terraced clay strata steps rising toward a warm horizon, with a small lime flag on the top terrace" fill className="object-cover" sizes="2656px" />
               <div className="cta-gradient absolute inset-0" />
               <div className="absolute inset-0 flex flex-col items-center justify-center px-6 text-center text-white">

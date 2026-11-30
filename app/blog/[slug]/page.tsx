@@ -31,7 +31,7 @@ export default async function BlogPost({ params }: { params: Promise<{ slug: str
         <div className="mt-10 text-[12px] font-semibold uppercase tracking-[0.13em] text-green">{post.category}</div>
         <h1 className="mt-3 text-[40px] font-semibold leading-[1.05] tracking-[-0.02em] md:text-[48px]">{post.title}</h1>
         <div className="mt-4 text-[15px] text-ink-soft">{`${new Date(post.date).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" })} · Quarry`}</div>
-        <div className="relative mt-8 aspect-[16/9] w-full overflow-hidden rounded-[28px]">
+        <div className="relative mt-8 aspect-[16/9] w-full overflow-hidden rounded-[28px] bg-cream">
           <Image src={post.image} alt={post.title} fill className="object-cover" sizes="(max-width: 768px) 100vw, 1536px" priority />
         </div>
         <div
