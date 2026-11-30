@@ -107,7 +107,7 @@ export async function POST(req: Request) {
             contactKey: contactKeyOf(person, company),
             slaDueAt: new Date(Date.now() + 5 * 24 * 60 * 60 * 1000),
             statusHistory: JSON.stringify([
-              { status: "received", at: new Date().toISOString(), note: "Order created - we are arranging it now and will confirm the result here. Nothing is charged yet: credits are deducted only when the meeting is held.", actor: "Quarry" },
+              { status: "received", at: new Date().toISOString(), note: "Order created - we are arranging it now and will confirm the result here. Nothing is charged yet: credits are deducted only when the meeting is held.", actor: "BeeBlast" },
             ]),
           },
         }),

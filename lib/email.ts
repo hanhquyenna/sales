@@ -8,7 +8,7 @@
 //     mail is NOT configured: verification emails are not sent and the
 //     onboarding verification step is skipped (never a signup blocker).
 //   EMAIL_FROM — sender shown on verification mail, e.g.
-//     "Quarry <verify@quarry.beeblast.co>" once a domain is verified in
+//     "BeeBlast <verify@quarry.beeblast.co>" once a domain is verified in
 //     Resend. Default is Resend's test sender, which only delivers to
 //     the Resend account owner's own address — fine for a smoke test,
 //     not for production.
@@ -20,7 +20,7 @@ export function mailConfigured(): boolean {
 }
 
 export function emailFrom(): string {
-  return process.env.EMAIL_FROM || "Quarry <onboarding@resend.dev>";
+  return process.env.EMAIL_FROM || "BeeBlast <onboarding@resend.dev>";
 }
 
 export function verificationLink(origin: string, token: string): string {
@@ -54,9 +54,9 @@ export async function sendVerificationEmail(input: {
     body: JSON.stringify({
       from: emailFrom(),
       to: input.email,
-      subject: "Verify your email for Quarry",
-      html: `<p>Hi ${escapeHtml(input.name)},</p><p>Confirm your email address to finish setting up your Quarry workspace:</p><p><a href="${escapeHtml(link)}">Verify my email</a></p><p>If the button does not work, paste this link into your browser:</p><p>${escapeHtml(link)}</p><p>This link expires in 24 hours.</p>`,
-      text: `Hi ${input.name},\n\nConfirm your email address to finish setting up your Quarry workspace:\n${link}\n\nThis link expires in 24 hours.`,
+      subject: "Verify your email for BeeBlast",
+      html: `<p>Hi ${escapeHtml(input.name)},</p><p>Confirm your email address to finish setting up your BeeBlast workspace:</p><p><a href="${escapeHtml(link)}">Verify my email</a></p><p>If the button does not work, paste this link into your browser:</p><p>${escapeHtml(link)}</p><p>This link expires in 24 hours.</p>`,
+      text: `Hi ${input.name},\n\nConfirm your email address to finish setting up your BeeBlast workspace:\n${link}\n\nThis link expires in 24 hours.`,
     }),
   });
   if (!res.ok) {

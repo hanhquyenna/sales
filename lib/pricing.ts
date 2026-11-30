@@ -23,7 +23,7 @@ export type ActionKey =
 export interface ActionDef {
   key: ActionKey;
   label: string; // Clay-style action name
-  typeLine: string; // e.g. "Enrichment · By Quarry" (Clay shows "· By Clay")
+  typeLine: string; // e.g. "Enrichment · By BeeBlast" (Clay shows "· By Clay")
   credits: number; // charged per row
   cachedCredits?: number; // charged when the row resolves from LookupCache
   providers: string; // provider-count chip text, e.g. "+3"
@@ -36,7 +36,7 @@ export const ACTIONS: Record<ActionKey, ActionDef> = {
   find_company: {
     key: "find_company",
     label: "Find company",
-    typeLine: "Source · By Quarry",
+    typeLine: "Source · By BeeBlast",
     credits: 0.1,
     providers: "+3",
     sellable: true,
@@ -45,7 +45,7 @@ export const ACTIONS: Record<ActionKey, ActionDef> = {
   find_people: {
     key: "find_people",
     label: "Find people",
-    typeLine: "Source · By Quarry",
+    typeLine: "Source · By BeeBlast",
     credits: 0.1,
     providers: "+2",
     sellable: true,
@@ -54,7 +54,7 @@ export const ACTIONS: Record<ActionKey, ActionDef> = {
   find_email: {
     key: "find_email",
     label: "Find work email",
-    typeLine: "Waterfall · By Quarry",
+    typeLine: "Waterfall · By BeeBlast",
     credits: 1,
     cachedCredits: 0.5,
     providers: "+3",
@@ -64,7 +64,7 @@ export const ACTIONS: Record<ActionKey, ActionDef> = {
   verify_email: {
     key: "verify_email",
     label: "Verify email",
-    typeLine: "Enrichment · By Quarry",
+    typeLine: "Enrichment · By BeeBlast",
     credits: 0.1,
     providers: "+1",
     sellable: true,
@@ -73,7 +73,7 @@ export const ACTIONS: Record<ActionKey, ActionDef> = {
   enrich_person: {
     key: "enrich_person",
     label: "Enrich person",
-    typeLine: "Enrichment · By Quarry",
+    typeLine: "Enrichment · By BeeBlast",
     credits: 5,
     cachedCredits: 0.5,
     providers: "+1",
@@ -83,7 +83,7 @@ export const ACTIONS: Record<ActionKey, ActionDef> = {
   enrich_company: {
     key: "enrich_company",
     label: "Enrich company",
-    typeLine: "Enrichment · By Quarry",
+    typeLine: "Enrichment · By BeeBlast",
     credits: 2.5,
     cachedCredits: 0.5,
     providers: "+2",
@@ -93,7 +93,7 @@ export const ACTIONS: Record<ActionKey, ActionDef> = {
   find_mobile: {
     key: "find_mobile",
     label: "Find mobile number",
-    typeLine: "Waterfall · By Quarry",
+    typeLine: "Waterfall · By BeeBlast",
     credits: 15,
     providers: "+2",
     sellable: false,
@@ -103,7 +103,7 @@ export const ACTIONS: Record<ActionKey, ActionDef> = {
   cached_lookup: {
     key: "cached_lookup",
     label: "Cached lookup",
-    typeLine: "Enrichment · By Quarry",
+    typeLine: "Enrichment · By BeeBlast",
     credits: 0.5,
     providers: "",
     sellable: true,
@@ -164,7 +164,7 @@ export const LEGACY_SIGNUP_GRANT_REASON = "Demo grant on sign-up";
 // Launch $149/mo and Growth $399/mo, annual billing saves 10%. Credits are
 // data-action credits only (the structural fence: subscription credits never
 // pay for call/meeting upgrades - those stay on the settled packages).
-// ONE balance: Quarry charges everything in credits (1 credit = $0.10).
+// ONE balance: BeeBlast charges everything in credits (1 credit = $0.10).
 // There is no second "actions" allowance - Clay's actions bucket is
 // Clay's model, not ours (AUD-165).
 export type PlanKey = "Free" | "Launch" | "Growth" | "Enterprise";

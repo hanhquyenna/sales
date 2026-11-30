@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Creates the Stripe products/prices Quarry sells, idempotently.
+// Creates the Stripe products/prices BeeBlast sells, idempotently.
 //
 // Prices are addressed in code by LOOKUP KEY (lib/stripe.ts LOOKUP_KEYS),
 // never by price id, so this script can run in any Stripe account (test
@@ -86,8 +86,8 @@ async function ensurePrice({ lookupKey, productId, unitAmount, recurring }) {
 
 const topupProduct = await ensureProduct(
   "topup",
-  "Quarry credit top-up",
-  "One-time Quarry credit packs. Credits are granted by webhook when payment completes.",
+  "BeeBlast credit top-up",
+  "One-time BeeBlast credit packs. Credits are granted by webhook when payment completes.",
 );
 for (const credits of TOPUP_CREDITS) {
   await ensurePrice({
@@ -100,8 +100,8 @@ for (const credits of TOPUP_CREDITS) {
 for (const plan of PLANS) {
   const product = await ensureProduct(
     plan.key.toLowerCase(),
-    `Quarry ${plan.key}`,
-    `Quarry ${plan.key} subscription.`,
+    `BeeBlast ${plan.key}`,
+    `BeeBlast ${plan.key} subscription.`,
   );
   await ensurePrice({
     lookupKey: `quarry_${plan.key.toLowerCase()}_monthly`,

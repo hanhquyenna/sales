@@ -79,7 +79,7 @@ export const PROVIDERS: ProviderDef[] = [
   // ---- Notifications and automation ----
   { key: "slack", name: "Slack", category: "Notifications", keyLabel: "Incoming Webhook URL", hint: "Create an Incoming Webhook in Slack for the channel you want run updates posted to, then paste its URL.", logo: "/logos/slack.svg", hue: "#611f69" },
   { key: "microsoft-teams", name: "Microsoft Teams", category: "Notifications", keyLabel: "Webhook URL", hint: "Add an Incoming Webhook through the Teams Workflows app, then paste its URL.", logo: "/logos/microsoft-teams.svg", hue: "#4b53bc" },
-  { key: "webhooks", name: "Webhooks", category: "Automation", keyLabel: "Webhook URL", hint: "Any HTTPS URL that should receive signed JSON events from Quarry, including Zapier and Make catch hooks.", logo: "/logos/webhooks.svg", hue: "#374151" },
+  { key: "webhooks", name: "Webhooks", category: "Automation", keyLabel: "Webhook URL", hint: "Any HTTPS URL that should receive signed JSON events from BeeBlast, including Zapier and Make catch hooks.", logo: "/logos/webhooks.svg", hue: "#374151" },
 ];
 
 export const PROVIDER_BY_KEY: Record<string, ProviderDef> = Object.fromEntries(
