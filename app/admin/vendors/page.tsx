@@ -1,5 +1,5 @@
 import { ensureVendorDefaults } from "@/lib/vendors";
-import { ensureVendorTracking, sellInfoFor, marginPct, freshnessOf, costCreditsFor, costUsdFor, TRACKED_VENDORS } from "@/lib/vendor-tracking";
+import { ensureVendorTracking, sellInfoFor, marginPct, freshnessOf, costCreditsFor, costUsdFor, TRACKED_VENDORS, CONNECTION_PROVIDER_KEY, connectionStatusFor, keyStatusFor } from "@/lib/vendor-tracking";
 import { prisma } from "@/lib/prisma";
 import AdminVendors from "@/components/app/AdminVendors";
 import VendorTracking, { type TrackedVendorView } from "@/components/app/VendorTracking";
@@ -17,11 +17,16 @@ export const dynamic = "force-dynamic";
 export default async function AdminVendorsPage() {
   await ensureVendorDefaults();
   await ensureVendorTracking();
-  const [accounts, profiles, prices] = await Promise.all([
+  const [accounts, profiles, prices, connections] = await Promise.all([
     prisma.vendorAccount.findMany({ orderBy: { vendor: "asc" } }),
     prisma.vendorProfile.findMany({ orderBy: [{ kind: "asc" }, { vendor: "asc" }] }),
     prisma.vendorPrice.findMany({ orderBy: [{ vendor: "asc" }, { service: "asc" }] }),
+    // Connection key status (AUD-152): "Has key" only when a Connection
+    // row is actually stored for the vendor's provider key. The query
+    // reads provider keys only — never a secret value.
+    prisma.connection.findMany({ select: { provider: true } }),
   ]);
+  const providersWithKey = new Set(connections.map((c) => c.provider));
 
   const now = new Date();
   const tracked: TrackedVendorView[] = profiles.map((prof) => {
@@ -64,6 +69,11 @@ export default async function AdminVendorsPage() {
       prof.docsUrl ? { label: "API / docs", url: prof.docsUrl } : null,
       prof.dashboardUrl ? { label: "Dashboard", url: prof.dashboardUrl } : null,
     ].filter((x): x is { label: string; url: string } => x != null);
+    // Connection status is computed here, never seeded: a stored key is
+    // the only thing that makes a vendor "Connected"; email/brief ordering
+    // with no API is "Manual"; everything else is "Not configured".
+    const providerKey = CONNECTION_PROVIDER_KEY[prof.vendor];
+    const hasKey = providerKey ? providersWithKey.has(providerKey) : false;
     return {
       vendor: prof.vendor, kind: prof.kind as "data" | "outcome", sells: prof.sells,
       markets: prof.markets, resale: prof.resale, guaranteeTerms: prof.guaranteeTerms,
@@ -73,6 +83,11 @@ export default async function AdminVendorsPage() {
       contactEmail: prof.contactEmail, intakeMethod: prof.intakeMethod,
       paymentShort: prof.paymentShort, paymentTermsSource: prof.paymentTermsSource,
       paymentTermsDateLabel: prof.paymentTermsDate ? prof.paymentTermsDate.toISOString().slice(0, 10) : null,
+      connectionMethod: prof.connectionMethod, connectionAccount: prof.connectionAccount,
+      connectionStatus: connectionStatusFor(prof.connectionMethod, hasKey),
+      keyStatus: keyStatusFor(hasKey),
+      connectionSource: prof.connectionSource,
+      connectionDateLabel: prof.connectionDate ? prof.connectionDate.toISOString().slice(0, 10) : null,
       worstTier: worst as TrackedVendorView["worstTier"],
       oldestAgeDays: ages.length ? Math.max(...ages) : 0,
     };

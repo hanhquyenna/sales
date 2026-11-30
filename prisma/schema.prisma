@@ -357,6 +357,11 @@ model VendorProfile {
   paymentShort       String   @default("") // one-line payment summary for the list view
   paymentTermsSource String   @default("") // research citation for the terms fields
   paymentTermsDate   DateTime? // date of that source
+  // Connection (tracking only, seeded from research — "" = not tracked):
+  connectionMethod  String   @default("") // API key | email order | dashboard | manual
+  connectionAccount String   @default("") // account / order email used, or its status ("No account yet")
+  connectionSource  String   @default("") // research citation for the connection fields
+  connectionDate    DateTime? // date of that source
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
 }
