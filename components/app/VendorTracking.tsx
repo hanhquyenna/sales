@@ -176,7 +176,12 @@ export default function VendorTracking({ vendors }: { vendors: TrackedVendorView
 
       <div className="mt-4 overflow-hidden rounded-2xl bg-white ring-1 ring-line">
         <div className="max-h-[72vh] overflow-y-auto">
-        <table className="w-full text-sm">
+        <table className="w-full table-fixed text-sm">
+          <colgroup>
+            <col className="w-[180px]" /><col className="w-[220px]" /><col className="w-[120px]" />
+            <col className="w-[150px]" /><col className="w-[185px]" /><col className="w-[125px]" />
+            <col className="w-[135px]" /><col /><col className="w-[40px]" />
+          </colgroup>
           <thead><tr className="border-b border-line text-left text-xs font-medium text-ink-soft">
             <th className="sticky top-0 z-10 bg-white px-5 py-3">Vendor</th>
             <th className="sticky top-0 z-10 bg-white px-5 py-3">What they sell</th>
@@ -185,7 +190,7 @@ export default function VendorTracking({ vendors }: { vendors: TrackedVendorView
             <th className="sticky top-0 z-10 bg-white px-5 py-3">Payment terms</th>
             <th className="sticky top-0 z-10 bg-white px-5 py-3">Status</th>
             <th className="sticky top-0 z-10 bg-white px-5 py-3">Prices</th>
-            <th className="sticky top-0 z-10 bg-white px-5 py-3">Oldest source</th>
+            <th className="sticky top-0 z-10 whitespace-nowrap bg-white px-5 py-3">Oldest source</th>
             <th className="sticky top-0 z-10 bg-white px-5 py-3" />
           </tr></thead>
           <tbody>
