@@ -11,8 +11,10 @@
 set -e
 
 if [ "$RUN_MIGRATIONS" = "1" ]; then
+  # The prisma CLI lives in its own bundle (see Dockerfile): the standalone
+  # server's node_modules does not contain it.
   echo "[entrypoint] RUN_MIGRATIONS=1: prisma db push..."
-  npx prisma db push --accept-data-loss
+  node ./migrate-tools/node_modules/prisma/build/index.js db push --accept-data-loss --schema ./prisma/schema.prisma
   echo "[entrypoint] node scripts/migrate-div10.mjs..."
   node scripts/migrate-div10.mjs
   echo "[entrypoint] migrations done"

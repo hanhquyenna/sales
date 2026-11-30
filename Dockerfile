@@ -32,6 +32,17 @@ RUN sed -i 's/provider = "sqlite"/provider = "postgresql"/' prisma/schema.prisma
   && npx prisma generate \
   && npm run build
 
+# Self-contained prisma CLI bundle for deploy-time migrations. The CLI's
+# dependency closure (@prisma/config -> effect, c12, ...) is NOT part of
+# the standalone trace and is too brittle to hand-list, so install the
+# CLI alone (version pinned to package.json) and let npm resolve the
+# closure into /migrate-tools.
+RUN mkdir -p /migrate-tools \
+  && cd /migrate-tools \
+  && npm init -y >/dev/null \
+  && npm install --no-audit --no-fund "prisma@$(node -p "require('/app/package.json').devDependencies.prisma")" \
+  && rm -f package.json package-lock.json
+
 # ---- runner -------------------------------------------------------------
 FROM node:22-alpine AS runner
 RUN apk add --no-cache libc6-compat openssl
@@ -53,16 +64,13 @@ COPY --from=builder --chown=nextjs:nodejs /app/public ./public
 COPY --from=builder --chown=nextjs:nodejs /app/content ./content
 
 # Deploy-time migrations (see docker-entrypoint.sh): the standalone trace
-# carries @prisma/client but not the prisma CLI, so copy the CLI + engines,
-# the (Postgres-flipped) schema, and the data-migration script.
+# carries @prisma/client but not the prisma CLI, so copy the (Postgres-
+# flipped) schema, the data-migration script, and the self-contained CLI
+# bundle from the builder stage. The bundle stays in its own directory so
+# its node_modules never collides with the standalone trace.
 COPY --from=builder --chown=nextjs:nodejs /app/prisma ./prisma
 COPY --from=builder --chown=nextjs:nodejs /app/scripts/migrate-div10.mjs ./scripts/migrate-div10.mjs
-COPY --from=builder --chown=nextjs:nodejs /app/node_modules/prisma ./node_modules/prisma
-COPY --from=builder --chown=nextjs:nodejs /app/node_modules/@prisma ./node_modules/@prisma
-# COPY does not recreate npm's .bin symlinks; the entrypoint calls
-# `npx prisma`, so link the CLI bin by hand.
-RUN mkdir -p node_modules/.bin \
-  && ln -s ../prisma/build/index.js node_modules/.bin/prisma
+COPY --from=builder --chown=nextjs:nodejs /migrate-tools/node_modules ./migrate-tools/node_modules
 
 COPY --chown=nextjs:nodejs docker-entrypoint.sh ./docker-entrypoint.sh
 RUN chmod +x docker-entrypoint.sh
