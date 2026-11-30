@@ -18,7 +18,7 @@ function TerminalCover({ className = "min-h-[240px]", big = false }: { className
       <div className="mt-5 font-mono text-[12.5px] leading-relaxed">
         <div><span className="text-lime">$</span> <span className="text-white">beeblast tables list</span></div>
         <div className="pl-4 text-white/55">North West hiring managers · 1,284 rows</div>
-        <div><span className="text-lime">$</span> <span className="text-white">beeblast run find-email< --stop-on-hit</span></div>
+        <div><span className="text-lime">$</span> <span className="text-white">beeblast run find-email --stop-on-hit</span></div>
         <div className="pl-4 text-white/55">312 found · 38 from cache · 293 credits</div>
         <div><span className="text-lime">$</span> <span className="text-white">beeblast run verify-email</span></div>
         <div className="pl-4 text-white/55">312 checked · 0.1 credits each · risky flagged</div>
