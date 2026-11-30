@@ -22,22 +22,21 @@ function fmtDate(iso: string): string {
 /* AUD-173: the first row of cards sits above the fold — its images are
    preloaded (priority) like the featured image, so the card never paints
    as a blank cream block while the optimizer warms up. Cards below the
-   fold stay lazy. */
+   fold stay lazy.
+   BLOG-04: Clay's category-grid card — cover ~270×145 (1.86:1), NO
+   category label, title bold ~20px up to 3 lines, date ALONE at the card
+   bottom in small grey, no "Read the article" link. The card is a plain
+   cell of the bordered grid (.blog-grid); the date is pushed to the
+   bottom with mt-auto so dates align across the row. */
 function Card({ p, priority }: { p: PostCard; priority?: boolean }) {
   return (
-    <Link href={`/blog/${p.slug}`} className="group overflow-hidden rounded-[24px] bg-white ring-1 ring-line transition duration-300 [transition-timing-function:cubic-bezier(0.075,0.82,0.165,1)] hover:ring-accent">
-      <div className="relative h-44 overflow-hidden bg-cream">
-        <Image src={p.image} alt={p.title} fill className="object-cover transition-transform duration-300 [transition-timing-function:cubic-bezier(0.075,0.82,0.165,1)] group-hover:scale-[1.04]" sizes="(max-width: 768px) 100vw, 826px" priority={priority} placeholder={p.blur ? "blur" : "empty"} blurDataURL={p.blur || undefined} />
+    <Link href={`/blog/${p.slug}`} className="group flex flex-col bg-white p-6 transition-colors duration-300 [transition-timing-function:cubic-bezier(0.075,0.82,0.165,1)] hover:bg-cream/60">
+      <div className="relative aspect-[270/145] overflow-hidden rounded-[16px] bg-cream">
+        <Image src={p.image} alt={p.title} fill className="object-cover transition-transform duration-300 [transition-timing-function:cubic-bezier(0.075,0.82,0.165,1)] group-hover:scale-[1.04]" sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 320px" priority={priority} placeholder={p.blur ? "blur" : "empty"} blurDataURL={p.blur || undefined} />
       </div>
-      <div className="p-5">
-        <div className="flex items-center gap-2 text-xs text-ink-soft">
-          <span className="rounded-full bg-cream px-2.5 py-0.5 font-semibold text-ink">{p.category}</span>
-          <span>{fmtDate(p.date)}</span>
-        </div>
-        <div className="mt-2 text-lg font-bold leading-snug">{p.title}</div>
-        <p className="mt-2 line-clamp-3 text-sm leading-relaxed text-ink-soft">{p.excerpt}</p>
-        <div className="mt-3 text-sm font-semibold text-accent">Read the article →</div>
-      </div>
+      <div className="mt-4 text-[20px] font-bold leading-snug line-clamp-3">{p.title}</div>
+      <p className="mt-2 line-clamp-3 text-sm leading-relaxed text-ink-soft">{p.excerpt}</p>
+      <div className="mt-auto pt-5 text-[13px] text-ink-soft">{fmtDate(p.date)}</div>
     </Link>
   );
 }
@@ -148,10 +147,15 @@ export default function BlogIndexClient({ posts, featuredSlug, featuredImage }: 
             </button>
           </div>
         ) : (
-          <div className="mt-6 grid gap-5 md:grid-cols-3">
-            {visible.map((p, i) => (
-              <Card key={p.slug} p={p} priority={i < 3} />
-            ))}
+          /* BLOG-04: 4-col bordered grid (1 col mobile, 2 col sm, 4 col lg)
+             with thin dividers and no outer gap; .blog-grid draws the
+             dividers only between real cells. */
+          <div className="mt-6 overflow-hidden rounded-[24px] ring-1 ring-line">
+            <div className="blog-grid grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4">
+              {visible.map((p, i) => (
+                <Card key={p.slug} p={p} priority={i < 3} />
+              ))}
+            </div>
           </div>
         )}
       </section>
