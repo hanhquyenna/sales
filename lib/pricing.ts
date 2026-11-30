@@ -302,6 +302,11 @@ export function fmtCredits(n: number): string {
   });
 }
 
+// Singular/plural for credit amounts (AUD-086, AUD-157): "1 credit", never "1 credits".
+export function creditWord(n: number): string {
+  return n === 1 ? "credit" : "credits";
+}
+
 // ---- Top-up packs (one-time credit purchases) ----
 // The pack denominations sold on the pricing page and the in-app top-up
 // card. USD is DERIVED, never stored separately: credits × CREDIT_USD

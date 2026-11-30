@@ -4,7 +4,7 @@ import { LoadingLine } from "@/components/ui/EmptyState";
 import Badge from "@/components/ui/Badge";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ACTIONS, COLUMN_ACTIONS, UPGRADES, fmtCredits, type ActionKey } from "@/lib/pricing";
+import { ACTIONS, COLUMN_ACTIONS, UPGRADES, creditWord, fmtCredits, type ActionKey } from "@/lib/pricing";
 import { useToasts } from "./Toasts";
 import { usePopoverDismiss } from "./usePopoverDismiss";
 
@@ -675,7 +675,7 @@ export default function TableView({
     const j = await res.json().catch(() => ({}));
     if (!res.ok) { push("Add column failed", j.error || ""); return; }
     setColumns((c) => [...c, { id: j.column.id, actionKey, label: def.label }]);
-    push(`Added column “${def.label}”`, `${fmtCredits(def.credits)} credits/row. Press ▶ at the top of the column to run it.`);
+    push(`Added column “${def.label}”`, `${fmtCredits(def.credits)} ${creditWord(def.credits)}/row. Press ▶ at the top of the column to run it.`);
   }
 
   // AUD-146: a cell whose last run came back "not_found" is NOT a finished
@@ -736,7 +736,7 @@ export default function TableView({
       `Completed column “${col.label}”`,
       sandbox
         ? `${done}/${rows.length} rows · SANDBOX - no credits charged, cache not used.`
-        : `${done}/${rows.length} rows · charged ${fmtCredits(charged)} credits${cachedCount ? ` · ${cachedCount} rows from CACHE` : ""}.`,
+        : `${done}/${rows.length} rows · charged ${fmtCredits(charged)} ${creditWord(charged)}${cachedCount ? ` · ${cachedCount} rows from CACHE` : ""}.`,
     );
     router.refresh();
   }
@@ -812,7 +812,7 @@ export default function TableView({
       body: JSON.stringify({ tableId: table.id, rowIds: [...selected], type: upgradeType, definition }),
     });
     const j = await res.json().catch(() => ({}));
-    if (res.status === 402) { push("Out of credits", `Need ${fmtCredits(def.credits * selected.size)} credits for ${selected.size} people.`); return; }
+    if (res.status === 402) { push("Out of credits", `Need ${fmtCredits(def.credits * selected.size)} ${creditWord(def.credits * selected.size)} for ${selected.size} ${selected.size === 1 ? "person" : "people"}.`); return; }
     if (!res.ok && !j.orders) {
       setRejections(j.rejected ?? []);
       push("Upgrade order failed", j.error || "");
@@ -1100,7 +1100,7 @@ export default function TableView({
                         className="truncate text-left text-[13px] font-medium text-ink-soft hover:text-ink"
                       >
                         {colState.pinned.includes(c.id) ? "📌 " : ""}{c.label}
-                        {c.kind === "action" ? ` · ${fmtCredits(ACTIONS[c.col!.actionKey as ActionKey]?.credits ?? 0)} credits` : ""}
+                        {c.kind === "action" ? ` · ${fmtCredits(ACTIONS[c.col!.actionKey as ActionKey]?.credits ?? 0)} ${creditWord(ACTIONS[c.col!.actionKey as ActionKey]?.credits ?? 0)}` : ""}
                       </button>
                       {c.kind === "action" && (
                         <button
@@ -1310,7 +1310,7 @@ export default function TableView({
               <div className="mt-3 space-y-1.5 text-sm">
                 <div className="flex justify-between"><span className="text-ink-soft">Type</span><b>{c.kind === "base" ? "Text" : ACTIONS[c.col!.actionKey as ActionKey]?.typeLine ?? "Action"}</b></div>
                 {c.kind === "action" && (
-                  <div className="flex justify-between"><span className="text-ink-soft">Price</span><b>{fmtCredits(ACTIONS[c.col!.actionKey as ActionKey]?.credits ?? 0)} credits / row</b></div>
+                  <div className="flex justify-between"><span className="text-ink-soft">Price</span><b>{fmtCredits(ACTIONS[c.col!.actionKey as ActionKey]?.credits ?? 0)} {creditWord(ACTIONS[c.col!.actionKey as ActionKey]?.credits ?? 0)} / row</b></div>
                 )}
                 <div className="flex justify-between"><span className="text-ink-soft">Filled cells</span><b>{rows.filter((r) => colCellText(r, c) !== "").length} of {rows.length}</b></div>
               </div>
@@ -1397,16 +1397,16 @@ export default function TableView({
               return (
                 <>
                   <div className="mt-4 space-y-2 text-sm">
-                    <div className="flex justify-between"><span className="text-ink-soft">Price per row</span><b>{fmtCredits(def.credits)} credits</b></div>
+                    <div className="flex justify-between"><span className="text-ink-soft">Price per row</span><b>{fmtCredits(def.credits)} {creditWord(def.credits)}</b></div>
                     {def.cachedCredits !== undefined && (
-                      <div className="flex justify-between"><span className="text-ink-soft">Cached rows</span><b>{fmtCredits(def.cachedCredits)} credits</b></div>
+                      <div className="flex justify-between"><span className="text-ink-soft">Cached rows</span><b>{fmtCredits(def.cachedCredits)} {creditWord(def.cachedCredits)}</b></div>
                     )}
                     <div className="flex justify-between"><span className="text-ink-soft">Rows to run</span><b>{runConfirm.pending} of {rows.length}</b></div>
                     {runConfirm.reruns > 0 && (
                       <div className="flex justify-between"><span className="text-ink-soft">Re-running “Not found” rows</span><b>{runConfirm.reruns}</b></div>
                     )}
-                    <div className="flex justify-between border-t border-line pt-2"><span className="text-ink-soft">Estimated total</span><b>~{fmtCredits(runConfirm.est)} credits</b></div>
-                    <div className="flex justify-between"><span className="text-ink-soft">Your balance</span><b>{balance === null ? "…" : `${fmtCredits(balance)} credits`}</b></div>
+                    <div className="flex justify-between border-t border-line pt-2"><span className="text-ink-soft">Estimated total</span><b>~{fmtCredits(runConfirm.est)} {creditWord(runConfirm.est)}</b></div>
+                    <div className="flex justify-between"><span className="text-ink-soft">Your balance</span><b>{balance === null ? "…" : `${fmtCredits(balance)} ${creditWord(balance)}`}</b></div>
                   </div>
                   <p className="mt-3 text-xs leading-relaxed text-ink-soft">
                     Estimate at full price - cached rows cost less and rows with no result are never charged, so the real total is usually lower.
@@ -1428,7 +1428,7 @@ export default function TableView({
                       onClick={() => { const col = runConfirm.col; setRunConfirm(null); runColumn(col); }}
                       className="flex-1 rounded-md bg-accent px-4 py-2 font-medium text-white hover:bg-accent-dark"
                     >
-                      {sandbox ? "Run (sandbox - free)" : `Run - ~${fmtCredits(runConfirm.est)} credits`}
+                      {sandbox ? "Run (sandbox - free)" : `Run - ~${fmtCredits(runConfirm.est)} ${creditWord(runConfirm.est)}`}
                     </button>
                     <button onClick={() => setRunConfirm(null)} className="rounded-md border border-line bg-white px-4 py-2 font-medium">Cancel</button>
                   </div>
@@ -1449,7 +1449,7 @@ export default function TableView({
               {selected.size} {selected.size === 1 ? "person" : "people"} · {fmtCredits(UPGRADES[upgradeType].credits)} credits per person. Tell us exactly who you want to meet - the titles, seniority and kind of company below. We book against these details: a meeting only counts as booked when the other side confirms a time with someone who matches, and it only counts as held when the meeting actually takes place.
             </p>
             <p className="mt-2 rounded-lg bg-cream px-3 py-2 text-sm font-medium">
-              You need {fmtCredits(UPGRADES[upgradeType].credits * selected.size)} credits available to place this order. Nothing is charged until the meeting is held.
+              Nothing is charged to place this order - credits are deducted only when the meeting is held. If your balance is below the order price then, top up first.
             </p>
             <div className="mt-4 space-y-3 text-sm">
               <label className="block">

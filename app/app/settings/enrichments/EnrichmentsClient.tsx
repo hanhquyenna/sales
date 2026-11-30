@@ -3,7 +3,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { useToasts } from "@/components/app/Toasts";
 import { Divider, FieldLabel } from "@/components/app/settings/controls";
-import { fmtCredits } from "@/lib/pricing";
+import { creditWord, fmtCredits } from "@/lib/pricing";
 import { clearSavedData } from "./actions";
 
 export interface SavedBucket {
@@ -18,11 +18,6 @@ export interface PriceRow {
   label: string;
   fresh: number;
   saved: number;
-}
-
-// Singular/plural for credit amounts (AUD-086): "1 credit", never "1 credits".
-function creditWord(n: number): string {
-  return n === 1 ? "credit" : "credits";
 }
 
 export default function EnrichmentsClient({

@@ -4,7 +4,7 @@ import { PackChip } from "@/components/billing/PackCard";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { fmtCredits, LOW_BALANCE_THRESHOLD, TOPUP_PACKS, UPGRADES } from "@/lib/pricing";
+import { creditWord, fmtCredits, LOW_BALANCE_THRESHOLD, TOPUP_PACKS, UPGRADES } from "@/lib/pricing";
 import { GuideOverlay } from "./Guide";
 import { useToasts } from "./Toasts";
 import { usePopoverDismiss } from "./usePopoverDismiss";
@@ -362,8 +362,8 @@ export default function AppShell({ data, children }: { data: ShellData; children
               workspace name, "X / Y credits available" + progress bar, two
               side-by-side actions (View usage / Upgrade to a paid plan). */}
           <div className="relative mt-3 px-1" data-popover>
-            <button onClick={() => togglePanel("billing")} title={`${fmtCredits(balance)} credits`} className="flex w-full items-center justify-center gap-2 rounded-md px-2 py-1.5 text-left hover:bg-[#f4f4f0] dark:hover:bg-[#232322] md:justify-start">
-              <span className="hidden text-sm font-semibold md:inline">{fmtCredits(balance)} credits</span>
+            <button onClick={() => togglePanel("billing")} title={`${fmtCredits(balance)} ${creditWord(balance)}`} className="flex w-full items-center justify-center gap-2 rounded-md px-2 py-1.5 text-left hover:bg-[#f4f4f0] dark:hover:bg-[#232322] md:justify-start">
+              <span className="hidden text-sm font-semibold md:inline">{fmtCredits(balance)} {creditWord(balance)}</span>
               <span className="text-sm font-semibold md:hidden">{fmtCredits(balance)}</span>
               {balance < LOW_BALANCE_THRESHOLD && <span className="hidden text-[11px] font-semibold text-[#b3261e] md:inline">Low balance</span>}
               <span className="ml-auto hidden text-ink-soft md:inline">⌄</span>

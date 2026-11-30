@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/prisma";
-import { fmtCredits, LOW_BALANCE_THRESHOLD, UPGRADES } from "@/lib/pricing";
+import { creditWord, fmtCredits, LOW_BALANCE_THRESHOLD, UPGRADES } from "@/lib/pricing";
 
 export interface ShellNotification {
   id: string;
@@ -26,7 +26,7 @@ export async function buildNotifications(workspaceId: string, balance: number): 
       ? [{
           id: "low-balance",
           title: "⚠ Low balance",
-          body: `Balance is ${fmtCredits(balance)} credits - below the cost of one ${UPGRADES.call.label} (${fmtCredits(LOW_BALANCE_THRESHOLD)}). Top up from the wallet or the Usage page to avoid interrupted runs.`,
+          body: `Balance is ${fmtCredits(balance)} ${creditWord(balance)} - below the cost of one ${UPGRADES.call.label} (${fmtCredits(LOW_BALANCE_THRESHOLD)}). Top up from the wallet or the Usage page to avoid interrupted runs.`,
           at: new Date().toLocaleString("en-GB"),
         }]
       : []),

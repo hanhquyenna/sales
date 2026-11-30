@@ -1,7 +1,7 @@
 "use client";
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { ACTIONS, fmtCredits } from "@/lib/pricing";
+import { ACTIONS, creditWord, fmtCredits } from "@/lib/pricing";
 
 export interface LedgerRow { id: string; createdAt: string; amount: number; balanceAfter: number; reason: string }
 export interface JobRow { id: string; createdAt: string; tableId: string; tableName: string; columnName: string; actionKey: string | null; vendor: string | null }
@@ -385,7 +385,7 @@ export default function UsageClient(props: {
           ) : (
             <div className="px-5 pb-5 pt-3">
               <div className="text-[13px] text-ink-soft">Total spend in range</div>
-              <div className="mt-1 text-2xl font-semibold">{fmtCredits(totalSpend)} credits</div>
+              <div className="mt-1 text-2xl font-semibold">{fmtCredits(totalSpend)} {creditWord(totalSpend)}</div>
               {dailySpend.length > 0 ? (
                 <>
                   <div className="mt-5 flex h-28 items-end gap-1" role="img" aria-label="Daily spend">
