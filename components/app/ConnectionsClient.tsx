@@ -93,7 +93,14 @@ function Chevron() {
 
 /* Row actions menu - one implementation shared by the desktop table cell
    and the mobile stacked card (AUD-163/RA-03): the same ••• menu, the
-   same handlers, so the two layouts can never drift apart. */
+   same handlers, so the two layouts can never drift apart.
+   AUD-197: exactly Clay's 2 items (Set as default / Edit, with Clay's
+   icons) - Disconnect moved into the Edit dialog (its own confirm flow),
+   because Clay's Clay-managed row menu has no Disconnect item.
+   AUD-200: the menu flips UPWARD when the row sits near the bottom of the
+   table - the table wrapper's overflow-x-auto computes overflow-y:auto,
+   so a downward menu on a bottom row is clipped at the wrapper's edge
+   and its lower items are invisible + unclickable with a real mouse. */
 function RowActions({
   provider,
   connection,
@@ -114,22 +121,40 @@ function RowActions({
   setPickerOpen: (v: boolean) => void;
 }) {
   const menuId = connection ? connection.id : `new-${provider.key}`;
+  const [up, setUp] = useState(false);
+  function toggle(e: React.MouseEvent<HTMLButtonElement>) {
+    if (openMenu !== menuId) {
+      // AUD-200: measure the space below the toggle inside its scroll
+      // container (the table wrapper, or the viewport on mobile cards);
+      // a 2-item menu needs ~70px, use 120px of headroom.
+      const r = e.currentTarget.getBoundingClientRect();
+      const wrap = e.currentTarget.closest(".overflow-x-auto")?.getBoundingClientRect();
+      const spaceBelow = wrap ? wrap.bottom - r.bottom : window.innerHeight - r.bottom;
+      setUp(spaceBelow < 120);
+    }
+    setOpenMenu(openMenu === menuId ? null : menuId);
+  }
   return (
     <div className="relative inline-block" data-popover>
       <button
-        onClick={() => setOpenMenu(openMenu === menuId ? null : menuId)}
+        onClick={toggle}
         className="rounded-md px-2 py-1 text-ink-soft hover:bg-cream-dark"
         aria-label={`Actions for ${connection?.name ?? provider.name}`}
       >
         •••
       </button>
       {openMenu === menuId && (
-        <div className="animate-pop absolute right-0 top-full z-50 mt-1 w-44 menu-panel">
+        <div className={`animate-pop absolute right-0 z-50 w-44 menu-panel ${up ? "bottom-full mb-1" : "top-full mt-1"}`}>
           {connection ? (
             <>
-              <button onClick={() => rowAction(connection, "default")} className="block w-full rounded-lg px-2.5 py-1.5 text-[13px] hover:bg-cream">Set as default</button>
-              <button onClick={() => openEdit(connection, provider)} className="block w-full rounded-lg px-2.5 py-1.5 text-[13px] hover:bg-cream">Edit</button>
-              <button onClick={() => rowAction(connection, "disconnect")} className="block w-full rounded-lg px-2.5 py-1.5 text-[13px] text-red-700 hover:bg-cream">Disconnect</button>
+              <button onClick={() => rowAction(connection, "default")} className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-[13px] hover:bg-cream">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" aria-hidden className="shrink-0 text-ink-soft"><circle cx="12" cy="12" r="9" stroke="currentColor" strokeWidth="1.8" /><path d="m8.5 12.2 2.4 2.4 4.6-4.8" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
+                Set as default
+              </button>
+              <button onClick={() => openEdit(connection, provider)} className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-[13px] hover:bg-cream">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" aria-hidden className="shrink-0 text-ink-soft"><path d="M4 20h4L19.5 8.5a2.1 2.1 0 0 0-3-3L5 17v3Z" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" /><path d="m13.5 6.5 3 3" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" /></svg>
+                Edit
+              </button>
             </>
           ) : (
             <button
@@ -312,6 +337,8 @@ export default function ConnectionsClient({ initial, autoConnect }: { initial: C
       setConnections((prev) => prev.filter((x) => x.id !== disconnectFor.id));
       push("Disconnected", `${disconnectFor.name} was disconnected and its key removed.`);
       setDisconnectFor(null);
+      setEditing(null);
+      setSelected(null);
       router.refresh();
     } else {
       push("Could not disconnect", "");
@@ -601,7 +628,9 @@ export default function ConnectionsClient({ initial, autoConnect }: { initial: C
                     >
                       <Tile provider={p} size={28} />
                       <span className="text-sm font-medium">{p.name}</span>
-                      <span className="ml-auto text-xs text-ink-soft">{p.category}</span>
+                      {/* AUD-196: Clay's picker rows end in a chevron ›, not a
+                          category label. */}
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" aria-hidden className="ml-auto shrink-0 text-ink-soft"><path d="m9 5 7 7-7 7" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
                     </button>
                   ))}
                   {pickerProviders.length === 0 && (
@@ -612,7 +641,22 @@ export default function ConnectionsClient({ initial, autoConnect }: { initial: C
             ) : (
               <div className="p-5">
                 <div className="flex items-center justify-between">
-                  <h2 className="text-lg font-semibold">Add {selected.name} account</h2>
+                  <div className="flex items-center gap-2">
+                    {/* AUD-198: Clay's step-2 header is "← [logo] Add X account" -
+                        a back arrow returning to the picker + the provider logo.
+                        (Edit mode keeps the X close; there is no picker to go back to.) */}
+                    {!editing && (
+                      <button
+                        onClick={() => { setSelected(null); setPickerOpen(true); }}
+                        className="rounded-md px-1.5 py-1 text-ink-soft hover:bg-cream"
+                        aria-label="Back to providers"
+                      >
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" aria-hidden><path d="M19 12H5m6-7-7 7 7 7" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
+                      </button>
+                    )}
+                    <Tile provider={selected} size={28} />
+                    <h2 className="text-lg font-semibold">Add {selected.name} account</h2>
+                  </div>
                   <button onClick={() => { setSelected(null); if (!editing) setPickerOpen(true); }} className="rounded-md px-2 py-1 text-ink-soft hover:bg-cream" aria-label="Close">✕</button>
                 </div>
                 <div className="mt-4 space-y-4">
@@ -640,7 +684,23 @@ export default function ConnectionsClient({ initial, autoConnect }: { initial: C
                     Your key is stored on the server and never shown in full after you save it.
                   </p>
                 </div>
-                <div className="mt-6 flex justify-end gap-2">
+                <div className="mt-6 flex items-center justify-between gap-2">
+                  {/* AUD-197: Disconnect lives here now, not in the row menu -
+                      Clay's row menu has no Disconnect item. The form must close
+                      first: the disconnect confirm renders earlier in the tree, so
+                      the picker dialog would otherwise paint above it. */}
+                  {editing ? (
+                    <button
+                      type="button"
+                      onClick={() => { const c = editing; setSelected(null); setEditing(null); rowAction(c, "disconnect"); }}
+                      className="rounded-lg px-3 py-2 text-sm font-medium text-red-700 hover:bg-red-50"
+                    >
+                      Disconnect
+                    </button>
+                  ) : (
+                    <span />
+                  )}
+                  <div className="flex gap-2">
                   <button
                     onClick={() => { setSelected(null); setEditing(null); }}
                     className="rounded-lg border border-line bg-white px-4 py-2 text-sm font-medium hover:bg-cream"
@@ -654,6 +714,7 @@ export default function ConnectionsClient({ initial, autoConnect }: { initial: C
                   >
                     {saving ? "Saving…" : "Save"}
                   </button>
+                  </div>
                 </div>
               </div>
             )}
