@@ -10,11 +10,15 @@ import type { AdapterOutcome, RouterActionKey, RowInput } from "./types";
 // Trigger conventions (matched against the lowercased name / email /
 // company / domain / query of the row, or the API key):
 //   key === "REVOKED"  -> error key_invalid (a revoked key)
-//   "timeout"          -> error timeout
+//   "timeout"          -> error timeout for EVERY vendor
+//   "timeoutonly-<slug>" -> error timeout only for that vendor
 //   "ratelimit"        -> error rate_limited
 //   "garbage"          -> hit with a malformed payload (quality check)
 //   "lowconf"          -> hit with confidence 0.2
-//   "miss"             -> miss (no result)
+//   "miss"             -> miss (no result) for EVERY vendor
+//   "missonly-<slug>"  -> miss only for that vendor (slug = vendor name
+//                         lowercased, non-letters stripped, e.g.
+//                         missonly-icypeas, missonly-reoon)
 //   "invalid"          -> verify only: hit with result "invalid"
 //   anything else      -> hit
 //
@@ -53,21 +57,26 @@ export function makeDouble(vendor: string): (action: RouterActionKey, input: Row
   const rules = DOUBLE_RULES[vendor] ?? { chargedOnHit: 1, chargedOnMiss: 0 };
   // Simulated network latency (harness timing proof): when set, every
   // double call waits this long, so a serial engine would be measurably
-  // slow and the concurrency pool is what keeps the job fast.
-  const latencyMs = Number(process.env.ROUTER_DOUBLE_LATENCY_MS ?? 0) || 0;
+  // slow and the concurrency pool is what keeps the job fast. Read per
+  // call so a harness can toggle it mid-run.
   return async (action, input, key) => {
+    const latencyMs = Number(process.env.ROUTER_DOUBLE_LATENCY_MS ?? 0) || 0;
     if (latencyMs > 0) await new Promise((r) => setTimeout(r, latencyMs));
     if (key === "REVOKED") {
       return { kind: "error", errorKind: "key_invalid", payload: { error: "unauthorized" }, chargedNative: 0, demo: true };
     }
     const hay = haystack(input);
-    if (hay.includes("timeout")) {
+    const timeoutOnly = hay.match(/timeoutonly-([a-z]+)/)?.[1];
+    const isTimeout = timeoutOnly ? slug(vendor) === timeoutOnly : hay.includes("timeout");
+    if (isTimeout) {
       return { kind: "error", errorKind: "timeout", payload: { error: "simulated timeout" }, chargedNative: 0, demo: true };
     }
     if (hay.includes("ratelimit")) {
       return { kind: "error", errorKind: "rate_limited", payload: { error: "simulated 429" }, chargedNative: 0, demo: true };
     }
-    if (hay.includes("miss")) {
+    const missOnly = hay.match(/missonly-([a-z]+)/)?.[1];
+    const isMiss = missOnly ? slug(vendor) === missOnly : hay.includes("miss");
+    if (isMiss) {
       return { kind: "miss", payload: {}, chargedNative: rules.chargedOnMiss, demo: true };
     }
     if (hay.includes("garbage")) {

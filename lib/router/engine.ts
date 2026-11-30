@@ -129,8 +129,13 @@ export async function runRoutedJob(
   const write = <T,>(fn: () => Promise<T>): Promise<T> => lock.run(fn);
 
   // Reservations this job holds, keyed accountId|pool (mutated only
-  // inside the lock).
-  const reservations = new Map<string, { id: string; amount: number; consumed: number }>();
+  // inside the lock). A bucket can hold several reservations (the
+  // first touch sizes one from that row's remaining count; a later
+  // row tops up when cover runs short but the pool still has
+  // unreserved funds). inFlight tracks gate-passed calls that have
+  // not returned yet, so concurrent rows of this job cannot spend
+  // the same reserved credit twice.
+  const reservations = new Map<string, { entries: Array<{ id: string; amount: number; consumed: number }>; inFlight: number }>();
   let found = 0;
   let totalCostUsd = 0;
   let anyDefinitiveAnswer = false;
@@ -292,6 +297,7 @@ export async function runRoutedJob(
         for (const pool of pools) {
           if (delivered) break;
           const tier = tierFor(step.vendor, pool);
+          let earmarked = false;
 
           if (unitCostNative > 0) {
             // Balance / staleness / availability / reservation — one
@@ -307,15 +313,33 @@ export async function runRoutedJob(
                 await store.markAccountStale(account.id);
               }
               const heldTotal = await store.heldNative(account.id, pool);
-              const own = reservations.get(`${account.id}|${pool}`);
-              const ownRemaining = own ? Math.max(0, own.amount - own.consumed) : 0;
-              const available = balance - (heldTotal - ownRemaining);
-              if (available < unitCostNative) return { ok: false, reason: "insufficient_balance" };
-              if (!own && rowsRemaining > 0) {
-                const amount = unitCostNative * rowsRemaining;
-                const id = await store.reserve(job.id, account, action, pool, amount);
-                reservations.set(`${account.id}|${pool}`, { id, amount, consumed: 0 });
+              const bucket = reservations.get(`${account.id}|${pool}`);
+              const ownRemaining = bucket
+                ? bucket.entries.reduce((s, e) => s + Math.max(0, e.amount - e.consumed), 0)
+                : 0;
+              const othersHeld = heldTotal - ownRemaining;
+              const cover = ownRemaining - (bucket?.inFlight ?? 0);
+              if (cover >= unitCostNative) {
+                // Existing cover funds this call — earmark it so a
+                // parallel row cannot spend the same credit.
+                bucket!.inFlight += unitCostNative;
+                earmarked = true;
+                return { ok: true };
               }
+              // Top up: reserve more, capped at what the pool can
+              // actually fund — the balance minus other jobs' holds
+              // minus this job's own outstanding reservations (that
+              // cover is already promised; counting it again would
+              // oversubscribe the pool).
+              const unreserved = balance - othersHeld - ownRemaining;
+              if (unreserved + cover < unitCostNative) return { ok: false, reason: "insufficient_balance" };
+              const amount = Math.min(unitCostNative * Math.max(1, rowsRemaining), unreserved);
+              const id = await store.reserve(job.id, account, action, pool, amount);
+              const target = bucket ?? { entries: [], inFlight: 0 };
+              target.entries.push({ id, amount, consumed: 0 });
+              target.inFlight += unitCostNative;
+              reservations.set(`${account.id}|${pool}`, target);
+              earmarked = true;
               return { ok: true };
             });
             if (!gate.ok) {
@@ -328,16 +352,24 @@ export async function runRoutedJob(
           const outcome = await attemptAdapter(adapter, row.input, key);
           rowDefinitive = true;
 
-          if (outcome.chargedNative > 0) {
+          if (earmarked || outcome.chargedNative > 0) {
             await write(async () => {
-              await store.decrementBalance(account.id, pool, outcome.chargedNative);
-              const reservation = reservations.get(`${account.id}|${pool}`);
-              if (reservation) {
-                reservation.consumed += outcome.chargedNative;
-                await store.consumeReservation(reservation.id, outcome.chargedNative);
+              const bucket = reservations.get(`${account.id}|${pool}`);
+              if (bucket && earmarked) {
+                bucket.inFlight = Math.max(0, bucket.inFlight - unitCostNative);
+              }
+              if (outcome.chargedNative > 0) {
+                await store.decrementBalance(account.id, pool, outcome.chargedNative);
+                if (bucket) {
+                  const entry = bucket.entries.find((e) => e.amount - e.consumed > 0) ?? bucket.entries[bucket.entries.length - 1];
+                  if (entry) {
+                    entry.consumed += outcome.chargedNative;
+                    await store.consumeReservation(entry.id, outcome.chargedNative);
+                  }
+                }
               }
             });
-            if (account.nativeToUsd) rowCostUsd += outcome.chargedNative * account.nativeToUsd;
+            if (outcome.chargedNative > 0 && account.nativeToUsd) rowCostUsd += outcome.chargedNative * account.nativeToUsd;
           }
 
           if (outcome.kind === "hit") {

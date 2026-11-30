@@ -126,7 +126,7 @@ export async function claimNextJob(workerId: string): Promise<ClaimedJob | null>
     prisma.vendorAccount.findMany({ where: { vendor: { in: chainVendors } }, orderBy: { createdAt: "asc" } }),
     prisma.vendorPrice.findMany({ where: { price: { not: null } }, select: { vendor: true, actionKey: true, price: true, currency: true } }),
     prisma.jobReservation.findMany({ where: { state: "held" } }),
-    prisma.creditLedger.findFirst({ where: { workspaceId: candidate.workspaceId }, orderBy: { createdAt: "desc" } }),
+    prisma.creditLedger.findFirst({ where: { workspaceId: candidate.workspaceId }, orderBy: [{ createdAt: "desc" }, { id: "desc" }] }),
   ]);
 
   // Pre-resolve the cache for this job's rows (the worker's MemoryStore
