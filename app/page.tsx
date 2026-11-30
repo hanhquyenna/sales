@@ -306,7 +306,14 @@ function Mosaic() {
           <p className="mx-auto max-w-[560px] px-6 text-center text-[24px] leading-snug text-ink/70 md:text-[26px]">
             Trusted by sales teams of all sizes. Inspired by our{" "}<span className="font-semibold text-ink">customers</span>. Built with love.
           </p>
-          <div className="mosaic-rows relative mt-9 space-y-4 [mask-image:linear-gradient(90deg,transparent,#000_8%,#000_92%,transparent)]">
+          {/* Edge mask with a dead zone (AUD-161): the outer 10% of the
+              band is fully transparent and opacity only ramps to full at
+              16%, so a tile crossing the edge is invisible while it is a
+              narrow sliver and only appears once enough of it is inside
+              to show recognisable content (logo / big number / avatar).
+              A plain 8% linear fade left 40-100px slivers visible as
+              near-blank tiles with an orphan fragment. */}
+          <div className="mosaic-rows relative mt-9 space-y-4 [mask-image:linear-gradient(90deg,transparent,transparent_10%,#000_16%,#000_84%,transparent_90%,transparent)]">
             {/* Each track holds exactly two copies of its row (unique keys
                 per copy) so the translateX(-50%) loop is seamless. Rows
                 drift at different speeds; the middle row runs backwards,
