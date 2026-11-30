@@ -8,7 +8,7 @@ export interface JobRow { id: string; createdAt: string; tableId: string; tableN
 export interface WorkbookRef { id: string; name: string }
 
 interface WbRow {
-  id: string; name: string; actions: number; credits: number;
+  id: string; name: string; runs: number; credits: number;
   days: Set<string>; vendors: Set<string>;
 }
 
@@ -90,15 +90,11 @@ export default function UsageClient(props: {
   jobs: JobRow[];
   workbooks: WorkbookRef[];
   ownerName: string;
-  planName: string;
-  monthlyActions: number;
-  actionsUsed: number;
 }) {
-  // Actions panel (AUD-096): Total = the plan's monthly action allowance,
-  // Used = charged actions this month (computed server-side from the job
-  // ledger), Remaining = Total − Used. All three reconcile with the ledger
-  // balance shown on the same screen.
-  const actionsRemaining = Math.max(0, props.monthlyActions - props.actionsUsed);
+  // AUD-165: ONE credit balance only. The "Actions" balance panel (a
+  // second currency with a monthly allowance) was removed - nothing in
+  // Quarry charges "actions" and no decided number backs an allowance.
+  // Run counts below are plain counts of jobs, charged in credits.
   const [tab, setTab] = useState<(typeof TABS)[number]>("Overview");
   const [mode, setMode] = useState<"balance" | "spend">("balance");
   const [when, setWhen] = useState<string>("This month");
@@ -215,18 +211,18 @@ export default function UsageClient(props: {
   const wbAllRows = useMemo<WbRow[]>(() => {
     const byId = new Map<string, WbRow>();
     for (const wb of props.workbooks) {
-      byId.set(wb.id, { id: wb.id, name: wb.name, actions: 0, credits: 0, days: new Set(), vendors: new Set() });
+      byId.set(wb.id, { id: wb.id, name: wb.name, runs: 0, credits: 0, days: new Set(), vendors: new Set() });
     }
     for (const j of jobsInRange) {
       const row = byId.get(j.tableId);
       if (!row) continue;
-      row.actions += 1;
+      row.runs += 1;
       const price = j.actionKey ? ACTIONS[j.actionKey as keyof typeof ACTIONS]?.credits : undefined;
       if (typeof price === "number") row.credits += price;
       row.days.add(j.createdAt.slice(0, 10));
       if (j.vendor) row.vendors.add(j.vendor);
     }
-    return [...byId.values()].sort((a, b) => b.credits - a.credits || b.actions - a.actions || a.name.localeCompare(b.name));
+    return [...byId.values()].sort((a, b) => b.credits - a.credits || b.runs - a.runs || a.name.localeCompare(b.name));
   }, [jobsInRange, props.workbooks]);
 
   const wbIntegrationOptions = useMemo(() => {
@@ -245,7 +241,7 @@ export default function UsageClient(props: {
 
   const wbTotals = useMemo(() => ({
     credits: wbRows.reduce((s, r) => s + r.credits, 0),
-    actions: wbRows.reduce((s, r) => s + r.actions, 0),
+    runs: wbRows.reduce((s, r) => s + r.runs, 0),
   }), [wbRows]);
   const wbMaxCredits = Math.max(...wbRows.map((r) => r.credits), 0);
   const wbFiltersDirty = wbIntDraft !== wbInt || wbOwnerDraft !== wbOwner || wbRecDraft !== wbRec;
@@ -254,9 +250,9 @@ export default function UsageClient(props: {
     const num = (n: number) => String(Math.round(n * 100) / 100);
     const esc = (s: string) => `"${s.replace(/"/g, '""')}"`;
     const lines = [
-      "Name,Credits used,Actions used",
-      `Workspace,${num(wbTotals.credits)},${wbTotals.actions}`,
-      ...wbRows.map((r) => `${esc(r.name)},${num(r.credits)},${r.actions}`),
+      "Name,Credits used,Runs",
+      `Workspace,${num(wbTotals.credits)},${wbTotals.runs}`,
+      ...wbRows.map((r) => `${esc(r.name)},${num(r.credits)},${r.runs}`),
     ];
     const blob = new Blob([lines.join("\n") + "\n"], { type: "text/csv" });
     const url = URL.createObjectURL(blob);
@@ -399,7 +395,7 @@ export default function UsageClient(props: {
                     <thead>
                       <tr className="border-b border-line text-left text-[13px] text-ink-soft">
                         <th className="py-2 font-medium">Function</th>
-                        <th className="py-2 text-right font-medium">Actions used</th>
+                        <th className="py-2 text-right font-medium">Runs</th>
                         <th className="py-2 text-right font-medium">Credits used</th>
                       </tr>
                     </thead>
@@ -425,9 +421,9 @@ export default function UsageClient(props: {
               Manage plan
             </Link>
           </div>
-          <div className="mt-4 grid gap-8 md:grid-cols-2">
+          <div className="mt-4 max-w-2xl">
             <div>
-              <div className="text-[13px] text-ink-soft">Data credits</div>
+              <div className="text-[13px] text-ink-soft">Credits</div>
               <div className="mt-0.5 text-lg font-semibold">Total balance {fmtCredits(props.balance)}</div>
               {buckets.length > 0 && (
                 <div className="mt-3 flex h-2.5 w-full overflow-hidden rounded-full bg-cream-dark">
@@ -449,29 +445,7 @@ export default function UsageClient(props: {
                 ))}
                 {buckets.length === 0 && <p className="text-sm text-ink-soft">No credits available.</p>}
               </div>
-            </div>
-            <div>
-              <div className="text-[13px] text-ink-soft">Actions</div>
-              <div className="mt-0.5 text-lg font-semibold">Total balance {props.monthlyActions.toLocaleString("en-US")}</div>
-              <div className="mt-3 flex h-2.5 w-full overflow-hidden rounded-full bg-cream-dark">
-                <span
-                  className="bg-[#0a7a44]"
-                  style={{ width: `${props.monthlyActions > 0 ? (actionsRemaining / props.monthlyActions) * 100 : 0}%` }}
-                />
-              </div>
-              <div className="mt-3 space-y-1.5 text-sm">
-                <div className="flex items-center gap-2">
-                  <span className="h-2 w-2 shrink-0 rounded-full bg-[#0a7a44]" aria-hidden />
-                  <span className="text-ink-soft">Remaining this month</span>
-                  <span className="ml-auto font-medium">{actionsRemaining.toLocaleString("en-US")}</span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <span className="h-2 w-2 shrink-0 rounded-full bg-cream-dark" aria-hidden />
-                  <span className="text-ink-soft">Used this month</span>
-                  <span className="ml-auto font-medium">{props.actionsUsed.toLocaleString("en-US")}</span>
-                </div>
-              </div>
-              <p className="mt-2 text-[13px] text-ink-soft">of {props.monthlyActions.toLocaleString("en-US")} on the {props.planName} plan this month</p>
+              <p className="mt-2 text-[13px] text-ink-soft">One credit equals $0.10. Every lookup, enrichment and upgrade is paid from this balance.</p>
             </div>
           </div>
         </>
@@ -523,7 +497,7 @@ export default function UsageClient(props: {
                   <th className="py-2 font-medium">Owner</th>
                   <th className="py-2 font-medium">Usage</th>
                   <th className="py-2 text-right font-medium">Credits used</th>
-                  <th className="py-2 text-right font-medium">Actions used</th>
+                  <th className="py-2 text-right font-medium">Runs</th>
                 </tr>
               </thead>
               <tbody>
@@ -537,7 +511,7 @@ export default function UsageClient(props: {
                   <td className="py-2.5" />
                   <td className="py-2.5" />
                   <td className="py-2.5 text-right font-medium">{fmtCredits(wbTotals.credits)}</td>
-                  <td className="py-2.5 text-right font-medium">{wbTotals.actions}</td>
+                  <td className="py-2.5 text-right font-medium">{wbTotals.runs}</td>
                 </tr>
                 {wbRows.map((r) => (
                   <tr key={r.id} className="border-b border-line/60">
@@ -561,7 +535,7 @@ export default function UsageClient(props: {
                       </span>
                     </td>
                     <td className="py-2.5 text-right">{fmtCredits(r.credits)}</td>
-                    <td className="py-2.5 text-right">{r.actions}</td>
+                    <td className="py-2.5 text-right">{r.runs}</td>
                   </tr>
                 ))}
               </tbody>
@@ -584,7 +558,7 @@ export default function UsageClient(props: {
                 <tr className="border-b border-line text-left text-[13px] text-ink-soft">
                   <th className="py-2 font-medium">Name</th>
                   <th className="py-2 text-right font-medium">Credits used</th>
-                  <th className="py-2 text-right font-medium">Actions used</th>
+                  <th className="py-2 text-right font-medium">Runs</th>
                 </tr>
               </thead>
               <tbody>

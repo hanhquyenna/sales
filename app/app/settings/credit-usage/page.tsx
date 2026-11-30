@@ -1,7 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { getCurrentWorkspace } from "@/lib/auth";
 import { getBalance } from "@/lib/credits";
-import { PLANS, type PlanKey } from "@/lib/pricing";
 import UsageClient, { type JobRow, type LedgerRow } from "@/components/app/UsageClient";
 
 export const dynamic = "force-dynamic";
@@ -12,15 +11,8 @@ export default async function CreditUsagePage() {
   const ctx = await getCurrentWorkspace();
   if (!ctx) return null;
   const wsId = ctx.workspace.id;
-  const sub = ctx.workspace.subscription;
-  const planName = (sub?.planName ?? "Free") as PlanKey;
-  const plan = PLANS[planName] ?? PLANS.Free;
 
-  const monthStart = new Date();
-  monthStart.setDate(1);
-  monthStart.setHours(0, 0, 0, 0);
-
-  const [balance, ledger, jobs, jobsThisMonth, tables, columns] = await Promise.all([
+  const [balance, ledger, jobs, tables, columns] = await Promise.all([
     getBalance(wsId),
     prisma.creditLedger.findMany({
       where: { workspaceId: wsId },
@@ -31,15 +23,6 @@ export default async function CreditUsagePage() {
       where: { workspaceId: wsId },
       orderBy: { createdAt: "desc" },
       take: 1000,
-    }),
-    // Charged actions this month (AUD-096): a job only counts when it
-    // completed with a billable result - status "done" after the AUD-093
-    // lifecycle fix (no-result/refused runs are "failed"), and never for
-    // sandbox runs (never charged). Counting every job row inflated Used
-    // and made this panel contradict the ledger balance on the same screen.
-    prisma.job.findMany({
-      where: { workspaceId: wsId, createdAt: { gte: monthStart }, status: "done" },
-      select: { payload: true },
     }),
     prisma.dataTable.findMany({ where: { workspaceId: wsId }, select: { id: true, name: true } }),
     prisma.tableColumn.findMany({
@@ -78,11 +61,6 @@ export default async function CreditUsagePage() {
     };
   });
 
-  const chargedActionsThisMonth = jobsThisMonth.filter((j) => {
-    try { return (JSON.parse(j.payload) as { sandbox?: boolean }).sandbox !== true; }
-    catch { return true; }
-  }).length;
-
   return (
     <UsageClient
       balance={balance}
@@ -90,9 +68,6 @@ export default async function CreditUsagePage() {
       jobs={jobRows}
       workbooks={tables}
       ownerName={ctx.user.name || ctx.user.email}
-      planName={planName}
-      monthlyActions={plan.monthlyActions}
-      actionsUsed={chargedActionsThisMonth}
     />
   );
 }

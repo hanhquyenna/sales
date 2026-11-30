@@ -44,7 +44,6 @@ export default async function BillingPage() {
     <BillingClient
       planName={planName}
       monthlyCredits={sub?.monthlyGrant ?? plan.monthlyCredits}
-      monthlyActions={plan.monthlyActions}
       billingEmail={ctx.user.email}
       profile={{
         fullName: profile?.fullName ?? "",
