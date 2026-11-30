@@ -34,7 +34,7 @@ const ICONS = {
 };
 
 const WORKSPACE_ITEMS: Item[] = [
-  { href: "/app/settings/general", label: "Workspace", icon: ICONS.workspace },
+  { href: "/app/settings/general", label: "Workspace", icon: ICONS.workspace, aliases: ["/app/settings"] },
   { href: "/app/settings/ai-context", label: "AI context", icon: ICONS.ai },
   { href: "/app/settings/team", label: "Team", icon: ICONS.team },
   { href: "/app/settings/connections", label: "Connections", icon: ICONS.connections },
