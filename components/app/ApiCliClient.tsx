@@ -63,7 +63,7 @@ export default function ApiCliClient({ apiKeyPrefix, searchUsed, jobs }: {
   return (
     <div>
       <div className="flex items-center justify-between">
-        <h1 className="text-xl font-bold">API and CLI</h1>
+        <h1 className="text-2xl font-bold">API and CLI</h1>
         <Link href="/docs" className="font-medium text-accent hover:underline">Developer docs</Link>
       </div>
 

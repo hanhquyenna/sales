@@ -331,7 +331,7 @@ export default function UsageClient(props: {
 
   return (
     <div>
-      <h1 className="text-[28px] font-semibold leading-tight">Usage</h1>
+      <h1 className="text-[22px] font-semibold leading-tight">Usage</h1>
 
       <div className="mt-5 flex flex-wrap gap-1 border-b border-line">
         {TABS.map((t) => (

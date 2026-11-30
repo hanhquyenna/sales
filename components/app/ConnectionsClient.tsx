@@ -260,7 +260,7 @@ export default function ConnectionsClient({ initial, autoConnect }: { initial: C
 
   return (
     <div onClick={() => { /* menus close via their own toggles and selection */ }}>
-      <h1 className="text-[28px] font-semibold leading-tight">Connections</h1>
+      <h1 className="text-[22px] font-semibold leading-tight">Connections</h1>
       <p className="mt-1 text-sm text-ink-soft">
         Manage integrations and connected services for your workspace.
       </p>

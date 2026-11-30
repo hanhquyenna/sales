@@ -45,7 +45,7 @@ export default function AccountClient({
 
   return (
     <div>
-      <h1 className="text-[26px] font-semibold tracking-tight">Your profile</h1>
+      <h1 className="text-[22px] font-semibold tracking-tight">Your profile</h1>
       <div className="mt-5 flex gap-5 border-b border-[#e7e7e4] dark:border-[#2c2c2b]">
         <a href="/app/settings/account" className={tabCls("details")}>Your details</a>
         <a href="/app/settings/account?accountTab=security" className={tabCls("security")}>Security</a>

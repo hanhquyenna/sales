@@ -39,7 +39,7 @@ export default function WorkspaceForm({
 
   return (
     <div>
-      <h1 className="text-[26px] font-semibold tracking-tight">Workspace settings</h1>
+      <h1 className="text-[22px] font-semibold tracking-tight">Workspace settings</h1>
 
       <div className="mt-7">
         <AvatarEditor endpoint="/api/settings/workspace/avatar" dataUrl={workspaceAvatar} initials={workspaceInitials} size={96} shape="square" tone="ink" />

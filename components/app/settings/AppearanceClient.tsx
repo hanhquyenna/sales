@@ -30,7 +30,7 @@ export default function AppearanceClient({ theme }: { theme: string }) {
 
   return (
     <div>
-      <h1 className="text-[26px] font-semibold tracking-tight">Appearance</h1>
+      <h1 className="text-[22px] font-semibold tracking-tight">Appearance</h1>
       <div className="mt-7">
         <div className="text-sm font-semibold">Theme</div>
         <div className="mt-3 space-y-3">
