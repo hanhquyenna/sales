@@ -42,8 +42,8 @@ export default function AppearanceClient({ theme }: { theme: string }) {
                 className="flex items-start gap-3 text-left"
                 role="radio" aria-checked={selected}
               >
-                <span className={`mt-0.5 flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-full border-2 ${selected ? "border-[#2e6be6]" : "border-[#c9c9c6] dark:border-[#4a4a48]"}`}>
-                  {selected && <span className="h-[9px] w-[9px] rounded-full bg-[#2e6be6]" />}
+                <span className={`mt-0.5 flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-full border-2 ${selected ? "border-[#0a7a44]" : "border-[#c9c9c6] dark:border-[#4a4a48]"}`}>
+                  {selected && <span className="h-[9px] w-[9px] rounded-full bg-[#0a7a44]" />}
                 </span>
                 <span>
                   <span className="block text-sm font-medium">{o.label}</span>

@@ -124,8 +124,8 @@ export default function HomeFiles({ firstName, files }: { firstName: string; fil
         </>
       )}
 
-      <div className="mt-10 flex items-center gap-3">
-        <h2 className="text-xl font-bold">All Files</h2>
+      <div className="mt-10 flex flex-wrap items-center gap-3">
+        <h2 className="whitespace-nowrap text-xl font-bold">All Files</h2>
         <div className="ml-auto flex items-center gap-2">
           <input
             value={query}

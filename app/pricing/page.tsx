@@ -118,11 +118,11 @@ export default function PricingPage() {
           <p className="mx-auto mt-5 max-w-[620px] text-[19px] leading-relaxed text-ink-soft">
             Subscribe for monthly credits, top up when you need more, and pay per result. Every price is on this page, in credits, before you run anything.
           </p>
-          <div className="mt-8 inline-flex items-center rounded-[6px] bg-white p-1 ring-1 ring-black/5">
-            <button onClick={() => setAnnual(false)} className={`rounded-[6px] px-4 py-1.5 text-[13.5px] font-semibold transition duration-200 ${!annual ? "bg-ink text-white" : "text-ink-soft hover:text-ink"}`}>
+          <div className="mt-8 inline-flex items-center rounded-[6px] bg-white p-1 ring-1 ring-black/5" role="radiogroup" aria-label="Billing period">
+            <button onClick={() => setAnnual(false)} role="radio" aria-checked={!annual} className={`rounded-[6px] px-4 py-1.5 text-[13.5px] font-semibold transition duration-200 ${!annual ? "bg-ink text-white" : "text-ink-soft hover:text-ink"}`}>
               Monthly
             </button>
-            <button onClick={() => setAnnual(true)} className={`rounded-[6px] px-4 py-1.5 text-[13.5px] font-semibold transition duration-200 ${annual ? "bg-ink text-white" : "text-ink-soft hover:text-ink"}`}>
+            <button onClick={() => setAnnual(true)} role="radio" aria-checked={annual} className={`rounded-[6px] px-4 py-1.5 text-[13.5px] font-semibold transition duration-200 ${annual ? "bg-ink text-white" : "text-ink-soft hover:text-ink"}`}>
               Annual · Save 10%
             </button>
           </div>

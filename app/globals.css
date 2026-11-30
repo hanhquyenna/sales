@@ -149,6 +149,11 @@ html, body {
 
 @media (prefers-reduced-motion: reduce) {
   .marquee-track, .kenburns, .tab-in { animation: none; }
+  /* App shell (AUD-111 remainder): popovers, slide-in panels, toasts and
+     fades appear instantly; the loading spinner keeps turning, slower -
+     it is the only motion left, and it carries state, not decoration. */
+  .animate-pop, .animate-pop-bl, .animate-slide-in, .animate-toast-in, .animate-fade-in { animation: none; }
+  .spinner { animation-duration: 2.4s; }
   .hero-plate-drift, .hero-anim-funnel, .hero-anim-tiles, .hero-anim-mag, .hero-anim-env, .hero-anim-flag { animation: none; }
   .band-flow-strip, .band-bob { animation: none; }
   .carousel-track { transition: none; }
@@ -245,6 +250,12 @@ html:not(.dark) .q-app .hover\:bg-cream-dark:hover { background-color: #efede8; 
 .field-app::placeholder { color: #76746c; font-weight: 400; }
 .dark .field-app { background: #1a1a19; border-color: #3a3a38; color: #f2f1ec; }
 textarea.field-app { height: auto; padding: 8px 10px; line-height: 1.45; }
+/* Icon-bearing field variant: .field-app is unlayered, so its padding
+   beats any Tailwind pl-* utility on the same element - icon inputs that
+   relied on pl-8/pl-9 rendered their text over the icon. This modifier
+   is the one sanctioned way to add the icon inset (icon at left 12px,
+   16px wide, 8px gap). */
+.field-app.field-app-icon { padding-left: 36px; }
 /* Overlay shell — ONE floating-panel spec: 12px radius (capped in-app),
    white panel, hairline, the single overlay shadow, pop animation. */
 .menu-panel { border-radius: 12px; border: 1px solid var(--color-line); background: #fff; padding: 4px; box-shadow: 0 12px 32px rgba(23,22,18,.14), 0 2px 8px rgba(23,22,18,.07); }
@@ -254,6 +265,20 @@ textarea.field-app { height: auto; padding: 8px 10px; line-height: 1.45; }
 .dark .menu-item:hover { background: #2c2c2b; }
 .modal-panel { border-radius: 12px; background: #fff; box-shadow: 0 12px 32px rgba(23,22,18,.14), 0 2px 8px rgba(23,22,18,.07); }
 .dark .modal-panel { background: #1d1d1c; }
+/* Dark surfaces for the table view and find forms (.tv root): these two
+   components compose raw bg-white / token utilities instead of the shared
+   .btn-app/.field-app classes, so their dark values live here - the same
+   pattern as .dark .field-app above. Values match the settings dark
+   palette (#1a1a19 panels, #3a3a38 borders, #f2f1ec text). */
+.dark .tv.tv .bg-white { background-color: #1d1d1b; }
+.dark .tv.tv .bg-\[\#f9f8f6\] { background-color: #222221; }
+.dark .tv.tv .bg-cream { background-color: #222221; }
+.dark .tv.tv .bg-cream-dark { background-color: #2c2c2b; }
+.dark .tv.tv .hover\:bg-\[\#f7f7f5\]:hover, .dark .tv.tv .hover\:bg-\[\#f9f8f6\]:hover, .dark .tv.tv .hover\:bg-cream:hover, .dark .tv.tv .hover\:bg-cream-dark:hover { background-color: #2c2c2b; }
+.dark .tv.tv .text-ink { color: #f2f1ec; }
+.dark .tv.tv .text-ink-soft { color: #a3a29b; }
+.dark .tv.tv .border-line { border-color: #333331; }
+.dark .tv.tv .ring-line { --tw-ring-color: #333331; }
 /* Table header row — one chrome for app grids AND marketing mock tables:
    11px uppercase, ink-soft, hairline bottom border. */
 .tbl-head { border-bottom: 1px solid var(--color-line); font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--color-ink-soft); }

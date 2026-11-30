@@ -1,0 +1,279 @@
+// One-time data migration for the 29 Nov 2026 credit unit change
+// (1 credit: $0.01 -> $0.10, all stored amounts divided by 10).
+//
+// Runs at deploy time, AFTER `prisma db push` and BEFORE the new build
+// serves traffic, so every row present is a legacy (old-unit) row.
+//
+// REWRITTEN (29 Nov 2026) after the double-division incident: the first
+// version kept its marker in a "_quarry_migrations" table that is NOT in
+// the Prisma schema, so `prisma db push --accept-data-loss` dropped the
+// table on the second deploy and the division ran a second time on the
+// live database. Markers now live in "AppMeta", which IS in the schema
+// (model AppMeta), and the legacy table is schema-mapped too (model
+// QuarryMigration), so db push can never drop either again. Phases:
+//
+//   1. div10  - divides CreditLedger.amount/balanceAfter and
+//      Subscription.monthlyGrant by 10, once, guarded by the AppMeta
+//      marker "div10-credit-unit-20261129". If the legacy
+//      "_quarry_migrations" table still holds that marker, it is copied
+//      into AppMeta and the division is skipped.
+//   2. repair - undoes the accidental second division from the faulty
+//      redeploy: multiplies amount/balanceAfter (CreditLedger) and
+//      monthlyGrant (Subscription) by 10 on rows created before
+//      2026-11-29T20:00:00Z - exactly the rows the second run divided.
+//      Guarded by the AppMeta marker "repair-div10-rerun-20261129";
+//      a no-op on any later run.
+//   3. normalisation - ledger-reason cleanup (unchanged, below).
+//
+// Every phase throws on failure, so a broken migration fails the deploy
+// build loudly instead of silently serving wrong balances.
+//
+//   DATABASE_URL=<url> node scripts/migrate-div10.mjs
+import { PrismaClient } from "@prisma/client";
+
+const DIV10_MARKER = "div10-credit-unit-20261129";
+const REPAIR_MARKER = "repair-div10-rerun-20261129";
+const SEEDFIX_MARKER = "seedfix-20261129";
+const SEEDTITLE_MARKER = "seedtitle-20261130";
+// Prisma stores DateTime as UTC wall-clock in TIMESTAMP columns, so the
+// cutoff is passed as a plain timestamp literal: 2026-11-29T20:00:00Z.
+const REPAIR_CUTOFF = "2026-11-29 20:00:00";
+const prisma = new PrismaClient();
+
+async function ensureAppMeta() {
+  await prisma.$executeRawUnsafe(
+    `CREATE TABLE IF NOT EXISTS "AppMeta" ("key" TEXT PRIMARY KEY, "value" TEXT, "createdAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP, "updatedAt" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP)`
+  );
+}
+
+async function getMarker(key) {
+  const rows = await prisma.$queryRawUnsafe(
+    `SELECT "key" FROM "AppMeta" WHERE "key" = $1`,
+    key
+  );
+  return rows.length > 0;
+}
+
+async function setMarker(tx, key, value) {
+  await tx.$executeRawUnsafe(
+    `INSERT INTO "AppMeta" ("key", "value", "updatedAt") VALUES ($1, $2, CURRENT_TIMESTAMP)
+     ON CONFLICT ("key") DO UPDATE SET "value" = EXCLUDED."value", "updatedAt" = CURRENT_TIMESTAMP`,
+    key,
+    value
+  );
+}
+
+async function legacyMarkerPresent() {
+  const tables = await prisma.$queryRawUnsafe(
+    `SELECT 1 FROM information_schema.tables WHERE table_schema = current_schema() AND table_name = '_quarry_migrations'`
+  );
+  if (tables.length === 0) return false;
+  const rows = await prisma.$queryRawUnsafe(
+    `SELECT "name" FROM "_quarry_migrations" WHERE "name" = $1`,
+    DIV10_MARKER
+  );
+  return rows.length > 0;
+}
+
+async function div10() {
+  if (await getMarker(DIV10_MARKER)) {
+    console.log(`[migrate-div10] marker ${DIV10_MARKER} already present in AppMeta - skipping div10.`);
+    return;
+  }
+  if (await legacyMarkerPresent()) {
+    await prisma.$transaction(async (tx) => {
+      await setMarker(tx, DIV10_MARKER, "copied from _quarry_migrations");
+    });
+    console.log(`[migrate-div10] legacy marker found in _quarry_migrations - copied ${DIV10_MARKER} into AppMeta, skipping div10.`);
+    return;
+  }
+  const result = await prisma.$transaction(async (tx) => {
+    const ledgerRows = await tx.$queryRawUnsafe(
+      `SELECT COUNT(*)::int AS n FROM "CreditLedger"`
+    );
+    const ledger = await tx.$executeRawUnsafe(
+      `UPDATE "CreditLedger" SET "amount" = "amount" / 10.0, "balanceAfter" = "balanceAfter" / 10.0`
+    );
+    const subs = await tx.$executeRawUnsafe(
+      `UPDATE "Subscription" SET "monthlyGrant" = "monthlyGrant" / 10.0`
+    );
+    await setMarker(tx, DIV10_MARKER, "applied");
+    return { ledgerCount: ledgerRows[0]?.n ?? 0, ledger, subs };
+  });
+  console.log(
+    `[migrate-div10] applied ${DIV10_MARKER}: CreditLedger rows present=${result.ledgerCount}, updated=${result.ledger}; Subscription rows updated=${result.subs}.`
+  );
+}
+
+async function repair() {
+  if (await getMarker(REPAIR_MARKER)) {
+    console.log(`[migrate-div10] marker ${REPAIR_MARKER} already present in AppMeta - skipping repair.`);
+    return;
+  }
+  const result = await prisma.$transaction(async (tx) => {
+    const ledger = await tx.$executeRawUnsafe(
+      `UPDATE "CreditLedger" SET "amount" = "amount" * 10.0, "balanceAfter" = "balanceAfter" * 10.0 WHERE "createdAt" < $1::timestamp`,
+      REPAIR_CUTOFF
+    );
+    const subs = await tx.$executeRawUnsafe(
+      `UPDATE "Subscription" SET "monthlyGrant" = "monthlyGrant" * 10.0 WHERE "createdAt" < $1::timestamp`,
+      REPAIR_CUTOFF
+    );
+    await setMarker(tx, REPAIR_MARKER, "applied");
+    return { ledger, subs };
+  });
+  console.log(
+    `[migrate-div10] applied ${REPAIR_MARKER}: CreditLedger rows updated=${result.ledger}; Subscription rows updated=${result.subs} (createdAt < ${REPAIR_CUTOFF} UTC).`
+  );
+}
+
+// --- Ledger-reason normalisation (from scripts/normalise-ledger-reasons.mjs) ---
+const VIETNAMESE = /[àáâãèéêìíòóôõùúýăđĩũơưạảấầẩẫậắằẳẵặẹẻẽếềểễệỉịọỏốồổỗộớờởỡợụủứừửữựỳỵỷỹ]/i;
+
+function needsFix(reason) {
+  return /\(demo/i.test(reason) || VIETNAMESE.test(reason);
+}
+
+function cleaned(reason) {
+  if (/grant/i.test(reason)) return "Sign-up grant";
+  const stripped = reason
+    .replace(/\([^)]*\)/g, "")
+    .replace(/\(demo\)/gi, "")
+    .replace(/\s{2,}/g, " ")
+    .trim();
+  return stripped || "Credit adjustment";
+}
+
+async function normaliseLedgerReasons() {
+  const rows = await prisma.creditLedger.findMany({ select: { id: true, reason: true } });
+  const bad = rows.filter((r) => needsFix(r.reason));
+  for (const row of bad) {
+    await prisma.creditLedger.update({
+      where: { id: row.id },
+      data: { reason: cleaned(row.reason) },
+    });
+  }
+  console.log(
+    `[migrate-div10] ledger-reason normalisation: CreditLedger rows present=${rows.length}, normalised=${bad.length}` +
+      (bad.length ? `: ${bad.map((r) => JSON.stringify(r.reason)).join(", ")}` : "")
+  );
+}
+
+// --- Sample-data repair (seedfix) ---
+// Workspaces created before the 29 Nov 2026 seed scrub hold sample-table
+// rows carrying the old seed values: "-demo" company domains, placeholder
+// LinkedIn slugs (/in/demo-N, /in/demo-xN) and Leeds/Sheffield labelled
+// "North West". The pairs below are the exact old -> current values from
+// lib/demo.ts (pre-scrub seed vs scrubbed seed, git 27815f3 + 5720087).
+// TableRow.data is a JSON string; replacements run on the raw JSON text
+// and only rows whose text actually changes are written. LinkedIn
+// patterns include the closing quote of the JSON string value, so
+// "demo-1" can never match inside "demo-10". Guarded by the AppMeta
+// marker "seedfix-20261129"; a no-op when nothing matches.
+const SEEDFIX_REPLACEMENTS = [
+  ["linkedin.com/in/demo-10\"", "linkedin.com/in/chris-fallon\""],
+  ["linkedin.com/in/demo-1\"", "linkedin.com/in/sarah-whitfield\""],
+  ["linkedin.com/in/demo-2\"", "linkedin.com/in/james-oconnell\""],
+  ["linkedin.com/in/demo-3\"", "linkedin.com/in/priya-kaur\""],
+  ["linkedin.com/in/demo-4\"", "linkedin.com/in/tom-ellery\""],
+  ["linkedin.com/in/demo-5\"", "linkedin.com/in/laura-baines\""],
+  ["linkedin.com/in/demo-6\"", "linkedin.com/in/mark-donnelly\""],
+  ["linkedin.com/in/demo-7\"", "linkedin.com/in/emma-sutcliffe\""],
+  ["linkedin.com/in/demo-8\"", "linkedin.com/in/david-anwar\""],
+  ["linkedin.com/in/demo-9\"", "linkedin.com/in/katie-rowland\""],
+  ["linkedin.com/in/demo-x1\"", "linkedin.com/in/nina-calder\""],
+  ["linkedin.com/in/demo-x2\"", "linkedin.com/in/owen-pritchard\""],
+  ["linkedin.com/in/demo-x3\"", "linkedin.com/in/fiona-mcallister\""],
+  ["linkedin.com/in/demo-x4\"", "linkedin.com/in/george-adeyemi\""],
+  ["linkedin.com/in/demo-x5\"", "linkedin.com/in/harriet-lowe\""],
+  ["linkedin.com/in/demo-x6\"", "linkedin.com/in/callum-briggs\""],
+  ["northgate-eng-demo.co.uk", "northgateengineering.co.uk"],
+  ["pennine-construction-demo.co.uk", "pennineconstruction.co.uk"],
+  ["forgebeam-demo.co.uk", "forgeandbeam.co.uk"],
+  ["midland-precision-demo.co.uk", "midlandprecision.co.uk"],
+  ["atlas-civils-demo.co.uk", "atlascivils.co.uk"],
+  ["ridgeway-mech-demo.co.uk", "ridgewaymechanical.co.uk"],
+  ["harbourline-demo.co.uk", "harbourlinebuilding.co.uk"],
+  ["vector-fab-demo.co.uk", "vectorfabrication.co.uk"],
+  ["summit-plant-demo.co.uk", "summitplanthire.co.uk"],
+  ["coregrid-demo.co.uk", "coregridutilities.co.uk"],
+  ["calder-wray-demo.co.uk", "calderandwray.co.uk"],
+  ["severn-bridge-demo.co.uk", "severnbridgecivils.co.uk"],
+  ["kelvin-fab-demo.co.uk", "kelvinfabrications.co.uk"],
+  ["trent-valley-demo.co.uk", "trentvalleyplant.co.uk"],
+  ["solent-marine-demo.co.uk", "solentmarine.co.uk"],
+  ["pennine-rail-demo.co.uk", "penninerail.co.uk"],
+  ["Leeds, North West", "Leeds, Yorkshire"],
+  ["Sheffield, North West", "Sheffield, Yorkshire"],
+];
+
+async function seedfix() {
+  if (await getMarker(SEEDFIX_MARKER)) {
+    console.log(`[migrate-div10] marker ${SEEDFIX_MARKER} already present in AppMeta - skipping seedfix.`);
+    return;
+  }
+  const rows = await prisma.tableRow.findMany({ select: { id: true, data: true } });
+  let updated = 0;
+  await prisma.$transaction(async (tx) => {
+    for (const row of rows) {
+      let data = row.data;
+      for (const [from, to] of SEEDFIX_REPLACEMENTS) {
+        data = data.split(from).join(to);
+      }
+      if (data !== row.data) {
+        await tx.tableRow.update({ where: { id: row.id }, data: { data } });
+        updated++;
+      }
+    }
+    await setMarker(tx, SEEDFIX_MARKER, "applied");
+  });
+  console.log(
+    `[migrate-div10] applied ${SEEDFIX_MARKER}: TableRow rows present=${rows.length}, updated=${updated}.`
+  );
+}
+
+// --- Sample-table title repair (seedtitle) ---
+// The sample table seeded at signup was titled "UK Engineering Employers
+// - NW" (an em-dash variant of the same title also appears in older
+// records), but its rows span the North West, the West Midlands and
+// Yorkshire, so the title now over-promises a region. Rename any table
+// whose title matches one of the old forms exactly to the plain
+// "UK Engineering Employers" (the name lib/accounts.ts seeds today).
+// Guarded by the AppMeta marker "seedtitle-20261130"; a no-op when
+// nothing matches.
+const SEEDTITLE_OLD = ["UK Engineering Employers - NW", "UK Engineering Employers — NW"];
+const SEEDTITLE_NEW = "UK Engineering Employers";
+
+async function seedtitle() {
+  if (await getMarker(SEEDTITLE_MARKER)) {
+    console.log(`[migrate-div10] marker ${SEEDTITLE_MARKER} already present in AppMeta - skipping seedtitle.`);
+    return;
+  }
+  const result = await prisma.$transaction(async (tx) => {
+    const updated = await tx.dataTable.updateMany({
+      where: { name: { in: SEEDTITLE_OLD } },
+      data: { name: SEEDTITLE_NEW },
+    });
+    await setMarker(tx, SEEDTITLE_MARKER, "applied");
+    return updated;
+  });
+  console.log(
+    `[migrate-div10] applied ${SEEDTITLE_MARKER}: DataTable rows renamed=${result.count}.`
+  );
+}
+
+async function main() {
+  await ensureAppMeta();
+  await div10();
+  await repair();
+  await normaliseLedgerReasons();
+  await seedfix();
+  await seedtitle();
+}
+
+main()
+  .catch((e) => {
+    console.error("[migrate-div10] FAILED:", e);
+    process.exit(1);
+  })
+  .finally(() => prisma.$disconnect());

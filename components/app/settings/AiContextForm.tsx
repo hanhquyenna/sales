@@ -46,7 +46,7 @@ export default function AiContextForm({ website, context }: { website: string; c
           <textarea
             value={text} onChange={(e) => setText(e.target.value)} rows={6}
             placeholder="What you sell, who you sell to, and what a good lead looks like."
-            className="mt-1.5 w-full rounded-lg border border-[#d9d9d6] bg-white px-3 py-2 text-sm outline-none placeholder:text-[#a3a29b] focus:border-[#2e6be6] focus:ring-2 focus:ring-[#2e6be6]/20 dark:border-[#3a3a38] dark:bg-[#1a1a19]"
+            className="mt-1.5 w-full rounded-lg border border-[#d9d9d6] bg-white px-3 py-2 text-sm outline-none placeholder:text-[#a3a29b] focus:border-[#0a7a44] focus:ring-2 focus:ring-[#0a7a44]/20 dark:border-[#3a3a38] dark:bg-[#1a1a19]"
           />
         </label>
         <button

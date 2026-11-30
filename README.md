@@ -30,7 +30,7 @@ npm run dev                # http://localhost:3000
 
 Sign up → your workspace is seeded with a **50,000-credit demo grant**
 (ledger reason: "Demo grant — subscription tháng này (demo)") and a demo table
-"UK Engineering Employers — NW" with fictional rows.
+"UK Engineering Employers" with fictional rows.
 
 ### Prisma engines (this VM)
 
