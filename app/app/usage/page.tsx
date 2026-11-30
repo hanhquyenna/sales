@@ -87,15 +87,15 @@ export default async function UsagePage() {
         ) : (
           <table className="mt-3 w-full text-sm">
             <thead><tr className="border-b border-line text-left text-xs uppercase tracking-wide text-ink-soft">
-              <th className="px-3 py-2.5">Action</th><th className="px-3 py-2.5">Charges</th>
-              <th className="px-3 py-2.5">Share</th><th className="px-3 py-2.5 text-right">Credits</th>
+              <th className="px-3 py-2">Action</th><th className="px-3 py-2">Charges</th>
+              <th className="px-3 py-2">Share</th><th className="px-3 py-2 text-right">Credits</th>
             </tr></thead>
             <tbody>
               {spendRows.map(([label, v]) => (
                 <tr key={label} className="border-b border-line/60">
-                  <td className="px-3 py-2.5 font-medium">{label}</td>
-                  <td className="px-3 py-2.5">{v.count}</td>
-                  <td className="px-3 py-2.5">
+                  <td className="px-3 py-2">{label}</td>
+                  <td className="px-3 py-2">{v.count}</td>
+                  <td className="px-3 py-2">
                     <span className="flex items-center gap-2">
                       <span className="h-1.5 w-28 overflow-hidden rounded-full bg-cream-dark">
                         <span className="block h-full bg-accent" style={{ width: `${totalSpend ? Math.round((v.total / totalSpend) * 100) : 0}%` }} />
@@ -103,12 +103,12 @@ export default async function UsagePage() {
                       {totalSpend ? Math.round((v.total / totalSpend) * 100) : 0}%
                     </span>
                   </td>
-                  <td className="px-3 py-2.5 text-right font-medium">−{fmtCredits(v.total)}</td>
+                  <td className="px-3 py-2 text-right font-medium">−{fmtCredits(v.total)}</td>
                 </tr>
               ))}
               <tr>
-                <td className="px-3 py-2.5 font-bold">Total spend</td><td></td><td></td>
-                <td className="px-3 py-2.5 text-right font-bold">−{fmtCredits(totalSpend)}</td>
+                <td className="px-3 py-2 font-bold">Total spend</td><td></td><td></td>
+                <td className="px-3 py-2 text-right font-bold">−{fmtCredits(totalSpend)}</td>
               </tr>
             </tbody>
           </table>
@@ -124,17 +124,17 @@ export default async function UsagePage() {
         ) : (
           <table className="mt-3 w-full text-sm">
             <thead><tr className="border-b border-line text-left text-xs uppercase tracking-wide text-ink-soft">
-              <th className="px-3 py-2.5">Table</th><th className="px-3 py-2.5">Runs</th>
-              <th className="px-3 py-2.5">Completed</th><th className="px-3 py-2.5">Last run</th><th className="px-3 py-2.5"></th>
+              <th className="px-3 py-2">Table</th><th className="px-3 py-2">Runs</th>
+              <th className="px-3 py-2">Completed</th><th className="px-3 py-2">Last run</th><th className="px-3 py-2"></th>
             </tr></thead>
             <tbody>
               {tableRows.map(([tid, v]) => (
                 <tr key={tid} className="border-b border-line/60">
-                  <td className="px-3 py-2.5 font-medium">{tableNames[tid] ?? tid}</td>
-                  <td className="px-3 py-2.5">{v.runs}</td>
-                  <td className="px-3 py-2.5">{v.done}</td>
-                  <td className="px-3 py-2.5">{v.last.toLocaleString("en-GB")}</td>
-                  <td className="px-3 py-2.5"><Link href={`/app/tables/${tid}`} className="font-medium text-accent hover:underline">Open</Link></td>
+                  <td className="px-3 py-2">{tableNames[tid] ?? tid}</td>
+                  <td className="px-3 py-2">{v.runs}</td>
+                  <td className="px-3 py-2">{v.done}</td>
+                  <td className="px-3 py-2">{v.last.toLocaleString("en-GB")}</td>
+                  <td className="px-3 py-2"><Link href={`/app/tables/${tid}`} className="font-medium text-accent hover:underline">Open</Link></td>
                 </tr>
               ))}
             </tbody>

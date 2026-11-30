@@ -427,21 +427,21 @@ export default function FindForm({ kind, variant = "standard" }: { kind: "compan
             <table className="w-full text-sm">
               <thead>
                 {kind === "companies" ? (
-                  <tr className="border-b border-line text-left text-xs font-medium text-ink-soft">
-                    <th className="w-10 px-3 py-2 font-medium">#</th>
-                    <th className="px-3 py-2 font-medium"><ThIcon type="text" />Name</th>
-                    <th className="px-3 py-2 font-medium"><ThIcon type="text" />Description</th>
-                    <th className="px-3 py-2 font-medium"><ThIcon type="text" />Primary industry</th>
-                    <th className="px-3 py-2 font-medium"><ThIcon type="text" />Size</th>
-                    <th className="px-3 py-2 font-medium"><ThIcon type="text" />Type</th>
+                  <tr className="border-b border-line text-left text-xs text-ink-soft">
+                    <th className="w-10 px-3 py-2">#</th>
+                    <th className="px-3 py-2"><ThIcon type="text" />Name</th>
+                    <th className="px-3 py-2"><ThIcon type="text" />Description</th>
+                    <th className="px-3 py-2"><ThIcon type="text" />Primary industry</th>
+                    <th className="px-3 py-2"><ThIcon type="text" />Size</th>
+                    <th className="px-3 py-2"><ThIcon type="text" />Type</th>
                   </tr>
                 ) : (
-                  <tr className="border-b border-line text-left text-xs font-medium text-ink-soft">
-                    <th className="w-10 px-3 py-2 font-medium">#</th>
-                    <th className="px-3 py-2 font-medium"><ThIcon type="text" />Name</th>
-                    <th className="px-3 py-2 font-medium"><ThIcon type="text" />Experiences</th>
-                    <th className="px-3 py-2 font-medium"><ThIcon type="text" />Location</th>
-                    <th className="px-3 py-2 font-medium"><ThIcon type="link" />LinkedIn URL</th>
+                  <tr className="border-b border-line text-left text-xs text-ink-soft">
+                    <th className="w-10 px-3 py-2">#</th>
+                    <th className="px-3 py-2"><ThIcon type="text" />Name</th>
+                    <th className="px-3 py-2"><ThIcon type="text" />Experiences</th>
+                    <th className="px-3 py-2"><ThIcon type="text" />Location</th>
+                    <th className="px-3 py-2"><ThIcon type="link" />LinkedIn URL</th>
                   </tr>
                 )}
               </thead>

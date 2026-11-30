@@ -324,7 +324,7 @@ export default function AppShell({ data, children }: { data: ShellData; children
           </Link>
         </aside>
       ) : (
-        <aside className="sticky top-0 flex h-screen w-[52px] shrink-0 flex-col border-r border-line bg-white px-1.5 py-4 dark:border-[#2c2c2b] dark:bg-[#191918] md:w-60 md:px-3">
+        <aside className="sticky top-0 flex h-screen w-[52px] shrink-0 flex-col border-r border-line bg-white px-1.5 py-4 dark:border-[#2c2c2b] dark:bg-[#191918] md:w-[224px] md:px-3">
           <Link href="/app" className="mb-4 flex items-center justify-center gap-2 px-1 md:justify-start">
             <Image src="/brand/quarry-mark.webp" alt="Quarry" width={64} height={58} className="h-[26px] w-[26px] rounded object-contain" />
             <span className="hidden text-lg font-extrabold tracking-tight md:inline">Quarry</span>

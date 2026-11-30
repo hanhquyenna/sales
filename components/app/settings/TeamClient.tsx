@@ -68,7 +68,7 @@ export default function TeamClient({ members: initial, myRole }: { members: Team
   return (
     <div>
       <div className="flex items-start justify-between">
-        <h1 className="text-[26px] font-semibold tracking-tight">Team</h1>
+        <h1 className="text-[22px] font-semibold tracking-tight">Team</h1>
         <div ref={docsRef} className="relative">
           <button type="button" onClick={() => setDocsOpen((v) => !v)} className="flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-sm font-medium ring-1 ring-[#d4d4d0] hover:bg-[#f4f4f2] dark:ring-[#3a3a38] dark:hover:bg-[#1d1d1c]">
             <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={1.8}><path d="M5 3h13a1 1 0 0 1 1 1v16l-3-2-2.5 2L11 18l-3 2V4a1 1 0 0 1 1-1" /><path d="M9 8h6M9 12h6" /></svg>

@@ -156,7 +156,7 @@ export default function SettingsShell({
         {/* Left rail — hidden below md: at 420px the 224px rail + the
             breadcrumb chrome overflowed the viewport (AUD-145); mobile gets
             the horizontal settings nav below the breadcrumb instead. */}
-        <aside className="sticky top-0 hidden h-screen w-[224px] shrink-0 flex-col overflow-y-auto border-r border-[#e7e7e4] bg-[#f7f9fc] px-3 py-3 md:flex dark:border-[#2c2c2b] dark:bg-[#191918]">
+        <aside className="sticky top-0 hidden h-screen w-[224px] shrink-0 flex-col overflow-y-auto border-r border-[#e7e7e4] bg-white px-3 py-3 md:flex dark:border-[#2c2c2b] dark:bg-[#191918]">
           <div ref={wsRef} className="relative">
             <button
               type="button" onClick={() => setWsOpen((v) => !v)}
