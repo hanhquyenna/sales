@@ -19,8 +19,12 @@ export interface TrackedPriceView {
   tier: "fresh" | "aging" | "stale";
   sellLabel: string | null;
   sellUsd: number | null;
+  sellCredits: number | null;
   sellable: boolean;
+  costCredits: number | null;
+  costCreditsApprox: boolean;
   margin: number | null;
+  marginApprox: boolean;
 }
 
 export interface TrackedVendorView {
@@ -176,8 +180,10 @@ export default function VendorTracking({ vendors }: { vendors: TrackedVendorView
                         <thead><tr className="border-b border-line text-left text-xs font-medium text-ink-soft">
                           <th className="px-4 py-2.5">Service</th>
                           <th className="px-4 py-2.5">Their price</th>
+                          <th className="px-4 py-2.5">Cost (credits)</th>
                           <th className="px-4 py-2.5">Model</th>
                           <th className="px-4 py-2.5">We sell at</th>
+                          <th className="px-4 py-2.5">We sell (credits)</th>
                           <th className="px-4 py-2.5">Margin</th>
                           <th className="px-4 py-2.5">Source</th>
                           <th className="px-4 py-2.5">Date</th>
@@ -187,9 +193,11 @@ export default function VendorTracking({ vendors }: { vendors: TrackedVendorView
                             <tr key={p.service} className="border-b border-line/50 align-top">
                               <td className="px-4 py-2.5 font-medium">{p.service}{p.priceNote && <div className="mt-0.5 max-w-[340px] text-xs font-normal text-ink-soft">{p.priceNote}</div>}</td>
                               <td className="whitespace-nowrap px-4 py-2.5 font-semibold">{fmtPrice(p)}</td>
+                              <td className="whitespace-nowrap px-4 py-2.5 font-semibold">{p.costCredits != null ? `${p.costCreditsApprox ? "≈" : ""}${p.costCredits.toLocaleString("en-US")} cr` : "—"}</td>
                               <td className="whitespace-nowrap px-4 py-2.5 text-ink-soft">{p.pricingModel}</td>
                               <td className="whitespace-nowrap px-4 py-2.5">{p.sellUsd != null ? `$${p.sellUsd.toLocaleString("en-US")}` : "—"}</td>
-                              <td className="whitespace-nowrap px-4 py-2.5">{p.margin != null ? `${p.margin}%` : p.sellUsd != null && !p.sellable ? "not on sale" : "—"}</td>
+                              <td className="whitespace-nowrap px-4 py-2.5 font-semibold">{p.sellCredits != null ? `${p.sellCredits.toLocaleString("en-US")} cr` : "—"}</td>
+                              <td className="whitespace-nowrap px-4 py-2.5">{p.margin != null ? `${p.marginApprox ? "≈" : ""}${p.margin}%` : p.sellUsd != null && !p.sellable ? "not on sale" : "—"}</td>
                               <td className="max-w-[220px] px-4 py-2.5 text-xs text-ink-soft">{p.source}</td>
                               <td className="whitespace-nowrap px-4 py-2.5"><span className="text-xs">{p.sourceDateLabel}</span> <span className={`text-xs font-medium ${TIER_STYLE[p.tier]}`}>({p.ageDays}d · {TIER_LABEL[p.tier]})</span></td>
                             </tr>
@@ -210,7 +218,9 @@ export default function VendorTracking({ vendors }: { vendors: TrackedVendorView
       <p className="mt-3 text-xs text-ink-soft">
         Read-only tracking. Prices enter from the research files (price book, supplier map, sweeps) — each row shows its source and the
         date it was captured; rows older than 90 days are flagged stale and drop out of routing until re-verified. Margins are computed
-        against our decided sell prices in lib/pricing.ts and are shown for orientation only.
+        against our decided sell prices in lib/pricing.ts and are shown for orientation only. Credits use 1 credit = $0.10; a
+        non-USD cost converts only via a USD equivalent stated in a research source for the same service (marked ≈) — no FX rate is ever
+        guessed. Unpriced rows stay “Not tracked” until a supplier replies.
       </p>
     </div>
   );
