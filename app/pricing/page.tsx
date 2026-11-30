@@ -248,7 +248,7 @@ export default function PricingPage() {
                 {ACTIONS.map(([name, price, note]) => (
                   <tr key={name} className="border-b border-line/70 transition-colors duration-150 last:border-0 hover:bg-cream/60">
                     <td className="px-6 py-4 font-medium">{name}</td>
-                    <td className="px-6 py-4">
+                    <td className="whitespace-nowrap px-6 py-4">
                       {price}
                       {note === "NOT ON SALE YET" && (
                         <span className="ml-2 whitespace-nowrap rounded-[6px] bg-tint-peach px-2.5 py-0.5 align-middle text-[11px] font-bold uppercase tracking-[0.06em] text-ink">Not on sale yet</span>
