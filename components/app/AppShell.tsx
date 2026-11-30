@@ -196,6 +196,23 @@ export default function AppShell({ data, children }: { data: ShellData; children
   useEffect(() => { setNotifs(data.notifications); }, [data.notifications]);
   const [notifFilter, setNotifFilter] = useState<"All" | "Unread" | "Read">("All");
   const [notifFilterOpen, setNotifFilterOpen] = useState(false);
+  // The filter menu is a popover inside the notifications popover: it gets
+  // the same dismiss contract (Escape + outside pointerdown) scoped to its
+  // own group, and it never survives the panel closing.
+  usePopoverDismiss(notifFilterOpen, () => setNotifFilterOpen(false), "notif-filter");
+  useEffect(() => { if (!notifOpen) setNotifFilterOpen(false); }, [notifOpen]);
+  // Layered Escape (the TableView standard): with the filter menu open,
+  // Escape closes only the menu; the panel's own Escape handler runs on
+  // the next press. Capture phase + stopImmediatePropagation keeps the
+  // shell-level dismiss listeners from also firing on the same press.
+  useEffect(() => {
+    if (!notifFilterOpen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") { e.stopImmediatePropagation(); setNotifFilterOpen(false); }
+    };
+    document.addEventListener("keydown", onKey, true);
+    return () => document.removeEventListener("keydown", onKey, true);
+  }, [notifFilterOpen]);
   const unreadCount = notifs.filter((n) => !n.read).length;
   const visibleNotifs = notifs.filter((n) =>
     notifFilter === "All" ? true : notifFilter === "Unread" ? !n.read : n.read,
@@ -445,7 +462,7 @@ export default function AppShell({ data, children }: { data: ShellData; children
           <div data-popover className="animate-pop fixed right-3 top-[52px] z-[70] flex max-h-[min(560px,calc(100vh-64px))] w-[350px] max-w-[calc(100vw-24px)] flex-col overflow-hidden rounded-2xl bg-white shadow-2xl ring-1 ring-line dark:bg-[#222221] dark:ring-[#2c2c2b]">
             <div className="flex items-center gap-2 px-4 pb-2 pt-3.5">
               <div className="text-sm font-semibold">Notifications</div>
-              <div className="relative">
+              <div className="relative" data-popover="notif-filter">
                 <button
                   onClick={() => setNotifFilterOpen((v) => !v)}
                   className="flex items-center gap-1 rounded-md px-1.5 py-1 text-[13px] text-ink-soft hover:bg-cream dark:text-[#a3a29b] dark:hover:bg-[#2c2c2b]"

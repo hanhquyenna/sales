@@ -16,6 +16,7 @@ export default function TeamClient({ members: initial, myRole }: { members: Team
   const [roleFilter, setRoleFilter] = useState("All");
   const [statusFilter, setStatusFilter] = useState("All");
   const [query, setQuery] = useState("");
+  const [nameSort, setNameSort] = useState<"asc" | "desc">("asc");
   const [docsOpen, setDocsOpen] = useState(false);
   const [inviteOpen, setInviteOpen] = useState(false);
   const [accessFor, setAccessFor] = useState<TeamMember | null>(null);
@@ -36,7 +37,10 @@ export default function TeamClient({ members: initial, myRole }: { members: Team
     const q = query.trim().toLowerCase();
     if (q && !`${m.name} ${m.email}`.toLowerCase().includes(q)) return false;
     return true;
-  }), [members, roleFilter, statusFilter, query]);
+  }).sort((a, b) => {
+    const cmp = (a.name || a.email).localeCompare(b.name || b.email);
+    return nameSort === "asc" ? cmp : -cmp;
+  }), [members, roleFilter, statusFilter, query, nameSort]);
 
   async function changeRole(m: TeamMember, role: string) {
     const res = await fetch("/api/settings/team", { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: m.id, role }) });
@@ -81,7 +85,7 @@ export default function TeamClient({ members: initial, myRole }: { members: Team
       <p className="mt-1.5 text-sm text-[#73726c] dark:text-[#a3a29b]">Invite members to collaborate in your workspace.</p>
 
       <div className="mt-6 border-b border-[#e7e7e4] dark:border-[#2c2c2b]">
-        <span className="inline-block border-b-2 border-[#2e6be6] pb-2.5 text-sm font-medium text-[#2e6be6]">Members {members.length}</span>
+        <span className="inline-block border-b-2 border-[#0a7a44] pb-2.5 text-sm font-medium text-[#0a7a44]">Members {members.length}</span>
       </div>
 
       <div className="mt-4 flex flex-wrap items-center gap-2">
@@ -90,7 +94,7 @@ export default function TeamClient({ members: initial, myRole }: { members: Team
         <div className="flex-1" />
         <div className="relative">
           <svg viewBox="0 0 24 24" className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-[#a3a29b]" fill="none" stroke="currentColor" strokeWidth={2}><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
-          <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search members" className="w-[220px] rounded-lg border border-[#d9d9d6] bg-white py-1.5 pl-8 pr-3 text-[13px] outline-none placeholder:text-[#a3a29b] focus:border-[#2e6be6] focus:ring-2 focus:ring-[#2e6be6]/20 dark:border-[#3a3a38] dark:bg-[#1a1a19]" />
+          <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search members" className="w-[220px] rounded-lg border border-[#d9d9d6] bg-white py-1.5 pl-8 pr-3 text-[13px] outline-none placeholder:text-[#a3a29b] focus:border-[#0a7a44] focus:ring-2 focus:ring-[#0a7a44]/20 dark:border-[#3a3a38] dark:bg-[#1a1a19]" />
         </div>
         {isAdmin && (
           <a href="/api/settings/team/export" className="rounded-lg px-3 py-1.5 text-[13px] font-medium ring-1 ring-[#d4d4d0] hover:bg-[#f4f4f2] dark:ring-[#3a3a38] dark:hover:bg-[#1d1d1c]">Export CSV</a>
@@ -102,9 +106,9 @@ export default function TeamClient({ members: initial, myRole }: { members: Team
 
       <div className="mt-4">
         <div className="grid grid-cols-[1fr_140px_40px] items-center gap-3 border-b border-[#e7e7e4] pb-2 text-[13px] text-[#73726c] dark:border-[#2c2c2b] dark:text-[#a3a29b]">
-          <span className="flex items-center gap-1">Name
-            <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth={2}><path d="M12 5v14M6 13l6 6 6-6" /></svg>
-          </span>
+          <button type="button" onClick={() => setNameSort((s) => (s === "asc" ? "desc" : "asc"))} aria-label={`Sort by name, currently ${nameSort === "asc" ? "A to Z" : "Z to A"} - activate to reverse`} className="flex items-center gap-1 hover:text-[#16150f] dark:hover:text-white">Name
+            <svg viewBox="0 0 24 24" className={`h-3.5 w-3.5 ${nameSort === "asc" ? "rotate-180" : ""}`} fill="none" stroke="currentColor" strokeWidth={2}><path d="M12 5v14M6 13l6 6 6-6" /></svg>
+          </button>
           <span>Role</span>
           <span />
         </div>
@@ -229,7 +233,7 @@ function AccessPanel({ member: m, onClose }: { member: TeamMember; onClose: () =
               : `This member has the ${m.role} role in this workspace.`}
           </p>
           <div className="mt-6 border-b border-[#e7e7e4] dark:border-[#2c2c2b]">
-            <span className="inline-block border-b-2 border-[#2e6be6] pb-2 text-sm font-medium text-[#2e6be6]">Connections</span>
+            <span className="inline-block border-b-2 border-[#0a7a44] pb-2 text-sm font-medium text-[#0a7a44]">Connections</span>
           </div>
           <p className="mt-5 text-sm text-[#73726c] dark:text-[#a3a29b]">This user doesn&apos;t have access to any connections.</p>
         </div>
@@ -293,7 +297,7 @@ function InviteDialog({ onClose, onDone }: { onClose: () => void; onDone: () => 
             </button>
           ))}
         </div>
-        <a href="/docs" className="flex items-center gap-1 text-[13px] font-medium text-[#2e6be6] hover:underline">
+        <a href="/docs" className="flex items-center gap-1 text-[13px] font-medium text-[#0a7a44] hover:underline">
           Set up SCIM
           <svg viewBox="0 0 24 24" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth={2}><path d="M7 17 17 7M9 7h8v8" /></svg>
         </a>

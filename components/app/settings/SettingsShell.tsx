@@ -111,6 +111,7 @@ export default function SettingsShell({
   const wsRef = useRef<HTMLDivElement>(null);
   const helpRef = useRef<HTMLDivElement>(null);
   const notifRef = useRef<HTMLDivElement>(null);
+  const filterRef = useRef<HTMLSpanElement>(null);
 
   // Theme is applied at the app root (ThemeApplier toggles .dark on <html>
   // from the saved preference); this shell only consumes dark: variants.
@@ -119,10 +120,31 @@ export default function SettingsShell({
       if (wsRef.current && !wsRef.current.contains(e.target as Node)) setWsOpen(false);
       if (helpRef.current && !helpRef.current.contains(e.target as Node)) setHelpOpen(false);
       if (notifRef.current && !notifRef.current.contains(e.target as Node)) setNotifOpen(false);
+      // The filter menu inside the notifications panel closes on any
+      // pointerdown outside its own subtree, like every other popover.
+      if (filterRef.current && !filterRef.current.contains(e.target as Node)) setNotifFilterOpen(false);
     }
     document.addEventListener("mousedown", onDoc);
     return () => document.removeEventListener("mousedown", onDoc);
   }, []);
+
+  // Escape closes the topmost open surface first (the filter menu), then
+  // whichever shell popover is open - the same layered contract as the
+  // app shell and the table view.
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      if (e.key !== "Escape") return;
+      if (notifFilterOpen) { setNotifFilterOpen(false); return; }
+      setWsOpen(false);
+      setHelpOpen(false);
+      setNotifOpen(false);
+    }
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [notifFilterOpen]);
+
+  // The filter menu never survives its panel closing.
+  useEffect(() => { if (!notifOpen) setNotifFilterOpen(false); }, [notifOpen]);
 
   const current = ALL_ITEMS.find((i) =>
     [i.href, ...(i.aliases ?? [])].some((p) => pathname === p || pathname.startsWith(p + "/")),
@@ -232,7 +254,7 @@ export default function SettingsShell({
                   <div className="animate-pop absolute right-0 top-full z-50 mt-2 w-[350px] max-w-[calc(100vw-24px)] rounded-2xl bg-white p-2 shadow-2xl ring-1 ring-black/10 dark:bg-[#222221] dark:ring-white/10">
                     <div className="flex items-center gap-2 px-3 py-2">
                       <span className="text-sm font-semibold">Notifications</span>
-                      <span className="relative">
+                      <span className="relative" ref={filterRef}>
                         <button type="button" onClick={() => setNotifFilterOpen((v) => !v)} className="flex items-center gap-1 rounded-md px-1.5 py-1 text-[13px] text-[#73726c] hover:bg-[#f4f4f2] dark:text-[#a3a29b] dark:hover:bg-[#2c2c2b]" aria-expanded={notifFilterOpen}>
                           {notifFilter} <span aria-hidden>⌄</span>
                         </button>

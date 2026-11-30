@@ -108,15 +108,19 @@ export default function PlanSelectorClient(props: {
 
       <div className="mt-10 flex items-center justify-between">
         <h2 className="text-xl font-semibold">Customize your plan</h2>
-        <div className="flex rounded-md border border-line bg-white p-1 text-sm">
+        <div className="flex rounded-md border border-line bg-white p-1 text-sm" role="radiogroup" aria-label="Billing period">
           <button
             onClick={() => setPeriod("monthly")}
+            role="radio"
+            aria-checked={period === "monthly"}
             className={`rounded px-3.5 py-1 font-medium ${period === "monthly" ? "bg-cream-dark" : "text-ink-soft"}`}
           >
             Monthly
           </button>
           <button
             onClick={() => setPeriod("annual")}
+            role="radio"
+            aria-checked={period === "annual"}
             className={`rounded px-3.5 py-1 font-medium ${period === "annual" ? "bg-cream-dark" : "text-ink-soft"}`}
           >
             Annual · <span className="text-accent">Save 10%</span>

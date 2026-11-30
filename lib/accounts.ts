@@ -53,7 +53,7 @@ export async function createAccount(input: {
   const table = await prisma.dataTable.create({
     data: {
       workspaceId: workspace.id,
-      name: "UK Engineering Employers - NW",
+      name: "UK Engineering Employers",
       sourceType: "demo",
       filters: JSON.stringify({ demo: true }),
     },

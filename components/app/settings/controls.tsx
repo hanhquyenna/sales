@@ -107,7 +107,7 @@ export function IconInput({ icon, ...props }: { icon: React.ReactNode } & React.
   return (
     <div className="relative w-full max-w-[480px]">
       <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[#73726c]">{icon}</span>
-      <input {...props} className={`${inputCls} pl-9`} />
+      <input {...props} className={`${inputCls} field-app-icon`} />
     </div>
   );
 }

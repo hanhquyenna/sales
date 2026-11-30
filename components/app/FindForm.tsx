@@ -183,10 +183,15 @@ export default function FindForm({ kind, variant = "standard" }: { kind: "compan
     if (!res.ok) { push("Could not create table", j.error || ""); return; }
     push("Table created", `Charged ${fmtCredits(j.charged)} credits (${fmtCredits(kind === "people" ? ACTIONS.find_people.credits : ACTIONS.find_company.credits)} credit/row).`);
     router.push(`/app/tables/${j.tableId}`);
+    // The find charged the workspace, but the shared app layout (which
+    // owns the header/sidebar credit counter) is NOT refetched by a
+    // client-side push alone - without this refresh the counter keeps
+    // showing the pre-run balance until a manual reload.
+    router.refresh();
   }
 
   return (
-    <div>
+    <div className="tv">
       {/* Header - Clay shots 07/08 */}
       <div className="flex items-center gap-3">
         <h1 className="text-lg font-semibold">{title}</h1>
@@ -233,7 +238,7 @@ export default function FindForm({ kind, variant = "standard" }: { kind: "compan
                 value={criteriaQuery}
                 onChange={(e) => setCriteriaQuery(e.target.value)}
                 placeholder="Search filters"
-                className={`${inputCls} pl-8`}
+                className={`${inputCls} field-app-icon`}
               />
             </div>
 

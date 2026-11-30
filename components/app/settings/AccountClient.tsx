@@ -41,7 +41,7 @@ export default function AccountClient({
   }
 
   const tabCls = (t: Tab) =>
-    `border-b-2 px-1 pb-2.5 text-sm ${tab === t ? "border-[#2e6be6] font-medium text-[#2e6be6]" : "border-transparent text-[#3c3b36] hover:text-black dark:text-[#c9c8c2] dark:hover:text-white"}`;
+    `border-b-2 px-1 pb-2.5 text-sm ${tab === t ? "border-[#0a7a44] font-medium text-[#0a7a44]" : "border-transparent text-[#3c3b36] hover:text-black dark:text-[#c9c8c2] dark:hover:text-white"}`;
 
   return (
     <div>
@@ -61,7 +61,7 @@ export default function AccountClient({
               <FieldLabel helper="The name associated with this account">Name</FieldLabel>
               <div className="relative mt-2.5 w-full max-w-[480px]">
                 <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[#73726c]">{personIcon}</span>
-                <input value={nameVal} onChange={(e) => setNameVal(e.target.value)} className={`${inputCls} pl-9`} />
+                <input value={nameVal} onChange={(e) => setNameVal(e.target.value)} className={`${inputCls} field-app-icon`} />
               </div>
             </div>
             <div>

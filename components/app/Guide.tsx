@@ -27,6 +27,15 @@ export function GuideOverlay({
       if (!localStorage.getItem("quarry_guide_seen")) setOpen(true);
     } catch { /* ignore */ }
   }, [forceOpen, dismissed, surfaceAllowed]);
+  // Escape dismisses the guide, same as Skip (declared before the early
+  // return so the hook order is stable; it only acts while open).
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") close(); };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open ]);
   if (!open) return null;
   const last = step === STEPS.length - 1;
   function close() {

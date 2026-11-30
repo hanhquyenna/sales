@@ -873,7 +873,7 @@ export default function TableView({
   }
 
   return (
-    <div>
+    <div className="tv">
       {/* Breadcrumb - reference table view: Home / workbook ▾ / table ▾ */}
       <div className="flex items-center gap-2 text-sm text-ink-soft">
         <Link href="/app" className="hover:underline">Home</Link> <span>/</span>
@@ -935,7 +935,7 @@ export default function TableView({
         <span className="rounded-md border border-line bg-white px-2.5 py-1">Default view</span>
         <span className="relative" data-popover="colvis">
           <button
-            onClick={() => { setMenuState(null); setRowMenuId(null); setColMenuId(null); setColVisOpen((v) => !v); }}
+            onClick={() => { setMenuState(null); setRowMenuId(null); setColMenuId(null); setFilterOpen(false); setSearchOpen(false); setColVisOpen((v) => !v); }}
             title="Show or hide columns"
             className="rounded-md border border-line bg-white px-2.5 py-1 hover:bg-[#f7f7f5]"
           >
@@ -1085,7 +1085,7 @@ export default function TableView({
                     <span className="flex items-center gap-2">
                       <button
                         data-popover="colmenu"
-                        onClick={() => { setMenuState(null); setRowMenuId(null); setColVisOpen(false); setColMenuId((m) => (m === c.id ? null : c.id)); }}
+                        onClick={() => { setMenuState(null); setRowMenuId(null); setColVisOpen(false); setFilterOpen(false); setSearchOpen(false); setColMenuId((m) => (m === c.id ? null : c.id)); }}
                         title={`${c.label} - column menu`}
                         className="truncate text-left text-[13px] font-medium text-ink-soft hover:text-ink"
                       >
@@ -1158,7 +1158,7 @@ export default function TableView({
                     <input type="checkbox" checked={selected.has(r.id)} onChange={() => toggleRow(r.id)} className="accent-[#0a7a44]" />
                     <button
                       data-popover="row"
-                      onClick={() => { setMenuState(null); setFilterOpen(false); setSearchOpen(false); setRowMenuId((m) => (m === r.id ? null : r.id)); }}
+                      onClick={() => { setMenuState(null); setFilterOpen(false); setSearchOpen(false); setColMenuId(null); setColVisOpen(false); setRowMenuId((m) => (m === r.id ? null : r.id)); }}
                       title="Row actions"
                       className={`rounded px-0.5 text-ink-soft hover:text-ink ${rowMenuId === r.id ? "opacity-100" : "opacity-0 group-hover:opacity-100"}`}
                     >⋯</button>
