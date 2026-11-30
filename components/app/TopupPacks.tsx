@@ -1,12 +1,16 @@
 "use client";
 import { useEffect, useState } from "react";
-import { TOPUP_PACKS, fmtCredits, fmtUsd } from "@/lib/pricing";
+import { TOPUP_PACKS } from "@/lib/pricing";
+import { PackCards } from "@/components/billing/PackCard";
 import { useToasts } from "./Toasts";
 
 // Top-up packs (lib/pricing.ts TOPUP_PACKS: 1,000 / 5,000 / 10,000 credits,
-// USD derived at 1 credit = $0.10). Payment is real Stripe Checkout:
-// the button creates a Checkout Session and credits are granted by the
-// Stripe webhook when payment completes - never instantly here. The
+// USD derived at 1 credit = $0.10), rendered with the SAME shared
+// PackCard component as the pricing page (owner rule, 30 Nov 2026:
+// money surfaces share one component, never a visual copy). Payment is
+// real Stripe Checkout: the card CTA runs the existing buy() handler
+// below - it creates a Checkout Session and credits are granted by the
+// Stripe webhook when payment completes, never instantly here. The
 // buttons are never disabled into a dead end: when Stripe is not
 // configured the checkout API answers "Checkout is not available yet."
 // and that message is surfaced to the user on click.
@@ -45,21 +49,20 @@ export default function TopupPacks() {
 
   return (
     <div>
-      <div className="grid gap-3 sm:grid-cols-3">
-        {TOPUP_PACKS.map(({ credits, usd }) => (
-          <div key={credits} className="rounded-2xl bg-cream p-4 ring-1 ring-line">
-            <div className="font-bold">{fmtCredits(credits)} credits</div>
-            <div className="mt-0.5 text-xs text-ink-soft">{fmtUsd(usd)} one-time · credits never expire</div>
-            <button
-              onClick={() => buy(credits)}
-              disabled={busy !== null}
-              className="mt-3 flex h-9 w-full items-center justify-center rounded-md bg-accent text-sm font-medium text-white hover:bg-accent-dark disabled:opacity-50"
-            >
-              {busy === credits ? "Opening checkout…" : "Add pack"}
-            </button>
-          </div>
-        ))}
-      </div>
+      {/* The app content column is narrower than the marketing page, so
+          the shared cards stack on small widths and sit three-across
+          only when there is room - the card itself is unchanged. The
+          extra top margin clears the cards' overlapping icon tiles. */}
+      <PackCards
+        packs={TOPUP_PACKS}
+        className="grid gap-5 pt-4 sm:grid-cols-2 xl:grid-cols-3"
+        onAction={buy}
+        disabled={busy !== null}
+        actionLabel={undefined}
+      />
+      {busy !== null && (
+        <p role="status" className="mt-3 text-sm text-ink-soft">Opening checkout…</p>
+      )}
       {note && (
         <p role="status" className="mt-3 rounded-xl bg-[#fdf3d7] px-4 py-2.5 text-sm ring-1 ring-[#d9a514]">{note}</p>
       )}

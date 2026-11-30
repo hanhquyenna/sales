@@ -3,16 +3,10 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { PLANS, PLAN_ORDER, fmtCredits, fmtUsdWhole, planMonthlyPrice, type PlanKey } from "@/lib/pricing";
+import PlanCard from "@/components/billing/PlanCard";
 import { useToasts } from "./Toasts";
 
 type Period = "monthly" | "annual";
-
-const TILE_HUES: Record<PlanKey, string> = {
-  Free: "#3859f9",
-  Launch: "#02693e",
-  Growth: "#cc089e",
-  Enterprise: "#6040d0",
-};
 
 export default function PlanSelectorClient(props: {
   currentPlan: PlanKey;
@@ -80,10 +74,13 @@ export default function PlanSelectorClient(props: {
       </div>
 
       <h2 className="mt-8 text-xl font-semibold">Your current plan</h2>
-      <div className="mt-3 grid grid-cols-[140px_1fr_1fr] items-center gap-6 rounded-2xl border border-line bg-white px-6 py-5">
+      <div className="mt-3 grid grid-cols-[140px_1fr_1fr] items-center gap-6 rounded-[24px] bg-[#F9F8F6] px-6 py-5 ring-1 ring-line">
         <div>
           <div className="text-[13px] text-ink-soft">Base plan</div>
-          <div className="mt-0.5 text-[15px] font-medium">{props.currentPlan}</div>
+          <div className="mt-0.5 flex items-center gap-2 text-[15px] font-medium">
+            <span className="h-3 w-3 rounded-full" style={{ background: current.bandHex }} aria-hidden />
+            {props.currentPlan}
+          </div>
         </div>
         <div>
           <div className="text-[13px] text-ink-soft">Monthly actions</div>
@@ -132,46 +129,39 @@ export default function PlanSelectorClient(props: {
         information acquired and pushed to third party destinations.
       </p>
 
-      <div className="mt-6 grid grid-cols-1 gap-4 pb-28 md:grid-cols-2 xl:grid-cols-4">
+      {/* Plan cards: the SAME shared PlanCard component as the pricing
+          page (owner rule, 30 Nov 2026), fed by the same lib/pricing.ts
+          PLANS source. Clicking a card (or its CTA) selects it; the
+          Review changes bar below stays the confirm step. Enterprise
+          keeps its Talk to us link instead of a select action. Extra
+          top padding clears the cards' overlapping icon tiles. */}
+      <div className="mt-6 grid grid-cols-1 gap-5 pb-28 pt-4 md:grid-cols-2 xl:grid-cols-4">
         {PLAN_ORDER.map((key) => {
           const plan = PLANS[key];
-          const price = planMonthlyPrice(plan, period);
           const isCurrent = key === props.currentPlan;
           const isSelected = key === selected;
+          if (key === "Enterprise") {
+            return (
+              <PlanCard
+                key={key}
+                plan={plan}
+                annual={period === "annual"}
+                current={isCurrent}
+                href="/contact"
+              />
+            );
+          }
           return (
-            <button
+            <PlanCard
               key={key}
-              onClick={() => key !== "Enterprise" && setSelected(key)}
-              className={`rounded-2xl border bg-white p-5 text-left transition ${isSelected ? "border-accent ring-1 ring-accent" : "border-line"} ${key === "Enterprise" ? "cursor-default" : "hover:border-ink-soft/50"}`}
-            >
-              <span
-                className="flex h-11 w-11 items-center justify-center rounded-xl text-lg font-bold text-white"
-                style={{ background: TILE_HUES[key] }}
-                aria-hidden
-              >
-                {key[0]}
-              </span>
-              <span className="mt-4 flex items-center gap-2 text-[15px] font-semibold">
-                {key}
-                {isCurrent && <span className="rounded-md bg-cream-dark px-1.5 py-0.5 text-[11px] font-medium text-ink-soft">Current</span>}
-              </span>
-              <span className="mt-1 block text-xl font-semibold">
-                {price == null ? "Custom" : price === 0 ? "Free" : `${fmtUsdWhole(price)}/mo`}
-              </span>
-              {period === "annual" && price != null && price > 0 && (
-                <span className="block text-xs text-ink-soft">Per month, billed annually</span>
-              )}
-              <span className="mt-2 block min-h-12 text-[13px] leading-relaxed text-ink-soft">{plan.description}</span>
-              <span className="mt-4 block border-t border-line pt-3 text-sm">
-                ✦ {plan.monthlyActions > 0 ? `${plan.monthlyActions.toLocaleString("en-US")} actions/mo` : "Custom"}
-              </span>
-              <span className="mt-1.5 block text-sm">
-                ✦ {plan.monthlyCredits > 0 ? `${fmtCredits(plan.monthlyCredits)} data credits/mo` : "Custom"}
-              </span>
-              {key === "Enterprise" && (
-                <span className="mt-4 block text-sm font-medium text-accent">Contact sales</span>
-              )}
-            </button>
+              plan={plan}
+              annual={period === "annual"}
+              current={isCurrent}
+              selected={isSelected}
+              onCardClick={() => setSelected(key)}
+              onAction={() => setSelected(key)}
+              actionLabel={isCurrent ? "Current plan" : `Select ${key}`}
+            />
           );
         })}
       </div>

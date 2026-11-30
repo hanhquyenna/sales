@@ -2,7 +2,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { fmtCredits, fmtUsd } from "@/lib/pricing";
+import { PLANS, fmtCredits, fmtUsd, type PlanKey } from "@/lib/pricing";
 import { useToasts } from "./Toasts";
 
 export interface BillingProfileView {
@@ -54,6 +54,10 @@ export default function BillingClient(props: {
 
   const hasCard = Boolean(props.profile.cardLast4);
   const paid = props.planName !== "Free";
+  // Compact-summary token match: the summary below is not a full plan
+  // card, but its plan chip colour comes from the same shared PLANS
+  // source as PlanCard, and its body uses the card's cream + radius.
+  const planBandHex = PLANS[props.planName as PlanKey]?.bandHex ?? "#3F58F0";
 
   async function saveInfo() {
     setSaving(true);
@@ -99,7 +103,7 @@ export default function BillingClient(props: {
 
       <div className="mt-6 flex items-center gap-2.5">
         <span className="text-base font-semibold">Plan</span>
-        <span className="rounded-md bg-[#e2f4e8] px-2 py-0.5 text-[13px] font-medium text-[#0a7a44] dark:bg-[#1e3a2a] dark:text-[#4cc38a]">{props.planName}</span>
+        <span className="rounded-md px-2 py-0.5 text-[13px] font-medium text-white" style={{ background: planBandHex }}>{props.planName}</span>
         <div className="ml-auto flex items-center gap-2">
           <Link href="/app/settings/credit-usage" className="rounded-lg border border-line bg-white px-3.5 py-1.5 text-sm font-medium hover:bg-cream dark:border-[#3a3a38] dark:bg-[#2c2c2b] dark:hover:bg-[#3a3a38]">
             See usage
@@ -128,7 +132,7 @@ export default function BillingClient(props: {
         </div>
       </div>
 
-      <div className="mt-3 grid grid-cols-3 gap-4 rounded-2xl border border-line bg-white px-5 py-4 dark:border-[#2c2c2b] dark:bg-[#222221]">
+      <div className="mt-3 grid grid-cols-3 gap-4 rounded-[24px] bg-[#F9F8F6] px-5 py-4 ring-1 ring-line dark:bg-[#222221] dark:ring-[#2c2c2b]">
         <div>
           <div className="text-[13px] text-ink-soft">Pricing</div>
           <div className="mt-1 flex items-center gap-1.5 text-sm font-medium">

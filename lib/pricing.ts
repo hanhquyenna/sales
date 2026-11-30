@@ -174,6 +174,24 @@ export interface PlanDef {
   monthlyCredits: number;
   monthlyActions: number;
   description: string;
+  // Card display fields - the ONE source for every plan card surface
+  // (pricing page plan cards, Settings > Billing plan selector). Band and
+  // tile are the Tailwind classes sampled from Clay's pricing cards; the
+  // *Hex twins carry the same colours for surfaces that need a raw value
+  // (compact summaries, inline styles).
+  band: string;
+  bandHex: string;
+  tile: string;
+  tileHex: string;
+  icon: string;
+  blurb: string;
+  creditsLine: string;
+  infoBox: string;
+  plus: string | null;
+  features: string[];
+  cta: string;
+  dark: boolean;
+  recommended: boolean;
 }
 
 export const PLANS: Record<PlanKey, PlanDef> = {
@@ -184,6 +202,12 @@ export const PLANS: Record<PlanKey, PlanDef> = {
     monthlyActions: 500,
     description:
       "Run your prospecting workflow - build lists, enrich, and sequence in one platform.",
+    band: "bg-[#3F58F0]", bandHex: "#3F58F0", tile: "bg-[#C4DEFA]", tileHex: "#C4DEFA",
+    icon: "/art/icon-plan-free.webp",
+    blurb: "Try every action on a real table.",
+    creditsLine: "Includes 150 credits", infoBox: "150 credits on sign-up", plus: null,
+    features: ["Every action available", "Sample data clearly marked", "1 workspace"],
+    cta: "Start free", dark: false, recommended: false,
   },
   Launch: {
     key: "Launch",
@@ -192,6 +216,12 @@ export const PLANS: Record<PlanKey, PlanDef> = {
     monthlyActions: 15000,
     description:
       "Run your prospecting workflow - build lists, enrich, and sequence in one platform.",
+    band: "bg-[#2C6742]", bandHex: "#2C6742", tile: "bg-[#9CE5AA]", tileHex: "#9CE5AA",
+    icon: "/art/icon-plan-launch.webp",
+    blurb: "For a team building its first lists.",
+    creditsLine: "2,000 credits every month", infoBox: "2,000 credits a month", plus: "Everything in Free, plus:",
+    features: ["Find companies and people", "Find and verify work emails", "Exports and audiences"],
+    cta: "Start free trial", dark: false, recommended: false,
   },
   Growth: {
     key: "Growth",
@@ -200,6 +230,12 @@ export const PLANS: Record<PlanKey, PlanDef> = {
     monthlyActions: 40000,
     description:
       "Supercharge your CRM with up-to-date enrichments and run signal-driven campaigns at scale.",
+    band: "bg-[#BB299A]", bandHex: "#BB299A", tile: "bg-[#EEBCE1]", tileHex: "#EEBCE1",
+    icon: "/art/icon-plan-growth.webp",
+    blurb: "For teams filling tables every week.",
+    creditsLine: "5,500 credits every month", infoBox: "5,500 credits a month", plus: "Everything in Launch, plus:",
+    features: ["Upgrade orders: calls and meetings", "API and CLI access", "Priority run queue"],
+    cta: "Start free trial", dark: true, recommended: true,
   },
   Enterprise: {
     key: "Enterprise",
@@ -208,6 +244,12 @@ export const PLANS: Record<PlanKey, PlanDef> = {
     monthlyActions: 0,
     description:
       "Orchestrate large databases and complex GTM with enterprise security, control, and dedicated support.",
+    band: "bg-[#684DCE]", bandHex: "#684DCE", tile: "bg-[#D7D0FB]", tileHex: "#D7D0FB",
+    icon: "/art/icon-plan-enterprise.webp",
+    blurb: "For high volume and custom terms.",
+    creditsLine: "Custom credit volume", infoBox: "Custom volume", plus: "Everything in Growth, plus:",
+    features: ["Custom dispute windows", "Dedicated support", "Invoicing by arrangement"],
+    cta: "Talk to us", dark: false, recommended: false,
   },
 };
 
@@ -268,12 +310,40 @@ export function fmtCredits(n: number): string {
 export interface TopupPack {
   credits: number;
   usd: number;
+  // Card display fields - the ONE source for every pack card surface
+  // (pricing page packs, Usage top-up row). Icons are a related trio in
+  // the plan-icon family: short coin stack, taller stack, tallest stack
+  // with strata ingots.
+  benefitLine: string;
+  icon: string;
 }
+
+const TOPUP_PACK_DISPLAY: Record<number, { benefitLine: string; icon: string }> = {
+  1000: { benefitLine: "For a first paid run over a real list.", icon: "/art/icon-pack-1000.webp" },
+  5000: { benefitLine: "For weekly table building across a team.", icon: "/art/icon-pack-5000.webp" },
+  10000: { benefitLine: "For high-volume searches and upgrades.", icon: "/art/icon-pack-10000.webp" },
+};
 
 export const TOPUP_PACKS: TopupPack[] = [1000, 5000, 10000].map((credits) => ({
   credits,
   usd: Math.round(credits * CREDIT_USD * 100) / 100,
+  ...TOPUP_PACK_DISPLAY[credits],
 }));
+
+// Same three facts for every pack, all stated on the pricing page:
+// top-up credits do not expire (FAQ), upgrade orders are paid from
+// top-up credits (plan-comparison fence line + FAQ), and packs are
+// one-off for any workspace (pricing packs section intro).
+export const TOPUP_PACK_FEATURES = [
+  "Credits never expire",
+  "Also pays for booked calls and held meetings",
+  "No subscription needed",
+];
+
+// Shared card tokens for the top-up pack band (sampled from Clay).
+export const PACK_BAND = "bg-[#035D44]";
+export const PACK_BAND_HEX = "#035D44";
+export const PACK_TILE = "bg-[#9CE5AA]";
 
 export function topupPack(credits: number): TopupPack | undefined {
   return TOPUP_PACKS.find((p) => p.credits === credits);
