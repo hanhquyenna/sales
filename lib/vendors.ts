@@ -2,10 +2,28 @@ import { prisma } from "./prisma";
 
 // Admin-managed vendor configuration. Defaults are seeded lazily so a fresh
 // install works before an admin ever opens /admin.
-export const DEFAULT_VENDORS: Array<{ vendor: string; label: string; apiKeyRef: string | null }> = [
-  { vendor: "Icypeas", label: "Icypeas - email find (resale allowed)", apiKeyRef: "ICYPEAS_API_KEY" },
-  { vendor: "MillionVerifier", label: "MillionVerifier - email verify", apiKeyRef: "MILLIONVERIFIER_API_KEY" },
-  { vendor: "Findymail", label: "Findymail - email find", apiKeyRef: null },
+//
+// ROUTER CORE (30 Nov 2026): accounts are first-class — a vendor can have
+// several accounts (trial + paid, two paid, …), each with its own
+// accountKey, key env ref, balance and status. `nativeToUsd` is the USD
+// value of one native unit from the tracked price book
+// (lib/vendor-tracking.ts); it is what lets the router and the admin
+// view convert a native balance into our credits and per-action
+// capacity. Balances themselves start null (not tracked) — never seeded.
+export interface VendorDefault {
+  accountKey: string;
+  vendor: string;
+  label: string;
+  apiKeyRef: string | null;
+  balanceUnit: string;
+  nativeToUsd: number | null;
+}
+
+export const DEFAULT_VENDORS: VendorDefault[] = [
+  { accountKey: "icypeas-main", vendor: "Icypeas", label: "Icypeas - email find (resale allowed)", apiKeyRef: "ICYPEAS_API_KEY", balanceUnit: "credits", nativeToUsd: 0.019 },
+  { accountKey: "icypeas-trial", vendor: "Icypeas", label: "Icypeas - trial / free pool", apiKeyRef: "ICYPEAS_API_KEY", balanceUnit: "credits", nativeToUsd: 0.019 },
+  { accountKey: "millionverifier-main", vendor: "MillionVerifier", label: "MillionVerifier - email verify", apiKeyRef: "MILLIONVERIFIER_API_KEY", balanceUnit: "credits", nativeToUsd: 0.0039 },
+  { accountKey: "findymail-main", vendor: "Findymail", label: "Findymail - email find", apiKeyRef: null, balanceUnit: "credits", nativeToUsd: 0.049 },
   // AUD-168 (30 Nov 2026): LeadMagic replaces Findymail as waterfall #2 for
   // find_email. Findymail's standard terms ban resale ("internal business
   // purposes"); LeadMagic §7.3 expressly allows reselling outputs on
@@ -13,9 +31,16 @@ export const DEFAULT_VENDORS: Array<{ vendor: string; label: string; apiKeyRef: 
   // per valid email, sourced 28 Nov 2026). No account yet — signup needs a
   // business email + phone (owner action); until a key is set the stub
   // below returns clearly-marked demo results.
-  { vendor: "LeadMagic", label: "LeadMagic - email find (resale allowed)", apiKeyRef: "LEADMAGIC_API_KEY" },
-  { vendor: "People Data Labs", label: "People Data Labs - enrich (resale-display)", apiKeyRef: null },
+  { accountKey: "leadmagic-main", vendor: "LeadMagic", label: "LeadMagic - email find (resale allowed)", apiKeyRef: "LEADMAGIC_API_KEY", balanceUnit: "credits", nativeToUsd: 0.0071 },
+  { accountKey: "people-data-labs-main", vendor: "People Data Labs", label: "People Data Labs - enrich (resale-display)", apiKeyRef: "PDL_API_KEY", balanceUnit: "credits", nativeToUsd: 0.28 },
+  { accountKey: "companies-house-main", vendor: "Companies House", label: "Companies House - UK register (free)", apiKeyRef: "COMPANIES_HOUSE_API_KEY", balanceUnit: "", nativeToUsd: null },
+  { accountKey: "reoon-main", vendor: "Reoon", label: "Reoon - email verify", apiKeyRef: "REOON_API_KEY", balanceUnit: "verifications", nativeToUsd: 0.00119 },
+  { accountKey: "coresignal-main", vendor: "Coresignal", label: "Coresignal - search + enrich", apiKeyRef: "CORESIGNAL_API_KEY", balanceUnit: "credits", nativeToUsd: 0.0196 },
 ];
+
+function slugify(s: string): string {
+  return s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+}
 
 export const DEFAULT_WATERFALLS: Record<string, string[]> = {
   // AUD-168 (30 Nov 2026): was ["Icypeas", "Findymail"]. Findymail's
@@ -35,11 +60,33 @@ export const DEFAULT_WATERFALLS: Record<string, string[]> = {
 };
 
 export async function ensureVendorDefaults(): Promise<void> {
+  // Backfill accountKey on legacy rows first (router core, 30 Nov 2026):
+  // rows seeded before accounts existed carry a null key, and the router
+  // cannot reference an account without one.
+  const existing = await prisma.vendorAccount.findMany({ orderBy: { createdAt: "asc" } });
+  const usedKeys = new Set(existing.map((a) => a.accountKey).filter(Boolean) as string[]);
+  for (const a of existing) {
+    if (a.accountKey) continue;
+    let key = `${slugify(a.vendor)}-main`;
+    let n = 2;
+    while (usedKeys.has(key)) key = `${slugify(a.vendor)}-main-${n++}`;
+    usedKeys.add(key);
+    await prisma.vendorAccount.update({ where: { id: a.id }, data: { accountKey: key } });
+  }
   for (const v of DEFAULT_VENDORS) {
-    await prisma.vendorAccount.upsert({
-      where: { vendor: v.vendor },
-      create: { vendor: v.vendor, label: v.label, apiKeyRef: v.apiKeyRef, enabled: true },
-      update: {},
+    const found = await prisma.vendorAccount.findUnique({ where: { accountKey: v.accountKey } });
+    if (found) continue;
+    await prisma.vendorAccount.create({
+      data: {
+        accountKey: v.accountKey,
+        vendor: v.vendor,
+        label: v.label,
+        apiKeyRef: v.apiKeyRef,
+        balanceUnit: v.balanceUnit,
+        nativeToUsd: v.nativeToUsd,
+        enabled: true,
+        status: "not_configured",
+      },
     });
   }
   for (const [actionKey, vendors] of Object.entries(DEFAULT_WATERFALLS)) {
