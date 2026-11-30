@@ -1178,17 +1178,27 @@ function Testimonials() {
                     </button>
                   )}
                   {isActive && story === ti && (
-                    <div role="dialog" aria-label={`${t.name}'s story`} className="absolute inset-0 flex flex-col justify-center bg-[#fffdf9]/[.97] p-7 sm:p-12">
-                      <button
-                        onClick={() => setStory(null)}
-                        aria-label="Close story"
-                        className="absolute right-5 top-5 flex h-10 w-10 scroll-mt-[84px] items-center justify-center rounded-full bg-white ring-1 ring-line transition duration-200 hover:bg-cream-dark"
-                      >
-                        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" aria-hidden><path d="M5 5l14 14M19 5L5 19" /></svg>
-                      </button>
-                      <p className="max-w-[620px] text-[22px] font-medium leading-snug tracking-[-0.01em] sm:text-[30px]">&ldquo;{t.quote}&rdquo;</p>
-                      <div className="mt-7 text-[15.5px] font-semibold">{t.name}</div>
-                      <div className="text-[14px] text-ink-soft">{t.role}</div>
+                    /* AUD-179: the dialog used to be a full-cover cream
+                       panel, so a short quote sat in the middle of a
+                       tall 16:9 card with a large empty white area under
+                       it. The white panel now hugs the content — a
+                       centred card over the photo — and the photo shows
+                       around it. Outer layer keeps the dialog role and
+                       the click area; the panel caps at the card height
+                       and scrolls rather than clipping on small screens. */
+                    <div role="dialog" aria-label={`${t.name}'s story`} className="absolute inset-0 flex items-center justify-center p-3 sm:p-6 lg:p-8">
+                      <div className="relative max-h-full w-full max-w-[680px] overflow-y-auto rounded-[24px] bg-[#fffdf9]/[.97] p-4 shadow-[0_18px_60px_rgba(0,0,0,0.28)] sm:p-10">
+                        <button
+                          onClick={() => setStory(null)}
+                          aria-label="Close story"
+                          className="absolute right-4 top-4 flex h-10 w-10 scroll-mt-[84px] items-center justify-center rounded-full bg-white ring-1 ring-line transition duration-200 hover:bg-cream-dark"
+                        >
+                          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" aria-hidden><path d="M5 5l14 14M19 5L5 19" /></svg>
+                        </button>
+                        <p className="max-w-[620px] text-[20px] font-medium leading-snug tracking-[-0.01em] sm:text-[30px]">&ldquo;{t.quote}&rdquo;</p>
+                        <div className="mt-7 text-[15.5px] font-semibold">{t.name}</div>
+                        <div className="text-[14px] text-ink-soft">{t.role}</div>
+                      </div>
                     </div>
                   )}
                 </article>

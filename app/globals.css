@@ -317,15 +317,31 @@ html, body { overflow-x: clip; }
    dividers and no outer gap — dividers only between real cells, so a
    half-filled last row shows no phantom borders. divide-* cannot do this
    (it borders every child past the first, including row starts), hence
-   explicit nth-child rules per breakpoint (sm = 2 cols, lg = 4 cols). */
+   explicit nth-child rules per breakpoint. AUD-179: the grid's column
+   count follows the visible post count (blog-grid-1..4 on the grid
+   element), so the lg rules are re-derived per column count — the sm
+   2-col rules would misplace borders on a 3-col grid (child 4 is col 1
+   of row 2, child 3 is col 3 of row 1). */
 .blog-grid > * + * { border-top: 1px solid var(--color-line); }
 @media (min-width: 640px) {
-  .blog-grid > * + * { border-top: 0; }
-  .blog-grid > *:nth-child(even) { border-left: 1px solid var(--color-line); }
-  .blog-grid > *:nth-child(n+3) { border-top: 1px solid var(--color-line); }
+  .blog-grid:not(.blog-grid-1) > * + * { border-top: 0; }
+  .blog-grid:not(.blog-grid-1) > *:nth-child(even) { border-left: 1px solid var(--color-line); }
+  .blog-grid:not(.blog-grid-1) > *:nth-child(n+3) { border-top: 1px solid var(--color-line); }
 }
 @media (min-width: 1024px) {
-  .blog-grid > *:nth-child(n+3) { border-top: 0; }
-  .blog-grid > *:nth-child(n+5) { border-top: 1px solid var(--color-line); }
-  .blog-grid > *:nth-child(4n+3) { border-left: 1px solid var(--color-line); }
+  /* 4 columns: row dividers + left borders on cols 2-4. Doubled class
+     (.blog-grid.blog-grid-N) so these rules beat the sm :not() rules
+     above, which carry one extra class of specificity. */
+  .blog-grid.blog-grid-4 > *:nth-child(n+3) { border-top: 0; }
+  .blog-grid.blog-grid-4 > *:nth-child(n+5) { border-top: 1px solid var(--color-line); }
+  .blog-grid.blog-grid-4 > *:nth-child(4n+3) { border-left: 1px solid var(--color-line); }
+  /* 3 columns: undo the sm 2-col placement, then border cols 2-3 and
+     every row after the first. */
+  .blog-grid.blog-grid-3 > *:nth-child(n+3) { border-top: 0; }
+  .blog-grid.blog-grid-3 > *:nth-child(even) { border-left: 0; }
+  .blog-grid.blog-grid-3 > *:nth-child(3n+2),
+  .blog-grid.blog-grid-3 > *:nth-child(3n+3) { border-left: 1px solid var(--color-line); }
+  .blog-grid.blog-grid-3 > *:nth-child(n+4) { border-top: 1px solid var(--color-line); }
+  /* 2 columns: the sm rules already place every divider correctly.
+     1 column: the base top-border rule is the only divider. */
 }

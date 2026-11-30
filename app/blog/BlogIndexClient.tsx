@@ -15,6 +15,15 @@ export interface PostCard {
   blur: string;
 }
 
+/* AUD-179: column counts for the blog grid, keyed by the visible post
+   count — the grid never renders an empty cell (see BlogIndexClient). */
+const GRID_COLS: Record<number, string> = {
+  1: "grid-cols-1",
+  2: "grid-cols-1 sm:grid-cols-2 lg:grid-cols-2",
+  3: "grid-cols-1 sm:grid-cols-2 lg:grid-cols-3",
+  4: "grid-cols-1 sm:grid-cols-2 lg:grid-cols-4",
+};
+
 function fmtDate(iso: string): string {
   return new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
 }
@@ -149,11 +158,13 @@ export default function BlogIndexClient({ posts, featuredSlug, featuredImage, in
             </button>
           </div>
         ) : (
-          /* BLOG-04: 4-col bordered grid (1 col mobile, 2 col sm, 4 col lg)
-             with thin dividers and no outer gap; .blog-grid draws the
-             dividers only between real cells. */
+          /* AUD-179: the grid's column count follows the visible post
+             count (min 1, max 4). With only 3 posts a fixed 4-col grid
+             left a visibly empty bordered 4th cell; no articles are
+             invented — the grid simply never renders an empty cell. A
+             4th article (when published) restores 4 columns on its own. */
           <div className="mt-6 overflow-hidden rounded-[24px] ring-1 ring-line">
-            <div className="blog-grid grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4">
+            <div className={`blog-grid blog-grid-${Math.min(4, visible.length)} grid ${GRID_COLS[Math.min(4, visible.length)]}`}>
               {visible.map((p, i) => (
                 <Card key={p.slug} p={p} priority={i < 3} />
               ))}
