@@ -3,7 +3,13 @@ import { useEffect, useRef } from "react";
 
 // Shared popover behaviour for the app shell and table menus:
 // - Escape closes the open popover.
-// - A pointerdown anywhere outside the open popover's subtree closes it.
+// - A click anywhere outside the open popover's subtree closes it.
+// Dismissal runs on `click`, not `pointerdown`: closing on pointerdown
+// unmounts the open bar before the click lands, so a click on a control
+// below the bar (e.g. a column's ▶ Run button while the search bar is
+// open) shifts up under the cursor and misses its target (AUD-154: the
+// search-scoped run never opened). On `click` the target's own handler
+// runs first and the bar closes behind it.
 // Toggle buttons and their menus live inside [data-popover] containers, so
 // interacting with them never dismisses the popover they belong to.
 // Pair this with a single piece of "which popover is open" state per
@@ -20,17 +26,17 @@ export function usePopoverDismiss(open: boolean, close: () => void, group?: stri
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") closeRef.current();
     };
-    const onPointer = (e: PointerEvent) => {
+    const onClick = (e: MouseEvent) => {
       const t = e.target as HTMLElement | null;
       if (!t) return;
       const inside = group ? t.closest(`[data-popover="${group}"]`) : t.closest("[data-popover]");
       if (!inside) closeRef.current();
     };
     document.addEventListener("keydown", onKey);
-    document.addEventListener("pointerdown", onPointer, true);
+    document.addEventListener("click", onClick, true);
     return () => {
       document.removeEventListener("keydown", onKey);
-      document.removeEventListener("pointerdown", onPointer, true);
+      document.removeEventListener("click", onClick, true);
     };
   }, [open, group]);
 }
