@@ -1,7 +1,8 @@
 import { prisma } from "@/lib/prisma";
 import { getBalance } from "@/lib/credits";
 import { filterPreviewRows } from "@/lib/demo";
-import { dedupeRecords, recordsIdentityKeys } from "@/lib/dedupe";
+import { dedupeRecords, recordsIdentityKeys, type EntityKind } from "@/lib/dedupe";
+import { resolveTableKind, tableKindForFind } from "@/lib/table-kind";
 
 // SP-07: saving search results is FREE (owner decision 1 Dec 2026).
 export const SAVE_PER_ROW_CREDITS = 0;
@@ -13,7 +14,7 @@ export const SAVE_PER_ROW_CREDITS = 0;
 // dialog's numbers and the charge can never drift apart: one function
 // decides what is added, what is skipped and what it costs.
 export type AppendPlan =
-  | { ok: false; error: "no_rows" | "table_not_found" }
+  | { ok: false; error: "no_rows" | "table_not_found" | "wrong_kind"; tableKind?: string; findKind?: string }
   | {
       ok: true;
       tableId: string;
@@ -52,7 +53,21 @@ export async function computeAppendPlan(
       return {};
     }
   });
-  const { kept, skipped } = dedupeRecords(rows, recordsIdentityKeys(existingRecords));
+  // AUD-258 (owner decision 1 Dec 2026): append destinations are
+  // same-kind tables — Clay keeps object types in their own tables. A
+  // cross-kind append is refused here (the picker also filters, this is
+  // the backstop for direct calls and stale picker state). An
+  // unknown-kind table (empty, or an import whose rows say nothing) is
+  // allowed: nothing in it can conflict, and the first append sets its
+  // content kind. The dedupe identity is kind-aware, so the same company
+  // keys the same way whether its row came from Find People, Find
+  // Companies, a CSV, or the sample table.
+  const findKind: EntityKind = tableKindForFind(kind);
+  const tableKind = resolveTableKind(target.sourceType, existingRecords);
+  if (tableKind !== "unknown" && tableKind !== findKind) {
+    return { ok: false, error: "wrong_kind", tableKind, findKind };
+  }
+  const { kept, skipped } = dedupeRecords(rows, recordsIdentityKeys(existingRecords, findKind), findKind);
   // SP-07 (owner decision, 1 Dec 2026): saving search results is FREE.
   // The save price is its OWN constant — it is NOT the router action
   // price (ACTIONS.find_people / find_company stay 0.1: running a Find

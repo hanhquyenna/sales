@@ -102,7 +102,11 @@ export async function computeStoreSavePlan(
   let alreadyOwned = 0;
   let unkeyed = 0;
   for (const rec of canonical) {
-    const keys = identityKeys(rec);
+    // AUD-258: the shelf's kind decides the identity — a person record
+    // keys on the person (two contacts at one company stay distinct),
+    // a company record on the company (the same company keys the same
+    // way whether it came from Find People, Find Companies or a table).
+    const keys = identityKeys(rec, kind);
     if (keys.length === 0) {
       // No email, no LinkedIn, no domain+name: the record is saved
       // (dedupeRecords semantics — keyless records are kept) but can
@@ -171,7 +175,7 @@ export async function saveToStore(
             workspaceId: wsId,
             kind,
             data: JSON.stringify(data),
-            identityKeys: JSON.stringify(identityKeys(data)),
+            identityKeys: JSON.stringify(identityKeys(data, kind)),
             source,
             sourceLabel,
           })),
@@ -182,7 +186,7 @@ export async function saveToStore(
           where: { id: r.id },
           data: {
             data: JSON.stringify(r.data),
-            identityKeys: JSON.stringify(identityKeys(r.data)),
+            identityKeys: JSON.stringify(identityKeys(r.data, kind)),
           },
         });
       }

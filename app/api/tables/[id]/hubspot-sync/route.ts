@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { getCurrentWorkspace } from "@/lib/auth";
 import { createJob, finishJob } from "@/lib/vendors";
 import { identityKeys } from "@/lib/dedupe";
+import { resolveTableKind } from "@/lib/table-kind";
 import {
   getHubSpotConnection,
   findContactByEmail,
@@ -125,6 +126,12 @@ export async function POST(_req: Request, { params }: { params: Promise<{ id: st
   // second row with the same email / LinkedIn / domain+name updates
   // nothing twice and creates no duplicate contact.
   const seenIdentities = new Set<string>();
+  // AUD-258: the table's kind, computed once — the dedupe identity keys
+  // each row as the entity the table holds.
+  const tableKind = resolveTableKind(
+    table.sourceType,
+    table.rows.map((r) => { try { return JSON.parse(r.data) as Record<string, any>; } catch { return {}; } }),
+  );
 
   async function ensureProps() {
     if (!propertiesEnsured) {
@@ -203,7 +210,9 @@ export async function POST(_req: Request, { params }: { params: Promise<{ id: st
       // Dedupe inside the run, on the decided identity rule. The
       // identity registers even when the row turns out unchanged, so
       // a later duplicate of an already-synced row is still caught.
-      const identity = identityKeys({ ...data, email: effectiveEmail ?? data.email });
+      // AUD-258: keyed with the table's kind, so the same company keys
+      // the same way on every row shape in the table.
+      const identity = identityKeys({ ...data, email: effectiveEmail ?? data.email }, tableKind === "unknown" ? undefined : tableKind);
       if (identity.length > 0 && identity.some((k) => seenIdentities.has(k))) {
         skippedDuplicate++;
         continue;

@@ -20,6 +20,12 @@ export async function POST(req: Request) {
     if (plan.error === "no_rows") {
       return NextResponse.json({ error: "no_rows", message: "No rows match these filters." }, { status: 400 });
     }
+    if (plan.error === "wrong_kind") {
+      // AUD-258: same-kind tables only (see the append route).
+      const noun = plan.findKind === "person" ? "people" : "companies";
+      const tableNoun = plan.tableKind === "person" ? "people" : "companies";
+      return NextResponse.json({ error: "wrong_kind", message: `That table holds ${tableNoun}, not ${noun}. Save ${noun} to a ${noun} table, or save to a new table.` }, { status: 400 });
+    }
     return NextResponse.json({ error: "table_not_found" }, { status: 404 });
   }
   const { kept: _kept, ...rest } = plan;

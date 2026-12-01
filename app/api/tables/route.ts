@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getCurrentWorkspace } from "@/lib/auth";
+import { resolveTableKind } from "@/lib/table-kind";
 
 export async function GET() {
   const ctx = await getCurrentWorkspace();
@@ -10,7 +11,31 @@ export async function GET() {
     orderBy: { updatedAt: "desc" },
     include: { _count: { select: { rows: true } } },
   });
-  return NextResponse.json({ tables });
+  // AUD-258: the Find save picker lists same-kind tables only, so each
+  // table carries its resolved kind. Import tables resolve from their
+  // rows (a sample is enough for the majority-email inference); other
+  // origins resolve from sourceType alone and need no row read.
+  const importIds = tables.filter((t) => t.sourceType === "import").map((t) => t.id);
+  const rowsByTable = new Map<string, Array<Record<string, any>>>();
+  for (const tableId of importIds) {
+    const sampleRows = await prisma.tableRow.findMany({
+      where: { tableId },
+      select: { data: true },
+      take: 20,
+    });
+    rowsByTable.set(
+      tableId,
+      sampleRows.map((r) => {
+        try { return JSON.parse(r.data) as Record<string, any>; } catch { return {}; }
+      }),
+    );
+  }
+  return NextResponse.json({
+    tables: tables.map((t) => ({
+      ...t,
+      kind: resolveTableKind(t.sourceType, rowsByTable.get(t.id) ?? []),
+    })),
+  });
 }
 
 export async function POST(req: Request) {

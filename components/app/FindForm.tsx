@@ -273,7 +273,8 @@ export default function FindForm({ kind, variant = "standard" }: { kind: "compan
   const [customCount, setCustomCount] = useState("");
   const [perCompanyInput, setPerCompanyInput] = useState("10");
   const [enrichSel, setEnrichSel] = useState<ReadonlySet<string>>(new Set());
-  const [tablesList, setTablesList] = useState<Array<{ id: string; name: string; rows: number; createdAt: string }>>([]);
+  const [tablesList, setTablesList] = useState<Array<{ id: string; name: string; rows: number; createdAt: string; kind: string }>>([]);
+  const [tablesHidden, setTablesHidden] = useState(0);
   const [tablesLoaded, setTablesLoaded] = useState(false);
   const [appendingId, setAppendingId] = useState<string | null>(null);
   // AUD-266 SP-06: the pre-charge confirm for "Save to existing table" —
@@ -1056,7 +1057,7 @@ export default function FindForm({ kind, variant = "standard" }: { kind: "compan
   const storeKind = storeKindForFind(kind);
   const shelfNoun = storeNoun(storeKind);
   const storeRowsKey = useMemo(
-    () => JSON.stringify(previewRows.map((r) => identityKeys(canonicalRecord(storeKind, r)))),
+    () => JSON.stringify(previewRows.map((r) => identityKeys(canonicalRecord(storeKind, r), storeKind))),
     [previewRows, storeKind],
   );
   useEffect(() => {
@@ -1149,7 +1150,16 @@ export default function FindForm({ kind, variant = "standard" }: { kind: "compan
     const res = await fetch("/api/tables");
     const j = await res.json().catch(() => ({}));
     if (res.ok && Array.isArray(j.tables)) {
-      setTablesList(j.tables.map((t: { id: string; name: string; createdAt?: string; _count?: { rows?: number } }) => ({ id: t.id, name: t.name, rows: t._count?.rows ?? 0, createdAt: t.createdAt ?? "" })));
+      // AUD-258: the picker lists same-kind tables only (companies →
+      // company tables, people → person tables). Unknown-kind tables
+      // (empty, or an import whose rows say nothing) are still listed —
+      // nothing in them can conflict, and the first append sets their
+      // content kind. The API enforces the same rule as a backstop.
+      const wantKind = kind === "people" ? "person" : "company";
+      const all = j.tables.map((t: { id: string; name: string; createdAt?: string; kind?: string; _count?: { rows?: number } }) => ({ id: t.id, name: t.name, rows: t._count?.rows ?? 0, createdAt: t.createdAt ?? "", kind: typeof t.kind === "string" ? t.kind : "unknown" }));
+      const shown = all.filter((t: { kind: string }) => t.kind === wantKind || t.kind === "unknown");
+      setTablesList(shown);
+      setTablesHidden(all.length - shown.length);
       setTablesLoaded(true);
     }
   }
@@ -1623,11 +1633,17 @@ export default function FindForm({ kind, variant = "standard" }: { kind: "compan
         <pre className="mt-3 overflow-x-auto rounded-lg bg-ink p-4 text-xs leading-relaxed text-white">{JSON.stringify(query, null, 2)}</pre>
       )}
 
-      <div className="mt-3 flex items-stretch">
+      {/* AUD-295 (root cause): the criteria + preview row was a fixed
+          side-by-side flex at every width, so at 420px the 356px
+          shrink-0 criteria panel crushed the preview column to ~8px and
+          the footer save control sat off-screen — no footer wrap can fix
+          a crushed parent. Below md the row stacks (criteria full-width
+          above the preview); from md up it is the side-by-side layout. */}
+      <div className="mt-3 flex flex-col gap-4 md:flex-row md:items-stretch md:gap-0">
         {/* Criteria panel - left: white region split from the preview by a
             single hairline, Clay setup-panel layout. */}
         {criteriaOpen && (
-          <div className="w-[356px] shrink-0 border-r border-line pr-4">
+          <div className="w-full shrink-0 border-line md:w-[356px] md:border-r md:pr-4">
             <div className="flex items-center justify-between gap-2">
               <button type="button" onClick={() => setCriteriaBodyOpen((v) => !v)} aria-expanded={criteriaBodyOpen}
                 className="flex items-center gap-1.5 text-left">
@@ -1946,7 +1962,7 @@ export default function FindForm({ kind, variant = "standard" }: { kind: "compan
 
         {/* Preview grid - right: no floating box; hairline rows on the white
             canvas, Clay preview-table chrome. */}
-        <div className="min-w-0 flex-1 pl-4">
+        <div className="min-w-0 flex-1 md:pl-4">
           {!criteriaOpen && (
             <button type="button" onClick={() => setCriteriaOpen(true)}
               className="mb-2 flex h-8 items-center gap-1.5 rounded-md border border-line bg-white px-2.5 text-sm font-medium hover:bg-[#f9f8f6]">
@@ -1954,7 +1970,10 @@ export default function FindForm({ kind, variant = "standard" }: { kind: "compan
               Show setup
             </button>
           )}
-          <div className="overflow-hidden">
+          {/* AUD-295: the preview table scrolls horizontally at narrow
+              widths instead of being clipped with no way to reach the
+              right columns. */}
+          <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
                 {kind === "companies" ? (
@@ -2054,7 +2073,11 @@ export default function FindForm({ kind, variant = "standard" }: { kind: "compan
             </table>
           </div>
 
-          <div className="mt-3 flex items-center gap-4 border-t border-line px-1 py-3 text-ink">
+          {/* AUD-295: the footer wraps — once the criteria + preview row
+              stacks below md, the footer is full-width and the save
+              control drops to its own line at 420px instead of sitting
+              off-screen. */}
+          <div className="mt-3 flex flex-wrap items-center gap-4 border-t border-line px-1 py-3 text-ink">
             <div>
               <div className="text-base font-semibold">{previewMatched} {previewMatched === 1 ? "match" : "matches"}</div>
               <div className="text-xs text-ink-soft">Showing {previewRows.length} {previewRows.length === 1 ? "row" : "rows"} in the preview{storeOwnedCount > 0 ? ` · ${storeOwnedCount} already in your ${shelfNoun}` : ""}</div>
@@ -2172,6 +2195,9 @@ export default function FindForm({ kind, variant = "standard" }: { kind: "compan
                         </button>
                         {tablesList.length === 0 && tablesLoaded && (
                           <span className="block px-3 py-2 text-ink-soft">No tables yet.</span>
+                        )}
+                        {tablesHidden > 0 && (
+                          <span className="block px-3 py-1 text-xs text-ink-soft">Only {kind === "people" ? "People" : "Companies"} tables are listed — saves stay in the same kind of table.</span>
                         )}
                         {tablesList.map((t) => {
                           const created = t.createdAt ? new Date(t.createdAt) : null;
