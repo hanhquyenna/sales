@@ -1507,12 +1507,13 @@ export default function TableView({
                     {runConfirm.reruns > 0 && (
                       <div className="flex justify-between"><span className="text-ink-soft">Re-running “Not found” rows</span><b>{runConfirm.reruns}</b></div>
                     )}
-                    <div className="flex justify-between border-t border-line pt-2"><span className="text-ink-soft">Estimated total</span><b>~{fmtCredits(runConfirm.est)} {creditWord(runConfirm.est)}</b></div>
+                    {sandbox ? (
+                      <div className="flex justify-between border-t border-line pt-2"><span className="text-ink-soft">Estimated total</span><b>0 {creditWord(0)}</b></div>
+                    ) : (
+                      <div className="flex justify-between border-t border-line pt-2"><span className="text-ink-soft">{runConfirm.pending} × {fmtCredits(def.credits)} {creditWord(def.credits)}</span><b>~{fmtCredits(runConfirm.est)} {creditWord(runConfirm.est)}</b></div>
+                    )}
                     <div className="flex justify-between"><span className="text-ink-soft">Your balance</span><b>{balance === null ? "…" : `${fmtCredits(balance)} ${creditWord(balance)}`}</b></div>
                   </div>
-                  <p className="mt-3 text-xs leading-relaxed text-ink-soft">
-                    Estimate at full price - cached rows cost less and rows with no result are never charged, so the real total is usually lower.
-                  </p>
                   {sandbox && (
                     <div className="mt-3 rounded-lg border border-[#d9a514] bg-[#fdf3d7] px-3.5 py-2.5 text-sm">
                       SANDBOX MODE is on - this run is free, bypasses the cache, and results are marked SANDBOX.
