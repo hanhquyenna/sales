@@ -22,7 +22,9 @@ async function ownTable(wsId: string, tableId: string) {
   return prisma.dataTable.findFirst({ where: { id: tableId, workspaceId: wsId } });
 }
 
-// Add a row (optionally with base-field values). Appended at the end.
+// Add a row (optionally with base-field values). Appended at the end,
+// unless `position` is given (AUD-220 "Insert row" from the cell menu):
+// then the row lands at that position and the rows below shift down.
 export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const ctx = await getCurrentWorkspace();
   if (!ctx) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
@@ -30,17 +32,35 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   const table = await ownTable(ctx.workspace.id, tableId);
   if (!table) return NextResponse.json({ error: "table not found" }, { status: 404 });
   const body = await req.json().catch(() => ({}));
-  const last = await prisma.tableRow.findFirst({
-    where: { tableId },
-    orderBy: { position: "desc" },
-    select: { position: true },
-  });
-  const row = await prisma.tableRow.create({
-    data: {
-      tableId,
-      position: (last?.position ?? -1) + 1,
-      data: JSON.stringify(cleanData(body?.data)),
-    },
+  const count = await prisma.tableRow.count({ where: { tableId } });
+  const at = Number.isInteger(body?.position) ? Math.max(0, Math.min(Number(body.position), count)) : null;
+  const row = await prisma.$transaction(async (tx) => {
+    let pos: number;
+    if (at === null) {
+      const last = await tx.tableRow.findFirst({
+        where: { tableId },
+        orderBy: { position: "desc" },
+        select: { position: true },
+      });
+      pos = (last?.position ?? -1) + 1;
+    } else {
+      pos = at;
+      const below = await tx.tableRow.findMany({
+        where: { tableId, position: { gte: pos } },
+        orderBy: { position: "asc" },
+        select: { id: true, position: true },
+      });
+      for (const r of below) {
+        await tx.tableRow.update({ where: { id: r.id }, data: { position: r.position + 1 } });
+      }
+    }
+    return tx.tableRow.create({
+      data: {
+        tableId,
+        position: pos,
+        data: JSON.stringify(cleanData(body?.data)),
+      },
+    });
   });
   return NextResponse.json({ row: { id: row.id, position: row.position, data: JSON.parse(row.data) } });
 }
