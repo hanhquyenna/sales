@@ -36,6 +36,12 @@
 //  S19 Vertex endpoint construction + defaults pinned (the retired
 //      gemini-2.5-flash default 404'd both live AI features; the
 //      shared lib/vertex-endpoint.ts builder is asserted exactly)
+//  S20 ai_write truncation gate: a MAX_TOKENS fragment is never
+//      stored / charged / cached — boosted regen recovers, a
+//      never-completing adapter ends failed or marked-fallback
+//  S21 refine chat parse: the exact live raw-JSON output (bare and
+//      fenced) parses into reply + proposals; prose, truncated JSON
+//      and wrong shapes are rejected so raw JSON can never render
 //
 // Run:  DATABASE_URL="file:/tmp/router-harness.db" npm run harness:router
 // (the npm script regenerates the Prisma client and compiles first).
@@ -903,6 +909,97 @@ async function main() {
     check("env overrides still win (project / location / model)",
       ovr.project === "p-9" && ovr.location === "us-central1" && ovr.model === "custom-model",
       JSON.stringify(ovr));
+  }
+
+  // ---- S20: ai_write truncation gate (live rev 00017 defect) ------------------------------
+  // Live evidence: the model answered finishReason MAX_TOKENS with
+  // fragments ("Hi George, I'm reaching") and the old runner stored
+  // them as "3/3 rows written", then cached and replayed them. These
+  // checks drive runAiWriteJob with stub adapters returning exactly
+  // that fixture.
+  console.log("== S20 ai_write truncation ==");
+  {
+    const FRAGMENT = "Hi George, I'm reaching";
+    const COMPLETE = "Hi George, I'm reaching out from BeeBlast — we bring one hot lunch a day to offices like Atkinson Construction. Worth a quick chat this week?";
+    const snipCfg = aiConfig({ mode: "snippet" });
+    const stubAState = { boosts: [] as boolean[] };
+    const stubA = {
+      name: "AI writing",
+      available: () => true,
+      generate: async (req: { boostBudget?: boolean }) => {
+        stubAState.boosts.push(!!req.boostBudget);
+        return req.boostBudget
+          ? { kind: "hit" as const, text: COMPLETE, finishReason: "STOP" }
+          : { kind: "hit" as const, text: FRAGMENT, finishReason: "MAX_TOKENS" };
+      },
+    };
+    const georgeData = { person: "George Atkinson", company: "Atkinson Construction", domain: "atkinson.example", title: "Director" };
+    const balBeforeTrunc = await balance();
+    const trunc = await runAiJob([aiInput(georgeData, snipCfg)], { config: snipCfg, contextText: aiCtx }, { adapter: stubA });
+    const truncCell = cellOf(trunc.rows[0]);
+    check("truncated fragment is NOT stored: boosted regen's complete text is the result", truncCell.status === "written" && truncCell.value === COMPLETE, JSON.stringify(truncCell).slice(0, 200));
+    check("the regen ran with a boosted budget", stubAState.boosts.length === 2 && stubAState.boosts[0] === false && stubAState.boosts[1] === true, JSON.stringify(stubAState.boosts));
+    check("truncation was logged (truncated_response)", (await logsFor(trunc.jobId)).some((l) => l.fallbackReason === "truncated_response"));
+    check("truncation path charged 0", trunc.rows[0].customerCharge === 0 && round2(balBeforeTrunc - (await balance())) === 0);
+    // the cache now holds the COMPLETE text: a re-run is a cache hit
+    // serving it, never the fragment
+    const truncCached = await runAiJob([aiInput(georgeData, snipCfg)], { config: snipCfg, contextText: aiCtx }, { adapter: stubA });
+    check("re-run serves the complete text from cache, not the fragment", truncCached.rows[0].status === "cached" && cellOf(truncCached.rows[0]).value === COMPLETE, `status=${truncCached.rows[0].status}`);
+
+    // an adapter that NEVER completes: failed honestly, fragment
+    // nowhere — and a later good run proves the fragment never
+    // entered the cache (it generates fresh instead of replaying)
+    const stubB = {
+      name: "AI writing",
+      available: () => true,
+      generate: async () => ({ kind: "hit" as const, text: FRAGMENT, finishReason: "MAX_TOKENS" }),
+    };
+    const jamesData = { person: "James O'Connell", company: "Pennine Construction", domain: "pennine.example", title: "Owner" };
+    const always = await runAiJob([aiInput(jamesData, snipCfg)], { config: snipCfg, contextText: aiCtx }, { adapter: stubB });
+    const alwaysCell = cellOf(always.rows[0]);
+    check("never-completing generation -> failed cell (ai_truncated), no fragment, charged 0", alwaysCell.status === "failed" && alwaysCell.payload?.error === "ai_truncated" && alwaysCell.value === "" && always.rows[0].customerCharge === 0, JSON.stringify(alwaysCell).slice(0, 200));
+    const jamesRetry = await runAiJob([aiInput(jamesData, snipCfg)], { config: snipCfg, contextText: aiCtx }, { adapter: stubA });
+    check("fragment never entered the cache: the next run generates the complete text fresh", jamesRetry.rows[0].status === "found" && cellOf(jamesRetry.rows[0]).value === COMPLETE, `status=${jamesRetry.rows[0].status}`);
+
+    // lead generations truncated but the brief-only generic completes:
+    // the marked fallback (never a silent fragment, never cached)
+    const stubC = {
+      name: "AI writing",
+      available: () => true,
+      generate: async (req: { genericOnly?: boolean }) => req.genericOnly
+        ? { kind: "hit" as const, text: "A short intro from our team — worth a quick chat this week?", finishReason: "STOP" }
+        : { kind: "hit" as const, text: FRAGMENT, finishReason: "MAX_TOKENS" },
+    };
+    const sarahData = { person: "Sarah Mitchell", company: "Example Ltd", domain: "exampleltd.example", title: "Manager" };
+    const fbTrunc = await runAiJob([aiInput(sarahData, snipCfg)], { config: snipCfg, contextText: aiCtx }, { adapter: stubC });
+    const fbTruncCell = cellOf(fbTrunc.rows[0]);
+    check("truncated lead + complete generic -> marked fallback, charged 0", fbTruncCell.status === "fallback" && fbTruncCell.payload?.fallback === true && fbTruncCell.payload?.truncated === true && fbTrunc.rows[0].customerCharge === 0, JSON.stringify(fbTruncCell).slice(0, 200));
+    const sarahRetry = await runAiJob([aiInput(sarahData, snipCfg)], { config: snipCfg, contextText: aiCtx }, { adapter: stubA });
+    check("the marked fallback is not cached either: the next run writes fresh", sarahRetry.rows[0].status === "found" && cellOf(sarahRetry.rows[0]).value === COMPLETE, `status=${sarahRetry.rows[0].status}`);
+  }
+
+  // ---- S21: refine chat output parse (live rev 00017 defect) -------------------------------
+  // The exact raw JSON the live refine chat rendered as a code block
+  // must parse into reply + proposals; anything unreadable must be
+  // rejected (the route then retries once, then errors honestly).
+  console.log("== S21 refine chat parse ==");
+  {
+    const { parseRefineModelOutput } = await import("../lib/refine-parse");
+    const FIXTURE = `{"reply": "I've trimmed the company description down by one sentence.", "proposals": [{"action": "replace_section", "section": "Company Description", "body": "Add a short description of what Your Company sells and who it serves."}]}`;
+    const bare = parseRefineModelOutput(FIXTURE);
+    check("refine parse: the live fixture parses to its reply", !!bare && bare.reply === "I've trimmed the company description down by one sentence.", bare ? bare.reply : "null");
+    const bareProp = (bare?.proposals[0] ?? {}) as { action?: string; section?: string; body?: string };
+    check("refine parse: the fixture proposal survives intact", bare?.proposals.length === 1 && bareProp.action === "replace_section" && bareProp.section === "Company Description" && bareProp.body === "Add a short description of what Your Company sells and who it serves.", JSON.stringify(bareProp).slice(0, 160));
+    const fenced = parseRefineModelOutput("```json\n" + FIXTURE + "\n```");
+    check("refine parse: the fenced variant parses identically", !!fenced && fenced.reply === bare?.reply && fenced.proposals.length === 1);
+    const prose = parseRefineModelOutput("Here is the edit you asked for:\n" + FIXTURE + "\nLet me know if you want anything else.");
+    check("refine parse: prose-wrapped JSON still parses", !!prose && prose.proposals.length === 1 && prose.reply === bare?.reply);
+    check("refine parse: plain prose is not an answer", parseRefineModelOutput("I trimmed it for you — all done!") === null);
+    check("refine parse: truncated JSON is not an answer", parseRefineModelOutput(FIXTURE.slice(0, 60)) === null);
+    check("refine parse: wrong shapes are not answers", parseRefineModelOutput(`{"reply": 42, "proposals": []}`) === null && parseRefineModelOutput(`{"reply": "ok", "proposals": "none"}`) === null);
+    check("refine parse: empty reply with no proposals is not an answer", parseRefineModelOutput(`{"reply": "", "proposals": []}`) === null);
+    const replyOnly = parseRefineModelOutput(`{"reply": "Your ICP targets offices with 10 to 50 staff."}`);
+    check("refine parse: a reply-only answer parses with zero proposals", !!replyOnly && replyOnly.proposals.length === 0);
   }
 
   // ---- S14: ledger reconciliation ---------------------------------------------------------

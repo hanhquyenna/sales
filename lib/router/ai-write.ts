@@ -30,7 +30,7 @@ import {
 } from "../ai-write";
 import type { JobRunResult } from "./engine";
 import type { RoutedJobInfo, RoutedRow, RouterStore } from "./types";
-import { AI_WRITE_VENDOR, type AiWriteAdapter } from "./ai-vertex";
+import { AI_WRITE_VENDOR, type AiWriteAdapter, type AiWriteOutcome, type AiWriteRequest } from "./ai-vertex";
 
 export interface AiWriteJobPayload {
   config: AiWriteConfig;
@@ -212,43 +212,79 @@ export async function runAiWriteJob(
       }
     }
 
-    // 4) Generation — delivered when text comes back AND passes
-    // the mechanical anti-fabrication check (amendment 3): any number
-    // or suffixed company name in the output that is not in the fact
-    // block/brief regenerates ONCE with a stricter reminder; a second
-    // failure delivers a brief-only generic version, marked as
-    // fallback and charged 0 (the same marking as the missing-field
-    // fallback), and is never written to the cache.
+    // 4) Generation — delivered when text comes back COMPLETE and
+    // passes the mechanical anti-fabrication check (amendment 3).
+    //
+    // Completeness gate (live defect, rev 00017): a hit whose finish
+    // reason is not STOP is a cut-off fragment ("Hi George, I'm
+    // reaching"), never a result. It is regenerated ONCE with a
+    // boosted output budget; if it still comes back cut off, the row
+    // takes the honest fallback path (brief-only generic, marked) or
+    // fails plainly. Fragments are never saved, never cached, never
+    // charged. Fabrication failures follow the same shape: strict
+    // regen once, then the marked generic fallback.
     const baseReq = {
       brief: config.brief, mode: config.mode, contextText, lead,
       websiteFacts, exampleEmail: config.exampleEmail || undefined,
     };
     const factSources = { lead, contextText, brief: config.brief, websiteFacts };
-    let outcome = await adapter.generate(baseReq);
+    const isTruncated = (o: AiWriteOutcome): boolean =>
+      o.kind === "hit" && typeof o.finishReason === "string" && o.finishReason !== "STOP";
+
+    async function generateComplete(req: AiWriteRequest): Promise<AiWriteOutcome> {
+      const first = await adapter.generate(req);
+      if (first.kind !== "hit" || !isTruncated(first)) return first;
+      await log(row, 2, AI_WRITE_VENDOR, "error", "truncated_response");
+      return adapter.generate({ ...req, boostBudget: true });
+    }
+
+    // The brief-only generic version, marked as fallback, charged 0,
+    // never cached. Returns "saved" when it landed; otherwise the
+    // outcome that prevented it (an error, or a still-truncated hit).
+    async function saveGenericFallback(reason: "fabrication" | "truncated"): Promise<"saved" | AiWriteOutcome> {
+      const generic = await generateComplete({ brief: config.brief, mode: config.mode, contextText: "", lead: {}, genericOnly: true });
+      if (generic.kind !== "hit" || isTruncated(generic)) return generic;
+      await log(row, 3, AI_WRITE_VENDOR, "skipped", reason === "fabrication" ? "fabrication_fallback" : "truncated_fallback");
+      await save(row, {
+        status: "not_found",
+        result: {
+          status: "fallback",
+          value: generic.text,
+          payload: { fallback: true, ...(reason === "fabrication" ? { fabrication: true } : { truncated: true }), text: generic.text },
+          supplier: AI_WRITE_VENDOR, demo: !!generic.demo, costUsd: 0,
+        },
+        customerCharge: 0,
+      });
+      return "saved";
+    }
+
+    let outcome = await generateComplete(baseReq);
+    if (outcome.kind === "hit" && isTruncated(outcome)) {
+      const fb = await saveGenericFallback("truncated");
+      if (fb === "saved") return;
+      if (fb.kind === "error") {
+        outcome = fb;
+      } else {
+        await failRow(row, "ai_truncated", "truncated_response");
+        return;
+      }
+    }
     if (outcome.kind === "hit" && !checkFabrication(outcome.text, factSources).ok) {
       await log(row, 2, AI_WRITE_VENDOR, "error", "fabrication_check");
-      const retry = await adapter.generate({ ...baseReq, strictMode: true });
-      if (retry.kind === "hit" && checkFabrication(retry.text, factSources).ok) {
+      const retry = await generateComplete({ ...baseReq, strictMode: true });
+      if (retry.kind === "hit" && !isTruncated(retry) && checkFabrication(retry.text, factSources).ok) {
         outcome = retry;
-      } else if (retry.kind === "hit") {
-        const generic = await adapter.generate({ brief: config.brief, mode: config.mode, contextText: "", lead: {}, genericOnly: true });
-        if (generic.kind === "hit") {
-          await log(row, 3, AI_WRITE_VENDOR, "skipped", "fabrication_fallback");
-          await save(row, {
-            status: "not_found",
-            result: {
-              status: "fallback",
-              value: generic.text,
-              payload: { fallback: true, fabrication: true, text: generic.text },
-              supplier: AI_WRITE_VENDOR, demo: !!generic.demo, costUsd: 0,
-            },
-            customerCharge: 0,
-          });
+      } else if (retry.kind === "error") {
+        outcome = retry;
+      } else {
+        const fb = await saveGenericFallback("fabrication");
+        if (fb === "saved") return;
+        if (fb.kind === "error") {
+          outcome = fb;
+        } else {
+          await failRow(row, "ai_truncated", "truncated_response");
           return;
         }
-        outcome = generic;
-      } else {
-        outcome = retry;
       }
     }
     if (outcome.kind === "error") {

@@ -240,6 +240,20 @@ class DoublePlatformAi implements PlatformAi {
     const userLines = conv.split("\n").filter((l) => l.startsWith("User: "));
     const latest = (userLines[userLines.length - 1] ?? "").replace(/^User: /, "").trim();
 
+    // Fixture triggers (harness/walk-only): replay the EXACT model
+    // answer seen live on rev 00017, which the old route rendered as
+    // a raw JSON code block with no Apply/Discard controls. The route
+    // must parse both the bare and the fenced variant into the
+    // review list.
+    const LIVE_REFINE_FIXTURE =
+      `{"reply": "I've trimmed the company description down by one sentence.", "proposals": [{"action": "replace_section", "section": "Company Description", "body": "Add a short description of what Your Company sells and who it serves."}]}`;
+    if (latest.includes("aifixrawjson")) {
+      return { kind: "hit", text: LIVE_REFINE_FIXTURE, demo: true };
+    }
+    if (latest.includes("aifixfencedjson")) {
+      return { kind: "hit", text: "```json\n" + LIVE_REFINE_FIXTURE + "\n```", demo: true };
+    }
+
     const attachMatch = prompt.match(/ATTACHED DOCUMENT \(([^)]+)\):\n([\s\S]*?)(?:\n\nCONVERSATION:|\s*$)/);
     const attachName = attachMatch?.[1] ?? "";
     const attachText = (attachMatch?.[2] ?? "").trim();

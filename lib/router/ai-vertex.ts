@@ -47,13 +47,20 @@ export interface AiWriteRequest {
   // Amendment 3: set on the single regeneration after the mechanical
   // anti-fabrication check failed — a stricter reminder is added.
   strictMode?: boolean;
+  // Truncation regen: set when the previous generation came back cut
+  // off (finishReason other than STOP). The adapter answers with a
+  // much larger output budget. A cut-off text is never a result.
+  boostBudget?: boolean;
   // Amendment 3: brief-only generic version (the fallback after a
   // second fabrication-check failure): no lead data is passed at all.
   genericOnly?: boolean;
 }
 
 export type AiWriteOutcome =
-  | { kind: "hit"; text: string; demo?: boolean }
+  // finishReason is the model's own stop reason ("STOP" = complete).
+  // Anything else (MAX_TOKENS above all) means the text is a cut-off
+  // fragment: the runner must never store, cache or charge for it.
+  | { kind: "hit"; text: string; demo?: boolean; finishReason?: string }
   | { kind: "error"; errorKind: AdapterErrorKind; message: string };
 
 export interface AiWriteAdapter {
@@ -205,6 +212,17 @@ class VertexAiAdapter implements AiWriteAdapter {
     const url = buildVertexUrl(this.vertexCfg);
     const ctl = new AbortController();
     const t = setTimeout(() => ctl.abort(), 45_000);
+    // Output budgets. The old snippet budget (220) was the live bug:
+    // on the Gemini 3 Flash models the thinking tokens are drawn from
+    // the same maxOutputTokens budget, so a 220 cap left only a few
+    // words of visible text before the model stopped at MAX_TOKENS —
+    // and because finishReason was never read, those fragments were
+    // stored as finished writes. The budgets below leave real room
+    // for a complete snippet (1–3 sentences) or email (subject +
+    // ≤120 words); the boosted regen triples them.
+    const maxOutputTokens = req.boostBudget
+      ? req.mode === "email" ? 3072 : 1536
+      : req.mode === "email" ? 1024 : 512;
     try {
       const res = await fetch(url, {
         method: "POST",
@@ -213,7 +231,7 @@ class VertexAiAdapter implements AiWriteAdapter {
         body: JSON.stringify({
           systemInstruction: { parts: [{ text: system }] },
           contents: [{ role: "user", parts: [{ text: user }] }],
-          generationConfig: { temperature: 0.6, maxOutputTokens: req.mode === "email" ? 800 : 220 },
+          generationConfig: { temperature: 0.6, maxOutputTokens },
         }),
       });
       if (!res.ok) {
@@ -224,14 +242,16 @@ class VertexAiAdapter implements AiWriteAdapter {
         return { kind: "error", errorKind, message: `vertex_http_${res.status}` };
       }
       const j = (await res.json()) as {
-        candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+        candidates?: Array<{ content?: { parts?: Array<{ text?: string }> }; finishReason?: string }>;
       };
       const text = (j.candidates?.[0]?.content?.parts ?? [])
         .map((p) => p.text ?? "")
         .join("")
         .trim();
       if (!text) return { kind: "error", errorKind: "error", message: "vertex_empty_response" };
-      return { kind: "hit", text };
+      // The finish reason travels with the hit: STOP is the only
+      // complete ending. The runner gates storage/cache on it.
+      return { kind: "hit", text, finishReason: j.candidates?.[0]?.finishReason };
     } catch (e: any) {
       return { kind: "error", errorKind: e?.name === "AbortError" ? "timeout" : "error", message: "vertex_request_failed" };
     } finally {
@@ -259,12 +279,23 @@ class DoubleAiWriteAdapter implements AiWriteAdapter {
     if (haystack.includes("aifail")) {
       return { kind: "error", errorKind: "error", message: "double_failure" };
     }
+    // Truncation triggers (harness/walk-only): reproduce the live rev
+    // 00017 defect — a MAX_TOKENS fragment ("Hi George, I'm reaching")
+    // that the old code stored as a finished write. "aitrunc" cuts
+    // off until the runner regens with a boosted budget;
+    // "aitruncalways" never completes, so only the honest failed /
+    // fallback end is reachable.
+    const lead0 = req.lead;
+    const fragName = lead0.firstName || lead0.fullName || "there";
+    if (haystack.includes("aitruncalways") || (haystack.includes("aitrunc") && !req.boostBudget)) {
+      return { kind: "hit", text: `Hi ${fragName}, I'm reaching`, demo: true, finishReason: "MAX_TOKENS" };
+    }
     const briefSentence = (req.brief.split(/(?<=[.!?])\s/)[0] || req.brief).trim().slice(0, 160);
     if (req.genericOnly) {
       const text = req.mode === "snippet"
         ? `${briefSentence} Worth a quick chat this week?`
         : [`Subject: A quick idea`, "", "Hi there,", "", briefSentence, "", "Open to a short call this week to see if it fits?", "", "Best regards"].join("\n");
-      return { kind: "hit", text, demo: true };
+      return { kind: "hit", text, demo: true, finishReason: "STOP" };
     }
     // Fabrication-check triggers (deterministic, harness-only):
     // "aibadnum" invents a number on a normal call but writes clean
@@ -279,7 +310,7 @@ class DoubleAiWriteAdapter implements AiWriteAdapter {
         `Hi ${firstName} — ${briefSentence} ${company} caught my eye` +
         `${lead.title ? `, especially your work as ${lead.title}` : ""}. Worth a quick chat?` +
         (inventsNumber ? " We helped 47 similar companies last year." : "");
-      return { kind: "hit", text, demo: true };
+      return { kind: "hit", text, demo: true, finishReason: "STOP" };
     }
     const lines = [
       `Subject: A quick idea for ${company}`,
@@ -298,7 +329,7 @@ class DoubleAiWriteAdapter implements AiWriteAdapter {
       "",
       "Best regards",
     ];
-    return { kind: "hit", text: lines.join("\n"), demo: true };
+    return { kind: "hit", text: lines.join("\n"), demo: true, finishReason: "STOP" };
   }
 }
 

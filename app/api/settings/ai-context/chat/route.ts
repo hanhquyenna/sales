@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { getSettingsContext } from "@/lib/settings";
 import { parseSections, type AiSection } from "@/lib/ai-context-draft";
 import { buildPlatformAi } from "@/lib/ai-vertex";
+import { parseRefineModelOutput } from "@/lib/refine-parse";
 
 // AUD-277 — "Refine your context" chat. POST { messages, attachment? }
 // -> { configured, reply?, proposals? }.
@@ -100,17 +101,32 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "The refine assistant couldn't answer just now. Try again." }, { status: 502 });
   }
 
-  // Parse the model's JSON defensively (fences tolerated); a reply
-  // that isn't JSON still reaches the user as plain text, with no
-  // proposals attached.
-  let reply = out.text.trim();
-  let rawProposals: unknown[] = [];
-  try {
-    const jsonText = reply.replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/i, "");
-    const parsed = JSON.parse(jsonText) as { reply?: unknown; proposals?: unknown };
-    if (typeof parsed.reply === "string" && parsed.reply.trim()) reply = parsed.reply.trim();
-    if (Array.isArray(parsed.proposals)) rawProposals = parsed.proposals;
-  } catch { /* plain-text reply, no proposals */ }
+  // Parse the model's answer through the one strict gate
+  // (lib/refine-parse.ts): fences stripped, the JSON span extracted,
+  // the { reply, proposals } shape validated. If the answer cannot
+  // be read, retry ONCE with a strict-format instruction; if it still
+  // cannot be read, answer with a plain honest error. Raw model text
+  // — above all raw JSON — is NEVER returned as the chat reply (the
+  // rev 00017 live defect: the user was shown the JSON itself and no
+  // Apply/Discard controls existed).
+  let parsed = parseRefineModelOutput(out.text);
+  if (!parsed) {
+    const retry = await ai.generateText({
+      system: SYSTEM,
+      user: `${user}\n\nIMPORTANT: your previous reply could not be read. Reply with ONLY the JSON object in the exact shape described — no prose before or after it, no markdown fences.`,
+      maxOutputTokens: 2000,
+      temperature: 0.2,
+    });
+    if (retry.kind === "hit") parsed = parseRefineModelOutput(retry.text);
+    if (!parsed) {
+      return NextResponse.json(
+        { error: "The refine assistant's reply couldn't be shaped into edits this time — nothing was changed. Try again." },
+        { status: 502 },
+      );
+    }
+  }
+  const reply = parsed.reply || "Here are the edits I drafted — review them below before applying anything.";
+  const rawProposals: unknown[] = parsed.proposals;
 
   const proposals: ChatProposal[] = [];
   for (const raw of rawProposals.slice(0, 5)) {

@@ -179,7 +179,7 @@ type ChatProposalCard = {
   status: "pending" | "applied" | "discarded";
   attachmentName?: string;
 };
-type ChatMsg = { role: "user" | "assistant"; text: string };
+type ChatMsg = { role: "user" | "assistant"; text: string; error?: boolean };
 
 function domainOf(site: string): string {
   try { return new URL(/^https?:\/\//i.test(site) ? site : `https://${site}`).hostname.replace(/^www\./, ""); } catch { return site.replace(/^https?:\/\//, "").replace(/^www\./, "").split("/")[0]; }
@@ -585,27 +585,51 @@ export default function AiContextForm({ website, context, files, sections: secti
     setChatMessages(nextMsgs);
     setChatInput("");
     setChatBusy(true);
+    // Every failure lands IN the chat as a plain error message. (Live
+    // defect, rev 00017: a failed call only fired a 5-second toast
+    // outside the drawer and the chat kept no trace — the "thinking…"
+    // line simply vanished.) The fetch also carries its own timeout
+    // so a hung request resolves into that error state instead of
+    // spinning forever; the route answers well inside it in every
+    // server-side failure mode.
+    const failInChat = (msg: string) =>
+      setChatMessages([...nextMsgs, { role: "assistant", text: msg, error: true }]);
+    const ctl = new AbortController();
+    const timer = setTimeout(() => ctl.abort(), 150_000);
     try {
       const res = await fetch("/api/settings/ai-context/chat", {
         method: "POST", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ messages: nextMsgs, attachment: chatAttachment ?? undefined }),
+        signal: ctl.signal,
       });
       const j = await res.json().catch(() => ({}));
       if (j.configured === false) { setChatConfigured(false); return; }
-      if (!res.ok) throw new Error(j.error || "Chat failed");
+      if (!res.ok) {
+        failInChat(typeof j.error === "string" && j.error ? j.error : "The refine assistant couldn't answer just now — nothing was changed. Try again.");
+        return;
+      }
       setChatConfigured(true);
-      if (typeof j.reply === "string" && j.reply) {
+      const hasReply = typeof j.reply === "string" && !!j.reply;
+      const hasProposals = Array.isArray(j.proposals) && j.proposals.length > 0;
+      if (!hasReply && !hasProposals) {
+        failInChat("The refine assistant couldn't answer just now — nothing was changed. Try again.");
+        return;
+      }
+      if (hasReply) {
         setChatMessages([...nextMsgs, { role: "assistant", text: j.reply }]);
       }
-      if (Array.isArray(j.proposals) && j.proposals.length) {
+      if (hasProposals) {
         const attachName = chatAttachment?.name;
         setProposals((prev) => [...prev, ...j.proposals.map((p: Omit<ChatProposalCard, "status" | "attachmentName">) => ({ ...p, status: "pending" as const, attachmentName: attachName }))]);
       }
       setChatAttachment(null);
       setChatAttachFailed(null);
     } catch (e) {
-      push("Refine chat failed", e instanceof Error ? e.message : "Try again.");
+      failInChat(e instanceof Error && e.name === "AbortError"
+        ? "The refine assistant took too long to answer — nothing was changed. Try again."
+        : "The refine assistant couldn't answer just now — nothing was changed. Try again.");
     } finally {
+      clearTimeout(timer);
       setChatBusy(false);
     }
   }
@@ -1177,7 +1201,7 @@ export default function AiContextForm({ website, context, files, sections: secti
                     )}
                     {chatMessages.map((m, i) => (
                       <div key={i} className={m.role === "user" ? "flex justify-end" : "flex justify-start"}>
-                        <div className={`max-w-[85%] whitespace-pre-line rounded-2xl px-3.5 py-2.5 text-sm leading-relaxed ${m.role === "user" ? "bg-[#0a7a44] text-white" : "bg-[#f5f5f2] dark:bg-[#2c2c2a]"}`}>
+                        <div className={`max-w-[85%] whitespace-pre-line rounded-2xl px-3.5 py-2.5 text-sm leading-relaxed ${m.role === "user" ? "bg-[#0a7a44] text-white" : m.error ? "border border-[#e5b4b0] bg-[#fdf1f0] text-[#8c2b26] dark:border-[#5a2d2a] dark:bg-[#2a1716] dark:text-[#e5a49f]" : "bg-[#f5f5f2] dark:bg-[#2c2c2a]"}`}>
                           {m.text}
                         </div>
                       </div>
