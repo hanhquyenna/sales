@@ -464,6 +464,15 @@ export default function FindForm({ kind, variant = "standard" }: { kind: "compan
     () => filterPreviewRows(kind, filters),
     [kind, filters],
   );
+  // Clay's header shape - "250 of 1K (~300.6M found)": shown of the
+  // PREVIEW set, with the full-search count in the parenthetical. The
+  // middle number is the preview set (sample rows matching the filters,
+  // before the 12-row display cap), never the universe count, so the
+  // header cannot contradict the matches panel (AUD-201).
+  const previewMatched = useMemo(
+    () => filterPreviewRows(kind, filters, Number.MAX_SAFE_INTEGER).length,
+    [kind, filters],
+  );
   // A created table starts with up to 12 rows (the filterPreviewRows cap
   // in lib/demo - the same call /api/find makes) at the per-row find
   // price; the footer states that total up front (AUD-202).
@@ -601,7 +610,7 @@ export default function FindForm({ kind, variant = "standard" }: { kind: "compan
           </button>
         )}
         <span className="text-ink-soft">
-          Preview · {fmtUniverse(count)} matches
+          Preview · {previewRows.length} of {previewMatched} (~{fmtUniverse(count)} found)
         </span>
         <span className="ml-auto hidden text-xs text-ink-soft md:block">{fmtUniverse(count)} matches with the current filters</span>
       </div>
@@ -1055,7 +1064,7 @@ export default function FindForm({ kind, variant = "standard" }: { kind: "compan
                 {previewRows.length === 0 && (
                   <tr>
                     <td colSpan={kind === "companies" ? 6 : 5} className="px-4 py-12 text-center text-ink-soft">
-                      Preview shows a small sample — your table is built from all {fmtUniverse(count)} matches.
+                      No matches in preview
                     </td>
                   </tr>
                 )}
