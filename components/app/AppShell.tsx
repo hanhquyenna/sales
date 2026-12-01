@@ -278,7 +278,7 @@ export default function AppShell({ data, children }: { data: ShellData; children
     { href: "/app/people", label: "People", icon: "people", active: pathname === "/app/people" },
     { href: "/app/companies", label: "Companies", icon: "companies", active: pathname === "/app/companies" },
     { href: "/app/api-cli", label: "API and CLI", icon: "api", active: pathname === "/app/api-cli" },
-    { href: "/app/orders", label: "Upgrade orders", icon: "orders", active: pathname === "/app/orders" },
+    { href: "/app/orders", label: "Meetings", icon: "orders", active: pathname.startsWith("/app/orders") },
     { href: "/app/exports", label: "Exports", icon: "exports", active: pathname === "/app/exports" },
     { href: "/app/usage", label: "Usage", icon: "usage", active: pathname === "/app/usage" },
     { href: "/app/settings", label: "Settings", icon: "settings", active: pathname === "/app/settings" },
@@ -348,7 +348,7 @@ export default function AppShell({ data, children }: { data: ShellData; children
             <NavItem href="/app/people" label="People" icon="people" active={pathname === "/app/people"} />
             <NavItem href="/app/companies" label="Companies" icon="companies" active={pathname === "/app/companies"} />
             <div className="hidden px-3 pb-1 pt-4 text-[11px] font-bold text-ink-soft dark:text-[#a3a29b] md:block">Workspace</div>
-            <NavItem href="/app/orders" label="Upgrade orders" icon="orders" active={pathname === "/app/orders"} />
+            <NavItem href="/app/orders" label="Meetings" icon="orders" active={pathname.startsWith("/app/orders")} />
             <NavItem href="/app/exports" label="Exports" icon="exports" active={pathname === "/app/exports"} />
             <NavItem href="/app/api-cli" label="API and CLI" icon="api" active={pathname === "/app/api-cli"} />
             <NavItem href="/app/usage" label="Usage" icon="usage" active={pathname === "/app/usage"} />
