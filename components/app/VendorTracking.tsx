@@ -34,6 +34,7 @@ export interface TrackedVendorView {
   markets: string;
   resale: string;
   guaranteeTerms: string;
+  freeAllowance: string;
   pipelineStatus: string;
   notes: string;
   links: Array<{ label: string; url: string }>;
@@ -274,6 +275,7 @@ export default function VendorTracking({ vendors }: { vendors: TrackedVendorView
                         <Term label="Markets" value={v.markets} />
                         <Term label="Resale / white-label" value={v.resale} />
                         <Term label="Guarantee / window" value={v.guaranteeTerms} />
+                        <Term label="Free / trial capacity" value={v.freeAllowance} />
                       </div>
                       <div className="mt-4 border-t border-line pt-4">
                         <div className="text-xs font-semibold uppercase tracking-wide text-ink">Payment terms</div>

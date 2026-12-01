@@ -360,6 +360,7 @@ model VendorProfile {
   markets        String   @default("")
   resale         String   @default("") // Allowed | Banned | Allowed - conditional | Not confirmed | Not stated on disk
   guaranteeTerms String   @default("") // dispute window / replacement / billing trigger
+  freeAllowance  String   @default("") // free/trial capacity stated by a source ("" = none stated) — the rotation console reads this
   pipelineStatus String   @default("researched") // researched | contacted | replied | connected
   websiteUrl     String?
   pricingUrl     String?
