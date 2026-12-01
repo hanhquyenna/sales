@@ -108,6 +108,10 @@ model Workspace {
   onboardingRequired   Boolean   @default(false)
   onboardingAnswers    String?
   onboardingCompletedAt DateTime?
+  // BF-04: which onboarding step the workspace reached (1 = workspace
+  // name, 2 = team questions) — saved when step 1 completes, so a
+  // fresh login resumes at step 2 instead of restarting at step 1.
+  onboardingStep       Int      @default(1)
   referralCode   String?        @unique // this workspace's own shareable code (Settings > Referrals); generated on first view
   referredByCode String? // the referral code this workspace signed up through, if any
   createdAt      DateTime       @default(now())
@@ -397,6 +401,23 @@ model Job {
   evidence      String    @default("{}") // JSON evidence attached by reports
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
+}
+
+// BF-07: a real History — destructive actions are recorded with the
+// payload needed to undo them. A row delete carries the row's FULL data
+// (base fields + run results) and its position, so Undo restores exactly
+// what was deleted; a restore records its own event so the trail stays
+// honest. Listed beside Jobs in the table History panel.
+model ActivityEvent {
+  id          String   @id @default(cuid())
+  workspaceId String
+  tableId     String?
+  kind        String // row_deleted | row_restored
+  label       String
+  data        String   @default("{}") // JSON: { rowData, position } for row_deleted
+  createdAt   DateTime @default(now())
+
+  @@index([workspaceId, tableId, createdAt])
 }
 
 // ---- Admin-managed vendor accounts & waterfall configuration. ----

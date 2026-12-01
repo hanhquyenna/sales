@@ -295,7 +295,36 @@ function countryMatches(location: string, v: unknown, country = ""): boolean {
   });
 }
 
-export function filterPreviewRows(kind: "companies" | "people", filters: PreviewFilters, n = 12): DemoRow[] {
+export const PREVIEW_CAP = 12;
+
+// AUD-294: the rows a Find create actually takes, shared by the Find
+// screen (which quotes the count before the click) and /api/find
+// (which creates the table) so the quoted number IS the created
+// number. Selection: the matched set, an optional per-company cap
+// (people only — at most N people from any one company, in match
+// order), then the row limit, never above PREVIEW_CAP.
+export function selectFindRows(
+  kind: "companies" | "people",
+  filters: PreviewFilters,
+  opts?: { limit?: number; perCompany?: number },
+): DemoRow[] {
+  const matched = filterPreviewRows(kind, filters, Number.MAX_SAFE_INTEGER);
+  let rows = matched;
+  if (kind === "people" && opts?.perCompany !== undefined && opts.perCompany > 0) {
+    const cap = Math.floor(opts.perCompany);
+    const seen = new Map<string, number>();
+    rows = matched.filter((r) => {
+      const key = (r.company ?? "").toLowerCase();
+      const n = (seen.get(key) ?? 0) + 1;
+      seen.set(key, n);
+      return n <= cap;
+    });
+  }
+  const limit = opts?.limit !== undefined && opts.limit > 0 ? Math.floor(opts.limit) : PREVIEW_CAP;
+  return rows.slice(0, Math.min(limit, PREVIEW_CAP));
+}
+
+export function filterPreviewRows(kind: "companies" | "people", filters: PreviewFilters, n = PREVIEW_CAP): DemoRow[] {
   const base = previewBase();
   const matched = base.filter((r) => {
     if (kind === "companies") {

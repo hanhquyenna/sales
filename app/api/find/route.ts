@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getCurrentWorkspace } from "@/lib/auth";
-import { filterPreviewRows, findTableName } from "@/lib/demo";
+import { findTableName, selectFindRows } from "@/lib/demo";
 import { createJob, finishJob } from "@/lib/vendors";
 
 // Creates a table from a Find Companies / Find People search.
@@ -11,13 +11,24 @@ import { createJob, finishJob } from "@/lib/vendors";
 export async function POST(req: Request) {
   const ctx = await getCurrentWorkspace();
   if (!ctx) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
-  const { kind, name, filters } = await req.json().catch(() => ({}));
+  const { kind, name, filters, limit, perCompany } = await req.json().catch(() => ({}));
   const wsId = ctx.workspace.id;
   // AUD-136: table creation must use the SAME filtered subset the Find
   // preview shows (filterPreviewRows), not the unfiltered demo rotation —
   // otherwise filters change the preview count but are ignored by the table.
   // A filter set with no matches creates an empty table.
-  const rows = filterPreviewRows(kind === "people" ? "people" : "companies", (filters || {}) as Record<string, string | string[] | undefined>);
+  // AUD-294: the Find save panel's choices arrive as `limit` ("How many
+  // results") and, for people, `perCompany` ("People per company") —
+  // selectFindRows applies them to the matched set, so the table
+  // receives exactly the number the panel quoted.
+  const rows = selectFindRows(
+    kind === "people" ? "people" : "companies",
+    (filters || {}) as Record<string, string | string[] | undefined>,
+    {
+      limit: typeof limit === "number" && Number.isFinite(limit) && limit > 0 ? Math.floor(limit) : undefined,
+      perCompany: kind === "people" && typeof perCompany === "number" && Number.isFinite(perCompany) && perCompany > 0 ? Math.floor(perCompany) : undefined,
+    },
+  );
   // AUD-243: a search with no matching rows must persist NOTHING — no
   // empty table, no job. The builder stays client-side / draft-only
   // until a Create press has rows to save.

@@ -37,5 +37,5 @@ export default async function AppHome() {
   // account carries no usable first name, pass null so the greeting stays
   // neutral instead of inventing a name.
   const firstName = user.name.trim().split(/\s+/)[0] || null;
-  return <HomeFiles firstName={firstName} files={files} folders={folderRows} />;
+  return <HomeFiles firstName={firstName} files={files} folders={folderRows} isFresh={tables.length === 0} />;
 }

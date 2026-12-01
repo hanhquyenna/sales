@@ -24,6 +24,7 @@ export default async function Page() {
     <AuthLayout>
       <OnboardingFlow
         initialName={workspace.name}
+        initialStep={workspace.onboardingStep === 2 ? 2 : 1}
         email={user.email}
         requireVerification={mailConfigured() && !user.emailVerifiedAt}
       />

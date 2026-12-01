@@ -39,7 +39,7 @@ const CARDS: Array<[CardIconName, string, string, string]> = [
   ["export", "Export a table", "Download any table as a CSV file.", "/app/exports"],
 ];
 
-export default function HomeFiles({ firstName, files, folders }: { firstName: string | null; files: FileRow[]; folders: FolderRow[] }) {
+export default function HomeFiles({ firstName, files, folders, isFresh }: { firstName: string | null; files: FileRow[]; folders: FolderRow[]; isFresh?: boolean }) {
   const router = useRouter();
   const { push } = useToasts();
   const [showLess, setShowLess] = useState(false);
@@ -325,6 +325,28 @@ export default function HomeFiles({ firstName, files, folders }: { firstName: st
           {showLess ? "Show more ▾" : "Show less ▾"}
         </button>
       </div>
+
+      {/* BF-04: a fresh workspace sees what its 150 free credits buy —
+          the same translation as onboarding, on the first screen. */}
+      {isFresh && (
+        <p className="mt-3 max-w-xl rounded-lg border border-line bg-[#f9f8f6] px-3 py-2.5 text-sm text-ink">
+          Your <span className="font-semibold">150 free credits</span> buy 150 work emails, or 1,500 verifications, or 30 enriched people — mix and match. Anything not found costs nothing.
+        </p>
+      )}
+
+      {/* BF-10: the return-visit resume point — the most recently opened
+          table, surfaced on the Home landing instead of hiding in the
+          Recent tab. files arrive ordered by updatedAt desc. */}
+      {!isFresh && localFiles.length > 0 && (
+        <div className="mt-4 flex flex-wrap items-center gap-3 rounded-lg border border-line bg-white p-4">
+          <div className="min-w-0 flex-1">
+            <div className="text-xs font-semibold uppercase tracking-wide text-ink-soft">Continue where you left off</div>
+            <div className="mt-1 truncate font-bold">{localFiles[0].name}</div>
+            <div className="text-sm text-ink-soft">Last opened {localFiles[0].updated} · {localFiles[0].rows} {localFiles[0].rows === 1 ? "row" : "rows"}</div>
+          </div>
+          <Link href={`/app/tables/${localFiles[0].id}`} className="btn-app btn-app-primary shrink-0">Open table</Link>
+        </div>
+      )}
 
       {!showLess && (
         <>

@@ -36,12 +36,24 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Onboarding is already complete." }, { status: 409 });
   }
   const body = await req.json().catch(() => ({}));
+  // BF-04: Skip — the four questions are optional. Skipping completes
+  // onboarding with the skip recorded, so the workspace is never forced
+  // through segmentation to reach the app.
+  if (body.skip === true) {
+    await prisma.workspace.update({
+      where: { id: workspace.id },
+      data: { onboardingAnswers: JSON.stringify({ skipped: true }), onboardingCompletedAt: new Date() },
+    });
+    return NextResponse.json({ ok: true });
+  }
   if (typeof body.workspaceName === "string") {
     const name = body.workspaceName.trim();
     if (!name || name.length > 80) {
       return NextResponse.json({ error: "Choose a workspace name of 1–80 characters." }, { status: 400 });
     }
-    await prisma.workspace.update({ where: { id: workspace.id }, data: { name } });
+    // BF-04: record the step reached, so a fresh login resumes at step 2
+    // instead of restarting at step 1.
+    await prisma.workspace.update({ where: { id: workspace.id }, data: { name, onboardingStep: 2 } });
     return NextResponse.json({ ok: true });
   }
   if (body.answers !== undefined) {

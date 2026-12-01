@@ -117,6 +117,24 @@ export async function DELETE(req: Request, { params }: { params: Promise<{ id: s
   const rowId = String(body?.rowId ?? "");
   const row = await prisma.tableRow.findFirst({ where: { id: rowId, tableId } });
   if (!row) return NextResponse.json({ error: "row not found" }, { status: 404 });
+  // BF-07: record the delete with the row's FULL data (base fields + run
+  // results) and its position, so Undo — from the toast or from History —
+  // restores exactly what was deleted.
+  const label = (() => {
+    try {
+      const d = JSON.parse(row.data) as Record<string, unknown>;
+      return String(d.person || d.company || `Row ${row.position + 1}`);
+    } catch { return `Row ${row.position + 1}`; }
+  })();
+  const event = await prisma.activityEvent.create({
+    data: {
+      workspaceId: ctx.workspace.id,
+      tableId,
+      kind: "row_deleted",
+      label: `Deleted row: ${label}`,
+      data: JSON.stringify({ rowData: JSON.parse(row.data), position: row.position }),
+    },
+  });
   await prisma.$transaction(async (tx) => {
     await tx.tableRow.delete({ where: { id: row.id } });
     const rest = await tx.tableRow.findMany({
@@ -130,5 +148,5 @@ export async function DELETE(req: Request, { params }: { params: Promise<{ id: s
       }
     }
   });
-  return NextResponse.json({ ok: true });
+  return NextResponse.json({ ok: true, eventId: event.id });
 }

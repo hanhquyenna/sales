@@ -457,6 +457,8 @@ export default function TableView({
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [historyOpen, setHistoryOpen] = useState(false);
   const [history, setHistory] = useState<any[]>([]);
+  // BF-07: the table's real history — destructive actions beside jobs.
+  const [activity, setActivity] = useState<any[]>([]);
   // Tools panel (F6): working search, sub-tabs, favorites, enrich sections.
   const [toolsQuery, setToolsQuery] = useState("");
   const [toolsSubTab, setToolsSubTab] = useState<"Suggested" | "Favorites" | "Created by you">("Suggested");
@@ -839,16 +841,43 @@ export default function TableView({
         method: "DELETE", headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ rowId: row.id }),
       });
-      if (!res.ok) { const j = await res.json().catch(() => ({})); push("Could not delete the row", j.error || ""); return; }
+      const j = await res.json().catch(() => ({}));
+      if (!res.ok) { push("Could not delete the row", j.error || ""); return; }
       setTableDialog(null);
       setRows((rs) => renumber(rs.filter((r) => r.id !== row.id)));
       setSelected((s) => { const n = new Set(s); n.delete(row.id); return n; });
-      push("Row deleted", label);
+      // BF-07: the delete is undoable — the toast carries Undo, and the
+      // event stays in History so it can be undone from there too.
+      push("Row deleted", label, j.eventId ? { label: "Undo", onClick: () => void restoreRow(j.eventId) } : undefined);
     } catch {
       push("Could not delete the row", "");
     } finally {
       endTableDialogAction();
     }
+  }
+
+  // BF-07: restore a deleted row from its History event, then re-read
+  // the rows so positions and run results are exactly as stored.
+  async function restoreRow(eventId: string) {
+    const res = await fetch(`/api/tables/${table.id}/rows/restore`, {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ eventId }),
+    });
+    const j = await res.json().catch(() => ({}));
+    if (!res.ok || !j.row) { push("Could not restore the row", j.error || ""); return; }
+    const rres = await fetch(`/api/tables/${table.id}/rows`);
+    const rj = await rres.json().catch(() => ({}));
+    if (rres.ok && Array.isArray(rj.rows)) {
+      setRows(rj.rows.map((r: any) => ({ id: r.id, position: r.position, data: r.data })));
+    }
+    push("Row restored", j.row.data?.person || j.row.data?.company || "");
+    if (historyOpen) void refreshActivity();
+  }
+
+  async function refreshActivity() {
+    const res = await fetch(`/api/tables/${table.id}/activity`);
+    const j = await res.json().catch(() => ({}));
+    setActivity(j.events ?? []);
   }
 
   // AUD-220: cell context menu — Clay's cell right-click menu
@@ -1678,6 +1707,7 @@ export default function TableView({
     const res = await fetch(`/api/jobs?tableId=${table.id}`);
     const j = await res.json().catch(() => ({}));
     setHistory(j.jobs ?? []);
+    await refreshActivity();
     setHistoryOpen(true);
   }
 
@@ -2330,7 +2360,18 @@ export default function TableView({
                     </td>
                   ) : (
                     <td key={k} onDoubleClick={() => startEdit(r, k)} onContextMenu={(e) => openCellMenu(e, r, null, k)} title="Double-click to edit"
-                      className="max-w-[220px] truncate px-3 py-1.5">{text}</td>
+                      className="max-w-[220px] px-3 py-1.5">
+                      {/* BF-06: on a sample table the per-result SAMPLE badge
+                          sits in the far-right action column — off-screen at
+                          1600px. The first cell carries a SAMPLE tag too, so
+                          the marker is visible without horizontal scrolling. */}
+                      <span className="flex items-center gap-1.5">
+                        <span className="min-w-0 truncate">{text}</span>
+                        {table.sourceType === "demo" && c.id === visibleCols[0]?.id && (
+                          <span className="tag-beta shrink-0" title="Sample result — a simulated example, not a real lookup. No supplier was called.">SAMPLE</span>
+                        )}
+                      </span>
+                    </td>
                   );
                 })}
                 <td></td>
@@ -2570,7 +2611,7 @@ export default function TableView({
             {tableDialog.kind === "delete-row" && (
               <>
                 <div className="text-lg font-bold">Delete this row?</div>
-                <p className="mt-2 text-sm text-ink-soft">“{tableDialog.row.data.person || tableDialog.row.data.company || `Row ${tableDialog.row.position + 1}`}” will be removed from the table. This cannot be undone.</p>
+                <p className="mt-2 text-sm text-ink-soft">“{tableDialog.row.data.person || tableDialog.row.data.company || `Row ${tableDialog.row.position + 1}`}” will be removed from the table. You can undo this from the notification or from History.</p>
                 <div className="mt-5 flex gap-2">
                   <button onClick={() => void deleteRow(tableDialog.row)} disabled={tableDialogBusy} className="flex-1 rounded-md bg-[#e0245e] px-4 py-2 font-medium text-white hover:bg-[#c81e52] disabled:opacity-50">
                     {tableDialogBusy ? "Deleting…" : "Delete row"}
@@ -2850,20 +2891,43 @@ export default function TableView({
         </div>
       )}
 
-      {/* History panel */}
+      {/* History panel — BF-07: a real history, not a jobs list. Activity
+          (deletes and restores, with Undo on a deleted row) sits above
+          the run Jobs, newest first. */}
       {historyOpen && (
         <div className="fixed inset-0 z-[70]">
           <div className="absolute inset-0 bg-ink/30" onClick={() => setHistoryOpen(false)} />
           <div className="absolute right-0 top-0 flex h-full w-96 flex-col bg-white shadow-2xl">
             <div className="flex items-center justify-between border-b border-line px-5 py-4">
-              <div className="font-bold">History - Jobs</div>
+              <div className="font-bold">History</div>
               <button onClick={() => setHistoryOpen(false)} className="rounded-md border border-line bg-white px-3 py-1 text-sm">Close</button>
             </div>
             <div className="flex-1 overflow-y-auto p-4">
-              {history.length === 0 ? (
-                <div className="py-16 text-center text-sm text-ink-soft">No results</div>
+              <div className="text-xs font-bold uppercase tracking-wider text-ink-soft">Activity</div>
+              {activity.length === 0 ? (
+                <div className="py-6 text-center text-sm text-ink-soft">No changes yet — deleted rows show up here, with Undo.</div>
               ) : (
-                <ul className="space-y-2">
+                <ul className="mt-2 space-y-2">
+                  {activity.map((a) => (
+                    <li key={a.id} className="rounded-lg border border-line bg-[#f9f8f6] p-3.5">
+                      <div className="flex items-center justify-between gap-2 text-sm font-semibold">
+                        <span>{a.label}</span>
+                        {a.kind === "row_deleted" && (
+                          <button onClick={() => void restoreRow(a.id)} className="shrink-0 rounded-md bg-ink px-2.5 py-1 text-xs font-semibold text-white">Undo</button>
+                        )}
+                      </div>
+                      <div className="mt-1 text-xs text-ink-soft">
+                        {new Date(a.createdAt).toLocaleString("en-GB")}
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <div className="mt-5 text-xs font-bold uppercase tracking-wider text-ink-soft">Jobs</div>
+              {history.length === 0 ? (
+                <div className="py-6 text-center text-sm text-ink-soft">No runs yet</div>
+              ) : (
+                <ul className="mt-2 space-y-2">
                   {history.map((j) => (
                     <li key={j.id} className="rounded-lg border border-line bg-[#f9f8f6] p-3.5">
                       <div className="flex items-center justify-between text-sm font-semibold">

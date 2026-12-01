@@ -40,15 +40,17 @@ type Answers = Record<string, string>;
 
 export default function OnboardingFlow({
   initialName,
+  initialStep = 1,
   email,
   requireVerification = false,
 }: {
   initialName: string;
+  initialStep?: 1 | 2;
   email?: string;
   requireVerification?: boolean;
 }) {
   const router = useRouter();
-  const [step, setStep] = useState<0 | 1 | 2>(requireVerification ? 0 : 1);
+  const [step, setStep] = useState<0 | 1 | 2>(requireVerification ? 0 : initialStep);
   const [workspaceName, setWorkspaceName] = useState(initialName);
   const [answers, setAnswers] = useState<Answers>({});
   const [error, setError] = useState("");
@@ -86,6 +88,24 @@ export default function OnboardingFlow({
     }
     setVerifyNote(json.alreadyVerified ? "Your email is already verified." : "A new verification email is on its way.");
     if (json.alreadyVerified) setStep(1);
+  }
+
+  async function skipOnboarding() {
+    setBusy(true);
+    setError("");
+    const res = await fetch("/api/onboarding", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ skip: true }),
+    });
+    const json = await res.json().catch(() => ({}));
+    setBusy(false);
+    if (!res.ok) {
+      setError(json.error || "Something went wrong.");
+      return;
+    }
+    router.push("/app");
+    router.refresh();
   }
 
   async function saveStep1(e: React.FormEvent) {
@@ -153,6 +173,13 @@ export default function OnboardingFlow({
         <>
           <h1 className="mt-2 text-2xl font-bold">Let&rsquo;s Build!</h1>
           <p className="mt-1.5 text-sm text-ink-soft">Choose a name for your workspace</p>
+          {/* BF-04: translate the 150-credit grant into what it buys, on
+              the first screen — "150 free credits" alone means nothing to
+              a new user. Decided prices: find email 1/row, verify 0.1/row,
+              enrich person 5/row. */}
+          <p className="mt-3 rounded-lg border border-line bg-[#f9f8f6] px-3 py-2.5 text-sm text-ink">
+            Your <span className="font-semibold">150 free credits</span> buy 150 work emails, or 1,500 verifications, or 30 enriched people — mix and match. Anything not found costs nothing.
+          </p>
           <form onSubmit={saveStep1} className="mt-6 space-y-3">
             <label className="block">
               <span className="mb-1 block text-[13px] font-medium">Workspace name</span>
@@ -169,6 +196,9 @@ export default function OnboardingFlow({
             {error && <div className="rounded-xl bg-[#fbe7e4] px-3.5 py-2.5 text-sm text-[#b3261e]">{error}</div>}
             <button disabled={busy} className="btn-site btn-site-primary w-full disabled:opacity-60">
               {busy ? "Please wait…" : "Continue"}
+            </button>
+            <button type="button" onClick={() => void skipOnboarding()} disabled={busy} className="w-full text-center text-sm font-medium text-ink-soft hover:text-ink disabled:opacity-60">
+              Skip for now
             </button>
           </form>
         </>
@@ -209,6 +239,9 @@ export default function OnboardingFlow({
             {!busy && !allAnswered && (
               <p className="mt-2 text-center text-sm text-ink-soft">Answer all four questions to continue.</p>
             )}
+            <button type="button" onClick={() => void skipOnboarding()} disabled={busy} className="w-full text-center text-sm font-medium text-ink-soft hover:text-ink disabled:opacity-60">
+              Skip for now
+            </button>
             <button type="button" onClick={() => setStep(1)} className="w-full text-center text-sm font-medium text-ink-soft hover:text-ink">
               Back
             </button>
