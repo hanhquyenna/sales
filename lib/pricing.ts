@@ -27,7 +27,12 @@ export interface ActionDef {
   typeLine: string; // e.g. "Enrichment · By BeeBlast" (Clay shows "· By Clay")
   credits: number; // charged per row
   cachedCredits?: number; // charged when the row resolves from LookupCache
-  providers: string; // provider-count chip text, e.g. "+3"
+  providers: string; // source-count chip text, e.g. "3 sources" —
+// SP-12 (AUD-266, 1 Dec 2026): the old bare "+N" chip read as
+// "+N columns" in the add-column panel (Enrich company "+2" added
+// ONE column). The chip now says what the number counts: the
+// sources the action checks (saved results count as one source
+// for find_email). An action with no named source gets "" = no chip.
   sellable: boolean;
   lockedNote?: string;
   description: string;
@@ -39,7 +44,7 @@ export const ACTIONS: Record<ActionKey, ActionDef> = {
     label: "Find company",
     typeLine: "Source · By BeeBlast",
     credits: 0.1,
-    providers: "+3",
+    providers: "3 sources",
     sellable: true,
     description: "Search companies by filters (Icypeas · Prospeo · Companies House).",
   },
@@ -48,7 +53,7 @@ export const ACTIONS: Record<ActionKey, ActionDef> = {
     label: "Find people",
     typeLine: "Source · By BeeBlast",
     credits: 0.1,
-    providers: "+2",
+    providers: "2 sources",
     sellable: true,
     description: "Search people by filters (Icypeas · Prospeo).",
   },
@@ -58,7 +63,7 @@ export const ACTIONS: Record<ActionKey, ActionDef> = {
     typeLine: "Waterfall · By BeeBlast",
     credits: 1,
     cachedCredits: 0.5,
-    providers: "+3",
+    providers: "3 sources",
     sellable: true,
     description: "We check saved results first, then Icypeas, then LeadMagic. Charged only when an email is found; saved results cost 0.5 credits.",
   },
@@ -67,7 +72,7 @@ export const ACTIONS: Record<ActionKey, ActionDef> = {
     label: "Verify email",
     typeLine: "Enrichment · By BeeBlast",
     credits: 0.1,
-    providers: "+1",
+    providers: "1 source",
     sellable: true,
     description: "Verify an email address with MillionVerifier.",
   },
@@ -77,7 +82,7 @@ export const ACTIONS: Record<ActionKey, ActionDef> = {
     typeLine: "Enrichment · By BeeBlast",
     credits: 5,
     cachedCredits: 0.5,
-    providers: "+1",
+    providers: "1 source",
     sellable: true,
     description: "Full person record via People Data Labs (resale-display route).",
   },
@@ -87,7 +92,7 @@ export const ACTIONS: Record<ActionKey, ActionDef> = {
     typeLine: "Enrichment · By BeeBlast",
     credits: 2.5,
     cachedCredits: 0.5,
-    providers: "+2",
+    providers: "2 sources",
     sellable: true,
     description: "Full company record via People Data Labs + Companies House.",
   },
@@ -111,7 +116,7 @@ export const ACTIONS: Record<ActionKey, ActionDef> = {
     label: "Find mobile number",
     typeLine: "Waterfall · By BeeBlast",
     credits: 15,
-    providers: "+2",
+    providers: "",
     sellable: false,
     lockedNote: "Coming soon",
     description: "Mobile numbers are not available yet - we will add this action once we can stand over the quality.",

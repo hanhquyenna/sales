@@ -73,9 +73,15 @@ async function main() {
         action = `left stored config untouched (admin-edited or unexpected): ${cfg.vendors}`;
       }
     }
+    // AUD-284 (1 Dec 2026): the original upsert keyed on `vendor`, which
+    // is NOT unique — Prisma rejects it (PrismaClientValidationError) and
+    // the whole transaction rolled back, so this migration NEVER ran
+    // anywhere: the stored find_email waterfall stayed on Findymail.
+    // Key on the unique accountKey instead ("leadmagic-main", the seed
+    // key in lib/vendors.ts DEFAULT_VENDORS).
     await tx.vendorAccount.upsert({
-      where: { vendor: "LeadMagic" },
-      create: { vendor: "LeadMagic", label: "LeadMagic - email find (resale allowed)", apiKeyRef: "LEADMAGIC_API_KEY", enabled: true },
+      where: { accountKey: "leadmagic-main" },
+      create: { accountKey: "leadmagic-main", vendor: "LeadMagic", label: "LeadMagic - email find (resale allowed)", apiKeyRef: "LEADMAGIC_API_KEY", balanceUnit: "credits", nativeToUsd: 0.0071, enabled: true },
       update: {},
     });
     await tx.appMeta.upsert({

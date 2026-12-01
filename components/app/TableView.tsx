@@ -84,8 +84,18 @@ function yearText(v: unknown): string {
 function StatusPill({ result, running, progress }: { result?: any; running?: boolean; progress?: number }) {
   if (running) return <span className="pill pill-yellow">Running · {progress ?? 0}%</span>;
   if (!result) return <span className="pill pill-grey">Not run</span>;
+  // SP-13 (AUD-266, 1 Dec 2026): a SIMULATED result must never wear a
+  // truth-claim pill. "Verified" / "Invalid" on a demo verify and
+  // "Enriched" on a demo enrich (which returns no data at all) all
+  // read as real outcomes — they are not. Demo results get the grey
+  // "Sample" pill instead; the SAMPLE badge + the table legend explain
+  // what "sample" means. A demo find keeps "Found" (the cell shows the
+  // address the demo returned, marked SAMPLE) — the claim there is
+  // "an address was returned", not "this address is real".
   let pill: React.ReactNode = null;
-  if (result.status === "found") pill = <span className="pill pill-green">✓ Found</span>;
+  if (result.demo && (result.status === "verified" || result.status === "invalid" || result.status === "done")) {
+    pill = <span className="pill pill-grey">Sample</span>;
+  } else if (result.status === "found") pill = <span className="pill pill-green">✓ Found</span>;
   else if (result.status === "verified") pill = <span className="pill pill-green">✓ Verified</span>;
   else if (result.status === "done") pill = <span className="pill pill-green">✓ Enriched</span>;
   else if (result.status === "written") pill = <span className="pill pill-green">✓ Written</span>;
@@ -94,13 +104,20 @@ function StatusPill({ result, running, progress }: { result?: any; running?: boo
   else if (result.status === "failed") pill = <span className="pill pill-red">Failed</span>;
   else if (result.status === "invalid") pill = <span className="pill pill-red">Invalid</span>;
   else pill = <span className="pill pill-red">Not found</span>;
+  // SP-13: a demo enrich returns no value at all — an empty cell next
+  // to "Enriched" was the misleading state. Say so in the cell.
+  const valueText = result.value
+    ? yearText(result.value)
+    : result.demo && result.status === "done"
+      ? "No data — sample result"
+      : "";
   return (
     <span className="flex max-w-[260px] items-center gap-1.5 whitespace-nowrap">
-      {result.value && <span className="truncate">{yearText(result.value)}</span>}
+      {valueText && <span className="truncate">{valueText}</span>}
       {pill}
       {result.cached && <span className="pill pill-cache">CACHE</span>}
       {result.sandbox && <span className="tag-beta">SANDBOX</span>}
-      {result.demo && <span className="tag-beta">SAMPLE</span>}
+      {result.demo && <span className="tag-beta" title="Sample result — a simulated example, not a real lookup. No supplier was called.">SAMPLE</span>}
     </span>
   );
 }
@@ -336,7 +353,7 @@ function AiCellDetailModal({ row, col, onClose, onCopy }: {
           {result?.status === "failed" && <span className="pill pill-red">Failed</span>}
           {result?.cached && <span className="pill pill-cache">CACHE</span>}
           {result?.sandbox && <span className="tag-beta">SANDBOX</span>}
-          {result?.demo && <span className="tag-beta">SAMPLE</span>}
+          {result?.demo && <span className="tag-beta" title="Sample result — a simulated example, not a real lookup. No supplier was called.">SAMPLE</span>}
         </div>
 
         {result?.status === "written" && (
@@ -424,7 +441,7 @@ export default function TableView({
   function loadViewState(): SavedViewState {
     try { return JSON.parse(localStorage.getItem(VIEW_STATE_KEY) ?? "{}") as SavedViewState; } catch { return {}; }
   }
-  const [rowFilters, setRowFilters] = useState<RowFilter[]>(() => loadViewState().filters ?? []);
+  const [rowFilters, setRowFilters] = useState<RowFilter[]>([]);
   // Builder draft: the column / operator / value the panel is composing.
   const [filterColId, setFilterColId] = useState<string>("");
   const [filterOp, setFilterOp] = useState<RowFilterOp>("contains");
@@ -496,17 +513,41 @@ export default function TableView({
   const [reviewChanges, setReviewChanges] = useState<Array<{ kind: string; summary: string }> | null>(null);
   // Toolbar (F7): filter / sort / search + Sculptor + bottom-bar tabs + gear.
   // SP-11: search, status filter and sort restore from the saved view state.
-  const [rowQuery, setRowQuery] = useState(() => loadViewState().q ?? "");
-  const [searchOpen, setSearchOpen] = useState(() => (loadViewState().q ?? "") !== "");
+  const [rowQuery, setRowQuery] = useState("");
+  const [searchOpen, setSearchOpen] = useState(false);
   const [filterOpen, setFilterOpen] = useState(false);
-  const [statusFilter, setStatusFilter] = useState<"all" | "with" | "without">(() => loadViewState().status ?? "all");
+  const [statusFilter, setStatusFilter] = useState<"all" | "with" | "without">("all");
   // Generic sort: a base key (e.g. "company") or a "col:<columnId>" action
   // column, ascending or descending. The toolbar sort menu and the
   // column-header menu both write here.
-  const [sortSpec, setSortSpec] = useState<{ key: string; dir: 1 | -1 } | null>(() => loadViewState().sort ?? null);
+  const [sortSpec, setSortSpec] = useState<{ key: string; dir: 1 | -1 } | null>(null);
+  // AUD-283 + AUD-286: the saved view state is restored in a mount-only
+  // effect, NOT in the useState initializers. The initializers run during
+  // server rendering (where localStorage throws, so the server renders
+  // defaults) AND during client hydration (where localStorage answers, so
+  // the client rendered the saved state) — that SSR/client split is the
+  // React hydration error #418 seen on table reload. Restoring after
+  // mount keeps the first render identical on both sides. AUD-283 is the
+  // same fix for the filter bar: it now reopens on mount exactly like
+  // the search bar does when a saved filter-builder condition exists.
+  // The persist effect below must not run before this restore, or it
+  // would overwrite the saved state with defaults — the ref guards it.
+  const viewRestoredRef = useRef(false);
+  useEffect(() => {
+    const saved = loadViewState();
+    if (saved.q) { setRowQuery(saved.q); setSearchOpen(true); }
+    if (saved.status) setStatusFilter(saved.status);
+    if (saved.filters && saved.filters.length > 0) { setRowFilters(saved.filters); setFilterOpen(true); }
+    if (saved.sort) setSortSpec(saved.sort);
+    viewRestoredRef.current = true;
+    // Mount-only: the table id is the key, and the component remounts
+    // per table.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   // SP-11: persist the view state on every change, so leaving the table
   // and coming back restores the search, filters and sort exactly.
   useEffect(() => {
+    if (!viewRestoredRef.current) return;
     try {
       localStorage.setItem(VIEW_STATE_KEY, JSON.stringify({ q: rowQuery, status: statusFilter, filters: rowFilters, sort: sortSpec }));
     } catch { /* private mode — view state just does not survive */ }
@@ -570,11 +611,15 @@ export default function TableView({
   // every run entry point when its run finishes; the next completed
   // run replaces it. The user stays in the table — Usage is a place
   // visited on purpose, never a landing page after a run.
-  const [lastRun, setLastRun] = useState<{ label: string; found: number; total: number; charged: number; sandbox: boolean } | null>(null);
+  const [lastRun, setLastRun] = useState<{ label: string; found: number; invalid: number; total: number; charged: number; sandbox: boolean } | null>(null);
   function recordRun(label: string, results: Array<{ status?: string } | undefined>, chargedTotal: number, isSandbox: boolean) {
     if (results.length === 0) return;
     const found = results.filter((r) => r && (r.status === "found" || r.status === "verified" || r.status === "done")).length;
-    setLastRun({ label, found, total: results.length, charged: chargedTotal, sandbox: isSandbox });
+    // AUD-285: "invalid" is its own outcome — it was counted as "not
+    // found", which contradicts the cell's red Invalid pill. Count it
+    // separately so the banner and the cells agree.
+    const invalid = results.filter((r) => r && r.status === "invalid").length;
+    setLastRun({ label, found, invalid, total: results.length, charged: chargedTotal, sandbox: isSandbox });
   }
   // SP-01: in-app dialogs for Delete column / Delete row / Delete table /
   // Rename table. The old handlers called the browser's native
@@ -1174,6 +1219,13 @@ export default function TableView({
     return n;
   }, [rows, columns]);
   const pct = columns.length === 0 ? 0 : Math.round((doneCells / totalCells) * 100);
+  // SP-13: the table holds a simulated result when any action cell was
+  // produced by the Demo adapter (no supplier called). The legend under
+  // the toolbar explains SAMPLE only then — live tables stay clean.
+  const hasDemoResult = useMemo(
+    () => columns.some((c) => rows.some((r) => (r.data[`col_${c.id}`] as any)?.demo)),
+    [rows, columns],
+  );
 
   // ---- Column-header menu actions (AUD-064): every item does its real
   // action on the table and persists it. ----
@@ -1783,7 +1835,7 @@ export default function TableView({
             </span>
           )}
         </span>
-        {table.sourceType === "demo" && <span className="tag-beta">Sample data</span>}
+        {table.sourceType === "demo" && <span className="tag-beta" title="Sample data — the rows in this table are examples, and results marked SAMPLE are simulated, not real lookups.">Sample data</span>}
         {isSandboxCopy && <span className="tag-beta">SANDBOX</span>}
         <span className="ml-auto flex flex-wrap justify-end gap-2">
           {isSandboxCopy ? (
@@ -1993,10 +2045,20 @@ export default function TableView({
           numbers — found / not found counted from the results the run
           returned, charged summed from its actual charges. Replaced
           by the next completed run; never a link, never a detour. */}
+      {/* SP-13: the SAMPLE legend — the only place on the page that
+          says what SAMPLE means. Shown only while the table holds a
+          simulated result; it names the simulation plainly so a
+          "Sample" pill or an "Invalid" that never happened is never
+          read as a real outcome. */}
+      {hasDemoResult && (
+        <div className="mt-3 rounded-lg border border-[#d9a514] bg-[#fdf3d7] px-3 py-2 text-xs text-ink">
+          <span className="font-semibold">Sample results:</span> results marked SAMPLE are simulated examples, not real lookups — no supplier was called and no address was checked. Connect a supplier account in Admin → Vendors for live results.
+        </div>
+      )}
       {lastRun && (
         <div className="mt-3 flex flex-wrap items-center gap-x-2 rounded-lg border border-line bg-[#f9f8f6] px-3 py-2 text-xs text-ink-soft">
           <span className="font-semibold text-ink">Last run{lastRun.sandbox ? " (sandbox)" : ""} — {lastRun.label}:</span>
-          <span>found {lastRun.found} of {lastRun.total} · not found {lastRun.total - lastRun.found} · charged {fmtCredits(lastRun.charged)} {creditWord(lastRun.charged)}</span>
+          <span>found {lastRun.found} of {lastRun.total}{lastRun.invalid > 0 ? ` · invalid ${lastRun.invalid}` : ""} · not found {lastRun.total - lastRun.found - lastRun.invalid} · charged {fmtCredits(lastRun.charged)} {creditWord(lastRun.charged)}</span>
         </div>
       )}
 
@@ -2597,7 +2659,7 @@ export default function TableView({
                     {def.cachedCredits !== undefined && (
                       <>
                         <div className="flex justify-between"><span className="text-ink-soft">Cached rows</span><b>{fmtCredits(def.cachedCredits)} {creditWord(def.cachedCredits)}</b></div>
-                        <p className="-mt-1 text-xs text-ink-soft">A cached row was found before for the same person, so it costs the cached price instead of the full {fmtCredits(def.credits)} {creditWord(def.credits)} per row.</p>
+                        <p className="-mt-1 text-xs text-ink-soft">A cached row was found before for the same {(def.key === "find_company" || def.key === "enrich_company") ? "company" : "person"}, so it costs the cached price instead of the full {fmtCredits(def.credits)} {creditWord(def.credits)} per row.</p>
                       </>
                     )}
                     <div className="flex justify-between"><span className="text-ink-soft">Rows to run</span><b>{runConfirm.pending} of {runConfirm.total}</b></div>

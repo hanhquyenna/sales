@@ -13,8 +13,9 @@
 //   VERTEX_PROJECT_ID  — required for the real leg; unset = the real
 //                        leg is unavailable and runs honestly report
 //                        that the column cannot run yet (charge 0).
-//   VERTEX_LOCATION    — default "eu" (multi-region endpoint; ML
-//                        processing stays in the EU).
+//   VERTEX_LOCATION    — default "global" (the eu multi-region
+//                        endpoint 403s on this project's free-trial
+//                        billing account — see lib/vertex-endpoint.ts).
 //   VERTEX_MODEL       — default "gemini-3.8-flash" (Flash-class).
 //                        (gemini-2.5-flash was retired on Vertex on
 //                        20 Oct 2026 and 404s — see
@@ -30,7 +31,7 @@
 
 import { createSign } from "node:crypto";
 import { readFile } from "node:fs/promises";
-import { buildVertexUrl, resolveVertexConfig } from "../vertex-endpoint";
+import { buildVertexUrl, logVertexHttpError, resolveVertexConfig } from "../vertex-endpoint";
 import type { AdapterErrorKind } from "./types";
 import type { AiWriteMode } from "../ai-write";
 
@@ -235,6 +236,11 @@ class VertexAiAdapter implements AiWriteAdapter {
         }),
       });
       if (!res.ok) {
+        // Log Google's own error text server-side before mapping to
+        // the short code — the discarded body is what hid the live
+        // 403's cause for three gates (see lib/vertex-endpoint.ts).
+        const bodyText = await res.text().catch(() => "");
+        logVertexHttpError("ai_write", res.status, bodyText);
         const errorKind: AdapterErrorKind =
           res.status === 401 || res.status === 403 ? "key_invalid"
           : res.status === 429 ? "rate_limited"

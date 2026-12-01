@@ -35,7 +35,12 @@
 //      source of truth, and trial steps serving samples only (§H)
 //  S19 Vertex endpoint construction + defaults pinned (the retired
 //      gemini-2.5-flash default 404'd both live AI features; the
-//      shared lib/vertex-endpoint.ts builder is asserted exactly)
+//      shared lib/vertex-endpoint.ts builder is asserted exactly).
+//      Default location is "global": the eu multi-region endpoint
+//      403s on the project's free-trial billing account. Also pins
+//      the error path: a non-200 Vertex response still maps to the
+//      short user-facing code, but Google's error.message must land
+//      in the server log (the discarded body hid the 403's cause)
 //  S20 ai_write truncation gate: a MAX_TOKENS fragment is never
 //      stored / charged / cached — boosted regen recovers, a
 //      never-completing adapter ends failed or marked-fallback
@@ -875,7 +880,7 @@ async function main() {
   check("table delivery: row without a company is skipped in the column", delivered2?.status === "skipped", JSON.stringify(delivered2).slice(0, 160));
   delete process.env.ROUTER_AI_DOUBLE;
 
-  // ---- S19: Vertex endpoint + defaults (live 404 regression pin) ---------------------------
+  // ---- S19: Vertex endpoint + defaults (live 404 + 403 regression pins) -------------------
   // Rev beeblast-00016-sml shipped both AI features dead: the adapters'
   // default model gemini-2.5-flash was retired on Vertex on
   // 20 Oct 2026 (retired model IDs return 404), and no current Flash
@@ -883,17 +888,32 @@ async function main() {
   // The scratch walks never caught it — they run the test double.
   // These checks pin the shared builder (lib/vertex-endpoint.ts) that
   // BOTH adapters now use, so the URL/model cannot silently regress.
+  // Second chapter (rev 00018 gate): with the model fixed and the
+  // location on "eu", live answered vertex_http_403. A Cloud Shell
+  // reproduction matrix (1 Dec 2026, owner identity, production
+  // project) proved why: eu → 403 "Access requires an eligible paid
+  // billing account in a supported region…" (the project is on a
+  // free-trial billing account); global → 200, same model, same
+  // project; us-central1 / europe-west4 → 404. The default location
+  // is therefore pinned to "global" below, and the error-logging
+  // block after it pins that a non-200 body reaches the server log —
+  // the 403 took three gates to diagnose because the old adapters
+  // discarded the response body without logging Google's message.
   console.log("== S19 vertex endpoint construction ==");
   {
     const { resolveVertexConfig, buildVertexUrl, vertexHost, DEFAULT_VERTEX_LOCATION, DEFAULT_VERTEX_MODEL } =
       await import("../lib/vertex-endpoint");
     const dflt = resolveVertexConfig({});
-    check("vertex default location is the eu multi-region", dflt.location === "eu" && DEFAULT_VERTEX_LOCATION === "eu", `location=${dflt.location}`);
+    check("vertex default location is global (eu multi-region 403s on the trial billing account)", dflt.location === "global" && DEFAULT_VERTEX_LOCATION === "global", `location=${dflt.location}`);
     check("vertex default model is gemini-3.8-flash (2.5-flash retired 20 Oct 2026)", dflt.model === "gemini-3.8-flash" && DEFAULT_VERTEX_MODEL === "gemini-3.8-flash", `model=${dflt.model}`);
-    check("defaults + a project build the exact live URL",
+    check("defaults + a project build the exact live URL (global endpoint)",
       buildVertexUrl(resolveVertexConfig({ VERTEX_PROJECT_ID: "p-123" })) ===
-        "https://aiplatform.eu.rep.googleapis.com/v1/projects/p-123/locations/eu/publishers/google/models/gemini-3.8-flash:generateContent",
+        "https://aiplatform.googleapis.com/v1/projects/p-123/locations/global/publishers/google/models/gemini-3.8-flash:generateContent",
       buildVertexUrl(resolveVertexConfig({ VERTEX_PROJECT_ID: "p-123" })));
+    check("production project + defaults build the exact URL that answered 200 in the matrix",
+      buildVertexUrl(resolveVertexConfig({ VERTEX_PROJECT_ID: "project-37833edc-bc1d-4627-a2d" })) ===
+        "https://aiplatform.googleapis.com/v1/projects/project-37833edc-bc1d-4627-a2d/locations/global/publishers/google/models/gemini-3.8-flash:generateContent",
+      buildVertexUrl(resolveVertexConfig({ VERTEX_PROJECT_ID: "project-37833edc-bc1d-4627-a2d" })));
     check("eu multi-region URL uses the .rep host",
       buildVertexUrl({ project: "p-123", location: "eu", model: "gemini-3.8-flash" }) ===
         "https://aiplatform.eu.rep.googleapis.com/v1/projects/p-123/locations/eu/publishers/google/models/gemini-3.8-flash:generateContent",
@@ -909,6 +929,76 @@ async function main() {
     check("env overrides still win (project / location / model)",
       ovr.project === "p-9" && ovr.location === "us-central1" && ovr.model === "custom-model",
       JSON.stringify(ovr));
+  }
+
+  // ---- S19b: Vertex non-200 -> Google's message reaches the server log -------------------
+  // Seam: both real adapters reach Vertex (and the ADC metadata
+  // server) through the global fetch, so stubbing globalThis.fetch
+  // drives the REAL error path end to end — metadata token answers
+  // 200, the Vertex call answers the exact 403 body shape Google
+  // returned live. console.error is captured for the same window.
+  // The user-facing outcome must stay the short mapped code; the
+  // Google text may appear ONLY in the captured server log.
+  console.log("== S19b vertex error logging ==");
+  {
+    const GOOGLE_403 = "Access requires an eligible paid billing account in a supported region, subject to our terms and policies.";
+    const errBody = JSON.stringify({ error: { code: 403, message: GOOGLE_403, status: "PERMISSION_DENIED" } });
+    const fakeRes = (status: number, body: string, jsonVal?: unknown) => ({
+      ok: status >= 200 && status < 300,
+      status,
+      json: async () => (jsonVal !== undefined ? jsonVal : JSON.parse(body)),
+      text: async () => body,
+    });
+    const realFetch = globalThis.fetch;
+    const realConsoleError = console.error;
+    const prevProject = process.env.VERTEX_PROJECT_ID;
+    const prevLocation = process.env.VERTEX_LOCATION;
+    const prevDouble = process.env.ROUTER_AI_DOUBLE;
+    const logged: string[] = [];
+    globalThis.fetch = (async (input: unknown) => {
+      const u = String(input);
+      if (u.includes("metadata.google.internal")) {
+        return fakeRes(200, "", { access_token: "stub-token", expires_in: 3600 });
+      }
+      if (u.includes("aiplatform")) return fakeRes(403, errBody);
+      throw new Error(`harness fetch stub: unexpected URL ${u}`);
+    }) as unknown as typeof fetch;
+    console.error = (...args: unknown[]) => { logged.push(args.map(String).join(" ")); };
+    try {
+      process.env.VERTEX_PROJECT_ID = "project-37833edc-bc1d-4627-a2d";
+      delete process.env.VERTEX_LOCATION;
+      delete process.env.ROUTER_AI_DOUBLE;
+
+      const { buildAiWriteAdapter } = await import("../lib/router/ai-vertex");
+      const writeOutcome = await buildAiWriteAdapter().generate({
+        brief: "Write a short intro",
+        mode: "snippet",
+        contextText: "",
+        lead: { firstName: "Test" },
+      });
+      check("ai_write adapter: non-200 still maps to the short code (no Google text leaks to the caller)",
+        writeOutcome.kind === "error" && writeOutcome.message === "vertex_http_403",
+        JSON.stringify(writeOutcome).slice(0, 160));
+      check("ai_write adapter: non-200 logs Google's message + status server-side",
+        logged.some((l) => l.includes("403") && l.includes("eligible paid billing account")),
+        logged.join(" | ").slice(0, 200));
+
+      logged.length = 0;
+      const { buildPlatformAi } = await import("../lib/ai-vertex");
+      const hubOutcome = await buildPlatformAi().generateText({ system: "You are helpful.", user: "Hello" });
+      check("platform AI adapter: non-200 still maps to the short code (no Google text leaks to the caller)",
+        hubOutcome.kind === "error" && hubOutcome.message === "vertex_http_403",
+        JSON.stringify(hubOutcome).slice(0, 160));
+      check("platform AI adapter: non-200 logs Google's message + status server-side",
+        logged.some((l) => l.includes("403") && l.includes("eligible paid billing account")),
+        logged.join(" | ").slice(0, 200));
+    } finally {
+      globalThis.fetch = realFetch;
+      console.error = realConsoleError;
+      if (prevProject === undefined) delete process.env.VERTEX_PROJECT_ID; else process.env.VERTEX_PROJECT_ID = prevProject;
+      if (prevLocation === undefined) delete process.env.VERTEX_LOCATION; else process.env.VERTEX_LOCATION = prevLocation;
+      if (prevDouble === undefined) delete process.env.ROUTER_AI_DOUBLE; else process.env.ROUTER_AI_DOUBLE = prevDouble;
+    }
   }
 
   // ---- S20: ai_write truncation gate (live rev 00017 defect) ------------------------------

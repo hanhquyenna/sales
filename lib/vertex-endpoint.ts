@@ -17,10 +17,18 @@
 //     europe-west4 REGIONAL endpoint: each current model's "Model
 //     availability" lists the global endpoint plus the us/eu
 //     multi-regions (gemini-3.5-flash adds europe-west2/west3, not
-//     west4). The eu multi-region endpoint serves gemini-3.8-flash
-//     under Standard PayGo and keeps ML processing inside the EU,
-//     which preserves the data-residency intent of the old
-//     europe-west4 default.
+//     west4). us-central1 and europe-west4 both 404 for
+//     gemini-3.8-flash (reproduction matrix, 1 Dec 2026).
+//   - The eu multi-region endpoint DOES serve the model, but it
+//     REFUSES this project: the same reproduction matrix (Cloud
+//     Shell, owner identity, project-37833edc-bc1d-4627-a2d) got
+//     HTTP 403 with Google's verbatim message "Access requires an
+//     eligible paid billing account in a supported region, subject
+//     to our terms and policies." — the project sits on a free-trial
+//     billing account, and the eu endpoint rejects trial accounts.
+//     The global endpoint answered the identical request with
+//     HTTP 200. The default location is therefore "global"; the eu
+//     code path stays intact for if the billing account changes.
 // Hosts ("Deployments and endpoints" doc):
 //   global   -> aiplatform.googleapis.com
 //   us / eu  -> aiplatform.<location>.rep.googleapis.com
@@ -29,11 +37,11 @@
 //   /v1/projects/<project>/locations/<location>/publishers/google/models/<model>:generateContent
 //
 // Env overrides keep working: VERTEX_PROJECT_ID, VERTEX_LOCATION,
-// VERTEX_MODEL. NOTE for deploys: Cloud Run currently sets
-// VERTEX_LOCATION=europe-west4 explicitly — that env value must be
-// changed to "eu" (or removed) for the new default to take effect.
+// VERTEX_MODEL. NOTE for deploys: production sets VERTEX_LOCATION
+// explicitly to "global"; the code default is also "global", so an
+// unset env can no longer land on the trial-blocked eu endpoint.
 
-export const DEFAULT_VERTEX_LOCATION = "eu";
+export const DEFAULT_VERTEX_LOCATION = "global";
 export const DEFAULT_VERTEX_MODEL = "gemini-3.8-flash";
 
 export interface VertexConfig {
@@ -58,4 +66,32 @@ export function vertexHost(location: string): string {
 
 export function buildVertexUrl(cfg: VertexConfig): string {
   return `https://${vertexHost(cfg.location)}/v1/projects/${cfg.project}/locations/${cfg.location}/publishers/google/models/${cfg.model}:generateContent`;
+}
+
+// ---------------------------------------------------------------------------
+// Error observability, shared by both adapters. The user-facing error
+// stays the short mapped code (vertex_http_<status>) — Google's raw
+// text must never reach the client — but until 1 Dec 2026 the adapters
+// DISCARDED the response body on a non-200, so the live 403's actual
+// cause ("Access requires an eligible paid billing account…") was
+// invisible in the server log and took three deploy gates to find.
+// Every non-200 now logs the status and Google's own error.message
+// (single line, truncated) via console.error BEFORE the caller maps
+// it to the short code.
+// ---------------------------------------------------------------------------
+
+export function parseVertexErrorMessage(bodyText: string): string | null {
+  try {
+    const j = JSON.parse(bodyText) as { error?: { message?: unknown } };
+    const m = j?.error?.message;
+    return typeof m === "string" && m.trim() ? m.trim() : null;
+  } catch {
+    return null;
+  }
+}
+
+export function logVertexHttpError(source: string, status: number, bodyText: string): void {
+  const message = parseVertexErrorMessage(bodyText);
+  const detail = (message ?? bodyText).replace(/\s+/g, " ").trim().slice(0, message ? 500 : 200);
+  console.error(`[vertex] ${source} HTTP ${status}${detail ? `: ${detail}` : ""}`);
 }

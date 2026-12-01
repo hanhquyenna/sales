@@ -16,8 +16,9 @@
 //   VERTEX_PROJECT_ID  — required for the real leg; unset = the real
 //                        leg is unavailable and callers must say so
 //                        plainly (nothing faked, nothing charged).
-//   VERTEX_LOCATION    — default "eu" (multi-region endpoint; ML
-//                        processing stays in the EU).
+//   VERTEX_LOCATION    — default "global" (the eu multi-region
+//                        endpoint 403s on this project's free-trial
+//                        billing account — see lib/vertex-endpoint.ts).
 //   VERTEX_MODEL       — default "gemini-3.8-flash".
 //                        (gemini-2.5-flash was retired on Vertex on
 //                        20 Oct 2026 and 404s — see
@@ -29,7 +30,7 @@
 
 import { createSign } from "node:crypto";
 import { readFile } from "node:fs/promises";
-import { buildVertexUrl, resolveVertexConfig } from "./vertex-endpoint";
+import { buildVertexUrl, logVertexHttpError, resolveVertexConfig } from "./vertex-endpoint";
 
 export interface AiTextRequest {
   system: string;
@@ -144,7 +145,14 @@ class VertexPlatformAi implements PlatformAi {
           generationConfig: { temperature, maxOutputTokens },
         }),
       });
-      if (!res.ok) return { kind: "error", message: `vertex_http_${res.status}` };
+      if (!res.ok) {
+        // Log Google's own error text server-side before mapping to
+        // the short code — the discarded body is what hid the live
+        // 403's cause for three gates (see lib/vertex-endpoint.ts).
+        const bodyText = await res.text().catch(() => "");
+        logVertexHttpError("platform_ai", res.status, bodyText);
+        return { kind: "error", message: `vertex_http_${res.status}` };
+      }
       const j = (await res.json()) as { candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }> };
       const text = (j.candidates?.[0]?.content?.parts ?? []).map((p) => p.text ?? "").join("").trim();
       if (!text) return { kind: "error", message: "vertex_empty_response" };
