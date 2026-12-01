@@ -132,6 +132,12 @@ export const TEXT_OPERATORS: TextOperator[] = [
   "ends with", "doesn't end with", "is empty", "isn't empty",
 ];
 
+// Select-type operator set, captured from Clay's Country row menu
+// (clay2/field-map.md, 29 Nov 2026): is / is not / is empty / isn't empty.
+// Applies to Country; the same set is used for the Company industry row
+// (ASSUMPTION — its operator list was not captured in Clay).
+export const COUNTRY_OPERATORS: TextOperator[] = ["is", "is not", "is empty", "isn't empty"];
+
 export function matchText(value: string, operator: TextOperator, pattern: string): boolean {
   const v = value.toLowerCase();
   const p = pattern.trim().toLowerCase();
@@ -179,6 +185,38 @@ export interface MatchGroupFilter extends MatchGroupSpec {
   titleChips: TitleChip[];
   seniority: string[];
   countryChips: string[];
+  // Company-industry chips of an industry experience group (AUD-237):
+  // operator + value per chip, like titleChips.
+  industryChips: TitleChip[];
+}
+
+// Top-level country chips (AUD-235): each chip carries its own operator
+// (TitleChip shape); a plain string is a legacy "is" chip.
+function countryChipsOf(v: unknown): TitleChip[] {
+  if (!Array.isArray(v)) return [];
+  return (v as unknown[])
+    .map((c): TitleChip | null => {
+      if (typeof c === "string") return { operator: "is", value: c };
+      if (c && typeof c === "object" && typeof (c as TitleChip).value === "string") {
+        return { operator: (c as TitleChip).operator ?? "is", value: (c as TitleChip).value };
+      }
+      return null;
+    })
+    .filter((c): c is TitleChip => c !== null);
+}
+
+// One top-level country chip against a demo row's location, honouring its
+// operator (AUD-234): "is not" inverts the match; "is empty" matches only
+// rows with no location (none in the demo set); "isn't empty" matches any
+// row that has one.
+function countryChipMatches(location: string, chip: TitleChip): boolean {
+  switch (chip.operator) {
+    case "is": return countryMatches(location, chip.value);
+    case "is not": return !countryMatches(location, chip.value);
+    case "is empty": return location.trim() === "";
+    case "isn't empty": return location.trim() !== "";
+    default: return countryMatches(location, chip.value);
+  }
 }
 
 function termsOf(v: unknown): string[] {
@@ -236,7 +274,12 @@ export function filterPreviewRows(kind: "companies" | "people", filters: Preview
         const titleOk = (g.titleChips ?? []).every((c) => matchText(r.title, c.operator, c.value));
         const senOk = (g.seniority ?? []).length === 0 || (g.seniority ?? []).some((s) => s.toLowerCase() === r.seniority.toLowerCase());
         const ctryOk = (g.countryChips ?? []).length === 0 || (g.countryChips ?? []).some((c) => countryMatches(r.location, c));
-        const matching = titleOk && senOk && ctryOk ? 1 : 0;
+        // Industry chips of an industry experience group (AUD-237): at
+        // least one chip's operator/value must match the row's company
+        // industry (matchText, so "is" is exact and "is similar to" is
+        // a substring match).
+        const indOk = (g.industryChips ?? []).length === 0 || (g.industryChips ?? []).some((c) => matchText(r.industry, c.operator, c.value));
+        const matching = titleOk && senOk && ctryOk && indOk ? 1 : 0;
         const n = g.tenure === "past" ? 0 : matching;
         return matchCount(n, g.op, g.count);
       });
@@ -248,13 +291,15 @@ export function filterPreviewRows(kind: "companies" | "people", filters: Preview
         ? titleChips.every((c) => matchText(r.title, c.operator, c.value))
         : anyTermIn(r.title, filters.title);
       if (!chipsMatch) return false;
-      const countryChips = Array.isArray(filters.countryChips) ? (filters.countryChips as unknown as string[]) : null;
-      if (countryChips) {
-        if (countryChips.length > 0 && !countryChips.some((c) => countryMatches(r.location, c))) return false;
-      } else if (!countryMatches(r.location, filters.country)) {
-        return false;
-      }
+      // Legacy flat country string (old saved searches): only when no
+      // countryChips are present — chips take precedence, as before.
+      if (countryChipsOf(filters.countryChips).length === 0 && !countryMatches(r.location, filters.country)) return false;
     }
+    // Top-level country rows (AUD-235): outside the experience groups,
+    // their own AND condition on the row's location, honouring each
+    // chip's operator (AUD-234). Applies in both branches above.
+    const topCountry = countryChipsOf(filters.countryChips);
+    if (topCountry.length > 0 && !topCountry.some((c) => countryChipMatches(r.location, c))) return false;
     if (!anyTermIn(r.industry, filters.companyIndustry)) return false;
     if (filters.size && r.size !== filters.size) return false;
     if (!anyTermIn(`${r.company} ${r.domain}`, filters.targetCompanies)) return false;
