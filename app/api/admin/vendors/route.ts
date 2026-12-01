@@ -116,13 +116,20 @@ export async function PATCH(req: Request) {
   // Re-enabling an account the router disabled (e.g. a rejected key,
   // since fixed in the key file) clears the disable: without this the
   // toggle would flip `enabled` while the status — and the router —
-  // kept reading "disabled".
+  // kept reading "disabled". For a SESSION account the restored
+  // status comes from the last worker session report, never from the
+  // balance-sync stamp: an expired session must not come back
+  // labelled "connected" (§L — the next check re-stamps it anyway,
+  // but the label is never wrong in between).
   const reenable = enabled === true && account.status === "disabled";
+  const reenableStatus = account.connectionType === "session"
+    ? account.sessionState === "alive" ? "connected" : account.sessionState ? "stale" : "not_configured"
+    : account.lastSyncedAt ? "connected" : "not_configured";
   const updated = await prisma.vendorAccount.update({
     where: { id: account.id },
     data: {
       ...(typeof enabled === "boolean" ? { enabled } : {}),
-      ...(reenable ? { status: account.lastSyncedAt ? "connected" : "not_configured", statusReason: "" } : {}),
+      ...(reenable ? { status: reenableStatus, statusReason: reenableStatus === "stale" ? account.statusReason : "" } : {}),
       ...(monthlyCreditsBalance === null || typeof monthlyCreditsBalance === "number" ? { monthlyCreditsBalance } : {}),
       ...(label ? { label: String(label) } : {}),
     },
