@@ -77,6 +77,7 @@ export default async function AdminVendorsPage() {
     return {
       vendor: prof.vendor, kind: prof.kind as "data" | "outcome", sells: prof.sells,
       markets: prof.markets, resale: prof.resale, guaranteeTerms: prof.guaranteeTerms,
+      freeAllowance: prof.freeAllowance,
       pipelineStatus: prof.pipelineStatus, notes: prof.notes, links, prices: views,
       billingTrigger: prof.billingTrigger, paymentTiming: prof.paymentTiming,
       fixedFees: prof.fixedFees, minimumCommitment: prof.minimumCommitment,

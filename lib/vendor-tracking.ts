@@ -1,5 +1,6 @@
 import { prisma } from "./prisma";
 import { ACTIONS, UPGRADES, CREDIT_USD, type ActionKey } from "./pricing";
+import { SWEEP_VENDORS } from "./vendor-tracking-sweep";
 
 // ---- Admin vendor TRACKING seed (read-only reference data). ----
 // Every price below is copied from a research file on disk and carries its
@@ -38,6 +39,13 @@ export interface TrackedVendor {
   markets?: string;
   resale: string;
   guaranteeTerms?: string;
+  // Free / trial capacity the vendor states publicly (e.g. "Free tier:
+  // 100 credits/mo", "First meeting free") — the Admin Vendors rotation
+  // console reads this to show free capacity at a glance. Sourced-only,
+  // copied from a research file like every other field here; unset when
+  // no source states an allowance (a stated "no free credits" is recorded
+  // as such — it is information the rotation needs, not a gap).
+  freeAllowance?: string;
   pipelineStatus: "researched" | "contacted" | "replied" | "connected";
   websiteUrl?: string;
   pricingUrl?: string;
@@ -80,13 +88,14 @@ const OUTREACH = "first-outreach-drafts.md (29 Nov 2026)";
 const D28 = "2026-11-28";
 const D29 = "2026-11-29";
 
-export const TRACKED_VENDORS: TrackedVendor[] = [
+const SEED_VENDORS: TrackedVendor[] = [
   // ---------------- Data vendors ----------------
   {
     vendor: "Icypeas", kind: "data",
     sells: "Email finder, email verifier, people/company search, phone finder",
     resale: "Allowed — terms expressly grant the right to resell output, including inside our own products",
     guaranteeTerms: "Finder charges only when an email is found; trial 50 credits (one-time)",
+    freeAllowance: "Trial 50 credits (one-time)",
     pipelineStatus: "researched",
     websiteUrl: "https://icypeas.com",
     docsUrl: "https://api-doc.icypeas.com/getting-started/",
@@ -114,6 +123,7 @@ export const TRACKED_VENDORS: TrackedVendor[] = [
     sells: "Email finder, email verifier, phone finder",
     resale: "Banned (standard/free) — resell/sub-licence only under a broker-type arrangement expressly authorised in writing by Enrow",
     guaranteeTerms: "Finder miss free (low-success exception: terms cl. 8.6 — below 12% success over 10,000+ searches in 7 days, no-result searches cost 0.25 credits until the rate recovers)",
+    freeAllowance: "Free plan 50 credits (no API key on the free plan)",
     pipelineStatus: "researched",
     websiteUrl: "https://enrow.io",
     docsUrl: "https://docs.enrow.io/api-overview",
@@ -185,6 +195,7 @@ export const TRACKED_VENDORS: TrackedVendor[] = [
     sells: "Person + company enrichment, search",
     resale: "Allowed — display route only: data may be shown to our end users inside our platform; no raw resale or dataset export",
     guaranteeTerms: "Charged per successful match only (404 free)",
+    freeAllowance: "Free tier: 100 credits/mo (contact fields obfuscated)",
     pipelineStatus: "researched",
     websiteUrl: "https://peopledatalabs.com",
     docsUrl: "https://docs.peopledatalabs.com",
@@ -212,6 +223,7 @@ export const TRACKED_VENDORS: TrackedVendor[] = [
     websiteUrl: "https://prospeo.io",
     docsUrl: "https://prospeo.io/api-docs",
     notes: "Account exists (Free, 100 credits/mo) — internal testing only while the resale ban stands. Named as a find source in our pricing copy; routing must read the licence flag.",
+    freeAllowance: "Free tier: 100 credits/mo",
     billingTrigger: "Per search page (up to 25 results) / per enriched record",
     paymentTiming: "Prepay — monthly plan credits (Free tier: 100 credits/mo)",
     intakeMethod: "API / web app — search filters build the request",
@@ -232,6 +244,7 @@ export const TRACKED_VENDORS: TrackedVendor[] = [
     sells: "UK company register data (official API)",
     resale: "Allowed — Open Government Licence v3.0",
     guaranteeTerms: "Free; rate limit 600 requests per 5 minutes per API key",
+    freeAllowance: "Fully free — no per-call price (Open Government Licence v3.0)",
     pipelineStatus: "connected",
     websiteUrl: "https://find-and-update.company-information.service.gov.uk",
     docsUrl: "https://developer.company-information.service.gov.uk",
@@ -255,6 +268,7 @@ export const TRACKED_VENDORS: TrackedVendor[] = [
     sells: "Email verification",
     resale: "Allowed — conditional: verification may be an add-on feature of a different product; the product's main purpose must not be verification",
     guaranteeTerms: "Unknown results refunded; free tier up to 600 verifications/month",
+    freeAllowance: "Free tier up to 600 verifications/month",
     pipelineStatus: "researched",
     websiteUrl: "https://emailverifier.reoon.com",
     docsUrl: "https://emailverifier.reoon.com",
@@ -276,6 +290,7 @@ export const TRACKED_VENDORS: TrackedVendor[] = [
     sells: "Email finder, email validation, mobile finder",
     resale: "Allowed — §7.3 expressly allows reselling outputs on self-serve plans (cleanest paid licence found)",
     guaranteeTerms: "Charged per valid result; no free credits (official FAQ)",
+    freeAllowance: "No free credits (official FAQ)",
     pipelineStatus: "researched",
     websiteUrl: "https://leadmagic.io",
     docsUrl: "https://leadmagic.io/docs/v1/introduction",
@@ -397,6 +412,7 @@ export const TRACKED_VENDORS: TrackedVendor[] = [
     markets: "UK + US priced",
     resale: "Not stated on disk — needs supplier confirmation",
     guaranteeTerms: "First meeting free; competitors and existing clients excluded by its qualification rule",
+    freeAllowance: "First meeting free",
     pipelineStatus: "researched",
     websiteUrl: "https://meetarbyn.pl",
     notes: "Cheapest *verified* held-meeting route after re-verification on its own site (29 Nov 2026). Not yet contacted.",
@@ -479,6 +495,14 @@ export const TRACKED_VENDORS: TrackedVendor[] = [
   },
 ];
 
+// The full tracked set = the hand-written seed above (17 vendors, deep
+// terms/connection research) + the sweep expansion in
+// vendor-tracking-sweep.ts (283 further priced vendors from
+// vendor-price-sweep-20261201.md, prices + sources only). Names are
+// disjoint by construction — the sweep file marks seed vendors
+// ALREADY-TRACKED and only NEW rows were imported.
+export const TRACKED_VENDORS: TrackedVendor[] = [...SEED_VENDORS, ...SWEEP_VENDORS];
+
 // ---- Connection status (§AUD-152) ----
 // A tracked vendor maps to a Settings > Connections provider key only
 // when the provider catalog (lib/connections.ts) carries that vendor —
@@ -517,7 +541,7 @@ export async function ensureVendorTracking(): Promise<void> {
     // same pattern as VendorPrice below.
     const profileData = {
       kind: v.kind, sells: v.sells, markets: v.markets ?? "",
-      resale: v.resale, guaranteeTerms: v.guaranteeTerms ?? "", pipelineStatus: v.pipelineStatus,
+      resale: v.resale, guaranteeTerms: v.guaranteeTerms ?? "", freeAllowance: v.freeAllowance ?? "", pipelineStatus: v.pipelineStatus,
       websiteUrl: v.websiteUrl ?? null, pricingUrl: v.pricingUrl ?? null,
       docsUrl: v.docsUrl ?? null, dashboardUrl: v.dashboardUrl ?? null, notes: v.notes ?? "",
       billingTrigger: v.billingTrigger ?? "", paymentTiming: v.paymentTiming ?? "",
