@@ -1,9 +1,11 @@
 // ---- Admin vendor TRACKING - sweep expansion (generated, do not hand-edit). ----
 // Generated 2026-12-01 from vendor-price-sweep-20261201.md (sections 1a/1b,
 // 2b, 4, 6) by parse_sweep.py (rules R1-R15) + generate_ts.py:
-// 474 NEW vendors (211 with at least one numeric price,
-// 263 unpriced, tracked as null rows), 300 numeric
-// prices. Regenerate from the sweep file rather than editing rows here.
+// 474 NEW vendors (189 with at least one numeric price,
+// 285 unpriced, tracked as null rows), 261 numeric
+// prices (verified 2026-12-01, AUD-210 fix pass). Regenerate from the sweep
+// file rather than editing rows here; the AUD-210 fix script
+// (fix_sweep_errors_aud210_20261201.py) is the documented exception.
 // This replaces the 1 Dec 00:28 file whose "first amount stated" rule
 // mis-priced systematic cases - credit counts read as dollars (AI Ark
 // 0.5 credits as $0.50), per-1000 prices undivided (AmeriLINK $25/1000
@@ -639,12 +641,32 @@ export const SWEEP_VENDORS: TrackedVendor[] = [
   {
     "vendor": "Apollo.io",
     "kind": "data",
-    "sells": "Find people; Plan / subscription pricing; Find work email; Find mobile number",
+    "sells": "Find company; Enrich company; Find people; Plan / subscription pricing; …",
     "resale": "Banned (standard/free) — licence-gap-closure.md (29 Nov 2026): licence is internal-use only, no integration into own products",
     "pipelineStatus": "researched",
     "freeAllowance": "Free 900 credits/yr",
     "notes": "Bulk-imported 1 Dec 2026 from vendor-price-sweep-20261201.md (normalized per-unit extraction, parse_sweep.py rules R1-R15). Terms and connection fields are not tracked for sweep vendors.",
     "prices": [
+      {
+        "actionKey": "find_company",
+        "service": "Find company",
+        "price": 0.0196,
+        "currency": "USD",
+        "priceNote": "1 vendor credit at $0.0196/credit (plan $49 per month annualised x12 for 30000 credits/yr) | Sourced: org search 1 per page up to 100",
+        "pricingModel": "per company",
+        "source": "api-mcp-sweep-20261128/api_mcp_sweep.csv L10",
+        "sourceDate": "2026-11-28"
+      },
+      {
+        "actionKey": "enrich_company",
+        "service": "Enrich company",
+        "price": 0.0196,
+        "currency": "USD",
+        "priceNote": "1 vendor credit at $0.0196/credit (plan $49 per month annualised x12 for 30000 credits/yr) | Sourced: org enrichment 1",
+        "pricingModel": "per company",
+        "source": "api-mcp-sweep-20261128/api_mcp_sweep.csv L10",
+        "sourceDate": "2026-11-28"
+      },
       {
         "actionKey": "find_people",
         "service": "Find people",
@@ -698,9 +720,9 @@ export const SWEEP_VENDORS: TrackedVendor[] = [
       {
         "actionKey": "call",
         "service": "Booked discovery call",
-        "price": 149.0,
+        "price": 125.0,
         "currency": "USD",
-        "priceNote": "range 149–199 as sourced; low end used | Sourced: 125-175 / USD per booked appointment on own site (getappointly.co, checked 2026-11-29); CONFLICT kept: FB post 2026-11-16 states $149-$199 per qualified appointment with ad spend at cost - both ranges kept / Booked appoi | Also sourced at 149 USD (global-supplier-sweep-20261128/parts/facebook.csv L3, 2026-11-29)",
+        "priceNote": "FIX 2026-12-01 (AUD-210): low end of the own-site range 125-175 per booked appointment (FB 149-199 range kept in the source text as a conflict) | Sourced: 125-175 / USD per booked appointment on own site (getappointly.co, checked 2026-11-29); CONFLICT kept: FB post 2026-11-16 states $149-$199 per qualified appointment with ad spend at cost - both ranges kept / Booked appoi | Also sourced at 149 USD (global-supplier-sweep-20261128/parts/facebook.csv L3, 2026-11-29)",
         "pricingModel": "per qualified",
         "source": "global-supplier-sweep-20261128/new_suppliers.csv L38",
         "sourceDate": "2026-11-29"
@@ -1059,20 +1081,20 @@ export const SWEEP_VENDORS: TrackedVendor[] = [
       {
         "actionKey": "",
         "service": "Vendor credit",
-        "price": 1.8,
+        "price": null,
         "currency": "GBP",
-        "priceNote": "multiple sourced prices 1.8–9; low end used | Sourced: GBP 1.80/credit ex VAT (official) / Leads 5-20+ credits = ~GBP 9-36+ per lead / No membership; credits expire 3 months",
-        "pricingModel": "per credit",
+        "priceNote": "FIX 2026-12-01 (AUD-210) (F4): $/credit rate, not a per-unit price. | multiple sourced prices 1.8–9; low end used | Sourced: GBP 1.80/credit ex VAT (official) / Leads 5-20+ credits = ~GBP 9-36+ per lead / No membership; credits expire 3 months",
+        "pricingModel": "not tracked",
         "source": "data-sources-exhaustive-20261128/cluster-D-vertical-marketplaces.csv L45",
         "sourceDate": "2026-11-05"
       },
       {
         "actionKey": "",
         "service": "Vendor credit",
-        "price": 2.35,
+        "price": null,
         "currency": "USD",
-        "priceNote": "Sourced: not_found / $2.35/credit; most leads 6-12 credits (~$15-30); up to ~$50 reported / Prepaid credit packs; credits expire 3 months (from Nov 2025) | source date month-only; day set to 01 by convention | Date note: source date month-only; day set to 01 by convention",
-        "pricingModel": "per credit",
+        "priceNote": "FIX 2026-12-01 (AUD-210) (F4): $/credit rate, not a per-unit price. | Sourced: not_found / $2.35/credit; most leads 6-12 credits (~$15-30); up to ~$50 reported / Prepaid credit packs; credits expire 3 months (from Nov 2025) | source date month-only; day set to 01 by convention | Date note: source date month-only; day set to 01 by convention",
+        "pricingModel": "not tracked",
         "source": "data-sources-exhaustive-20261128/cluster-D-vertical-marketplaces.csv L38",
         "sourceDate": "2026-09-01"
       }
@@ -1379,10 +1401,10 @@ export const SWEEP_VENDORS: TrackedVendor[] = [
       {
         "actionKey": "verify_email",
         "service": "Verify email",
-        "price": 0.01,
+        "price": null,
         "currency": "USD",
-        "priceNote": "multiple sourced prices 0.01–0.4; low end used | Sourced: $99/250 credits ($0.40/contact), $299/1,000 ($0.30), $799/5,000 ($0.16), $999/10,000 ($0.10), up to $24,999/2,500,000 (~$0.01/contact) / Pay-as-you-go B2B contact credits; 1 credit = full contact (email + mobile direct d",
-        "pricingModel": "per contact",
+        "priceNote": "FIX 2026-12-01 (AUD-210): tier-dependent — $0.40/$0.30/$0.16/$0.10/$0.01 per contact across pack sizes; no single per-verify price (R19) | multiple sourced prices 0.01–0.4; low end used | Sourced: $99/250 credits ($0.40/contact), $299/1,000 ($0.30), $799/5,000 ($0.16), $999/10,000 ($0.10), up to $24,999/2,500,000 (~$0.01/contact) / Pay-as-you-go B2B contact credits; 1 credit = full contact (email + mobile direct d",
+        "pricingModel": "not tracked",
         "source": "global-supplier-sweep-round2-20261129/channels.csv L27",
         "sourceDate": "2026-11-26"
       }
@@ -1710,20 +1732,20 @@ export const SWEEP_VENDORS: TrackedVendor[] = [
       {
         "actionKey": "",
         "service": "Vendor credit (cr cited)",
-        "price": 0.06,
+        "price": null,
         "currency": "USD",
-        "priceNote": "Sourced: top-up $0.06/cr cited",
-        "pricingModel": "per cr",
+        "priceNote": "FIX 2026-12-01 (AUD-210) (F4): $/credit rate, not a per-unit price. | Sourced: top-up $0.06/cr cited",
+        "pricingModel": "not tracked",
         "source": "api-mcp-sweep-20261128/api_mcp_sweep.csv L56",
         "sourceDate": "2026-11-28"
       },
       {
         "actionKey": "",
         "service": "Vendor credit (mo 10000cr $0.025)",
-        "price": 0.025,
+        "price": null,
         "currency": "USD",
-        "priceNote": "Sourced: Starter $250/mo 10000cr $0.025/cr",
-        "pricingModel": "per cr",
+        "priceNote": "FIX 2026-12-01 (AUD-210) (F4): $/credit rate, not a per-unit price. | Sourced: Starter $250/mo 10000cr $0.025/cr",
+        "pricingModel": "not tracked",
         "source": "api-mcp-sweep-20261128/api_mcp_sweep.csv L56",
         "sourceDate": "2026-11-28"
       },
@@ -2021,30 +2043,30 @@ export const SWEEP_VENDORS: TrackedVendor[] = [
       {
         "actionKey": "",
         "service": "Vendor credit (mo then $0.05)",
-        "price": 0.05,
+        "price": null,
         "currency": "USD",
-        "priceNote": "Sourced: 250 credits/mo then $0.05/credit)",
-        "pricingModel": "per credit",
+        "priceNote": "FIX 2026-12-01 (AUD-210) (F4): $/credit rate, not a per-unit price. | Sourced: 250 credits/mo then $0.05/credit)",
+        "pricingModel": "not tracked",
         "source": "api-mcp-sweep-20261128/api_mcp_sweep.csv L104",
         "sourceDate": "2026-11-28"
       },
       {
         "actionKey": "",
         "service": "Vendor credit (mo (10,000 credits)",
-        "price": 0.015,
+        "price": null,
         "currency": "USD",
-        "priceNote": "Sourced: Team $99/mo (10,000 credits/mo then $0.015/credit)",
-        "pricingModel": "per credit",
+        "priceNote": "FIX 2026-12-01 (AUD-210) (F4): $/credit rate, not a per-unit price. | Sourced: Team $99/mo (10,000 credits/mo then $0.015/credit)",
+        "pricingModel": "not tracked",
         "source": "api-mcp-sweep-20261128/api_mcp_sweep.csv L104",
         "sourceDate": "2026-11-28"
       },
       {
         "actionKey": "",
         "service": "Vendor credit (mo (75,000 credits)",
-        "price": 0.0067,
+        "price": null,
         "currency": "USD",
-        "priceNote": "Sourced: Platform $499/mo (75,000 credits/mo then $0.0067/credit)",
-        "pricingModel": "per credit",
+        "priceNote": "FIX 2026-12-01 (AUD-210) (F4): $/credit rate, not a per-unit price. | Sourced: Platform $499/mo (75,000 credits/mo then $0.0067/credit)",
+        "pricingModel": "not tracked",
         "source": "api-mcp-sweep-20261128/api_mcp_sweep.csv L104",
         "sourceDate": "2026-11-28"
       },
@@ -2321,10 +2343,10 @@ export const SWEEP_VENDORS: TrackedVendor[] = [
       {
         "actionKey": "call",
         "service": "Booked discovery call",
-        "price": 150.0,
+        "price": null,
         "currency": "USD",
-        "priceNote": "range 150–175 as sourced; low end used | Sourced: ~150-175 per meeting-ready lead [secondary-source strength: DemandDept list; own-page direct verification thin] / Meeting-ready lead (a lead who asks for a call - bills earlier than a booking) | source date unparseable in sweep; set to sweep build date 2026-12-01 — verify | Date note: source date unparseable in sweep; set to sweep build date 2026-12-01 — verify",
-        "pricingModel": "per meeting",
+        "priceNote": "FIX 2026-12-01 (AUD-210): per meeting-ready LEAD, not per discovery call (R21) | range 150–175 as sourced; low end used | Sourced: ~150-175 per meeting-ready lead [secondary-source strength: DemandDept list; own-page direct verification thin] / Meeting-ready lead (a lead who asks for a call - bills earlier than a booking) | source date unparseable in sweep; set to sweep build date 2026-12-01 — verify | Date note: source date unparseable in sweep; set to sweep build date 2026-12-01 — verify",
+        "pricingModel": "not tracked",
         "source": "us-market-pass-20261128/us_roster.csv L70",
         "sourceDate": "2026-12-01"
       }
@@ -2341,10 +2363,10 @@ export const SWEEP_VENDORS: TrackedVendor[] = [
       {
         "actionKey": "call",
         "service": "Booked discovery call",
-        "price": 100.0,
+        "price": null,
         "currency": "USD",
-        "priceNote": "tier prices 100–500 as sourced; low end used | Sourced: 50-100 small deals / 200-400 SMB-mid-market / 500+ enterprise per meeting-ready lead / Meeting-ready lead (ICP-fit decision-maker who replies clearly asking for a call; client approves)",
-        "pricingModel": "per meeting",
+        "priceNote": "FIX 2026-12-01 (AUD-210): per meeting-ready LEAD, not per discovery call (R21) | tier prices 100–500 as sourced; low end used | Sourced: 50-100 small deals / 200-400 SMB-mid-market / 500+ enterprise per meeting-ready lead / Meeting-ready lead (ICP-fit decision-maker who replies clearly asking for a call; client approves)",
+        "pricingModel": "not tracked",
         "source": "us-market-pass-20261128/us_roster.csv L71",
         "sourceDate": "2026-11-28"
       }
@@ -2632,10 +2654,10 @@ export const SWEEP_VENDORS: TrackedVendor[] = [
       {
         "actionKey": "",
         "service": "Vendor credit",
-        "price": 0.29,
+        "price": null,
         "currency": "USD",
-        "priceNote": "multiple sourced prices 0.29–0.33; low end used | Sourced: $49/mo = 150 contact credits (~$0.33/credit) / $529/yr for 1800 contact credits (~$0.29/credit) / Subscription; cancel anytime",
-        "pricingModel": "per credit",
+        "priceNote": "FIX 2026-12-01 (AUD-210) (F4): $/credit rate, not a per-unit price. | multiple sourced prices 0.29–0.33; low end used | Sourced: $49/mo = 150 contact credits (~$0.33/credit) / $529/yr for 1800 contact credits (~$0.29/credit) / Subscription; cancel anytime",
+        "pricingModel": "not tracked",
         "source": "data-sources-exhaustive-20261128/cluster-D-vertical-marketplaces.csv L70",
         "sourceDate": "2026-11-17"
       }
@@ -2762,9 +2784,9 @@ export const SWEEP_VENDORS: TrackedVendor[] = [
       {
         "actionKey": "enrich_person",
         "service": "Enrich person",
-        "price": 0.032667,
+        "price": 0.0264,
         "currency": "USD",
-        "priceNote": "2 vendor credits at $0.0163333/credit (plan $49 per month for 3000 credits (per month) (api-mcp-sweep-20261128/api_mcp_sweep.csv L34)) | Sourced: /v2/full enrichment 2 credits/match",
+        "priceNote": "FIX 2026-12-01 (AUD-210): 2 vendor credits at $0.0132/credit (plan $99 for 7500 credits — first/entry plan per R23/F9) | Sourced: /v2/full enrichment 2 credits/match",
         "pricingModel": "per person",
         "source": "api-mcp-sweep-20261128/api_mcp_sweep.csv L34",
         "sourceDate": "2026-11-28"
@@ -2772,9 +2794,9 @@ export const SWEEP_VENDORS: TrackedVendor[] = [
       {
         "actionKey": "find_mobile",
         "service": "Find mobile number",
-        "price": 0.49,
+        "price": 0.396,
         "currency": "USD",
-        "priceNote": "30 vendor credits at $0.0163333/credit (plan $49 per month for 3000 credits (per month) (api-mcp-sweep-20261128/api_mcp_sweep.csv L34)) | Sourced: 30 credits/mobile",
+        "priceNote": "FIX 2026-12-01 (AUD-210): 30 vendor credits at $0.0132/credit (plan $99 for 7500 credits — first/entry plan per R23/F9) | Sourced: 30 credits/mobile",
         "pricingModel": "per mobile",
         "source": "api-mcp-sweep-20261128/api_mcp_sweep.csv L34",
         "sourceDate": "2026-11-28"
@@ -2782,9 +2804,9 @@ export const SWEEP_VENDORS: TrackedVendor[] = [
       {
         "actionKey": "verify_email",
         "service": "Verify email",
-        "price": 0.016333,
+        "price": 0.0132,
         "currency": "USD",
-        "priceNote": "1 vendor credits at $0.0163333/credit (plan $49 per month for 3000 credits (per month) (api-mcp-sweep-20261128/api_mcp_sweep.csv L34)) | Sourced: 1 credit/verified email",
+        "priceNote": "FIX 2026-12-01 (AUD-210): 1 vendor credits at $0.0132/credit (plan $99 for 7500 credits — first/entry plan per R23/F9) | Sourced: 1 credit/verified email",
         "pricingModel": "per email",
         "source": "api-mcp-sweep-20261128/api_mcp_sweep.csv L34",
         "sourceDate": "2026-11-28"
@@ -2802,10 +2824,10 @@ export const SWEEP_VENDORS: TrackedVendor[] = [
       {
         "actionKey": "find_email",
         "service": "Find work email",
-        "price": 0.02,
+        "price": null,
         "currency": "USD",
-        "priceNote": "Sourced: 0.02 / $39/mo billed annually (1200 phones + 36000 emails/yr) / email;mobile;company",
-        "pricingModel": "per unit",
+        "priceNote": "FIX 2026-12-01 (AUD-210): bare 0.02 figure with no unit; not a per-email price (R21) | Sourced: 0.02 / $39/mo billed annually (1200 phones + 36000 emails/yr) / email;mobile;company",
+        "pricingModel": "not tracked",
         "source": "data-sources-exhaustive-20261128/cluster-A-clay-providers.csv L6",
         "sourceDate": "2026-10-25"
       }
@@ -2822,10 +2844,10 @@ export const SWEEP_VENDORS: TrackedVendor[] = [
       {
         "actionKey": "",
         "service": "Vendor credit",
-        "price": 0.02,
+        "price": null,
         "currency": "USD",
-        "priceNote": "Sourced: PAYG from $0.02/credit ($10/200 credits to $2000/100000)",
-        "pricingModel": "per credit",
+        "priceNote": "FIX 2026-12-01 (AUD-210) (F4): $/credit rate, not a per-unit price. | Sourced: PAYG from $0.02/credit ($10/200 credits to $2000/100000)",
+        "pricingModel": "not tracked",
         "source": "api-mcp-sweep-20261128/api_mcp_sweep.csv L43",
         "sourceDate": "2026-11-28"
       },
@@ -3014,11 +3036,31 @@ export const SWEEP_VENDORS: TrackedVendor[] = [
   {
     "vendor": "DeBounce",
     "kind": "data",
-    "sells": "Plan / subscription pricing",
+    "sells": "Verify email; Enrich person; Plan / subscription pricing",
     "resale": "Unclear — licence-gap-closure.md (29 Nov 2026): terms transcript shows no redistribution clause; live read still owed",
     "pipelineStatus": "researched",
     "notes": "Bulk-imported 1 Dec 2026 from vendor-price-sweep-20261201.md (normalized per-unit extraction, parse_sweep.py rules R1-R15). Terms and connection fields are not tracked for sweep vendors.",
     "prices": [
+      {
+        "actionKey": "verify_email",
+        "service": "Verify email",
+        "price": 0.003,
+        "currency": "USD",
+        "priceNote": "1 vendor credit at $0.003/credit (plan $15 for 5000 credits) | Sourced: 1 credit/validation",
+        "pricingModel": "per email",
+        "source": "api-mcp-sweep-20261128/api_mcp_sweep.csv L25",
+        "sourceDate": "2026-11-28"
+      },
+      {
+        "actionKey": "enrich_person",
+        "service": "Enrich person",
+        "price": 0.06,
+        "currency": "USD",
+        "priceNote": "20 vendor credits at $0.003/credit (plan $15 for 5000 credits) | Sourced: append enrichment +20 credits",
+        "pricingModel": "per person",
+        "source": "api-mcp-sweep-20261128/api_mcp_sweep.csv L25",
+        "sourceDate": "2026-11-28"
+      },
       {
         "actionKey": "",
         "service": "Plan / subscription pricing",
@@ -3203,20 +3245,20 @@ export const SWEEP_VENDORS: TrackedVendor[] = [
       {
         "actionKey": "",
         "service": "Vendor credit (mo 250K credits overage $0.001)",
-        "price": 0.001,
+        "price": null,
         "currency": "USD",
-        "priceNote": "Sourced: Startup $299/mo 250K credits overage $0.001/credit",
-        "pricingModel": "per credit",
+        "priceNote": "FIX 2026-12-01 (AUD-210) (F4): $/credit rate, not a per-unit price. | Sourced: Startup $299/mo 250K credits overage $0.001/credit",
+        "pricingModel": "not tracked",
         "source": "api-mcp-sweep-20261128/api_mcp_sweep.csv L48",
         "sourceDate": "2026-11-28"
       },
       {
         "actionKey": "",
         "service": "Vendor credit (mo 1M credits $0.0009)",
-        "price": 0.0009,
+        "price": null,
         "currency": "USD",
-        "priceNote": "Sourced: Plus $899/mo 1M credits $0.0009/credit",
-        "pricingModel": "per credit",
+        "priceNote": "FIX 2026-12-01 (AUD-210) (F4): $/credit rate, not a per-unit price. | Sourced: Plus $899/mo 1M credits $0.0009/credit",
+        "pricingModel": "not tracked",
         "source": "api-mcp-sweep-20261128/api_mcp_sweep.csv L48",
         "sourceDate": "2026-11-28"
       },
@@ -3313,9 +3355,9 @@ export const SWEEP_VENDORS: TrackedVendor[] = [
       {
         "actionKey": "verify_email",
         "service": "Verify email",
-        "price": 0.00126,
+        "price": 0.0049,
         "currency": "USD",
-        "priceNote": "multiple sourced prices 0.00126–0.0049; low end used | Sourced: Credit packs on own site: 1,000 credits $4.90; 10,000 $31.50; 100,000 $209.30; 1,000,000 $1,259.30 -> verify from about $0.0049 per credit at the 1k pack down to about $0.00126 per credit at the 1M pack / Email verificat",
+        "priceNote": "FIX 2026-12-01 (AUD-210): 1 vendor credit at $0.0049/credit (explicit $/credit in cell; 1,000-credit pack $4.90 — the $0.00126 rate applies only at the 1M pack) | Sourced: Credit packs on own site: 1,000 credits $4.90; 10,000 $31.50; 100,000 $209.30; 1,000,000 $1,259.30 -> verify from about $0.0049 per credit at the 1k pack down to about $0.00126 per credit at the 1M pack / Email verificat",
         "pricingModel": "per credit",
         "source": "global-supplier-sweep-round2-20261129/regions.csv L18",
         "sourceDate": "2026-11-29"
@@ -3643,10 +3685,10 @@ export const SWEEP_VENDORS: TrackedVendor[] = [
       {
         "actionKey": "",
         "service": "Vendor credit",
-        "price": 0.1,
+        "price": null,
         "currency": "USD",
-        "priceNote": "Sourced: PAYG from $10/100 credits ($0.10/credit) down to $1000/46297 ($0.0216)",
-        "pricingModel": "per credit",
+        "priceNote": "FIX 2026-12-01 (AUD-210) (F4): $/credit rate, not a per-unit price. | Sourced: PAYG from $10/100 credits ($0.10/credit) down to $1000/46297 ($0.0216)",
+        "pricingModel": "not tracked",
         "source": "api-mcp-sweep-20261128/api_mcp_sweep.csv L40",
         "sourceDate": "2026-11-28"
       },
@@ -3733,10 +3775,10 @@ export const SWEEP_VENDORS: TrackedVendor[] = [
       {
         "actionKey": "",
         "service": "Vendor credit",
-        "price": 0.049,
+        "price": null,
         "currency": "USD",
-        "priceNote": "multiple sourced prices 0.049–0.09; low end used | Sourced: 1 credit = 1 exported lead or 1 email found; Starter $9/mo 100 credits ($0.09/credit); Grow $29/400 ($0.072); Scale $49 ($0.049/credit) / credits / LinkedIn / Sales Navigator lead export, email finding",
-        "pricingModel": "per credit",
+        "priceNote": "FIX 2026-12-01 (AUD-210) (F4): $/credit rate, not a per-unit price. | multiple sourced prices 0.049–0.09; low end used | Sourced: 1 credit = 1 exported lead or 1 email found; Starter $9/mo 100 credits ($0.09/credit); Grow $29/400 ($0.072); Scale $49 ($0.049/credit) / credits / LinkedIn / Sales Navigator lead export, email finding",
+        "pricingModel": "not tracked",
         "source": "data-sources-exhaustive-20261128/cluster-B-longtail-vendors.csv L14",
         "sourceDate": "2026-10-02"
       }
@@ -3867,18 +3909,38 @@ export const SWEEP_VENDORS: TrackedVendor[] = [
   {
     "vendor": "Explorium",
     "kind": "data",
-    "sells": "Vendor credit; Plan / subscription pricing; Enrich person",
+    "sells": "Record; Find mobile number; Vendor credit; Plan / subscription pricing; …",
     "resale": "Banned (standard/free) — licence-gap-closure.md (29 Nov 2026): resell rights are a purchasable Enterprise add-on",
     "pipelineStatus": "researched",
     "notes": "Bulk-imported 1 Dec 2026 from vendor-price-sweep-20261201.md (normalized per-unit extraction, parse_sweep.py rules R1-R15). Terms and connection fields are not tracked for sweep vendors.",
     "prices": [
       {
         "actionKey": "",
-        "service": "Vendor credit",
+        "service": "Record",
         "price": 0.06,
         "currency": "USD",
-        "priceNote": "Sourced: Credit packs: Lite $29.99/500cr $0.06/cr",
-        "pricingModel": "per cr",
+        "priceNote": "1 vendor credit at $0.06/credit (explicit $/credit in cell) | Sourced: Fetch 1cr/record",
+        "pricingModel": "per records",
+        "source": "api-mcp-sweep-20261128/api_mcp_sweep.csv L49",
+        "sourceDate": "2026-11-28"
+      },
+      {
+        "actionKey": "find_mobile",
+        "service": "Find mobile number",
+        "price": 0.3,
+        "currency": "USD",
+        "priceNote": "5 vendor credits at $0.06/credit (explicit $/credit in cell) | Sourced: email+phone 5cr",
+        "pricingModel": "per mobile",
+        "source": "api-mcp-sweep-20261128/api_mcp_sweep.csv L49",
+        "sourceDate": "2026-11-28"
+      },
+      {
+        "actionKey": "",
+        "service": "Vendor credit",
+        "price": null,
+        "currency": "USD",
+        "priceNote": "FIX 2026-12-01 (AUD-210) (F4): $/credit rate, not a per-unit price. | Sourced: Credit packs: Lite $29.99/500cr $0.06/cr",
+        "pricingModel": "not tracked",
         "source": "api-mcp-sweep-20261128/api_mcp_sweep.csv L49",
         "sourceDate": "2026-11-28"
       },
@@ -3895,9 +3957,9 @@ export const SWEEP_VENDORS: TrackedVendor[] = [
       {
         "actionKey": "enrich_person",
         "service": "Enrich person",
-        "price": 0.015,
+        "price": 0.06,
         "currency": "USD",
-        "priceNote": "multiple sourced prices 0.015–0.06; low end used | Sourced: $0.06/credit entry (500 credits $29.99) down to $0.015/credit (500k credits $7,499.99); fetch 1 credit/record, email 2 credits, phone 5 credits / prepaid credit packs / B2B enrichment API (firmographic, contacts, signals",
+        "priceNote": "FIX 2026-12-01 (AUD-210): 1 vendor credits at $0.06/credit (Lite $29.99/500cr $0.06/cr — first/entry plan per R23/F9) | Sourced: $0.06/credit entry (500 credits $29.99) down to $0.015/credit (500k credits $7,499.99); fetch 1 credit/record, email 2 credits, phone 5 credits / prepaid credit packs / B2B enrichment API (firmographic, contacts, signals",
         "pricingModel": "per credit",
         "source": "data-sources-exhaustive-20261128/cluster-B-longtail-vendors.csv L6",
         "sourceDate": "2026-11-03"
@@ -4035,10 +4097,10 @@ export const SWEEP_VENDORS: TrackedVendor[] = [
       {
         "actionKey": "call",
         "service": "Booked discovery call",
-        "price": 59.0,
+        "price": null,
         "currency": "USD",
-        "priceNote": "Sourced: 59 per sit; first 50 sits prepaid at 29.50 ea (1475) / Sit appointment (homeowner sits for the estimate)",
-        "pricingModel": "per sit",
+        "priceNote": "FIX 2026-12-01 (AUD-210): per sit (homeowner sits for the estimate), not per discovery call (R21) | Sourced: 59 per sit; first 50 sits prepaid at 29.50 ea (1475) / Sit appointment (homeowner sits for the estimate)",
+        "pricingModel": "not tracked",
         "source": "us-market-pass-20261128/us_roster.csv L95",
         "sourceDate": "2026-11-28"
       }
@@ -4137,11 +4199,21 @@ export const SWEEP_VENDORS: TrackedVendor[] = [
   {
     "vendor": "FullEnrich",
     "kind": "data",
-    "sells": "Plan / subscription pricing; Find work email",
+    "sells": "Find mobile number; Plan / subscription pricing; Find work email",
     "resale": "Banned (trial/standard) — licence-gap-closure.md (29 Nov 2026): reseller terms are an Enterprise add-on",
     "pipelineStatus": "researched",
     "notes": "Bulk-imported 1 Dec 2026 from vendor-price-sweep-20261201.md (normalized per-unit extraction, parse_sweep.py rules R1-R15). Terms and connection fields are not tracked for sweep vendors.",
     "prices": [
+      {
+        "actionKey": "find_mobile",
+        "service": "Find mobile number",
+        "price": 0.49,
+        "currency": "USD",
+        "priceNote": "10 vendor credits at $0.049/credit (plan $49 per month for 1000 credits) | Sourced: Work email 1 credit, personal email 3, mobile 10 (landline free), reverse email lookup 1, standalone profile/search 0.25 per record (free when bundled)",
+        "pricingModel": "per mobile",
+        "source": "api-mcp-sweep-20261128/api_mcp_sweep.csv L22",
+        "sourceDate": "2026-11-28"
+      },
       {
         "actionKey": "",
         "service": "Plan / subscription pricing",
@@ -4605,9 +4677,9 @@ export const SWEEP_VENDORS: TrackedVendor[] = [
       {
         "actionKey": "meeting",
         "service": "Held qualified meeting",
-        "price": null,
+        "price": 200.0,
         "currency": "USD",
-        "priceNote": "Sourced price text: Hybride: 1 600 €/mois (4 days) + 200–250 € per qualified meeting that took place; Calling-only formula 2 400–2 800 €/mois (prices HT dated 18 Nov 2026 on own page) / B2B telemarketing / appointment setting by in-house SDRs; hybrid fixed + …",
+        "priceNote": "FIX 2026-12-01 (AUD-210): euro 200-250 per qualified meeting that took place; low end used (EUR figure recorded in the USD column per convention; no FX applied) | Sourced price text: Hybride: 1 600 €/mois (4 days) + 200–250 € per qualified meeting that took place; Calling-only formula 2 400–2 800 €/mois (prices HT dated 18 Nov 2026 on own page) / B2B telemarketing / appointment setting by in-house SDRs; hybrid fixed + …",
         "pricingModel": "not tracked",
         "source": "global-supplier-sweep-round2-20261129/channels.csv L3",
         "sourceDate": "2026-11-18"
@@ -5048,7 +5120,7 @@ export const SWEEP_VENDORS: TrackedVendor[] = [
         "service": "Booked discovery call",
         "price": 50.0,
         "currency": "USD",
-        "priceNote": "range 50–85 as sourced; low end used | Sourced: 50–85 € HT per validated appointment by sector (~65 € typical) plus platform commission: 30% without subscription, 10–20% with a 100–500 € HT/mo subscription (own barometer, data to 30 Jun 2026) / Validated B2B appointme",
+        "priceNote": "FIX 2026-12-01 (AUD-210): euro 50 HT per validated appointment (EUR figure recorded in the USD column per convention; no FX applied) | range 50–85 as sourced; low end used | Sourced: 50–85 € HT per validated appointment by sector (~65 € typical) plus platform commission: 30% without subscription, 10–20% with a 100–500 € HT/mo subscription (own barometer, data to 30 Jun 2026) / Validated B2B appointme",
         "pricingModel": "per unit",
         "source": "global-supplier-sweep-round2-20261129/channels.csv L2",
         "sourceDate": "2026-11-29"
@@ -5427,10 +5499,10 @@ export const SWEEP_VENDORS: TrackedVendor[] = [
       {
         "actionKey": "call",
         "service": "Booked discovery call",
-        "price": 1.0,
+        "price": null,
         "currency": "USD",
-        "priceNote": "Sourced: From 1 760 € HT/mois / B2B lead generation / regular appointment flow for SMEs and mid-caps",
-        "pricingModel": "per unit",
+        "priceNote": "FIX 2026-12-01 (AUD-210): 1 760 euro HT/mois retainer mis-parsed as 1 (AUD-210) | Sourced: From 1 760 € HT/mois / B2B lead generation / regular appointment flow for SMEs and mid-caps",
+        "pricingModel": "not tracked",
         "source": "global-supplier-sweep-round2-20261129/channels.csv L7",
         "sourceDate": "2026-09-26"
       }
@@ -5708,10 +5780,10 @@ export const SWEEP_VENDORS: TrackedVendor[] = [
       {
         "actionKey": "call",
         "service": "Booked discovery call",
-        "price": 50.0,
+        "price": null,
         "currency": "USD",
-        "priceNote": "Sourced: 50 per walkthrough; hybrid partner tier 20-30/walkthrough with upfront cost share / Walkthrough appointment",
-        "pricingModel": "per walkthrough",
+        "priceNote": "FIX 2026-12-01 (AUD-210): per walkthrough, not per discovery call (R21) | Sourced: 50 per walkthrough; hybrid partner tier 20-30/walkthrough with upfront cost share / Walkthrough appointment",
+        "pricingModel": "not tracked",
         "source": "us-market-pass-20261128/us_roster.csv L96",
         "sourceDate": "2026-11-28"
       }
@@ -6048,10 +6120,10 @@ export const SWEEP_VENDORS: TrackedVendor[] = [
       {
         "actionKey": "",
         "service": "Vendor credit",
-        "price": 0.019,
+        "price": null,
         "currency": "USD",
-        "priceNote": "Sourced: packs 1000 credits $19 ($0.019/credit)",
-        "pricingModel": "per credit",
+        "priceNote": "FIX 2026-12-01 (AUD-210) (F4): $/credit rate, not a per-unit price. | Sourced: packs 1000 credits $19 ($0.019/credit)",
+        "pricingModel": "not tracked",
         "source": "api-mcp-sweep-20261128/api_mcp_sweep.csv L42",
         "sourceDate": "2026-11-28"
       },
@@ -6650,10 +6722,10 @@ export const SWEEP_VENDORS: TrackedVendor[] = [
       {
         "actionKey": "call",
         "service": "Booked discovery call",
-        "price": 2.0,
+        "price": null,
         "currency": "USD",
-        "priceNote": "Sourced: 2 400–3 000 €/mois for ~5 calling days and 6–10 announced meetings (per-meeting 240–500 € is MeetMagnet's calculation, not a vendor-published unit price) / B2B telemarketing days",
-        "pricingModel": "per unit",
+        "priceNote": "FIX 2026-12-01 (AUD-210): 2 400-3 000 euro/mois retainer mis-parsed as 2 (AUD-210) | Sourced: 2 400–3 000 €/mois for ~5 calling days and 6–10 announced meetings (per-meeting 240–500 € is MeetMagnet's calculation, not a vendor-published unit price) / B2B telemarketing days",
+        "pricingModel": "not tracked",
         "source": "global-supplier-sweep-round2-20261129/channels.csv L9",
         "sourceDate": "2026-09-26"
       }
@@ -6960,10 +7032,10 @@ export const SWEEP_VENDORS: TrackedVendor[] = [
       {
         "actionKey": "",
         "service": "Vendor credit",
-        "price": 0.008,
+        "price": null,
         "currency": "USD",
-        "priceNote": "Sourced: PAYG 1000 credits $8 ($0.008/credit) falling to $0.002 at 2M pack",
-        "pricingModel": "per credit",
+        "priceNote": "FIX 2026-12-01 (AUD-210) (F4): $/credit rate, not a per-unit price. | Sourced: PAYG 1000 credits $8 ($0.008/credit) falling to $0.002 at 2M pack",
+        "pricingModel": "not tracked",
         "source": "api-mcp-sweep-20261128/api_mcp_sweep.csv L24",
         "sourceDate": "2026-11-28"
       },
@@ -7160,9 +7232,9 @@ export const SWEEP_VENDORS: TrackedVendor[] = [
       {
         "actionKey": "meeting",
         "service": "Held qualified meeting",
-        "price": 1.0,
+        "price": 250.0,
         "currency": "USD",
-        "priceNote": "Sourced: 1 500 € HT/mois + 250 € HT per honoured (held) appointment; no-shows and off-target not billed; no setup fee / Qualified B2B appointments (cold email + cold call); hybrid platform fee + per held meeting",
+        "priceNote": "FIX 2026-12-01 (AUD-210): euro 250 HT per honoured (held) appointment (EUR figure recorded in the USD column per convention; no FX applied) | Sourced: 1 500 € HT/mois + 250 € HT per honoured (held) appointment; no-shows and off-target not billed; no setup fee / Qualified B2B appointments (cold email + cold call); hybrid platform fee + per held meeting",
         "pricingModel": "per unit",
         "source": "global-supplier-sweep-round2-20261129/channels.csv L4",
         "sourceDate": "2026-11-29"
@@ -7752,10 +7824,10 @@ export const SWEEP_VENDORS: TrackedVendor[] = [
       {
         "actionKey": "",
         "service": "Vendor credit",
-        "price": 0.002,
+        "price": null,
         "currency": "USD",
-        "priceNote": "Sourced: API from $40/mo; $0.04 down to $0.002 per credit; 100 free credits/mo / credits / company events, technographics, job data",
-        "pricingModel": "per credit",
+        "priceNote": "FIX 2026-12-01 (AUD-210) (F4): $/credit rate, not a per-unit price. | Sourced: API from $40/mo; $0.04 down to $0.002 per credit; 100 free credits/mo / credits / company events, technographics, job data",
+        "pricingModel": "not tracked",
         "source": "data-sources-exhaustive-20261128/cluster-B-longtail-vendors.csv L19",
         "sourceDate": "2026-11-28"
       },
@@ -8963,10 +9035,10 @@ export const SWEEP_VENDORS: TrackedVendor[] = [
       {
         "actionKey": "call",
         "service": "Booked discovery call",
-        "price": 3.0,
+        "price": null,
         "currency": "USD",
-        "priceNote": "Sourced: From 3 000 € HT/mois, announced for 10–25 meetings/month (vendor site, read 6 Oct 2026 by Oliverlist) / Multichannel B2B prospecting for France/Europe decision-makers",
-        "pricingModel": "per unit",
+        "priceNote": "FIX 2026-12-01 (AUD-210): 3 000 euro HT/mois retainer mis-parsed as 3 (AUD-210) | Sourced: From 3 000 € HT/mois, announced for 10–25 meetings/month (vendor site, read 6 Oct 2026 by Oliverlist) / Multichannel B2B prospecting for France/Europe decision-makers",
+        "pricingModel": "not tracked",
         "source": "global-supplier-sweep-round2-20261129/channels.csv L11",
         "sourceDate": "2026-10-06"
       }
@@ -9253,10 +9325,10 @@ export const SWEEP_VENDORS: TrackedVendor[] = [
       {
         "actionKey": "",
         "service": "Vendor credit",
-        "price": 1.0,
+        "price": null,
         "currency": "EUR",
-        "priceNote": "multiple sourced prices 1–10; low end used | Sourced: ~EUR 1/credit (BE site) / 10-20 credits/lead (up to 40) = ~EUR 10-40/lead; plus EUR 49-249/mo package / Package EUR 49-249/mo | source date month-only; day set to 01 by convention | Date note: source date month-only; day set to 01 by convention",
-        "pricingModel": "per credit",
+        "priceNote": "FIX 2026-12-01 (AUD-210) (F4): $/credit rate, not a per-unit price. | multiple sourced prices 1–10; low end used | Sourced: ~EUR 1/credit (BE site) / 10-20 credits/lead (up to 40) = ~EUR 10-40/lead; plus EUR 49-249/mo package / Package EUR 49-249/mo | source date month-only; day set to 01 by convention | Date note: source date month-only; day set to 01 by convention",
+        "pricingModel": "not tracked",
         "source": "data-sources-exhaustive-20261128/cluster-D-vertical-marketplaces.csv L50",
         "sourceDate": "2026-10-01"
       }
@@ -9414,10 +9486,10 @@ export const SWEEP_VENDORS: TrackedVendor[] = [
       {
         "actionKey": "",
         "service": "Vendor credit",
-        "price": 0.01,
+        "price": null,
         "currency": "USD",
-        "priceNote": "Sourced: Pro $99/user/mo 9900cr (~$0.01/cr)",
-        "pricingModel": "per cr",
+        "priceNote": "FIX 2026-12-01 (AUD-210) (F4): $/credit rate, not a per-unit price. | Sourced: Pro $99/user/mo 9900cr (~$0.01/cr)",
+        "pricingModel": "not tracked",
         "source": "api-mcp-sweep-20261128/api_mcp_sweep.csv L50",
         "sourceDate": "2026-11-28"
       },
@@ -10385,20 +10457,20 @@ export const SWEEP_VENDORS: TrackedVendor[] = [
       {
         "actionKey": "",
         "service": "Vendor credit (5000 match credits $0.05-$0.02)",
-        "price": 0.05,
+        "price": null,
         "currency": "USD",
-        "priceNote": "range 0.05–0.02 as sourced; low end used | Sourced: Credit Packages from $250/5000 match credits $0.05-$0.02/cr",
-        "pricingModel": "per cr",
+        "priceNote": "FIX 2026-12-01 (AUD-210) (F4): $/credit rate, not a per-unit price. | range 0.05–0.02 as sourced; low end used | Sourced: Credit Packages from $250/5000 match credits $0.05-$0.02/cr",
+        "pricingModel": "not tracked",
         "source": "api-mcp-sweep-20261128/api_mcp_sweep.csv L62",
         "sourceDate": "2026-11-28"
       },
       {
         "actionKey": "",
         "service": "Vendor credit (yr 250000cr $0.02 down to $0.005)",
-        "price": 0.005,
+        "price": null,
         "currency": "USD",
-        "priceNote": "Sourced: Annual from $5000/yr 250000cr $0.02 down to $0.005/cr",
-        "pricingModel": "per cr",
+        "priceNote": "FIX 2026-12-01 (AUD-210) (F4): $/credit rate, not a per-unit price. | Sourced: Annual from $5000/yr 250000cr $0.02 down to $0.005/cr",
+        "pricingModel": "not tracked",
         "source": "api-mcp-sweep-20261128/api_mcp_sweep.csv L62",
         "sourceDate": "2026-11-28"
       },
@@ -10637,22 +10709,22 @@ export const SWEEP_VENDORS: TrackedVendor[] = [
       {
         "actionKey": "find_mobile",
         "service": "Find mobile number",
-        "price": 0.025,
+        "price": 0.125,
         "currency": "USD",
-        "priceNote": "Sourced: API credits sold separately at $0.025/credit (min 2000 credits = $50, up to 200000 = $5000): email reveal 2 credits ($0.05) if valid email found, phone 5 ($0.125), profile only 1, company enrichment 2, company search 0.5",
-        "pricingModel": "per credit",
+        "priceNote": "FIX 2026-12-01 (AUD-210): phone 5 credits at $0.025/credit = $0.125 stated in same cell — $0.025 is the $/credit rate, not the per-mobile price | Sourced: API credits sold separately at $0.025/credit (min 2000 credits = $50, up to 200000 = $5000): email reveal 2 credits ($0.05) if valid email found, phone 5 ($0.125), profile only 1, company enrichment 2, company search 0.5",
+        "pricingModel": "per mobile",
         "source": "api-mcp-sweep-20261128/api_mcp_sweep.csv L21",
         "sourceDate": "2026-11-28"
       },
       {
         "actionKey": "find_email",
         "service": "Find work email",
-        "price": 0.025,
+        "price": 0.05,
         "currency": "USD",
-        "priceNote": "Sourced: 0.025 / from $83/mo (per Clay article cited by skipcall.io) / email;mobile",
-        "pricingModel": "per unit",
-        "source": "data-sources-exhaustive-20261128/cluster-A-clay-providers.csv L9",
-        "sourceDate": "2026-11-06"
+        "priceNote": "FIX 2026-12-01 (AUD-210): email reveal 2 credits ($0.05) stated in the API-credits cell — $0.025 is the $/credit rate, not the per-email price | Sourced: API credits sold separately at $0.025/credit (min 2000 credits = $50, up to 200000 = $5000): email reveal 2 credits ($0.05) if valid email found, phone 5 ($0.125), profile only 1, company enrichment 2, company search 0.5",
+        "pricingModel": "per email",
+        "source": "api-mcp-sweep-20261128/api_mcp_sweep.csv L21",
+        "sourceDate": "2026-11-28"
       }
     ]
   },
@@ -10759,11 +10831,21 @@ export const SWEEP_VENDORS: TrackedVendor[] = [
   {
     "vendor": "ZeroBounce",
     "kind": "data",
-    "sells": "Plan / subscription pricing",
+    "sells": "Verify email; Plan / subscription pricing",
     "resale": "Banned (standard) — licence-gap-closure.md (29 Nov 2026): no licence/sell/resell to any third party",
     "pipelineStatus": "researched",
     "notes": "Bulk-imported 1 Dec 2026 from vendor-price-sweep-20261201.md (normalized per-unit extraction, parse_sweep.py rules R1-R15). Terms and connection fields are not tracked for sweep vendors.",
     "prices": [
+      {
+        "actionKey": "verify_email",
+        "service": "Verify email",
+        "price": 0.0195,
+        "currency": "USD",
+        "priceNote": "Sourced: PAYG $39/2000 credits ($0.0195/validation)",
+        "pricingModel": "per validation",
+        "source": "api-mcp-sweep-20261128/api_mcp_sweep.csv L23",
+        "sourceDate": "2026-11-28"
+      },
       {
         "actionKey": "",
         "service": "Plan / subscription pricing",
