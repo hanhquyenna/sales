@@ -464,6 +464,21 @@ export default function FindForm({ kind, variant = "standard" }: { kind: "compan
     () => filterPreviewRows(kind, filters),
     [kind, filters],
   );
+  // Clay's header shape - "250 of 1K (~300.6M found)": shown of the
+  // PREVIEW set, with the full-search count in the parenthetical. The
+  // middle number is the preview set (sample rows matching the filters,
+  // before the 12-row display cap), never the universe count, so the
+  // header cannot contradict the matches panel (AUD-201).
+  const previewMatched = useMemo(
+    () => filterPreviewRows(kind, filters, Number.MAX_SAFE_INTEGER).length,
+    [kind, filters],
+  );
+  // A created table starts with up to 12 rows (the filterPreviewRows cap
+  // in lib/demo - the same call /api/find makes) at the per-row find
+  // price; the footer states that total up front (AUD-202).
+  const perRow = kind === "people" ? ACTIONS.find_people.credits : ACTIONS.find_company.credits;
+  const STARTER_ROWS = 12;
+  const starterTotal = STARTER_ROWS * perRow;
   // The </> view: the real query for this tab - the search kind plus every
   // criterion currently in effect (blank fields are not part of the query).
   const query = useMemo(() => {
@@ -596,7 +611,7 @@ export default function FindForm({ kind, variant = "standard" }: { kind: "compan
           </button>
         )}
         <span className="text-ink-soft">
-          Preview · {previewRows.length} of {fmtUniverse(count)} (~{fmtUniverse(count)} found)
+          Preview · {previewRows.length} of {previewMatched} (~{fmtUniverse(count)} found)
         </span>
         <span className="ml-auto hidden text-xs text-ink-soft md:block">{fmtUniverse(count)} matches with the current filters</span>
       </div>
@@ -1050,7 +1065,7 @@ export default function FindForm({ kind, variant = "standard" }: { kind: "compan
                 {previewRows.length === 0 && (
                   <tr>
                     <td colSpan={kind === "companies" ? 6 : 5} className="px-4 py-12 text-center text-ink-soft">
-                      No sample rows match these filters - try removing a filter to see more.
+                      No matches in preview
                     </td>
                   </tr>
                 )}
@@ -1086,10 +1101,10 @@ export default function FindForm({ kind, variant = "standard" }: { kind: "compan
           <div className="mt-3 flex items-center gap-4 border-t border-line px-1 py-3 text-ink">
             <div>
               <div className="text-base font-semibold">{fmtUniverse(count)} matches</div>
-              <div className="text-xs text-ink-soft">of {fmtUniverse(universe)} {kind === "companies" ? "companies" : "people"} in the universe · creating a table returns 12 rows</div>
+              <div className="text-xs text-ink-soft">of {fmtUniverse(universe)} {kind === "companies" ? "companies" : "people"} in the universe · {STARTER_ROWS} rows · {fmtCredits(perRow)} credit/row</div>
             </div>
             <button onClick={createTable} disabled={creating} className="ml-auto flex h-8 items-center rounded-md bg-accent px-4 text-sm font-medium text-white hover:bg-accent-dark disabled:opacity-50">
-              {creating ? "Creating…" : `Create table - ${fmtCredits(kind === "people" ? ACTIONS.find_people.credits : ACTIONS.find_company.credits)} credit / row`}
+              {creating ? "Creating…" : `Create table - ${fmtCredits(starterTotal)} ${creditWord(starterTotal)}`}
             </button>
           </div>
         </div>

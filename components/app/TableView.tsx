@@ -1246,7 +1246,9 @@ export default function TableView({
               </td>
             </tr>
             {displayRows.length === 0 && (
-              <tr><td colSpan={visibleCols.length + 3} className="py-16 text-center text-ink-soft">No results</td></tr>
+              <tr><td colSpan={visibleCols.length + 3} className="py-16 text-center text-ink-soft">
+                {rows.length === 0 ? "No rows yet" : "No results"}
+              </td></tr>
             )}
             {displayRows.map((r, rowIdx) => (
               <tr key={r.id}
