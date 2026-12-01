@@ -1316,7 +1316,12 @@ export default function FindForm({ kind, variant = "standard" }: { kind: "compan
           </button>
           {saveMenuOpen && (
             <>
-              <span role="menu" className="absolute left-0 top-full z-30 mt-1 w-72 rounded-lg border border-line bg-white py-1 text-sm shadow-lg">
+              {/* AUD-293 follow-up (verify): at 420px the w-72 menu opened
+                  left-aligned from a button sitting mid-row, so it ran to
+                  x=479 and the per-row delete × was off-screen and
+                  unreachable. Right-align under the button below sm, where
+                  the button sits left of centre; left-align from sm up. */}
+              <span role="menu" className="absolute left-auto right-0 top-full z-30 mt-1 w-72 max-w-[calc(100vw-1rem)] rounded-lg border border-line bg-white py-1 text-sm shadow-lg sm:left-0 sm:right-auto">
                 <button type="button" role="menuitem" onClick={() => { setSaveMenuOpen(false); setSaveDialogOpen(true); }}
                   className="flex w-full items-center gap-2 px-3 py-1.5 text-left font-medium hover:bg-[#f9f8f6]">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" className="h-3.5 w-3.5" aria-hidden="true"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z" /><path d="M17 21v-8H7v8M7 3v5h8" /></svg>

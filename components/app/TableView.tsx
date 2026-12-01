@@ -2951,10 +2951,16 @@ export default function TableView({
                     <Link href="/app/find/companies" className="block rounded-md px-3 py-2.5 hover:bg-[#f4f4f2]">
                       <div className="text-sm font-semibold">Find companies</div>
                       <div className="text-xs text-ink-soft">Source · By BeeBlast - Free</div>
+                      {/* BF-02 follow-up: the Sources tab showed no description
+                          for the two find actions (their ACTIONS descriptions
+                          rendered nowhere). Same business-language line as the
+                          panel rows. */}
+                      <div className="mt-0.5 text-xs leading-snug text-ink-soft">{ACTIONS.find_company.description}</div>
                     </Link>
                     <Link href="/app/find/people" className="block rounded-md px-3 py-2.5 hover:bg-[#f4f4f2]">
                       <div className="text-sm font-semibold">Find people</div>
                       <div className="text-xs text-ink-soft">Source · By BeeBlast - Free</div>
+                      <div className="mt-0.5 text-xs leading-snug text-ink-soft">{ACTIONS.find_people.description}</div>
                     </Link>
                   </div>
                 </>
@@ -2996,10 +3002,13 @@ export default function TableView({
                       <Link href="/app/find/companies" className="block rounded-md px-3 py-2.5 hover:bg-[#f4f4f2]">
                         <div className="text-sm font-semibold">Find companies</div>
                         <div className="text-xs text-ink-soft">Connected source · By BeeBlast</div>
+                        {/* BF-02 follow-up: same description line as the Sources tab. */}
+                        <div className="mt-0.5 text-xs leading-snug text-ink-soft">{ACTIONS.find_company.description}</div>
                       </Link>
                       <Link href="/app/find/people" className="block rounded-md px-3 py-2.5 hover:bg-[#f4f4f2]">
                         <div className="text-sm font-semibold">Find people</div>
                         <div className="text-xs text-ink-soft">Connected source · By BeeBlast</div>
+                        <div className="mt-0.5 text-xs leading-snug text-ink-soft">{ACTIONS.find_people.description}</div>
                       </Link>
                       <Link href="/app/import" className="block rounded-md px-3 py-2.5 hover:bg-[#f4f4f2]">
                         <div className="text-sm font-semibold">Import data</div>
