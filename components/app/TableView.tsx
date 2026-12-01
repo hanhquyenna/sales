@@ -43,9 +43,10 @@ const MENU_ITEM = "menu-item"; /* FIX WAVE F: shared menu-item token (28px rows)
 const MENU_ITEM_DANGER = "menu-item text-[#b3261e]";
 const MENU_PANEL = "menu-panel"; /* FIX WAVE F: shared overlay shell token */
 
-function MenuIcon({ name }: { name: "rename" | "edit" | "left" | "right" | "duplicate" | "sortAsc" | "sortDesc" | "filter" | "pin" | "hide" | "delete" }) {
+function MenuIcon({ name }: { name: "rename" | "edit" | "run" | "left" | "right" | "duplicate" | "sortAsc" | "sortDesc" | "filter" | "pin" | "hide" | "delete" }) {
   const paths: Record<string, React.ReactNode> = {
     rename: (<><path d="M12 20h9" /><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z" /></>),
+    run: (<path d="M8 5v14l11-7z" />),
     edit: (<><path d="M4 7h8M16 7h4M4 17h4M12 17h8" /><circle cx="14" cy="7" r="2" /><circle cx="10" cy="17" r="2" /></>),
     left: (<><path d="M19 12H5" /><path d="M11 18l-6-6 6-6" /></>),
     right: (<><path d="M5 12h14" /><path d="M13 6l6 6-6 6" /></>),
@@ -1200,7 +1201,7 @@ export default function TableView({
                         <button
                           onClick={() => requestRun(c.col!)}
                           disabled={runningCol === c.col!.id}
-                          title="Run column"
+                          title={`Run column · ${fmtCredits(ACTIONS[c.col!.actionKey as ActionKey]?.credits ?? 0)} ${creditWord(ACTIONS[c.col!.actionKey as ActionKey]?.credits ?? 0)} / row`}
                           className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-accent text-[10px] text-white disabled:opacity-50"
                         >▶</button>
                       )}
@@ -1210,6 +1211,12 @@ export default function TableView({
                     <span data-popover="colmenu" className={`absolute left-2 top-full z-50 block max-h-[70vh] w-56 overflow-y-auto text-left ${MENU_PANEL}`}>
                       <button onClick={() => startRenameCol(c)} className={MENU_ITEM}><MenuIcon name="rename" />Rename column</button>
                       <button onClick={() => { setColMenuId(null); setEditColId(c.id); setEditColText(c.label); }} className={MENU_ITEM}><MenuIcon name="edit" />Edit column</button>
+                      {c.kind === "action" && (
+                        <button onClick={() => { setColMenuId(null); requestRun(c.col!); }} className={MENU_ITEM}>
+                          <MenuIcon name="run" />Run column
+                          <span className="ml-auto text-xs text-ink-soft">{fmtCredits(ACTIONS[c.col!.actionKey as ActionKey]?.credits ?? 0)} {creditWord(ACTIONS[c.col!.actionKey as ActionKey]?.credits ?? 0)} / row</span>
+                        </button>
+                      )}
                       <button onClick={() => insertColumn(c, "left")} className={MENU_ITEM}><MenuIcon name="left" />Insert column left</button>
                       <button onClick={() => insertColumn(c, "right")} className={MENU_ITEM}><MenuIcon name="right" />Insert column right</button>
                       <button onClick={() => duplicateColumn(c)} className={MENU_ITEM}><MenuIcon name="duplicate" />Duplicate</button>
@@ -1502,12 +1509,13 @@ export default function TableView({
                     {runConfirm.reruns > 0 && (
                       <div className="flex justify-between"><span className="text-ink-soft">Re-running “Not found” rows</span><b>{runConfirm.reruns}</b></div>
                     )}
-                    <div className="flex justify-between border-t border-line pt-2"><span className="text-ink-soft">Estimated total</span><b>~{fmtCredits(runConfirm.est)} {creditWord(runConfirm.est)}</b></div>
+                    {sandbox ? (
+                      <div className="flex justify-between border-t border-line pt-2"><span className="text-ink-soft">Estimated total</span><b>0 {creditWord(0)}</b></div>
+                    ) : (
+                      <div className="flex justify-between border-t border-line pt-2"><span className="text-ink-soft">{runConfirm.pending} × {fmtCredits(def.credits)} {creditWord(def.credits)}</span><b>~{fmtCredits(runConfirm.est)} {creditWord(runConfirm.est)}</b></div>
+                    )}
                     <div className="flex justify-between"><span className="text-ink-soft">Your balance</span><b>{balance === null ? "…" : `${fmtCredits(balance)} ${creditWord(balance)}`}</b></div>
                   </div>
-                  <p className="mt-3 text-xs leading-relaxed text-ink-soft">
-                    Estimate at full price - cached rows cost less and rows with no result are never charged, so the real total is usually lower.
-                  </p>
                   {sandbox && (
                     <div className="mt-3 rounded-lg border border-[#d9a514] bg-[#fdf3d7] px-3.5 py-2.5 text-sm">
                       SANDBOX MODE is on - this run is free, bypasses the cache, and results are marked SANDBOX.
@@ -1839,7 +1847,7 @@ export default function TableView({
                       <div className="flex items-center gap-2 text-sm font-semibold">
                         {a.label}
                         {!a.sellable && <LockedChip label={a.lockedNote ?? "Coming soon"} />}
-                        <span className="ml-auto text-sm font-medium">~{fmtCredits(a.credits)} / row</span>
+                        <span className="ml-auto text-sm font-medium">~{fmtCredits(a.credits)} {creditWord(a.credits)} / row</span>
                       </div>
                       <p className="mt-1 text-xs leading-relaxed text-ink-soft">{reason[k]}</p>
                       <button
@@ -1868,6 +1876,7 @@ export default function TableView({
                             return (
                               <div key={k} className="flex items-center gap-2 rounded-lg border border-line bg-white px-3 py-2">
                                 <span className="min-w-0 flex-1 truncate text-sm font-medium">{a.label}</span>
+                                <span className="shrink-0 text-sm font-medium text-ink-soft">~{fmtCredits(a.credits)} {creditWord(a.credits)} / row</span>
                                 {!a.sellable && <LockedChip label={a.lockedNote ?? "Coming soon"} />}
                                 <button
                                   onClick={() => { if (a.sellable) { addColumn(k); setSculptorOpen(false); setToolsOpen(true); setToolsTab("Enrich"); } }}
@@ -1949,7 +1958,7 @@ function ActionList({ actions, onAdd, favorites, onToggleFav, emptyText }: {
                 <span className="block truncate text-xs text-ink-soft">{a.typeLine}</span>
               </span>
               {a.providers && <span className="rounded-full bg-cream-dark px-2 py-0.5 text-xs">{a.providers}</span>}
-              <span className="text-sm font-medium">~{fmtCredits(a.credits)} / row</span>
+              <span className="text-sm font-medium">~{fmtCredits(a.credits)} {creditWord(a.credits)} / row</span>
             </button>
             <button
               onClick={() => onToggleFav(k)}
