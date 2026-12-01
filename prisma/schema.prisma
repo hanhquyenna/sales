@@ -51,6 +51,9 @@ model Workspace {
   stripeCustomerId String? // Stripe customer id, created lazily on first checkout (lib/stripe.ts)
   aiWebsite      String?
   aiContext      String?
+  // AUD-208 (Knowledge Hub): context files attached via the drop zone.
+  // Metadata only (name/size/type) as JSON; file contents are not stored.
+  aiFiles        String?
   betaEnrolled   Boolean        @default(false)
   // Signup onboarding (AUD-126): Clay names the workspace and asks
   // segmentation questions before the app opens. Accounts created after
