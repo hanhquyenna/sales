@@ -42,6 +42,52 @@ function slugify(s: string): string {
   return s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
 }
 
+// Vendors the admin "Add account" flow offers — exactly the vendors with
+// a router adapter (lib/router/adapters.ts). Findymail is deliberately
+// NOT offered: its standard terms ban resale and it sits in no routing
+// chain (AUD-168). Defaults come from DEFAULT_VENDORS above so the price
+// book stays the single source for units and per-unit USD values; the
+// only new copy here is the one-line picker descriptor.
+export interface SupportedAccountVendor {
+  vendor: string;
+  does: string; // one plain-English line for the vendor picker
+  defaultLabel: string;
+  defaultKeyRef: string | null;
+  balanceUnit: string;
+  nativeToUsd: number | null; // USD value of 1 native unit (tracked price book)
+}
+
+const VENDOR_PICKER_LINES: Record<string, string> = {
+  "Companies House": "UK company register — free, no per-call charge",
+  Icypeas: "Email finder — charges per email found",
+  LeadMagic: "Email finder — charges per valid email",
+  MillionVerifier: "Email verification — charges per check",
+  Reoon: "Email verification — free pool, then paid",
+  "People Data Labs": "People and company enrichment",
+  Coresignal: "People and company search + enrichment",
+};
+
+export const SUPPORTED_ACCOUNT_VENDORS: SupportedAccountVendor[] = [
+  "Companies House",
+  "Icypeas",
+  "LeadMagic",
+  "MillionVerifier",
+  "Reoon",
+  "People Data Labs",
+  "Coresignal",
+].map((vendor) => {
+  const d = DEFAULT_VENDORS.find((v) => v.vendor === vendor);
+  if (!d) throw new Error(`supported vendor ${vendor} has no DEFAULT_VENDORS entry`);
+  return {
+    vendor,
+    does: VENDOR_PICKER_LINES[vendor] ?? "",
+    defaultLabel: d.label,
+    defaultKeyRef: d.apiKeyRef,
+    balanceUnit: d.balanceUnit,
+    nativeToUsd: d.nativeToUsd,
+  };
+});
+
 export const DEFAULT_WATERFALLS: Record<string, string[]> = {
   // AUD-168 (30 Nov 2026): was ["Icypeas", "Findymail"]. Findymail's
   // standard terms ban resale, so it is no longer routed for customer
