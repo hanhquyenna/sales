@@ -12,6 +12,7 @@ import {
   type SupplierResult,
 } from "@/lib/suppliers";
 import { createJob, finishJob, getWaterfall } from "@/lib/vendors";
+import { lookupCacheKey, findFirstEmail } from "@/lib/lookup-cache-key";
 import { splitPersonName } from "@/lib/names";
 
 // Runs ONE row of ONE action column: cache → waterfall → ledger → row update.
@@ -36,6 +37,8 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   // AUD-221: split the name with post-nominals stripped first, so a
   // honours-bearing full name ("Paul Wilson CEng FICE CMgr FCMI") yields
   // lastName "Wilson", not "FCMI". The fullName field keeps the honours.
+  // The cache key is built by the shared helper (AUD-255) so the preview
+  // endpoint quotes exactly what this route will charge.
   const split = splitPersonName(data.person || data.name || "");
   const identity: PersonIdentity = {
     fullName: split.fullName,
@@ -51,13 +54,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   // share the key "verify_email:email:" and return row 1's result.
   const emailToVerify =
     column.actionKey === "verify_email" ? (data.email || findFirstEmail(data)) : undefined;
-  const identityKey =
-    column.actionKey === "enrich_company"
-      ? `company:${data.domain || data.company || row.id}`
-      : column.actionKey === "verify_email"
-        ? `email:${emailToVerify ?? `row:${row.id}`}`
-        : `person:${(identity.fullName || "").toLowerCase()}@${data.domain || ""}`;
-  const cacheKey = `${column.actionKey}:${identityKey}`;
+  const cacheKey = lookupCacheKey(column.actionKey, data, row.id);
 
   // 1) Cache first - cached rows are charged the cached price and tagged CACHE.
   // Sandbox runs bypass the cache entirely (fresh result, no charge, no write).
@@ -176,12 +173,4 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   });
 
   return NextResponse.json({ result, charged: price, balance: newBalance, jobId });
-}
-
-function findFirstEmail(data: Record<string, any>): string | undefined {
-  for (const k of Object.keys(data)) {
-    const v = data[k];
-    if (v && typeof v === "object" && typeof v.value === "string" && v.value.includes("@")) return v.value;
-  }
-  return undefined;
 }
