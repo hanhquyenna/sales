@@ -43,9 +43,10 @@ const MENU_ITEM = "menu-item"; /* FIX WAVE F: shared menu-item token (28px rows)
 const MENU_ITEM_DANGER = "menu-item text-[#b3261e]";
 const MENU_PANEL = "menu-panel"; /* FIX WAVE F: shared overlay shell token */
 
-function MenuIcon({ name }: { name: "rename" | "edit" | "left" | "right" | "duplicate" | "sortAsc" | "sortDesc" | "filter" | "pin" | "hide" | "delete" }) {
+function MenuIcon({ name }: { name: "rename" | "edit" | "run" | "left" | "right" | "duplicate" | "sortAsc" | "sortDesc" | "filter" | "pin" | "hide" | "delete" }) {
   const paths: Record<string, React.ReactNode> = {
     rename: (<><path d="M12 20h9" /><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z" /></>),
+    run: (<path d="M8 5v14l11-7z" />),
     edit: (<><path d="M4 7h8M16 7h4M4 17h4M12 17h8" /><circle cx="14" cy="7" r="2" /><circle cx="10" cy="17" r="2" /></>),
     left: (<><path d="M19 12H5" /><path d="M11 18l-6-6 6-6" /></>),
     right: (<><path d="M5 12h14" /><path d="M13 6l6 6-6 6" /></>),
@@ -1200,7 +1201,7 @@ export default function TableView({
                         <button
                           onClick={() => requestRun(c.col!)}
                           disabled={runningCol === c.col!.id}
-                          title="Run column"
+                          title={`Run column · ${fmtCredits(ACTIONS[c.col!.actionKey as ActionKey]?.credits ?? 0)} ${creditWord(ACTIONS[c.col!.actionKey as ActionKey]?.credits ?? 0)} / row`}
                           className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-accent text-[10px] text-white disabled:opacity-50"
                         >▶</button>
                       )}
@@ -1210,6 +1211,12 @@ export default function TableView({
                     <span data-popover="colmenu" className={`absolute left-2 top-full z-50 block max-h-[70vh] w-56 overflow-y-auto text-left ${MENU_PANEL}`}>
                       <button onClick={() => startRenameCol(c)} className={MENU_ITEM}><MenuIcon name="rename" />Rename column</button>
                       <button onClick={() => { setColMenuId(null); setEditColId(c.id); setEditColText(c.label); }} className={MENU_ITEM}><MenuIcon name="edit" />Edit column</button>
+                      {c.kind === "action" && (
+                        <button onClick={() => { setColMenuId(null); requestRun(c.col!); }} className={MENU_ITEM}>
+                          <MenuIcon name="run" />Run column
+                          <span className="ml-auto text-xs text-ink-soft">{fmtCredits(ACTIONS[c.col!.actionKey as ActionKey]?.credits ?? 0)} {creditWord(ACTIONS[c.col!.actionKey as ActionKey]?.credits ?? 0)} / row</span>
+                        </button>
+                      )}
                       <button onClick={() => insertColumn(c, "left")} className={MENU_ITEM}><MenuIcon name="left" />Insert column left</button>
                       <button onClick={() => insertColumn(c, "right")} className={MENU_ITEM}><MenuIcon name="right" />Insert column right</button>
                       <button onClick={() => duplicateColumn(c)} className={MENU_ITEM}><MenuIcon name="duplicate" />Duplicate</button>
