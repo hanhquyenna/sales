@@ -4,7 +4,7 @@ import { PackChip } from "@/components/billing/PackCard";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { creditWord, fmtCredits, LOW_BALANCE_THRESHOLD, TOPUP_PACKS, UPGRADES } from "@/lib/pricing";
+import { creditWord, fmtCredits, isLowBalance, TOPUP_PACKS, UPGRADES } from "@/lib/pricing";
 import { GuideOverlay } from "./Guide";
 import { useToasts } from "./Toasts";
 import { usePopoverDismiss } from "./usePopoverDismiss";
@@ -33,7 +33,6 @@ type IconName =
   | "settings"
   | "help"
   | "admin"
-  | "key"
   | "bell";
 
 const ICON_PATHS: Record<IconName, React.ReactNode> = {
@@ -105,12 +104,6 @@ const ICON_PATHS: Record<IconName, React.ReactNode> = {
     <>
       <path d="M12 3l8 3v6c0 4.5-3.2 7.7-8 9-4.8-1.3-8-4.5-8-9V6l8-3z" />
       <path d="m9 12 2 2 4-4" />
-    </>
-  ),
-  key: (
-    <>
-      <circle cx="8" cy="15" r="4.5" />
-      <path d="m11.2 11.8 9-9M17 6l3 3M14 9l2.5 2.5" />
     </>
   ),
   bell: (
@@ -232,6 +225,9 @@ export default function AppShell({ data, children }: { data: ShellData; children
   const [guideOpen, setGuideOpen] = useState(false);
   const [balance, setBalance] = useState(data.balance);
   useEffect(() => { setBalance(data.balance); }, [data.balance]);
+  // AUD-185: low = nearly exhausted relative to the plan's monthly grant
+  // (lib/pricing isLowBalance). A fresh signup grant is never "low".
+  const lowBalance = isLowBalance(balance, data.monthlyGrant);
   // Notifications carry persisted per-workspace read state (server-derived
   // list + NotificationRead rows); the panel filter and mark-as-read act on
   // this local copy and persist through /api/notifications/read.
@@ -366,10 +362,10 @@ export default function AppShell({ data, children }: { data: ShellData; children
           <div className="relative mt-3 px-1" data-popover>
             <button
               onClick={() => togglePanel("billing")}
-              title={`${fmtCredits(balance)} ${creditWord(balance)}${balance < LOW_BALANCE_THRESHOLD ? " — Low balance" : ""}`}
+              title={`${fmtCredits(balance)} ${creditWord(balance)}${lowBalance ? " — Low balance" : ""}`}
               className="flex w-full flex-col items-center rounded-md px-0.5 py-1.5 hover:bg-[#f4f4f0] dark:hover:bg-[#232322]"
             >
-              <span className={`text-[11px] font-semibold leading-tight ${balance < LOW_BALANCE_THRESHOLD ? "text-[#b3261e]" : ""}`}>{fmtCredits(balance)}</span>
+              <span className={`text-[11px] font-semibold leading-tight ${lowBalance ? "text-[#b3261e]" : ""}`}>{fmtCredits(balance)}</span>
               <span className="text-[9px] leading-tight text-ink-soft dark:text-[#a3a29b]">credits</span>
             </button>
             {billingOpen && (
@@ -427,7 +423,7 @@ export default function AppShell({ data, children }: { data: ShellData; children
             <button onClick={() => togglePanel("billing")} title={`${fmtCredits(balance)} ${creditWord(balance)}`} className="flex w-full items-center justify-center gap-2 rounded-md px-2 py-1.5 text-left hover:bg-[#f4f4f0] dark:hover:bg-[#232322] md:justify-start">
               <span className="hidden text-sm font-semibold md:inline">{fmtCredits(balance)} {creditWord(balance)}</span>
               <span className="text-sm font-semibold md:hidden">{fmtCredits(balance)}</span>
-              {balance < LOW_BALANCE_THRESHOLD && <span className="hidden text-[11px] font-semibold text-[#b3261e] md:inline">Low balance</span>}
+              {lowBalance && <span className="hidden text-[11px] font-semibold text-[#b3261e] md:inline">Low balance</span>}
               <span className="ml-auto hidden text-ink-soft md:inline">⌄</span>
             </button>
             {billingOpen && (
@@ -475,9 +471,6 @@ export default function AppShell({ data, children }: { data: ShellData; children
               <Link href="/pricing" className="whitespace-nowrap rounded-md bg-accent px-2.5 py-1.5 text-[13px] font-medium text-white hover:bg-accent-dark sm:px-3.5 sm:text-sm">
                 Upgrade your plan
               </Link>
-              <Link href="/app/api-cli" title="API and CLI" className="flex h-8 w-8 items-center justify-center rounded-md border border-line bg-white hover:bg-[#f7f7f5] dark:bg-[#222221] dark:border-[#2c2c2b] dark:hover:bg-[#2c2c2b]">
-                <Icon name="key" />
-              </Link>
               <button data-popover onClick={() => togglePanel("notif")} title="Notifications" className="relative flex h-8 w-8 items-center justify-center rounded-md border border-line bg-white hover:bg-[#f7f7f5] dark:bg-[#222221] dark:border-[#2c2c2b] dark:hover:bg-[#2c2c2b]">
                 <Icon name="bell" />
                 {unreadCount > 0 && <span className="absolute -right-0.5 -top-0.5 h-2.5 w-2.5 rounded-full bg-[#b3261e]" />}
@@ -495,7 +488,15 @@ export default function AppShell({ data, children }: { data: ShellData; children
           per-workspace read state. Content = real ledger + order events. */}
       {notifOpen && (
         <>
-          <div className="fixed inset-0 z-[60]" onClick={() => setPanel(null)} />
+          {/* SW-07: no full-screen backdrop here. The old invisible
+              inset-0 layer sat above the header (z-30), so while the
+              panel was open the bell and the "?" button were not
+              clickable as themselves — clicks landed on the backdrop
+              and the toggle looked dead. Dismissal is already the
+              shared contract: usePopoverDismiss closes on Escape and
+              on any click outside [data-popover], and the bell carries
+              data-popover, so the bell now toggles the panel open AND
+              closed and "?" stays reachable. */}
           <div data-popover className="animate-pop fixed right-3 top-[52px] z-[70] flex max-h-[min(560px,calc(100vh-64px))] w-[350px] max-w-[calc(100vw-24px)] flex-col overflow-hidden rounded-2xl bg-white shadow-2xl ring-1 ring-line dark:bg-[#222221] dark:ring-[#2c2c2b]">
             <div className="flex items-center gap-2 px-4 pb-2 pt-3.5">
               <div className="text-sm font-semibold">Notifications</div>

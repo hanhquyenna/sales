@@ -21,11 +21,13 @@ export default function AuthForm({
   googleEnabled = false,
   refCode,
   authError,
+  notice,
 }: {
   mode: "login" | "signup";
   googleEnabled?: boolean;
   refCode?: string;
   authError?: string;
+  notice?: string;
 }) {
   const router = useRouter();
   const [name, setName] = useState("");
@@ -65,6 +67,9 @@ export default function AuthForm({
       <p className="mt-1.5 text-sm text-ink-soft">
         {mode === "signup" ? `Start free. ${fmtCredits(SIGNUP_GRANT)} credits included.` : "Log in to your BeeBlast workspace."}
       </p>
+      {notice && (
+        <div className="mt-4 rounded-xl bg-[#e6f4ea] px-3.5 py-2.5 text-sm text-[#137333]">{notice}</div>
+      )}
       {googleEnabled && (
         <div className="mt-6">
           <a
@@ -91,6 +96,13 @@ export default function AuthForm({
           className={`w-full ${fieldCls}`} /></label>
         <label className="block"><span className="mb-1 block text-[13px] font-medium">Password</span><input value={password} onChange={(e) => setPassword(e.target.value)} required type="password" placeholder="Password (8+ characters)" aria-label="Password"
           className={`w-full ${fieldCls}`} /></label>
+        {mode === "login" && (
+          <div className="text-right">
+            <Link href="/forgot-password" className="text-[13px] font-medium text-accent hover:underline">
+              Forgot password?
+            </Link>
+          </div>
+        )}
         {error && <div className="rounded-xl bg-[#fbe7e4] px-3.5 py-2.5 text-sm text-[#b3261e]">{error}</div>}
         <button disabled={busy} className="btn-site btn-site-primary w-full disabled:opacity-60">
           {busy ? "Please wait…" : mode === "signup" ? "Start free trial" : "Log in"}

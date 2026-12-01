@@ -28,6 +28,11 @@ export function verificationLink(origin: string, token: string): string {
   return `${base}/api/auth/verify-email?token=${encodeURIComponent(token)}`;
 }
 
+export function passwordResetLink(origin: string, token: string): string {
+  const base = (process.env.NEXT_PUBLIC_APP_URL || origin).replace(/\/$/, "");
+  return `${base}/reset-password?token=${encodeURIComponent(token)}`;
+}
+
 export async function sendVerificationEmail(input: {
   email: string;
   name: string;
@@ -57,6 +62,42 @@ export async function sendVerificationEmail(input: {
       subject: "Verify your email for BeeBlast",
       html: `<p>Hi ${escapeHtml(input.name)},</p><p>Confirm your email address to finish setting up your BeeBlast workspace:</p><p><a href="${escapeHtml(link)}">Verify my email</a></p><p>If the button does not work, paste this link into your browser:</p><p>${escapeHtml(link)}</p><p>This link expires in 24 hours.</p>`,
       text: `Hi ${input.name},\n\nConfirm your email address to finish setting up your BeeBlast workspace:\n${link}\n\nThis link expires in 24 hours.`,
+    }),
+  });
+  if (!res.ok) {
+    const detail = await res.text().catch(() => "");
+    console.error(`[email] Resend send failed (${res.status}): ${detail.slice(0, 300)}`);
+    return { sent: false };
+  }
+  return { sent: true };
+}
+
+export async function sendPasswordResetEmail(input: {
+  email: string;
+  name: string;
+  token: string;
+  origin: string;
+}): Promise<{ sent: boolean; devLink?: string }> {
+  const link = passwordResetLink(input.origin, input.token);
+  if (!process.env.RESEND_API_KEY) {
+    // Dev mode: no mail provider configured. Log the link so the flow
+    // stays testable locally; never pretend an email was sent.
+    console.log(`[email:dev] password reset link for ${input.email}: ${link}`);
+    return { sent: false, devLink: link };
+  }
+  const res = await fetch("https://api.resend.com/emails", {
+    method: "POST",
+    headers: {
+      Authorization: `Bearer ${process.env.RESEND_API_KEY}`,
+      "Content-Type": "application/json",
+    },
+    signal: AbortSignal.timeout(10_000),
+    body: JSON.stringify({
+      from: emailFrom(),
+      to: input.email,
+      subject: "Reset your BeeBlast password",
+      html: `<p>Hi ${escapeHtml(input.name)},</p><p>We received a request to reset your BeeBlast password:</p><p><a href="${escapeHtml(link)}">Set a new password</a></p><p>If the button does not work, paste this link into your browser:</p><p>${escapeHtml(link)}</p><p>This link expires in 1 hour. If you did not ask for a reset, you can ignore this email - your password will not change.</p>`,
+      text: `Hi ${input.name},\n\nWe received a request to reset your BeeBlast password:\n${link}\n\nThis link expires in 1 hour. If you did not ask for a reset, you can ignore this email - your password will not change.`,
     }),
   });
   if (!res.ok) {

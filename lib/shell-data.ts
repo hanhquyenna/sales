@@ -1,5 +1,5 @@
 import { prisma } from "@/lib/prisma";
-import { creditWord, fmtCredits, LOW_BALANCE_THRESHOLD, UPGRADES } from "@/lib/pricing";
+import { creditWord, fmtCredits, isLowBalance, PLANS, type PlanKey } from "@/lib/pricing";
 
 export interface ShellNotification {
   id: string;
@@ -10,23 +10,30 @@ export interface ShellNotification {
 }
 
 // The notification list shown by the app shell header and by the settings
-// top bar: a low-balance warning (when the balance drops below the cost of
-// one upgrade action), then the latest upgrade orders and ledger entries.
+// top bar: a low-balance warning (when the balance is nearly exhausted
+// relative to the plan's monthly grant), then the latest upgrade orders
+// and ledger entries.
 // Read state is persisted per workspace in NotificationRead (the ids are
 // stable because the list is derived deterministically from orders/ledger).
 export async function buildNotifications(workspaceId: string, balance: number): Promise<ShellNotification[]> {
-  const [ledger, orders, reads] = await Promise.all([
+  const [ledger, orders, reads, workspace] = await Promise.all([
     prisma.creditLedger.findMany({ where: { workspaceId }, orderBy: { createdAt: "desc" }, take: 8 }),
     prisma.upgradeOrder.findMany({ where: { workspaceId }, orderBy: { updatedAt: "desc" }, take: 4 }),
     prisma.notificationRead.findMany({ where: { workspaceId }, select: { notificationId: true } }),
+    prisma.workspace.findUnique({ where: { id: workspaceId }, select: { subscription: { select: { planName: true } } } }),
   ]);
   const readIds = new Set(reads.map((r) => r.notificationId));
+  // AUD-185: the low-balance rule is relative to the plan's monthly grant
+  // (lib/pricing isLowBalance) — resolved here the same way the app layout
+  // resolves the plan, so the notification and the shell label never drift.
+  const planKey = (PLANS[(workspace?.subscription?.planName ?? "Free") as PlanKey] ? workspace?.subscription?.planName : "Free") as PlanKey;
+  const monthlyGrant = PLANS[planKey].monthlyCredits;
   const items: Array<Omit<ShellNotification, "read">> = [
-    ...(balance < LOW_BALANCE_THRESHOLD
+    ...(isLowBalance(balance, monthlyGrant)
       ? [{
           id: "low-balance",
           title: "⚠ Low balance",
-          body: `Balance is ${fmtCredits(balance)} ${creditWord(balance)} - below the cost of one ${UPGRADES.call.label} (${fmtCredits(LOW_BALANCE_THRESHOLD)}). Top up from the wallet or the Usage page to avoid interrupted runs.`,
+          body: `Balance is ${fmtCredits(balance)} ${creditWord(balance)} - under 10% of your plan's ${fmtCredits(monthlyGrant)} monthly credits. Top up from the wallet or the Usage page to avoid interrupted runs.`,
           at: new Date().toLocaleString("en-GB"),
         }]
       : []),

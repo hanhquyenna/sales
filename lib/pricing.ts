@@ -302,9 +302,20 @@ export function fmtUsdWhole(n: number): string {
 //    it never charges, fresh or cached, and has no cached price tier.
 //  - The balance can never go negative: charges are pre-checked per row and
 //    applyCredits (lib/credits.ts) refuses a negative balance.
-// Low-balance warning threshold: below the cost of one upgrade action the
-// wallet warns and a notification is raised (app layout + AppShell).
-export const LOW_BALANCE_THRESHOLD = UPGRADES.call.credits;
+// Low-balance warning (AUD-185): "low" means the workspace is nearly out
+// of credits relative to what its plan grants each month — under 10% of
+// the monthly grant, with a floor of 10 credits so a balance with no
+// meaningful grant still warns before it hits zero. The old rule (below
+// the 2,250-credit cost of one booked call) labelled every free account
+// "Low balance" from minute one: the full 150-credit signup grant is
+// below 2,250, so the warning cried wolf permanently and meant nothing.
+// A full grant is never low (150 >= 15); a drained balance still is.
+export function lowBalanceThreshold(monthlyGrant: number): number {
+  return Math.max(10, Math.round(monthlyGrant * 0.1));
+}
+export function isLowBalance(balance: number, monthlyGrant: number): boolean {
+  return balance < lowBalanceThreshold(monthlyGrant);
+}
 
 // Format a credit amount for display: round to 2 decimals (kills float
 // dust like 0.30000000000000004), trim trailing zeros (0.1 not 0.10, 2.5

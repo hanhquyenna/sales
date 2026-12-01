@@ -2,7 +2,7 @@ import Link from "next/link";
 import { EmptyLine } from "@/components/ui/EmptyState";
 import { prisma } from "@/lib/prisma";
 import { getCurrentWorkspace } from "@/lib/auth";
-import { fmtCredits, LOW_BALANCE_THRESHOLD, UPGRADES } from "@/lib/pricing";
+import { fmtCredits, isLowBalance, lowBalanceThreshold, PLANS, type PlanKey } from "@/lib/pricing";
 import { COLUMN_RUN_TYPES } from "@/lib/vendors";
 import TopupPacks from "@/components/app/TopupPacks";
 
@@ -31,7 +31,11 @@ export default async function UsagePage() {
     prisma.routerJob.findMany({ where: { workspaceId: wsId, tableId: { not: null }, isInternal: false }, orderBy: { createdAt: "desc" }, take: 200 }),
   ]);
   const balance = ledger[0]?.balanceAfter ?? 0;
-  const lowBalance = balance < LOW_BALANCE_THRESHOLD;
+  // AUD-185: same low-balance rule as the shell (relative to the plan's
+  // monthly grant), resolved the same way the app layout resolves the plan.
+  const planKey = (PLANS[(ctx.workspace.subscription?.planName ?? "Free") as PlanKey] ? ctx.workspace.subscription?.planName : "Free") as PlanKey;
+  const monthlyGrant = PLANS[planKey].monthlyCredits;
+  const lowBalance = isLowBalance(balance, monthlyGrant);
 
   // ---- Spend by action type (from the ledger; charges only) ----
   const labelOf = (reason: string) => reason.split(" - ")[0].split(" (")[0].split(" × ")[0].trim();
@@ -94,9 +98,9 @@ export default async function UsagePage() {
 
       {lowBalance && (
         <div className="mt-4 rounded-2xl bg-[#fdf3d7] px-5 py-4 text-sm ring-1 ring-[#d9a514]">
-          <b>⚠ Low balance.</b> Your balance is below {fmtCredits(LOW_BALANCE_THRESHOLD)} credits - the cost of one{" "}
-          {UPGRADES.call.label}. Runs stop gracefully when credits run out (you are only ever charged for
-          completed rows), so top up below to avoid interruptions.
+          <b>⚠ Low balance.</b> Your balance is below {fmtCredits(lowBalanceThreshold(monthlyGrant))} credits -
+          under 10% of your plan&apos;s {fmtCredits(monthlyGrant)} monthly credits. Runs stop gracefully when
+          credits run out (you are only ever charged for completed rows), so top up below to avoid interruptions.
         </div>
       )}
 

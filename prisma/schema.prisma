@@ -24,12 +24,26 @@ model User {
   sessions     Session[]
   workspaces   Workspace[]
   verificationTokens EmailVerificationToken[]
+  passwordResetTokens PasswordResetToken[]
 }
 
 // One-shot email-verification tokens (AUD-126). Only the sha256 hash is
 // stored; the raw token travels in the verification link only. A token is
 // single-use (deleted on verify) and expires after 24 hours.
 model EmailVerificationToken {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash String   @unique
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+}
+
+// One-shot password-reset tokens. Same shape as EmailVerificationToken:
+// only the sha256 hash is stored; the raw token travels in the emailed
+// link only. Single-use (deleted when the password is set) and expires
+// after 1 hour. Setting a password also deletes the user's sessions.
+model PasswordResetToken {
   id        String   @id @default(cuid())
   userId    String
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)

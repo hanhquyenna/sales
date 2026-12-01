@@ -4,7 +4,7 @@ import Badge from "@/components/ui/Badge";
 import { fieldCls } from "@/components/ui/fields";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { previewCount, fmtUniverse, filterPreviewRows } from "@/lib/demo";
+import { filterPreviewRows } from "@/lib/demo";
 import { creditWord, fmtCredits } from "@/lib/pricing";
 import {
   TEXT_OPERATORS, COUNTRY_OPERATORS, COUNT_OPERATORS, TENURES,
@@ -13,6 +13,7 @@ import {
 
 
 import { useToasts } from "./Toasts";
+import { usePopoverDismiss } from "./usePopoverDismiss";
 import { MultiTypeahead, SingleTypeahead } from "./Typeahead";
 import { COUNTRIES, INDUSTRIES, JOB_TITLES, CITIES, REVENUE_RANGES, FOUNDED_OPTIONS } from "@/lib/find-fields";
 
@@ -144,26 +145,28 @@ interface MatchGroup { id: string; op: CountOperator; count: number; tenure: Ten
 const newId = () => `c${Date.now().toString(36)}${Math.floor(Math.random() * 1e6).toString(36)}`;
 const newGroup = (chips: Chip[] = []): MatchGroup => ({ id: newId(), op: "≥", count: 1, tenure: "current", disabled: false, chips });
 
-// Small dropdown menu: button + absolutely positioned panel, closed by an
-// outside click or Escape. One `openMenu` id in the form owns all of them.
+// Small dropdown menu: button + absolutely positioned panel. Dismissal is
+// the shared popover pattern (usePopoverDismiss in FindForm, group
+// "find-dropdowns"): Escape or a click outside the [data-popover] subtree
+// closes it; the toggle button inside the subtree closes it via onToggle.
+// One `openMenu` id in the form owns all of them. (SW-05: the old
+// fixed-backdrop span never received the clicks meant to dismiss it and
+// Escape did nothing, so an open menu could not be closed.)
 function Menu({ id, openId, onToggle, button, children, wide }: {
   id: string; openId: string | null; onToggle: (id: string) => void;
   button: React.ReactNode; children: React.ReactNode; wide?: boolean;
 }) {
   const open = openId === id;
   return (
-    <span className="relative inline-flex">
+    <span className="relative inline-flex" data-popover="find-dropdowns">
       <button type="button" onClick={() => onToggle(id)} aria-expanded={open} aria-haspopup="menu"
         className="flex h-8 items-center gap-1 rounded-md border border-line bg-white px-2.5 text-sm font-medium hover:bg-[#f9f8f6]">
         {button}
       </button>
       {open && (
-        <>
-          <span className="fixed inset-0 z-20" onClick={() => onToggle(id)} aria-hidden />
-          <span role="menu" className={`absolute left-0 top-full z-30 mt-1 ${wide ? "w-72" : "w-52"} rounded-lg border border-line bg-white py-1 text-sm shadow-lg`}>
-            {children}
-          </span>
-        </>
+        <span role="menu" className={`absolute left-0 top-full z-30 mt-1 ${wide ? "w-72" : "w-52"} rounded-lg border border-line bg-white py-1 text-sm shadow-lg`}>
+          {children}
+        </span>
       )}
     </span>
   );
@@ -291,6 +294,15 @@ export default function FindForm({ kind, variant = "standard" }: { kind: "compan
     try { return window.localStorage.getItem("quarry:upgraded-search") !== "off"; } catch { return true; }
   });
   const toggleMenu = (id: string) => setOpenMenu((cur) => (cur === id ? null : id));
+  // SW-05: standard popover dismissal for every menu on this screen (the
+  // TableView/AppShell pattern) — Escape or a click outside the menu's
+  // [data-popover] group closes it; each toggle lives inside its group, so
+  // it still closes its own menu via its onClick. One group per menu
+  // family, so opening one menu dismisses the others.
+  usePopoverDismiss(openMenu !== null, () => setOpenMenu(null), "find-dropdowns");
+  usePopoverDismiss(saveMenuOpen, () => setSaveMenuOpen(false), "find-save-searches");
+  usePopoverDismiss(settingsOpen, () => setSettingsOpen(false), "find-search-settings");
+  usePopoverDismiss(saveDestOpen, () => setSaveDestOpen(false), "find-save-dest");
   const criteriaSearchRef = useRef<HTMLInputElement>(null);
   function scrollToField(target: string) {
     const el = document.getElementById(`f-${target}`);
@@ -702,7 +714,6 @@ export default function FindForm({ kind, variant = "standard" }: { kind: "compan
     if (jobTitle) parts.push(jobTitle);
     return parts.join(", ");
   }, [kind, f, groups, topCountry, title]);
-  const universe = kind === "companies" ? 48_400_000 : 300_600_000;
   // Effective filters: for people the groups govern (matchGroups + the
   // flat unions the query view shows); for companies the flat record.
   // Groups with no enabled chip contribute nothing; disabled groups and
@@ -744,10 +755,12 @@ export default function FindForm({ kind, variant = "standard" }: { kind: "compan
       ...(f.targetCompanies?.trim() ? { targetCompaniesMode: targetMode } : {}),
     };
   }, [f, groups, industryGroups, topCountry, targetMode, kind, variant]);
-  const seed = useMemo(() => JSON.stringify(filters), [filters]);
-  // One counting model: every count surface below reads `count` (matches)
-  // and `universe` from these two values only. No filters in effect means
-  // matches == universe, so the header and the matches line always agree.
+  // One counting model (SW-02): every count on this screen comes from the
+  // preview set itself — `previewMatched` (rows matching the filters,
+  // uncapped) and `previewRows` (the capped rows a created table starts
+  // with). The old hash-derived "matches" figure (a percentage of a
+  // 48.4M/300.6M universe) contradicted the preview counts on the same
+  // screen, so it is gone: the screen only states numbers it knows.
   const hasFilters = useMemo(() => {
     if (kind === "people") {
       // Effective filters only: a disabled chip (or a disabled group)
@@ -762,26 +775,25 @@ export default function FindForm({ kind, variant = "standard" }: { kind: "compan
     }
     return Object.entries(f).some(([, v]) => typeof v === "string" && v.trim() !== "");
   }, [f, groups, industryGroups, topCountry, kind]);
-  const count = useMemo(() => previewCount(seed, universe, hasFilters), [seed, universe, hasFilters]);
   // Preview rows are the sample dataset filtered by the selected criteria -
   // the visible subset changes as filters change (and can be empty).
   const previewRows = useMemo(
     () => filterPreviewRows(kind, filters),
     [kind, filters],
   );
-  // Clay's header shape - "250 of 1K (~300.6M found)": shown of the
-  // PREVIEW set, with the full-search count in the parenthetical. The
-  // middle number is the preview set (sample rows matching the filters,
-  // before the 12-row display cap), never the universe count, so the
-  // header cannot contradict the matches panel (AUD-201).
+  // Total matches in the preview set: the same filtered rows before the
+  // display cap. Header, footer and the Create control all read these two
+  // numbers (previewRows.length shown/created, previewMatched matched),
+  // so no surface can contradict another (SW-02).
   const previewMatched = useMemo(
     () => filterPreviewRows(kind, filters, Number.MAX_SAFE_INTEGER).length,
     [kind, filters],
   );
   // A created table starts with the preview rows (filterPreviewRows,
   // capped at 12 — the same call /api/find makes). SP-07 (owner
-  // decision, 1 Dec): saving search results is FREE, so the footer
-  // states the row count only — no credit total anywhere on Find.
+  // decision, 1 Dec): saving search results is FREE, and SW-01: the
+  // Create control itself states the rows it will create + Free,
+  // before the click — no credit total anywhere on Find.
   // The </> view: the real query for this tab - the search kind plus every
   // criterion currently in effect (blank fields are not part of the query).
   const query = useMemo(() => {
@@ -1131,14 +1143,13 @@ export default function FindForm({ kind, variant = "standard" }: { kind: "compan
             the Save search dialog (name * + description). Ours lists saved
             searches in the same menu: that is the "view" half of the button
             (Clay's menu shows no list to capture, so the list lives here). */}
-        <span className="relative inline-flex">
+        <span className="relative inline-flex" data-popover="find-save-searches">
           <button type="button" onClick={() => { setSaveMenuOpen((v) => !v); if (!saveMenuOpen) void loadSavedSearches(); }} aria-expanded={saveMenuOpen} aria-haspopup="menu"
             className="flex h-8 items-center rounded-md border border-line bg-white px-2.5 font-medium hover:bg-[#f9f8f6]">
             Save and view searches ▾
           </button>
           {saveMenuOpen && (
             <>
-              <span className="fixed inset-0 z-20" onClick={() => setSaveMenuOpen(false)} aria-hidden />
               <span role="menu" className="absolute left-0 top-full z-30 mt-1 w-72 rounded-lg border border-line bg-white py-1 text-sm shadow-lg">
                 <button type="button" role="menuitem" onClick={() => { setSaveMenuOpen(false); setSaveDialogOpen(true); }}
                   className="flex w-full items-center gap-2 px-3 py-1.5 text-left font-medium hover:bg-[#f9f8f6]">
@@ -1160,14 +1171,13 @@ export default function FindForm({ kind, variant = "standard" }: { kind: "compan
           )}
         </span>
         {/* Search settings — Clay's popup has exactly one setting. */}
-        <span className="relative inline-flex">
+        <span className="relative inline-flex" data-popover="find-search-settings">
           <button type="button" onClick={() => setSettingsOpen((v) => !v)} aria-expanded={settingsOpen} aria-haspopup="menu"
             className="flex h-8 items-center rounded-md border border-line bg-white px-2.5 font-medium hover:bg-[#f9f8f6]">
             Search settings ▾
           </button>
           {settingsOpen && (
             <>
-              <span className="fixed inset-0 z-20" onClick={() => setSettingsOpen(false)} aria-hidden />
               <span role="menu" className="absolute left-0 top-full z-30 mt-1 w-80 rounded-lg border border-line bg-white p-3.5 text-sm shadow-lg">
                 <span className="flex items-center justify-between gap-3">
                   <span>
@@ -1197,13 +1207,14 @@ export default function FindForm({ kind, variant = "standard" }: { kind: "compan
           </button>
         )}
         <span className="text-ink-soft">
-          Preview · {previewRows.length} of {previewMatched} (~{fmtUniverse(count)} found)
+          Preview · {previewRows.length} of {previewMatched}
         </span>
-        {/* AUD-266 SP-05: one count, one wording — the matches figure is
-            stated in the header parenthetical above and once more in the
-            footer panel below; the third, differently-worded restatement
-            that used to sit here ("N matches with the current filters")
-            is gone, so the screen never shows the same number three ways. */}
+        {/* AUD-266 SP-05 + SW-02: one count story, one source — the header
+            states shown-of-matched from the preview set, the footer states
+            the matched total and the shown rows, and the Create control
+            states the rows it will create. No universe figure anywhere:
+            the old "(~48.4M found)" parenthetical sat next to "16" and
+            read as a contradiction. */}
       </div>
 
       {/* Clear search confirmation — Clay's verbatim text (AUD-138). */}
@@ -1318,12 +1329,15 @@ export default function FindForm({ kind, variant = "standard" }: { kind: "compan
                     line, `select from people`, plus Agent skill + Copy query
                     buttons. Agent skill is NOT built — its behaviour was
                     observed, never probed. Target companies / Excluded people
-                    stay below the editor, as in Clay. */}
-                <div className="mt-2 rounded-lg border border-line bg-[#faf9f7] p-3 font-mono text-[13px] leading-relaxed">
-                  <span className="mr-3 select-none text-ink-soft">1</span>select from people
-                </div>
+                    stay below the editor, as in Clay.
+                    SW-11 deviation from the capture: the editor renders the
+                    REAL current query (the same object the </> view shows —
+                    find type + every criterion in effect), not Clay's static
+                    one-liner, which hid the actual criteria behind a fixed
+                    string. Copy copies that real query. */}
+                <pre className="mt-2 overflow-x-auto rounded-lg border border-line bg-[#faf9f7] p-3 font-mono text-[13px] leading-relaxed">{JSON.stringify(query, null, 2)}</pre>
                 <div className="mt-2 flex gap-2">
-                  <button type="button" onClick={() => { void navigator.clipboard?.writeText("select from people"); push("Query copied", "select from people"); }}
+                  <button type="button" onClick={() => { void navigator.clipboard?.writeText(JSON.stringify(query, null, 2)); push("Query copied", "The current search, as shown."); }}
                     className="flex h-8 items-center gap-1.5 rounded-md border border-line bg-white px-2.5 text-sm font-medium hover:bg-[#f9f8f6]">
                     Copy query
                   </button>
@@ -1675,19 +1689,25 @@ export default function FindForm({ kind, variant = "standard" }: { kind: "compan
 
           <div className="mt-3 flex items-center gap-4 border-t border-line px-1 py-3 text-ink">
             <div>
-              <div className="text-base font-semibold">{fmtUniverse(count)} matches</div>
-              <div className="text-xs text-ink-soft">of {fmtUniverse(universe)} {kind === "companies" ? "companies" : "people"} in the universe · {previewRows.length} {previewRows.length === 1 ? "row" : "rows"}</div>
+              <div className="text-base font-semibold">{previewMatched} {previewMatched === 1 ? "match" : "matches"}</div>
+              <div className="text-xs text-ink-soft">Showing {previewRows.length} {previewRows.length === 1 ? "row" : "rows"} in the preview</div>
             </div>
-            {/* AUD-218: Clay's Continue is a destination menu — "Save to new
-                table" / "Save to existing table" (Clay's People menu also
-                lists "Save to People" and "Save to workflow"; neither has a
-                target in this app, so they are deliberately not listed).
+            {/* AUD-218: Clay's Continue is a destination menu — "Save to
+                existing table" first, then "Save to new table" (Clay's
+                People menu also lists "Save to People" and "Save to
+                workflow"; neither has a target in this app, so they are
+                deliberately not listed).
                 AUD-243: the whole save control is disabled while the
                 preview has 0 rows, so opening the builder can never
-                persist an empty table or a +0 ledger entry. */}
-            <span className="relative ml-auto inline-flex">
+                persist an empty table or a +0 ledger entry.
+                SW-01: the primary button itself states the outcome before
+                the click — the rows it will create and that saving is
+                Free — instead of a bare "Create table" that ran silently.
+                SW-05: dismissal is the shared popover pattern (group
+                "find-save-dest"), not a fixed backdrop span. */}
+            <span className="relative ml-auto inline-flex" data-popover="find-save-dest">
               <button onClick={createTable} disabled={creating || appendingId !== null || previewRows.length === 0} className="flex h-8 items-center rounded-l-md bg-accent px-4 text-sm font-medium text-white hover:bg-accent-dark disabled:opacity-50">
-                {creating ? "Creating…" : "Create table"}
+                {creating ? "Creating…" : `Create table · ${previewRows.length} ${previewRows.length === 1 ? "row" : "rows"} · Free`}
               </button>
               <button type="button" onClick={() => { setSaveDestView("menu"); setSaveDestOpen((v) => !v); if (!saveDestOpen) void loadTables(); }} disabled={creating || appendingId !== null || previewRows.length === 0} aria-expanded={saveDestOpen} aria-haspopup="menu" aria-label="More save options"
                 className="flex h-8 items-center rounded-r-md border-l border-white/30 bg-accent px-2 text-sm font-medium text-white hover:bg-accent-dark disabled:opacity-50">
@@ -1695,19 +1715,18 @@ export default function FindForm({ kind, variant = "standard" }: { kind: "compan
               </button>
               {saveDestOpen && (
                 <>
-                  <span className="fixed inset-0 z-20" onClick={() => setSaveDestOpen(false)} aria-hidden />
                   <span role="menu" className="absolute bottom-full right-0 z-30 mb-1 w-80 rounded-lg border border-line bg-white py-1 text-sm shadow-lg">
                     {saveDestView === "menu" ? (
                       <>
-                        <button type="button" role="menuitem" onClick={() => { setSaveDestOpen(false); void createTable(); }}
-                          className="block w-full px-3 py-2 text-left hover:bg-[#f9f8f6]">
-                          <span className="block font-medium">Save to new table</span>
-                          <span className="mt-0.5 block text-xs text-ink-soft">{previewRows.length} {previewRows.length === 1 ? "row" : "rows"} · Free</span>
-                        </button>
                         <button type="button" role="menuitem" onClick={() => { setSaveDestView("tables"); void loadTables(); }}
                           className="block w-full px-3 py-2 text-left hover:bg-[#f9f8f6]">
                           <span className="block font-medium">Save to existing table</span>
                           <span className="mt-0.5 block text-xs text-ink-soft">Appends the rows · skips rows already in the table · Free</span>
+                        </button>
+                        <button type="button" role="menuitem" onClick={() => { setSaveDestOpen(false); void createTable(); }}
+                          className="block w-full px-3 py-2 text-left hover:bg-[#f9f8f6]">
+                          <span className="block font-medium">Save to new table</span>
+                          <span className="mt-0.5 block text-xs text-ink-soft">{previewRows.length} {previewRows.length === 1 ? "row" : "rows"} · Free</span>
                         </button>
                       </>
                     ) : (
