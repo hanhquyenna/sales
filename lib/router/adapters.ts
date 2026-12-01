@@ -1,5 +1,6 @@
 import { KEYLESS_VENDOR } from "./chains";
 import { makeDouble } from "./doubles";
+import { splitPersonName } from "../names";
 import type { AdapterOutcome, RouterActionKey, RowInput, VendorAdapter } from "./types";
 
 // Vendor adapters behind one interface. An adapter may only call its
@@ -94,8 +95,9 @@ export const IcypeasAdapter: VendorAdapter = {
         method: "POST",
         headers: { "Content-Type": "application/json", Authorization: `Bearer ${key ?? ""}` },
         body: JSON.stringify({
-          firstname: input.firstName ?? (input.fullName || "").split(" ")[0] ?? "",
-          lastname: input.lastName ?? (input.fullName || "").split(" ").slice(-1)[0] ?? "",
+          // AUD-221: the fallback split also strips post-nominals first.
+          firstname: input.firstName ?? splitPersonName(input.fullName || "").firstName,
+          lastname: input.lastName ?? splitPersonName(input.fullName || "").lastName,
           domainOrCompany: input.domain ?? input.company ?? "",
         }),
       });

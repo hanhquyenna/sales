@@ -1,6 +1,7 @@
 import { prisma } from "../prisma";
 import { CHAINS } from "./chains";
 import { cacheKeyFor } from "./cache-key";
+import { splitPersonName } from "../names";
 import type { RouterActionKey, RoutedRow, RowInput } from "./types";
 
 // Router job lifecycle on the platform side: creation (from a table
@@ -69,10 +70,12 @@ export async function createRoutedJobFromTable(data: {
   });
   const inputs = rows.map((row) => {
     const d = JSON.parse(row.data) as Record<string, any>;
+    // AUD-221: post-nominals stripped before the split (see lib/names.ts).
+    const split = splitPersonName(d.person || d.name || "");
     const input: RowInput = {
-      fullName: d.person || d.name || "",
-      firstName: (d.person || "").split(" ")[0] || undefined,
-      lastName: (d.person || "").split(" ").slice(-1)[0] || undefined,
+      fullName: split.fullName,
+      firstName: split.firstName || undefined,
+      lastName: split.lastName || undefined,
       domain: d.domain,
       company: d.company,
       linkedinUrl: d.linkedin,

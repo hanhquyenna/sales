@@ -655,6 +655,39 @@ export default function FindForm({ kind, variant = "standard" }: { kind: "compan
   }
 
   const title = TITLES[variant][kind];
+  // AUD-217: Clay auto-names the created table from the search itself —
+  // "Engineering Directors, United Kingdom" / "UK Construction Companies,
+  // Hiring Engineering" (workflow trace 18/20) — and offers NO name field
+  // at creation; a chosen name is only possible afterwards via Rename.
+  // createTable used to send the generic form title ("Find Companies"), so
+  // an unedited find landed with that literal name. Derive the name from
+  // the live filters instead; fall back to the generic title when the
+  // search has no descriptive terms. The page heading keeps `title`.
+  const autoTableName = useMemo(() => {
+    const liveChip = (c: Chip) => c.value.trim() !== "" && !c.disabled;
+    const pluralTitle = (t: string) => {
+      const v = t.trim();
+      if (!v || / of /i.test(v) || /s$/i.test(v)) return v;
+      return `${v}s`;
+    };
+    if (kind === "people") {
+      const titles = [...new Set(groups.flatMap((g) => g.chips.filter((c) => c.field === "title" && liveChip(c)).map((c) => c.value.trim())))];
+      const countries = [...new Set(topCountry.filter(liveChip).map((c) => c.value.trim()))];
+      if (countries.length === 0) {
+        countries.push(...[...new Set(groups.flatMap((g) => g.chips.filter((c) => c.field === "country" && liveChip(c)).map((c) => c.value.trim())))]);
+      }
+      const parts = [...titles.map(pluralTitle), ...countries.slice(0, 2)];
+      return parts.length > 0 ? parts.join(", ") : title;
+    }
+    const industry = csvValues(f.industry)[0];
+    const country = csvValues(f.country)[0];
+    const jobTitle = (f.title ?? "").trim();
+    if (!industry && !country && !jobTitle) return title;
+    const parts = [industry ? `${industry} Companies` : "Companies"];
+    if (country) parts.push(country);
+    if (jobTitle) parts.push(jobTitle);
+    return parts.join(", ");
+  }, [kind, f, groups, topCountry, title]);
   const universe = kind === "companies" ? 48_400_000 : 300_600_000;
   // Effective filters: for people the groups govern (matchGroups + the
   // flat unions the query view shows); for companies the flat record.
@@ -758,7 +791,7 @@ export default function FindForm({ kind, variant = "standard" }: { kind: "compan
     setCreating(true);
     const res = await fetch("/api/find", {
       method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ kind, name: title, filters }),
+      body: JSON.stringify({ kind, name: autoTableName, filters }),
     });
     const j = await res.json().catch(() => ({}));
     setCreating(false);

@@ -12,6 +12,7 @@ import {
   type SupplierResult,
 } from "@/lib/suppliers";
 import { createJob, finishJob, getWaterfall } from "@/lib/vendors";
+import { splitPersonName } from "@/lib/names";
 
 // Runs ONE row of ONE action column: cache → waterfall → ledger → row update.
 // The client loops rows so progress is progressive, like Clay.
@@ -32,10 +33,14 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
 
   const def = ACTIONS[column.actionKey as ActionKey];
   const data = JSON.parse(row.data) as Record<string, any>;
+  // AUD-221: split the name with post-nominals stripped first, so a
+  // honours-bearing full name ("Paul Wilson CEng FICE CMgr FCMI") yields
+  // lastName "Wilson", not "FCMI". The fullName field keeps the honours.
+  const split = splitPersonName(data.person || data.name || "");
   const identity: PersonIdentity = {
-    fullName: data.person || data.name || "",
-    firstName: (data.person || "").split(" ")[0],
-    lastName: (data.person || "").split(" ").slice(-1)[0],
+    fullName: split.fullName,
+    firstName: split.firstName,
+    lastName: split.lastName,
     domain: data.domain,
     company: data.company,
     linkedinUrl: data.linkedin,

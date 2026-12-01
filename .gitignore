@@ -46,3 +46,8 @@ prisma/*.db-journal
 
 # router worker build output
 /.worker-build/
+
+# local dev database (stray 0-byte top-level copy + real prisma/dev.db)
+/dev.db
+# vendor-sweep fix-script backups (AUD-210/211)
+*.bak-aud*

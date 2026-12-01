@@ -102,6 +102,13 @@ export function MultiTypeahead({ options, values, onChange, placeholder, ariaLab
     const val = v.trim();
     if (val && !values.includes(val)) onChange([...values, val]);
     setQuery("");
+    // AUD-248: close the panel on pick. It used to stay open after a pick,
+    // overlapping the field below (e.g. Industry's panel over Country), so
+    // a click aimed at the next field could silently add a stray chip —
+    // exactly how run 1 of the AUD-217 probe gained "Accessible
+    // Architecture and Design" as an Industry value. Re-opening for the
+    // next pick is one click on the input (it opens on focus).
+    setOpen(false);
     inputRef.current?.focus();
   }
   function remove(v: string) {
@@ -179,6 +186,12 @@ export function SingleTypeahead({ options, value, onChange, placeholder, ariaLab
   useExclusiveOpen(open, setOpen);
   const rootRef = useRef<HTMLDivElement>(null);
   useOutsideClickDismiss(open, rootRef, () => setOpen(false));
+  // AUD-249: select-on-focus alone does not survive a real mouse click —
+  // the browser fires focus (select runs) and then mouseup places the
+  // caret at the click point, clearing the selection, so typing appends
+  // ("HR" + "X" = "HRX"). Keep the focus selection through the first
+  // mouseup after focus; a later click places the caret normally.
+  const justFocusedRef = useRef(false);
   const matches = useMemo(() => filtered(options, value, NO_EXCLUDE), [options, value]);
   const exactOnly = matches.length === 1 && matches[0] === value;
   const showPanel = open && value.trim() !== "" && matches.length > 0 && !exactOnly;
@@ -194,7 +207,11 @@ export function SingleTypeahead({ options, value, onChange, placeholder, ariaLab
         // this, typing appends to the filled value ("Accounting" +
         // "Account" = "AccountingAccount"), which matches no taxonomy
         // entry and leaves the typeahead with no options.
-        onFocus={(e) => { e.target.select(); setOpen(true); }}
+        // AUD-249: the selection must also survive the mouse click that
+        // caused the focus — see justFocusedRef above.
+        onFocus={(e) => { e.target.select(); justFocusedRef.current = true; setOpen(true); }}
+        onMouseUp={(e) => { if (justFocusedRef.current) { e.preventDefault(); justFocusedRef.current = false; } }}
+        onBlur={() => { justFocusedRef.current = false; }}
         onKeyDown={(e) => {
           if (e.key === "Enter" && showPanel && matches.length > 0) {
             e.preventDefault();
