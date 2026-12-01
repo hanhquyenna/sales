@@ -171,6 +171,12 @@ function doubleAdapter(vendor: string, actions: RouterActionKey[]): VendorAdapte
 // this placeholder marks the chain position (last, async-only). It
 // always reports offline, so the engine logs the skip and a job that
 // only this route could serve ends as waiting_external (spec §F edge 1).
+// The async fulfilment for that state lives in the worker: on
+// waiting_external it assembles the Clay guided-run package
+// (lib/router/clay-package.ts) and posts it to the job — the seam a
+// future unattended Clay driver consumes. Session liveness is a
+// separate concern, synced by the worker's session loop (§L), never
+// by this adapter.
 export const KeylessAdapter: VendorAdapter = {
   vendor: KEYLESS_VENDOR,
   shape: "unverified",
