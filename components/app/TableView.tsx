@@ -1241,18 +1241,13 @@ export default function TableView({
                   <span className="font-semibold text-accent">✓ Up to date</span>
                   <span className="rounded-md bg-[#efede8] px-2 py-0.5 font-medium">{rows.length} rows</span>
                   <span className="text-ink-soft">Source: {table.sourceType === "demo" ? "Sample data" : table.sourceType}</span>
-                  {columns.length === 0 && rows.length > 0 && (
-                    <span className="text-ink-soft">Next step: add a column with + to find work emails, verify them, or enrich these rows.</span>
-                  )}
                   {sandbox && <span className="tag-beta">SANDBOX MODE</span>}
                 </span>
               </td>
             </tr>
             {displayRows.length === 0 && (
               <tr><td colSpan={visibleCols.length + 3} className="py-16 text-center text-ink-soft">
-                {rows.length === 0
-                  ? "This table has no rows yet. Add a row below, or create a table from Find Companies or Find People."
-                  : "No results"}
+                {rows.length === 0 ? "No rows yet" : "No results"}
               </td></tr>
             )}
             {displayRows.map((r, rowIdx) => (
