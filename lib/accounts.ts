@@ -1,5 +1,5 @@
 import { prisma } from "./prisma";
-import { generateApiKey } from "./auth";
+import { generateApiKey, isAdminEmail } from "./auth";
 import { applyCredits } from "./credits";
 import { PLANS, SIGNUP_GRANT, SIGNUP_GRANT_REASON } from "./pricing";
 import { demoEmployerRows } from "./demo";
@@ -23,7 +23,7 @@ export async function createAccount(input: {
   const user = await prisma.user.create({
     data: {
       email,
-      role: process.env.ADMIN_EMAIL && email === process.env.ADMIN_EMAIL.toLowerCase() ? "admin" : "user",
+      role: isAdminEmail(email) ? "admin" : "user",
       name: input.name,
       passwordHash: input.passwordHash,
       emailVerifiedAt: input.emailVerified ? new Date() : null,
