@@ -59,6 +59,27 @@ export function isStale(lastUpdateAt: Date | string, status: string, slaDueAt?: 
   return now - new Date(lastUpdateAt).getTime() > STALE_MS;
 }
 
+// Customer pipeline stage for an upgrade order (AUD-205): the guarantee
+// machine's outcomes in Clay-short words, for the Meetings list + order
+// header. "Replaced" is a derived stage, not a status: a no-show the
+// customer resolved with "replace" returns the order to in_progress with
+// resolution = "replace" recorded on it (app/api/upgrades/resolve).
+export function upgradeStage(status: string, resolution?: string | null): { label: string; pill: string } {
+  switch (status) {
+    case "received": return { label: "Waiting", pill: "pill-grey" };
+    case "in_progress":
+      return resolution === "replace"
+        ? { label: "Replaced", pill: "pill-yellow" }
+        : { label: "Outreach in progress", pill: "pill-yellow" };
+    case "booked": return { label: "Booked", pill: "pill-yellow" };
+    case "held": return { label: "Held", pill: "pill-green" };
+    case "no_show": return { label: "No-show", pill: "pill-red" };
+    case "refunded": return { label: "Refunded", pill: "pill-grey" };
+    case "failed": return { label: "Failed", pill: "pill-red" };
+    default: return { label: status, pill: "pill-grey" };
+  }
+}
+
 export function statusLabel(status: string): string {
   switch (status) {
     case "received": return "Order received";
