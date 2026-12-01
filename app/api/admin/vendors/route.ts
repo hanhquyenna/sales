@@ -31,6 +31,12 @@ export async function POST(req: Request) {
   // in the body is ignored for a session vendor.
   const sessionRef = isSession ? String(body?.sessionRef ?? "").trim() || null : null;
   const apiKeyRef = isSession ? null : String(body?.apiKeyRef ?? "").trim() || null;
+  // Optional account identity (AUD-279): the email / profile name /
+  // phone that identifies this account at the vendor. Entered by the
+  // admin who holds the account; never required, never validated
+  // against anything — it is a display label for the owner's own
+  // accounts, capped so it stays a label.
+  const identity = String(body?.identity ?? "").trim().slice(0, 200);
   if (apiKeyRef && !/^[A-Za-z_][A-Za-z0-9_]*$/.test(apiKeyRef)) {
     return NextResponse.json({ error: "Key name must look like an environment variable name, e.g. ICYPEAS_API_KEY_2" }, { status: 400 });
   }
@@ -55,6 +61,7 @@ export async function POST(req: Request) {
       connectionType: spec.connectionType,
       apiKeyRef,
       sessionRef,
+      identity,
       balanceUnit: spec.balanceUnit,
       nativeToUsd: spec.nativeToUsd,
       enabled: true,

@@ -20,24 +20,32 @@ export default async function TablePage({ params }: { params: Promise<{ id: stri
   const rows: RowData[] = table.rows.map((r) => ({ id: r.id, position: r.position, data: JSON.parse(r.data) }));
   let columnState: unknown = {};
   try { columnState = JSON.parse(table.columnState || "{}"); } catch { columnState = {}; }
-  // HubSpot-imported tables carry their sync link in the filters JSON;
-  // surface just what the table view needs to offer "Sync to HubSpot".
-  let hubspot: { listName: string; lastSyncAt: string | null; lastSyncUpdated: number | null } | undefined;
+  // HubSpot sync state lives in the table's filters JSON (AUD-276:
+  // every table can sync back, not just imported ones). Surface the
+  // import origin (for the tooltip) and the last-sync record (for the
+  // live "Last synced" line), plus whether the workspace has a HubSpot
+  // connection at all — the table view shows the sync button when it
+  // does, and a "Connect HubSpot to sync" door when it does not.
+  let hubspot: { listName: string; lastSyncAt: string | null; lastSyncUpdated: number | null; lastSyncCreated: number | null } | undefined;
   try {
     const f = JSON.parse(table.filters || "{}");
-    if (f.importedFrom === "hubspot") {
+    if (f.importedFrom === "hubspot" || f.hubspotLastSyncAt) {
       hubspot = {
-        listName: String(f.hubspotListName ?? ""),
+        listName: f.importedFrom === "hubspot" ? String(f.hubspotListName ?? "") : "",
         lastSyncAt: f.hubspotLastSyncAt ? String(f.hubspotLastSyncAt) : null,
         lastSyncUpdated: typeof f.hubspotLastSyncUpdated === "number" ? f.hubspotLastSyncUpdated : null,
+        lastSyncCreated: typeof f.hubspotLastSyncCreated === "number" ? f.hubspotLastSyncCreated : null,
       };
     }
-  } catch { /* no filters - not a HubSpot table */ }
+  } catch { /* no filters - no sync state yet */ }
+  const hubspotConnected = (await prisma.connection.count({
+    where: { workspaceId: ctx.workspace.id, provider: "hubspot" },
+  })) > 0;
   return (
     <TableView
-      table={{ id: table.id, name: table.name, sourceType: table.sourceType, sandboxOf: table.sandboxOf, hubspot }}
+      table={{ id: table.id, name: table.name, sourceType: table.sourceType, sandboxOf: table.sandboxOf, hubspot, hubspotConnected }}
       initialRows={rows}
-      initialColumns={table.columns.map((c) => ({ id: c.id, actionKey: c.actionKey, label: c.label }))}
+      initialColumns={table.columns.map((c) => ({ id: c.id, actionKey: c.actionKey, label: c.label, config: c.config }))}
       initialColumnState={columnState}
     />
   );

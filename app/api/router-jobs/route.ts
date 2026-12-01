@@ -3,6 +3,7 @@ import { getCurrentWorkspace } from "../../../lib/auth";
 import { getBalance } from "../../../lib/credits";
 import { ACTIONS, type ActionKey } from "../../../lib/pricing";
 import { createRoutedJobFromTable } from "../../../lib/router/jobs";
+import { startAiWriteJob } from "../../../lib/router/ai-write-runner";
 import { prisma } from "../../../lib/prisma";
 
 // POST /api/router-jobs { tableId, columnId, rowIds?, sample? } —
@@ -41,6 +42,13 @@ export async function POST(req: Request) {
     rowIds: Array.isArray(rowIds) ? rowIds : undefined,
     isSample,
   });
+  // AUD-271: Write with AI jobs run platform-side (Vertex AI via the
+  // Cloud Run identity) — kick the internal runner now; the client
+  // polls this route's GET for progress. Every other action waits for
+  // the external worker as before.
+  if (column.actionKey === "ai_write") {
+    void startAiWriteJob(jobId).catch(() => undefined);
+  }
   return NextResponse.json({ jobId, rows: rowCount });
 }
 
@@ -55,5 +63,17 @@ export async function GET(req: Request) {
     orderBy: { createdAt: "desc" },
     take: 50,
   });
-  return NextResponse.json({ jobs });
+  // AUD-271: the exact amount each job charged the customer (sum of its
+  // rows' charges), so the run toast can state the real total.
+  const charged = jobs.length
+    ? await prisma.routerJobRow.groupBy({
+        by: ["jobId"],
+        where: { jobId: { in: jobs.map((j) => j.id) } },
+        _sum: { customerCharge: true },
+      })
+    : [];
+  const chargedByJob = new Map(charged.map((c) => [c.jobId, c._sum.customerCharge ?? 0]));
+  return NextResponse.json({
+    jobs: jobs.map((j) => ({ ...j, charged: Math.round((chargedByJob.get(j.id) ?? 0) * 100) / 100 })),
+  });
 }

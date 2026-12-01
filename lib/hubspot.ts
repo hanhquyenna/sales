@@ -342,6 +342,20 @@ export async function updateContact(
   });
 }
 
+// POST a new contact (AUD-276: tables that did not come from HubSpot
+// push their rows back too — a row whose email matches no contact
+// becomes a new contact instead of being dropped).
+export async function createContact(
+  token: string,
+  properties: Record<string, string>,
+): Promise<{ id: string }> {
+  const json = await hsFetch<{ id?: string }>(token, "/crm/v3/objects/contacts", {
+    method: "POST",
+    body: JSON.stringify({ properties }),
+  });
+  return { id: String(json?.id ?? "") };
+}
+
 // ---- Knowledge Hub evidence ----
 //
 // The Hub draft can learn from the customer's own CRM: who their

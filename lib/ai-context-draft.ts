@@ -18,6 +18,28 @@
 
 export type AiSectionSource = "draft" | "edited" | "empty";
 
+// AUD-277 — attribution + subsections (Clay parity). Every section
+// and subsection carries who wrote it ("you" | "ai") and what it is
+// based on (the full source line, e.g. "Based on your website",
+// "Based on your edits", "From chat", "Based on Acme deck.pdf").
+// Legacy rows predate these fields; parseSections derives them from
+// `source` so old hubs render truthful attribution too.
+export type AiEditor = "you" | "ai";
+
+export interface AiSubsection {
+  id: string;
+  title: string;
+  body: string;
+  editedBy: AiEditor;
+  basedOn: string;
+  updatedAt: string;
+  // Preserved across re-drafts even though the AI wrote it: set on
+  // subsections the user applied from the refine chat (their tap is
+  // the approval, like a manual edit). Plain user-created/edited
+  // subsections are preserved via editedBy === "you".
+  keep?: boolean;
+}
+
 export type AiSection = {
   id: string;
   title: string;
@@ -25,7 +47,24 @@ export type AiSection = {
   source: AiSectionSource;
   custom?: boolean;
   updatedAt: string;
+  editedBy?: AiEditor;
+  basedOn?: string;
+  subsections?: AiSubsection[];
 };
+
+export const MAX_SUBSECTIONS = 10;
+
+export function subsectionPreserved(sub: AiSubsection): boolean {
+  return sub.editedBy === "you" || sub.keep === true;
+}
+
+// The attribution a section renders with, filling legacy gaps from
+// the pre-AUD-277 `source` field.
+export function sectionAttribution(s: AiSection): { editedBy: AiEditor; basedOn: string } {
+  if (s.editedBy && s.basedOn) return { editedBy: s.editedBy, basedOn: s.basedOn };
+  if (s.source === "edited") return { editedBy: "you", basedOn: "Based on your edits" };
+  return { editedBy: "ai", basedOn: "Based on your website" };
+}
 
 export const CORE_SECTION_TITLES = [
   "Company Description",
@@ -233,6 +272,10 @@ export interface DraftSources {
   fileTexts: string[];
   hubspot?: HubSpotDraftEvidence | null;
   company?: CompanyFacts | null;
+  // BF-05a: shared across one draftSections pass so an evidence
+  // sentence is allocated to at most one section (see takeSentences).
+  usedSentences?: Set<string>;
+  pendingUsed?: Set<string>;
 }
 
 // Pull the factual fields out of a stored enrich_company row result
@@ -288,6 +331,30 @@ function companyFactsLine(facts: CompanyFacts): string {
   return parts.length ? `From company data: ${parts.join(" · ")}` : "";
 }
 
+// BF-05a (AUD-278): one evidence sentence may appear in at most ONE
+// place in a draft. draftSections threads a shared used-set through
+// the builders: takes are recorded in pendingUsed (which also blocks
+// later takes within the same section — subsections are drafted
+// first and the prose body takes the remainder) and merged into
+// usedSentences when the section completes. A thin input (a single
+// description sentence) therefore fills the one section it honestly
+// answers and leaves the rest EMPTY — never copy-pasted into every
+// section, and never padded with guidance text dressed up as a draft.
+function takeSentences(input: DraftSources, sentences: string[]): string[] {
+  if (!input.usedSentences && !input.pendingUsed) return sentences;
+  const blocked = new Set([...(input.usedSentences ?? []), ...(input.pendingUsed ?? [])]);
+  const fresh = sentences.filter((s) => !blocked.has(s));
+  if (input.pendingUsed) for (const s of fresh) input.pendingUsed.add(s);
+  return fresh;
+}
+function markTextUsed(input: DraftSources, text: string) {
+  if (!input.pendingUsed || !text) return;
+  for (const s of text.split(/(?<=[.!?])\s+/)) {
+    const t = s.trim();
+    if (t) input.pendingUsed.add(t);
+  }
+}
+
 export function draftSectionBody(title: string, input: DraftSources): string {
   const { signals, about } = input;
   const hubspot = input.hubspot ?? null;
@@ -296,26 +363,38 @@ export function draftSectionBody(title: string, input: DraftSources): string {
   const siteText = [signals.description, ...signals.headings, ...signals.paragraphs].filter(Boolean).join(" ");
   const fileText = (input.fileTexts || []).filter(Boolean).join("\n").slice(0, 4000);
   const aboutClean = about.trim();
-  const audience = audienceSentences(`${aboutClean} ${siteText} ${fileText}`);
+  // The shared audience pool — NOT consumed here: each case below
+  // takes (and thereby marks) only the sentences it actually prints.
+  const audiencePool = audienceSentences(`${aboutClean} ${siteText} ${fileText}`);
 
   switch (title) {
     case "Company Description": {
       // The site's own description first, then its opening paragraphs,
-      // then the title. Never an invented description.
+      // then the title. Never an invented description. With no
+      // reachable site, the user's own About text IS their company
+      // description — used here, once (BF-05a). With neither, the
+      // section stays honestly EMPTY: no "we couldn't reach your
+      // website" filler dressed up as a draft.
       let body = "";
       if (signals.description) body = truncate(signals.description, 600);
       else if (signals.paragraphs[0]) body = truncate(signals.paragraphs.join(" "), 600);
       else if (signals.title) body = `${name} — ${truncate(signals.title, 200)}`;
-      if (!signals.reachable && !body) body = `We couldn't reach ${signals.url || "your website"} to read it, so this draft starts from what you told us. Add a short description of what ${name} sells and who it serves.`;
-      if (!body) body = `Add a short description of what ${name} sells and who it serves.`;
-      if (aboutClean && signals.reachable) body = `${body}\n\nIn your words: ${truncate(aboutClean, 400)}`;
+      if (!body && aboutClean) {
+        body = truncate(aboutClean, 600);
+      }
+      if (aboutClean && signals.reachable && body) {
+        body = `${body}\n\nIn your words: ${truncate(aboutClean, 400)}`;
+      }
       if (company) {
         if (company.description && !body.includes(company.description.slice(0, 40))) {
-          body = `${body}\n\n${company.description}`;
+          body = body ? `${body}\n\n${company.description}` : company.description;
         }
         const line = companyFactsLine(company);
-        if (line) body = `${body}\n\n${line}`;
+        if (line) body = body ? `${body}\n\n${line}` : line;
       }
+      // Whatever prose this section printed is spent for the rest of
+      // the draft (BF-05a allocation).
+      markTextUsed(input, body);
       return body;
     }
     case "Ideal Customer Profile": {
@@ -327,33 +406,35 @@ export function draftSectionBody(title: string, input: DraftSources): string {
           `From your HubSpot contacts (${hubspot.contactCount} people): your current customers include ${titleList || "buyers"}${nameList ? ` at companies like ${nameList}` : ""}.`,
         );
       }
-      if (aboutClean) parts.push(truncate(aboutClean, 600));
-      else if (audience.length) parts.push(audience.join(" "));
+      // Audience sentences not already spent on an earlier section —
+      // the raw About paragraph is never pasted in wholesale (BF-05a).
+      // Sentences that name a buyer role are persona evidence, not
+      // ICP evidence: they belong to Buyer Personas, so the ICP takes
+      // only the non-role remainder.
+      const audience = takeSentences(input, audiencePool.filter((s) => !new RegExp(ROLE_PATTERN, "i").test(s)));
+      if (audience.length) parts.push(audience.join(" "));
       if (company && company.industry) {
         parts.push(
           `Company data describes ${company.name || name} as ${/^[aeiou]/i.test(company.industry) ? "an" : "a"} ${company.industry} company${company.size ? ` with ${company.size} employees` : ""}${company.headquarters ? `, based in ${company.headquarters}` : ""}.`,
         );
       }
-      if (parts.length === 0) {
-        return `We couldn't find who you sell to on your website yet — describe your ideal customer here: the kind of company, its size, and what makes it a good fit.`;
-      }
+      // No real evidence -> honestly empty (the UI shows the empty
+      // state), never guidance text posing as a drafted ICP.
       return parts.join("\n\n");
     }
     case "Buyer Personas": {
       if (hubspot && hubspot.titles.length) {
         const titleList = hubspot.titles.map((t) => (t.count > 1 ? `${t.title} (×${t.count})` : t.title)).join(", ");
         const lead = `The people who buy from you, from your HubSpot contacts: ${titleList}.`;
+        const audience = takeSentences(input, audiencePool);
         return audience.length ? `${lead}\n\nThe buyers behind that profile: ${audience.join(" ")}` : lead;
       }
-      return audience.length
-        ? `The buyers behind that profile: ${audience.join(" ")}`
-        : `Add the people who buy from you — their job titles, what they are responsible for, and why they buy.`;
+      const audience = takeSentences(input, audiencePool);
+      return audience.length ? `The buyers behind that profile: ${audience.join(" ")}` : "";
     }
     case "Interest Signals": {
-      const fromWords = audienceSentences(`${aboutClean} ${fileText}`);
-      return fromWords.length
-        ? fromWords.join(" ")
-        : `Add the buying signals that tell you an account is ready — for example, new hires in the buying role, a funding round, or new job posts from the account.`;
+      const fromWords = takeSentences(input, audienceSentences(`${aboutClean} ${fileText}`));
+      return fromWords.length ? fromWords.join(" ") : "";
     }
     case "End Market": {
       const parts: string[] = [];
@@ -362,13 +443,11 @@ export function draftSectionBody(title: string, input: DraftSources): string {
       } else if (hubspot && hubspot.companies.length) {
         parts.push(`Your current customers include companies like ${hubspot.companies.slice(0, 5).map((c) => c.name).filter(Boolean).join(", ")}.`);
       }
+      const audience = takeSentences(input, audiencePool);
       if (audience.length) parts.push(audience.join(" "));
       if (company && (company.industry || company.headquarters)) {
         const bits = [company.industry, company.headquarters].filter(Boolean).join(", ");
         parts.push(`From company data: ${company.name || name} — ${bits}.`);
-      }
-      if (parts.length === 0) {
-        return `Describe the end market your customers serve — the industries and regions their buyers are in.`;
       }
       return parts.join("\n\n");
     }
@@ -377,16 +456,229 @@ export function draftSectionBody(title: string, input: DraftSources): string {
   }
 }
 
+// ---- Persona subsections (AUD-277) ----
+//
+// Clay's Buyer Personas is not one text block: it carries named
+// subsections ("Sales Directors and Leaders", "Founders and Chief
+// Executives"), each with a structured body — Target titles, then
+// Why they buy. Ours drafts the same shape from the same evidence,
+// deterministically and without inventing anything:
+//  - HubSpot titles are the strongest evidence: one subsection per
+//    distinct title among the customer's real buyers.
+//  - Website / About / file text: sentences that name a buyer role
+//    ("Built for agency owners…", "Sales directors at small agencies
+//    use… because…") yield one subsection per role found.
+// A subsection's "Why they buy" lines are verbatim evidence sentences
+// that mention the persona AND carry a reason marker (because, who
+// need, so that, …). With no reason sentence, the block is omitted —
+// the shape bends before a fact is invented.
+
+const ROLE_PATTERN =
+  "(?:head of [a-z]+|chief [a-z]+ officer|vice president|owners?|founders?|directors?|managers?|consultants?|recruiters?|leaders?|partners?|executives?|vp|ceo|cfo|cto)";
+
+function titleCasePhrase(s: string): string {
+  return s
+    .split(/\s+/)
+    .map((w) => (/^(of|and|the)$/i.test(w) ? w.toLowerCase() : w.charAt(0).toUpperCase() + w.slice(1)))
+    .join(" ");
+}
+
+interface PersonaHit {
+  title: string;
+  roleKey: string; // normalized role word(s), for dedupe against other sources
+  sentences: string[];
+}
+
+function personasFromText(text: string): PersonaHit[] {
+  const hits = new Map<string, PersonaHit>();
+  const roleRe = new RegExp(ROLE_PATTERN, "gi");
+  for (const rawSentence of text.split(/(?<=[.!?])\s+/)) {
+    const sentence = rawSentence.trim();
+    if (sentence.length < 15 || sentence.length > 400) continue;
+    // ONE persona per sentence: the first role the sentence names is
+    // its subject; later role mentions in the same sentence are that
+    // persona's context (they can serve as its Why lines), not new
+    // personas — mining them produced junk subsections like
+    // "Consultants" (from "their consultants waste hours…") and
+    // "Chasing Hiring Managers" in the AUD-277 walk.
+    roleRe.lastIndex = 0;
+    let m: RegExpExecArray | null;
+    let found: { role: string; index: number } | null = null;
+    while ((m = roleRe.exec(sentence)) !== null) {
+      // A role inside a hyphenated compound ("hiring-manager leads")
+      // names a thing, not a buyer.
+      if (m.index > 0 && sentence[m.index - 1] === "-") continue;
+      const beforeWords = sentence.slice(0, m.index).replace(/[,;:()"]/g, " ").split(/\s+/).filter(Boolean);
+      const prev = (beforeWords[beforeWords.length - 1] ?? "").toLowerCase();
+      // Possessive-led mentions ("their consultants", "our managers")
+      // use the role as a common noun, not a named persona.
+      if (/^(their|our|your|his|her|its|my)$/.test(prev)) continue;
+      found = { role: m[0].toLowerCase(), index: m.index };
+      break;
+    }
+    if (!found) continue;
+    const { role } = found;
+    const before = sentence.slice(0, found.index).replace(/[,;:()"]/g, " ").split(/\s+/).filter(Boolean);
+    // The persona name is the role plus up to two words directly in
+    // front of it ("agency owners", "sales directors"), skipping
+    // list glue ("owners, directors and senior consultants" ->
+    // "senior consultants" keeps "senior"; a bare role stands alone).
+    const prefixWords: string[] = [];
+    for (let i = before.length - 1; i >= 0 && prefixWords.length < 2; i--) {
+      const w = before[i].toLowerCase();
+      if (/^(and|or|the|a|an|for|to|with|our|your|their|by|at|in|on|of)$/.test(w)) break;
+      prefixWords.unshift(w);
+    }
+    const title = titleCasePhrase([...prefixWords, role].join(" "));
+    const key = title.toLowerCase();
+    const hit = hits.get(key) ?? { title, roleKey: role.replace(/s$/, ""), sentences: [] };
+    if (!hit.sentences.includes(sentence)) hit.sentences.push(sentence);
+    hits.set(key, hit);
+    if (hits.size >= 8) break;
+  }
+  return [...hits.values()];
+}
+
+const REASON_MARKER = /\b(because|so that|who need|that need|needs?|wants?|looking for|struggl|pain|save time|waste time|no time|hire|grow|growth|win more|spend)/i;
+
+function personaBody(targetLines: string[], whyLines: string[]): string {
+  const parts = [`Target titles:\n${targetLines.map((t) => `• ${t}`).join("\n")}`];
+  if (whyLines.length) parts.push(`Why they buy:\n${whyLines.map((t) => `• ${t}`).join("\n")}`);
+  return parts.join("\n\n");
+}
+
+// The drafted subsections for a section (today only Buyer Personas
+// separates cleanly; other titles return undefined and keep a single
+// body — the shape is never forced).
+export function draftSubsections(title: string, input: DraftSources): AiSubsection[] | undefined {
+  if (title !== "Buyer Personas") return undefined;
+  const now = new Date().toISOString();
+  const hubspot = input.hubspot ?? null;
+  const evidenceText = [
+    input.about.trim(),
+    ...input.signals.headings,
+    ...input.signals.paragraphs,
+    ...(input.fileTexts || []),
+  ].filter(Boolean).join(" ");
+  const audience = audienceSentences(evidenceText);
+  const out: AiSubsection[] = [];
+  const coveredRoles = new Set<string>();
+  // Why-lines are spent per subsection (takeSentences blocks this
+  // section's earlier takes too): a sentence backing one persona
+  // never repeats as another persona's Why, and the section body —
+  // drafted after the subsections — takes what is left.
+
+  if (hubspot && hubspot.titles.length) {
+    for (const t of hubspot.titles.slice(0, 5)) {
+      const titleText = t.title.trim();
+      if (!titleText) continue;
+      const why = takeSentences(input, audience.filter((s) => REASON_MARKER.test(s)).slice(0, 2));
+      out.push({
+        id: `persona-${titleText.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`,
+        title: titleText,
+        body: personaBody([t.count > 1 ? `${titleText} (×${t.count} among your customers)` : titleText], why),
+        editedBy: "ai",
+        basedOn: "Based on your HubSpot customers",
+        updatedAt: now,
+      });
+      const rm = titleText.toLowerCase().match(new RegExp(ROLE_PATTERN, "i"));
+      if (rm) coveredRoles.add(rm[0].toLowerCase().replace(/s$/, ""));
+    }
+  }
+
+  for (const hit of personasFromText(evidenceText)) {
+    if (out.length >= 5) break;
+    if (coveredRoles.has(hit.roleKey)) continue;
+    const why = takeSentences(input, hit.sentences.filter((s) => REASON_MARKER.test(s)).slice(0, 2));
+    out.push({
+      id: `persona-${hit.title.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`,
+      title: hit.title,
+      body: personaBody([hit.title], why.length ? why : []),
+      editedBy: "ai",
+      basedOn: input.signals.reachable ? "Based on your website" : "Based on your description",
+      updatedAt: now,
+    });
+    coveredRoles.add(hit.roleKey);
+  }
+
+  return out.length ? out : undefined;
+}
+
+// Which source a drafted section is attributed to: the strongest
+// contributor to THAT section, not a blanket line.
+function draftBasedOn(title: string, input: DraftSources): string {
+  const hubspot = input.hubspot ?? null;
+  const company = input.company ?? null;
+  switch (title) {
+    case "Ideal Customer Profile":
+    case "Buyer Personas":
+      if (hubspot && hubspot.contactCount > 0) return "Based on your HubSpot customers";
+      return input.signals.reachable ? "Based on your website" : "Based on your description";
+    case "End Market":
+      if (hubspot && (hubspot.industries.length || hubspot.companies.length)) return "Based on your HubSpot customers";
+      if (company && (company.industry || company.headquarters)) return "Based on company data";
+      if (input.signals.reachable) return "Based on your website";
+      if (input.about.trim()) return "Based on your description";
+      if ((input.fileTexts || []).some((t) => t && t.trim())) return "Based on your files";
+      return "Based on your website";
+    case "Interest Signals":
+      if ((input.fileTexts || []).some((t) => t && t.trim())) return "Based on your files";
+      if (input.about.trim()) return "Based on your description";
+      return "Based on your website";
+    default:
+      if (!input.signals.reachable && input.about.trim()) return "Based on your description";
+      if (!input.signals.reachable && company) return "Based on company data";
+      if (!input.signals.reachable && (input.fileTexts || []).some((t) => t && t.trim())) return "Based on your files";
+      return "Based on your website";
+  }
+}
+
 export function draftSections(input: DraftSources): AiSection[] {
   const now = new Date().toISOString();
-  const mk = (title: string): AiSection => ({
-    id: title.toLowerCase().replace(/[^a-z0-9]+/g, "-"),
-    title,
-    body: draftSectionBody(title, input),
-    source: "draft",
-    updatedAt: now,
+  // BF-05a: sections are built in order against one shared used-set;
+  // each section's takes merge into it when the section completes.
+  const used = new Set<string>();
+  return CORE_SECTION_TITLES.map((title) => {
+    const sectionInput: DraftSources = { ...input, usedSentences: used, pendingUsed: new Set<string>() };
+    // Subsections first: they are a section's structured core, so
+    // their evidence is allocated before the prose body takes the
+    // remainder (Buyer Personas is the case that has both).
+    const subsections = draftSubsections(title, sectionInput);
+    const body = draftSectionBody(title, sectionInput);
+    for (const s of sectionInput.pendingUsed!) used.add(s);
+    return {
+      id: title.toLowerCase().replace(/[^a-z0-9]+/g, "-"),
+      title,
+      body,
+      // A section with no real evidence is EMPTY, not "drafted"
+      // (BF-05a) — the UI renders its honest empty state.
+      source: body || subsections?.length ? "draft" : "empty",
+      updatedAt: now,
+      editedBy: "ai",
+      basedOn: draftBasedOn(title, sectionInput),
+      subsections,
+    } satisfies AiSection;
   });
-  return CORE_SECTION_TITLES.map((t) => mk(t));
+}
+
+function parseSubsections(raw: unknown): AiSubsection[] | undefined {
+  if (!Array.isArray(raw)) return undefined;
+  const out: AiSubsection[] = [];
+  for (const sub of raw.slice(0, MAX_SUBSECTIONS)) {
+    if (!sub || typeof sub !== "object") continue;
+    const s = sub as Record<string, unknown>;
+    if (typeof s.title !== "string" || typeof s.body !== "string") continue;
+    out.push({
+      id: typeof s.id === "string" && s.id ? s.id : s.title.toLowerCase().replace(/[^a-z0-9]+/g, "-"),
+      title: s.title,
+      body: s.body,
+      editedBy: s.editedBy === "you" ? "you" : "ai",
+      basedOn: typeof s.basedOn === "string" && s.basedOn ? s.basedOn : "Based on your website",
+      updatedAt: typeof s.updatedAt === "string" ? s.updatedAt : new Date().toISOString(),
+      keep: s.keep === true ? true : undefined,
+    });
+  }
+  return out.length ? out : undefined;
 }
 
 export function parseSections(raw: string | null | undefined): AiSection[] {
@@ -394,6 +686,20 @@ export function parseSections(raw: string | null | undefined): AiSection[] {
     const v = JSON.parse(raw || "[]");
     if (!Array.isArray(v)) return [];
     return v.filter((s) => s && typeof s.title === "string" && typeof s.body === "string")
-      .map((s) => ({ id: typeof s.id === "string" ? s.id : s.title.toLowerCase().replace(/[^a-z0-9]+/g, "-"), title: s.title, body: s.body, source: s.source === "edited" ? "edited" : s.source === "empty" ? "empty" : "draft", custom: s.custom === true, updatedAt: typeof s.updatedAt === "string" ? s.updatedAt : new Date().toISOString() }));
+      .map((s) => {
+        const source = s.source === "edited" ? "edited" : s.source === "empty" ? "empty" : "draft";
+        const derived = sectionAttribution({ ...s, source } as AiSection);
+        return {
+          id: typeof s.id === "string" ? s.id : s.title.toLowerCase().replace(/[^a-z0-9]+/g, "-"),
+          title: s.title,
+          body: s.body,
+          source: source as AiSectionSource,
+          custom: s.custom === true,
+          updatedAt: typeof s.updatedAt === "string" ? s.updatedAt : new Date().toISOString(),
+          editedBy: derived.editedBy,
+          basedOn: derived.basedOn,
+          subsections: parseSubsections((s as Record<string, unknown>).subsections),
+        } as AiSection;
+      });
   } catch { return []; }
 }

@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getSettingsContext } from "@/lib/settings";
 import {
-  fetchWebsiteSignals, draftSectionBody, parseSections, buildIcpFields,
+  fetchWebsiteSignals, draftSectionBody, draftSubsections, parseSections, buildIcpFields, subsectionPreserved,
   CORE_SECTION_TITLES, type CompanyFacts, type DraftSources,
 } from "@/lib/ai-context-draft";
 import { getHubSpotConnection, fetchHubSpotEvidence } from "@/lib/hubspot";
@@ -83,7 +83,29 @@ export async function POST(req: Request) {
     if (!wanted.has(s.id) || s.custom || !(CORE_SECTION_TITLES as readonly string[]).includes(s.title)) return s;
     if (s.source === "edited") { skippedEdited.push(s.title); return s; }
     applied.push(s.title);
-    return { ...s, body: draftSectionBody(s.title, draftCtx), source: "draft" as const, updatedAt: now };
+    // AUD-277: a re-drafted Buyer Personas also gets fresh drafted
+    // subsections; subsections the user wrote or applied from chat
+    // are preserved. Attribution names the source just folded in.
+    const fresh = draftSubsections(s.title, draftCtx);
+    let subsections = s.subsections;
+    if (fresh) {
+      const kept = (s.subsections ?? []).filter(subsectionPreserved);
+      const keptIds = new Set(kept.map((k) => k.id));
+      subsections = [...fresh.filter((d) => !keptIds.has(d.id)), ...kept].slice(0, 10);
+    }
+    // BF-05a: a re-draft with no evidence for this section comes back
+    // empty — folding a source in must never silently erase existing
+    // content, so an empty fresh body keeps the current one.
+    const freshBody = draftSectionBody(s.title, draftCtx);
+    return {
+      ...s,
+      body: freshBody || s.body,
+      source: freshBody || subsections?.length ? "draft" as const : s.source,
+      updatedAt: now,
+      editedBy: "ai" as const,
+      basedOn: source === "hubspot" ? "Based on your HubSpot customers" : "Based on company data",
+      subsections,
+    };
   });
   if (applied.length === 0 && skippedEdited.length === 0) {
     return NextResponse.json({ error: "None of those sections can be re-drafted." }, { status: 400 });

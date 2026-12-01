@@ -31,6 +31,13 @@ interface AccountReport {
   keyPresent: boolean;
   keyCheck: "verified" | "present" | "invalid" | "unreachable" | "none";
   detail?: string;
+  // AUD-279: the platform accepts an optional identity (the email /
+  // profile the vendor account is registered under) and stores it on
+  // the account. No adapter exposes one today — checkKey/syncBalance
+  // are the only documented calls — so nothing emits this yet; the
+  // field exists so the first adapter that can read it only has to
+  // set it here.
+  identity?: string;
   balanceNative?: number | null;
   freeBalanceNative?: number | null;
   freeResetsAt?: string | null;

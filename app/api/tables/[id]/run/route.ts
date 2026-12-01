@@ -33,6 +33,16 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   if (!row) return NextResponse.json({ error: "row not found" }, { status: 404 });
 
   const def = ACTIONS[column.actionKey as ActionKey];
+  // AUD-271: Write with AI columns never run through this legacy
+  // per-row path — they run as RouterJobs through the platform's AI
+  // runner. Refuse plainly so a stale client can never silently
+  // produce enrichment data in a writing column.
+  if (column.actionKey === "ai_write") {
+    return NextResponse.json(
+      { error: "Write with AI columns run from the column's Run button — they are written in the background, not row by row here." },
+      { status: 400 },
+    );
+  }
   const data = JSON.parse(row.data) as Record<string, any>;
   // AUD-221: split the name with post-nominals stripped first, so a
   // honours-bearing full name ("Paul Wilson CEng FICE CMgr FCMI") yields

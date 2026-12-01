@@ -43,6 +43,7 @@ export async function POST(req: Request) {
       keyPresent: r.keyPresent,
       keyCheck: r.keyCheck as AccountStatusReport["keyCheck"],
       ...(typeof r.detail === "string" ? { detail: r.detail } : {}),
+      ...(typeof r.identity === "string" && r.identity.trim() ? { identity: r.identity.trim().slice(0, 200) } : {}),
       ...(typeof r.balanceNative === "number" ? { balanceNative: r.balanceNative } : {}),
       ...(typeof r.freeBalanceNative === "number" ? { freeBalanceNative: r.freeBalanceNative } : {}),
       ...(typeof r.freeResetsAt === "string" ? { freeResetsAt: r.freeResetsAt } : {}),

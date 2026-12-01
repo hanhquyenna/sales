@@ -18,6 +18,7 @@ export type ActionKey =
   | "enrich_person"
   | "enrich_company"
   | "find_mobile"
+  | "ai_write"
   | "cached_lookup";
 
 export interface ActionDef {
@@ -90,6 +91,21 @@ export const ACTIONS: Record<ActionKey, ActionDef> = {
     sellable: true,
     description: "Full company record via People Data Labs + Companies House.",
   },
+  // AUD-271 — FREE, decided by Ivy 1 Dec 2026: the proposed price
+  // (1 credit per generated lead, 0.5 cached) was REJECTED, and with
+  // it the fresh/cached split — Write with AI costs nothing, full
+  // stop. There is deliberately NO cachedCredits here: a cache hit is
+  // free like everything else in this action. The cache stays purely
+  // as a speed mechanism, never a price tier.
+  ai_write: {
+    key: "ai_write",
+    label: "Write with AI",
+    typeLine: "AI writing · By BeeBlast",
+    credits: 0,
+    providers: "",
+    sellable: true,
+    description: "Write a personalised message for each row from your brief and your Knowledge Hub. Free — no credits are charged, whether the text is written fresh or a saved result is reused.",
+  },
   find_mobile: {
     key: "find_mobile",
     label: "Find mobile number",
@@ -118,6 +134,7 @@ export const COLUMN_ACTIONS: ActionKey[] = [
   "verify_email",
   "enrich_person",
   "enrich_company",
+  "ai_write",
   "find_mobile",
 ];
 
@@ -280,7 +297,9 @@ export function fmtUsdWhole(n: number): string {
 //    valid for 30 days; any unused part is then removed by a "Sign-up
 //    grant expired" ledger entry so the balance still explains itself.
 //  - No charge when a lookup/enrichment returns no result; cached repeats
-//    are charged the action's cached price and tagged CACHE.
+//    are charged the action's cached price and tagged CACHE. Exception:
+//    Write with AI (ai_write) is free by owner decision (1 Dec 2026) —
+//    it never charges, fresh or cached, and has no cached price tier.
 //  - The balance can never go negative: charges are pre-checked per row and
 //    applyCredits (lib/credits.ts) refuses a negative balance.
 // Low-balance warning threshold: below the cost of one upgrade action the

@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useToasts } from "./Toasts";
@@ -162,6 +163,18 @@ export default function ImportData({ initialTables, hubspotConnected }: { initia
               </button>
             </>
           )}
+        </div>
+      )}
+
+      {/* HubSpot door when NOT connected (AUD-276): the door is never
+          absent — it leads to the connect flow instead of dead-ending. */}
+      {!hubspotConnected && (
+        <div className="mt-4 rounded-[24px] bg-white p-6 ring-1 ring-line">
+          <div className="font-bold">HubSpot</div>
+          <p className="mt-1 text-sm text-ink-soft">Connect HubSpot to import a contact list as a table — and to sync any table's results back to your contacts afterwards.</p>
+          <Link href="/app/settings/connections?connect=hubspot" className="mt-4 inline-flex h-8 items-center rounded-md bg-ink px-4 text-sm font-medium text-white">
+            Connect HubSpot
+          </Link>
         </div>
       )}
 

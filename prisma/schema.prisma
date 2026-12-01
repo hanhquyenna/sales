@@ -221,6 +221,10 @@ model TableColumn {
   table     DataTable @relation(fields: [tableId], references: [id], onDelete: Cascade)
   actionKey String
   label     String
+  // AUD-271: per-column settings as a JSON string (e.g. the Write with AI
+  // brief / mode / fallback / required fields / context toggles).
+  // "{}" = defaults for the column's action.
+  config    String    @default("{}")
   createdAt DateTime  @default(now())
 }
 
@@ -372,6 +376,11 @@ model VendorAccount {
   // on Mac 2 — no key at all; liveness is reported by the worker).
   connectionType String @default("api_key")
   apiKeyRef   String? // env var name, e.g. ICYPEAS_API_KEY
+  // Account identity (AUD-279): what identifies this account at the
+  // vendor — an email, profile name or phone, entered optionally in
+  // the Add-account door or reported by a worker sync. Display only;
+  // never invented, empty means "not recorded".
+  identity    String   @default("")
   // Session-account state (connectionType = "session" only). Written
   // ONLY by worker session reports (POST /api/worker/session-status) —
   // never seeded, never hand-edited: sessionState "" means no worker
@@ -476,6 +485,11 @@ model RouterJob {
   // nothing is ever auto-run in Clay from this JSON.
   clayPackage   String? // JSON: ClayJobPackage (lib/router/clay-package.ts)
   clayPackageAt DateTime?
+  // AUD-271: job-level JSON snapshot for platform-run actions (the Write
+  // with AI column config + assembled Knowledge Hub context), so the
+  // runner sees exactly what the user ran even if the column or the Hub
+  // is edited afterwards.
+  payload       String?
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
 

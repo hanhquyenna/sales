@@ -52,6 +52,11 @@ export interface AccountStatusReport {
   // could run (no key name registered, or the key is not in the file).
   keyCheck: AccountKeyCheck;
   detail?: string;
+  // Optional account identity (AUD-279): the email / profile name the
+  // vendor account is registered under, when a sync source can read
+  // it. Stored verbatim (capped) and shown on the account card; an
+  // absent or empty value never clears an identity already on record.
+  identity?: string;
   balanceNative?: number | null;
   freeBalanceNative?: number | null;
   freeResetsAt?: string | null; // ISO timestamp, when the vendor reports one
@@ -72,6 +77,10 @@ export async function applyAccountStatusReports(
     }
     const now = new Date();
     const detail = (r.detail ?? "").slice(0, 300);
+    // Worker-reported identity (AUD-279): stored only when the report
+    // actually carries one — a report without identity never clears
+    // the value an admin entered or an earlier sync reported.
+    const identityData = r.identity && r.identity.trim() ? { identity: r.identity.trim().slice(0, 200) } : {};
     const failed = !r.keyPresent || r.keyCheck === "invalid" || r.keyCheck === "unreachable";
 
     // Per-action health merge: a passing check clears the entry, a
@@ -90,6 +99,7 @@ export async function applyAccountStatusReports(
           healthState: "unhealthy",
           healthDetail: detail,
           healthCheckedAt: now,
+          ...identityData,
           actionHealth: JSON.stringify(actionHealth),
           // A failed sync flags the account (Admin shows it, the
           // router skips on healthState). An admin/engine-disabled
@@ -116,6 +126,7 @@ export async function applyAccountStatusReports(
           healthState: "healthy",
           healthDetail: detail,
           healthCheckedAt: now,
+          ...identityData,
           actionHealth: JSON.stringify(actionHealth),
           // The key state WAS refreshed by this report even when the
           // vendor exposes no balance to read.

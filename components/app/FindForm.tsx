@@ -5,11 +5,13 @@ import { fieldCls } from "@/components/ui/fields";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { previewCount, fmtUniverse, filterPreviewRows } from "@/lib/demo";
+import { creditWord, fmtCredits } from "@/lib/pricing";
 import {
   TEXT_OPERATORS, COUNTRY_OPERATORS, COUNT_OPERATORS, TENURES,
   type TextOperator, type CountOperator, type Tenure, type MatchGroupFilter, type TitleChip,
 } from "@/lib/demo";
-import { ACTIONS, creditWord, fmtCredits } from "@/lib/pricing";
+
+
 import { useToasts } from "./Toasts";
 import { MultiTypeahead, SingleTypeahead } from "./Typeahead";
 import { COUNTRIES, INDUSTRIES, JOB_TITLES, CITIES, REVENUE_RANGES, FOUNDED_OPTIONS } from "@/lib/find-fields";
@@ -776,13 +778,10 @@ export default function FindForm({ kind, variant = "standard" }: { kind: "compan
     () => filterPreviewRows(kind, filters, Number.MAX_SAFE_INTEGER).length,
     [kind, filters],
   );
-  // A created table starts with the preview rows (filterPreviewRows, capped
-  // at 12 — the same call /api/find makes) at the per-row find price; the
-  // footer states that total up front (AUD-202). It used to state a fixed
-  // 12 rows / 1.2 credits even for a 1-row or empty preview (AUD-225);
-  // the total now follows the preview exactly.
-  const perRow = kind === "people" ? ACTIONS.find_people.credits : ACTIONS.find_company.credits;
-  const starterTotal = previewRows.length * perRow;
+  // A created table starts with the preview rows (filterPreviewRows,
+  // capped at 12 — the same call /api/find makes). SP-07 (owner
+  // decision, 1 Dec): saving search results is FREE, so the footer
+  // states the row count only — no credit total anywhere on Find.
   // The </> view: the real query for this tab - the search kind plus every
   // criterion currently in effect (blank fields are not part of the query).
   const query = useMemo(() => {
@@ -810,14 +809,9 @@ export default function FindForm({ kind, variant = "standard" }: { kind: "compan
     });
     const j = await res.json().catch(() => ({}));
     setCreating(false);
-    if (res.status === 402) { push("Out of credits", "Your balance is not enough to create this table."); return; }
     if (!res.ok) { push("Could not create table", j.error || ""); return; }
-    push("Table created", `“${autoTableName}” · ${previewRows.length} ${previewRows.length === 1 ? "row" : "rows"} · Charged ${fmtCredits(j.charged)} ${creditWord(j.charged)} (${fmtCredits(kind === "people" ? ACTIONS.find_people.credits : ACTIONS.find_company.credits)} credit/row).`);
+    push("Table created", `“${autoTableName}” · ${j.rows ?? previewRows.length} ${(j.rows ?? previewRows.length) === 1 ? "row" : "rows"} saved. Saving is free.`);
     router.push(`/app/tables/${j.tableId}`);
-    // The find charged the workspace, but the shared app layout (which
-    // owns the header/sidebar credit counter) is NOT refetched by a
-    // client-side push alone - without this refresh the counter keeps
-    // showing the pre-run balance until a manual reload.
     router.refresh();
   }
 
@@ -826,8 +820,8 @@ export default function FindForm({ kind, variant = "standard" }: { kind: "compan
   // and "Save to workflow", neither of which has a target in this app —
   // no People table and no workflow feature — so the menu lists only the
   // two buildable destinations). Appending reuses the decided import
-  // dedup rule (lib/dedupe.ts) against the destination table; only
-  // appended rows are charged, at the decided per-row find price.
+  // dedup rule (lib/dedupe.ts) against the destination table.
+  // SP-07: saving is free — no charge is quoted or made.
   async function loadTables() {
     if (tablesLoaded) return;
     const res = await fetch("/api/tables");
@@ -869,12 +863,11 @@ export default function FindForm({ kind, variant = "standard" }: { kind: "compan
     const j = await res.json().catch(() => ({}));
     setAppendingId(null);
     setSaveDestOpen(false);
-    if (res.status === 402) { push("Out of credits", "Your balance is not enough to save these rows."); return; }
     if (!res.ok) { push("Could not save rows", j.error || ""); return; }
     if (j.added === 0) {
-      push("Already in this table", `All ${j.skipped} ${j.skipped === 1 ? "row is" : "rows are"} already in “${tableName}”. No charge.`);
+      push("Already in this table", `All ${j.skipped} ${j.skipped === 1 ? "row is" : "rows are"} already in “${tableName}”. Nothing was added.`);
     } else {
-      push("Rows saved", `Added ${j.added} ${j.added === 1 ? "row" : "rows"} to “${tableName}”${j.skipped > 0 ? ` (${j.skipped} duplicate ${j.skipped === 1 ? "row" : "rows"} skipped)` : ""}. Charged ${fmtCredits(j.charged)} ${creditWord(j.charged)}.`);
+      push("Rows saved", `Added ${j.added} ${j.added === 1 ? "row" : "rows"} to “${tableName}”${j.skipped > 0 ? ` (${j.skipped} duplicate ${j.skipped === 1 ? "row" : "rows"} skipped)` : ""}. Saving is free.`);
     }
     router.push(`/app/tables/${j.tableId}`);
     router.refresh();
@@ -1270,7 +1263,7 @@ export default function FindForm({ kind, variant = "standard" }: { kind: "compan
               {appendPreview.skipped > 0 && (
                 <div className="flex justify-between"><dt className="text-ink-soft">Already in this table</dt><dd className="font-medium">{appendPreview.skipped} (skipped, not charged)</dd></div>
               )}
-              <div className="flex justify-between"><dt className="text-ink-soft">Charge</dt><dd className="font-medium">{fmtCredits(appendPreview.charged)} {creditWord(appendPreview.charged)} ({fmtCredits(appendPreview.perRow)} credit/row)</dd></div>
+              <div className="flex justify-between"><dt className="text-ink-soft">Charge</dt><dd className="font-medium">{appendPreview.charged === 0 ? "Free — saving costs no credits" : `${fmtCredits(appendPreview.charged)} ${creditWord(appendPreview.charged)} (${fmtCredits(appendPreview.perRow)} credit/row)`}</dd></div>
               <div className="flex justify-between"><dt className="text-ink-soft">Your balance</dt><dd className="font-medium">{fmtCredits(appendPreview.balance)} {creditWord(appendPreview.balance)}</dd></div>
             </dl>
             {appendPreview.added === 0 && (
@@ -1683,7 +1676,7 @@ export default function FindForm({ kind, variant = "standard" }: { kind: "compan
           <div className="mt-3 flex items-center gap-4 border-t border-line px-1 py-3 text-ink">
             <div>
               <div className="text-base font-semibold">{fmtUniverse(count)} matches</div>
-              <div className="text-xs text-ink-soft">of {fmtUniverse(universe)} {kind === "companies" ? "companies" : "people"} in the universe · {previewRows.length} preview {previewRows.length === 1 ? "row" : "rows"} · {fmtCredits(perRow)} credit/row</div>
+              <div className="text-xs text-ink-soft">of {fmtUniverse(universe)} {kind === "companies" ? "companies" : "people"} in the universe · {previewRows.length} {previewRows.length === 1 ? "row" : "rows"}</div>
             </div>
             {/* AUD-218: Clay's Continue is a destination menu — "Save to new
                 table" / "Save to existing table" (Clay's People menu also
@@ -1694,7 +1687,7 @@ export default function FindForm({ kind, variant = "standard" }: { kind: "compan
                 persist an empty table or a +0 ledger entry. */}
             <span className="relative ml-auto inline-flex">
               <button onClick={createTable} disabled={creating || appendingId !== null || previewRows.length === 0} className="flex h-8 items-center rounded-l-md bg-accent px-4 text-sm font-medium text-white hover:bg-accent-dark disabled:opacity-50">
-                {creating ? "Creating…" : `Create table - ${fmtCredits(starterTotal)} ${creditWord(starterTotal)}`}
+                {creating ? "Creating…" : "Create table"}
               </button>
               <button type="button" onClick={() => { setSaveDestView("menu"); setSaveDestOpen((v) => !v); if (!saveDestOpen) void loadTables(); }} disabled={creating || appendingId !== null || previewRows.length === 0} aria-expanded={saveDestOpen} aria-haspopup="menu" aria-label="More save options"
                 className="flex h-8 items-center rounded-r-md border-l border-white/30 bg-accent px-2 text-sm font-medium text-white hover:bg-accent-dark disabled:opacity-50">
@@ -1709,12 +1702,12 @@ export default function FindForm({ kind, variant = "standard" }: { kind: "compan
                         <button type="button" role="menuitem" onClick={() => { setSaveDestOpen(false); void createTable(); }}
                           className="block w-full px-3 py-2 text-left hover:bg-[#f9f8f6]">
                           <span className="block font-medium">Save to new table</span>
-                          <span className="mt-0.5 block text-xs text-ink-soft">{fmtCredits(starterTotal)} {creditWord(starterTotal)} · {previewRows.length} {previewRows.length === 1 ? "row" : "rows"}</span>
+                          <span className="mt-0.5 block text-xs text-ink-soft">{previewRows.length} {previewRows.length === 1 ? "row" : "rows"} · Free</span>
                         </button>
                         <button type="button" role="menuitem" onClick={() => { setSaveDestView("tables"); void loadTables(); }}
                           className="block w-full px-3 py-2 text-left hover:bg-[#f9f8f6]">
                           <span className="block font-medium">Save to existing table</span>
-                          <span className="mt-0.5 block text-xs text-ink-soft">Appends the rows · skips rows already in the table · {fmtCredits(perRow)} credit/row</span>
+                          <span className="mt-0.5 block text-xs text-ink-soft">Appends the rows · skips rows already in the table · Free</span>
                         </button>
                       </>
                     ) : (

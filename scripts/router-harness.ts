@@ -19,6 +19,12 @@
 //  S12 the headless worker PROCESS runs a job end to end over HTTP
 //  S13 timing: 100-row cascading job wall-clock (concurrency pool)
 //  S14 the credit ledger reconciles to the cent
+//  S16 AUD-271 Write with AI: generate (free — charges 0), skip-at-0,
+//      fallback marking, cache hit also at 0 (no cached price tier),
+//      failure/unavailable/no-brief at 0, fabrication check (strict
+//      regen + generic fallback), website facts per-domain fetch
+//      cache + toggle, claim guard, and the full table -> job ->
+//      table delivery path
 //  S15 session accounts (§L): worker discovery + status reports stamp
 //      liveness/balances honestly, the Clay snapshot classifier, and
 //      the guided-run package (AUD-253 field whitelist, endpoint gate)
@@ -35,6 +41,7 @@
 import { execSync } from "node:child_process";
 import { createServer } from "node:http";
 import { spawn } from "node:child_process";
+import fs from "node:fs";
 import path from "node:path";
 
 const dbUrl = process.env.DATABASE_URL ?? "";
@@ -43,7 +50,13 @@ if (!dbUrl || dbUrl.includes("dev.db")) {
   process.exit(2);
 }
 
-const repoRoot = path.resolve(__dirname, "..", "..");
+// The compiled harness lives at .worker-build/scripts/ under the repo
+// root (npm run harness:router), but it has also been run from a
+// shallower layout — resolve to whichever ancestor actually holds the
+// Prisma schema instead of assuming a fixed depth.
+const repoRoot = [path.resolve(__dirname, ".."), path.resolve(__dirname, "..", "..")].find(
+  (p) => fs.existsSync(path.join(p, "prisma", "schema.prisma")),
+) ?? path.resolve(__dirname, "..", "..");
 
 let passed = 0;
 let failed = 0;
@@ -701,6 +714,157 @@ async function main() {
   await sync("leadmagic-main", undefined, 5);
   const trialSample = await runChained("find_email", [{ fullName: "Trial Sample", domain: "trial.example" }], trialChain, { isSample: true });
   check("the same trial step serves a sample job from its free pool", trialSample.result.found === 1, `found=${trialSample.result.found}`);
+  // ---- S17: Write with AI (AUD-271) ------------------------------------------------------
+  console.log("== S17 ai_write ==");
+  const { parseAiWriteConfig, aiWriteDigest, extractLeadFields } = await import("../lib/ai-write");
+  const { runAiWriteJob, parseAiWritePayload } = await import("../lib/router/ai-write");
+  const { buildAiWriteAdapter } = await import("../lib/router/ai-vertex");
+  process.env.ROUTER_AI_DOUBLE = "1";
+  const aiCtx = "## Company Description\nBeeBlast brings one hot lunch a day to offices.";
+  const aiBrief = "Introduce our lunch service for offices. Lead with one hot lunch a day and no ordering admin. Ask for a short call.";
+  const aiConfig = (over: Record<string, unknown> = {}) => parseAiWriteConfig(JSON.stringify({ brief: aiBrief, mode: "email", ...over }));
+  const aiInput = (data: Record<string, any>, config = aiConfig()): RowInputT => {
+    const lead = extractLeadFields(data, null);
+    return {
+      fullName: lead.fullName || undefined, firstName: lead.firstName || undefined, lastName: lead.lastName || undefined,
+      email: lead.email || undefined, domain: lead.domain || undefined, company: lead.company || undefined,
+      linkedinUrl: lead.linkedinUrl || undefined, title: lead.title || undefined,
+      fields: lead, aiCacheKey: aiWriteDigest(config, aiCtx, lead),
+    };
+  };
+  async function runAiJob(inputs: RowInputT[], payload: unknown, opts: { adapter?: unknown; fetchWebsiteFacts?: (d: string) => Promise<string | null> } = {}) {
+    const seq = jobSeq++;
+    const jobId = await createRoutedJob({
+      workspaceId: ws.id, actionKey: "ai_write" as never, payload: JSON.stringify(payload),
+      rows: inputs.map((input, i) => ({ rowKey: `ai${seq}-r${i}`, input })),
+    });
+    const dbRows = await rowsFor(jobId);
+    const result = await runAiWriteJob(
+      { id: jobId, workspaceId: ws.id, actionKey: "ai_write", isSample: false, tableId: null, columnId: null },
+      dbRows.map((r) => ({ rowKey: r.rowKey, position: r.position, input: JSON.parse(r.input) as RowInputT })),
+      { store, adapter: (opts.adapter ?? buildAiWriteAdapter()) as never, payload: parseAiWritePayload(JSON.stringify(payload)), fetchWebsiteFacts: opts.fetchWebsiteFacts },
+    );
+    await finish(jobId, "ai_write", result);
+    return { jobId, result, rows: await rowsFor(jobId) };
+  }
+  const cellOf = (row: { result: string }) => JSON.parse(row.result) as any;
+  const adaData = { person: "Ada Byron", company: "BuildRight Ltd", domain: "buildright.example", title: "Office Manager", industry: "Construction" };
+
+  // generate — Write with AI is FREE (owner decision 1 Dec 2026):
+  // a written row charges 0 and the balance does not move; the text
+  // is built from the row + brief
+  const balBeforeGen = await balance();
+  const gen = await runAiJob([aiInput(adaData)], { config: aiConfig(), contextText: aiCtx });
+  const genCell = cellOf(gen.rows[0]);
+  check("ai_write generates a written result", genCell.status === "written", JSON.stringify(genCell).slice(0, 200));
+  check("generated text uses the row's company + the brief", String(genCell.value).includes("BuildRight") && String(genCell.value).includes("Introduce our lunch service"), String(genCell.value).slice(0, 160));
+  check("generated row charged 0 (free action)", gen.rows[0].customerCharge === 0 && round2(balBeforeGen - (await balance())) === 0, `charge=${gen.rows[0].customerCharge}`);
+
+  // re-run serves the cache — also free; there is no cached price tier
+  const balBeforeCache = await balance();
+  const cachedRun = await runAiJob([aiInput(adaData)], { config: aiConfig(), contextText: aiCtx });
+  check("re-run is a cache hit, charged 0 (no cached price)", cachedRun.rows[0].status === "cached" && cachedRun.rows[0].customerCharge === 0 && round2(balBeforeCache - (await balance())) === 0, `status=${cachedRun.rows[0].status} charge=${cachedRun.rows[0].customerCharge}`);
+  check("cached text is the generated text", cellOf(cachedRun.rows[0]).value === genCell.value);
+
+  // missing required field: skipped at 0 with the plain reason in the cell
+  const noCompany = { person: "Bob Fields", domain: "nocompany.example", title: "Director" };
+  const skip = await runAiJob([aiInput(noCompany)], { config: aiConfig(), contextText: aiCtx });
+  const skipCell = cellOf(skip.rows[0]);
+  check("missing company -> skipped, charged 0", skipCell.status === "skipped" && skip.rows[0].customerCharge === 0, JSON.stringify(skipCell).slice(0, 160));
+  check("skip cell says plainly what is missing", String(skipCell.value).includes("Skipped — missing company"), String(skipCell.value));
+
+  // missing required field with a fallback text: fallback marking at 0
+  const fbConfig = aiConfig({ fallbackText: "We help teams like yours — happy to share how on a short call." });
+  const fb = await runAiJob([aiInput(noCompany, fbConfig)], { config: fbConfig, contextText: aiCtx });
+  const fbCell = cellOf(fb.rows[0]);
+  check("missing company + fallback -> fallback text, marked, charged 0", fbCell.status === "fallback" && fbCell.payload?.fallback === true && String(fbCell.value).startsWith("We help teams") && fb.rows[0].customerCharge === 0, JSON.stringify(fbCell).slice(0, 160));
+
+  // adapter failure charges 0
+  const fail = await runAiJob([aiInput({ ...adaData, company: "aifail Ltd" })], { config: aiConfig(), contextText: aiCtx });
+  check("generation failure -> failed cell, charged 0", cellOf(fail.rows[0]).status === "failed" && fail.rows[0].customerCharge === 0);
+
+  // no brief: honest failure at 0
+  const noBriefCfg = aiConfig({ brief: "" });
+  const noBrief = await runAiJob([aiInput(adaData, noBriefCfg)], { config: noBriefCfg, contextText: aiCtx });
+  check("no brief -> noBrief flagged, failed cell, charged 0", noBrief.result.noBrief === true && cellOf(noBrief.rows[0]).status === "failed" && noBrief.rows[0].customerCharge === 0);
+
+  // AI leg not configured: honestly unavailable, charges 0
+  delete process.env.ROUTER_AI_DOUBLE;
+  delete process.env.VERTEX_PROJECT_ID;
+  const unav = await runAiJob([aiInput(adaData)], { config: aiConfig(), contextText: aiCtx });
+  check("no adapter configured -> unavailable flagged, charged 0", unav.result.unavailable === true && cellOf(unav.rows[0]).payload?.error === "ai_not_configured" && unav.rows[0].customerCharge === 0);
+  process.env.ROUTER_AI_DOUBLE = "1";
+
+  // fabrication check: invented number caught, strict regen recovers
+  const badBrief = aiConfig({ brief: "Introduce our lunch service for offices. aibadnum" });
+  const badLead = { person: "Cleo Hart", company: "Hartley Homes Ltd", domain: "hartley.example", title: "Director" };
+  const fab = await runAiJob([aiInput(badLead, badBrief)], { config: badBrief, contextText: aiCtx });
+  const fabCell = cellOf(fab.rows[0]);
+  const fabLogs = await logsFor(fab.jobId);
+  check("invented number caught by the check (fabrication_check logged)", fabLogs.some((l) => l.fallbackReason === "fabrication_check"));
+  check("strict regeneration recovers: written, no invented number, charged 0 (free)", fabCell.status === "written" && !String(fabCell.value).includes("47") && fab.rows[0].customerCharge === 0, JSON.stringify(fabCell).slice(0, 160));
+
+  // fabrication check: always-bad output falls back to a brief-only generic, marked, 0
+  const alwaysBadBrief = aiConfig({ brief: "Introduce our lunch service for offices. aialwaysbad" });
+  const fab2 = await runAiJob([aiInput({ person: "Dan Reed", company: "Reed Civils Ltd", domain: "reed.example", title: "Owner" }, alwaysBadBrief)], { config: alwaysBadBrief, contextText: aiCtx });
+  const fab2Cell = cellOf(fab2.rows[0]);
+  check("second failure -> generic fallback, marked, charged 0, no invented number", fab2Cell.status === "fallback" && fab2Cell.payload?.fabrication === true && fab2.rows[0].customerCharge === 0 && !String(fab2Cell.value).includes("47"), JSON.stringify(fab2Cell).slice(0, 200));
+
+  // website facts: fetched once per domain across rows; toggle off = no fetch, no facts
+  let fetchCount = 0;
+  const stubFetch = async (_domain: string) => { fetchCount++; return "We build bridges and schools across the North West."; };
+  const webRows = [
+    aiInput({ person: "Eve Moss", company: "BridgeCo Ltd", domain: "bridgeco.example", title: "Director" }),
+    aiInput({ person: "Finn Cole", company: "BridgeCo Ltd", domain: "bridgeco.example", title: "Manager" }),
+  ];
+  const web = await runAiJob(webRows, { config: aiConfig(), contextText: aiCtx }, { fetchWebsiteFacts: stubFetch });
+  check("website facts fetched once per company domain", fetchCount === 1, `fetches=${fetchCount}`);
+  check("website facts reach the generated text", web.rows.every((r) => String(cellOf(r).value).includes("We build bridges")), web.rows.map((r) => String(cellOf(r).value).slice(0, 80)).join(" | "));
+  const webOffCfg = aiConfig({ useWebsiteFacts: false });
+  const webOff = await runAiJob([aiInput({ person: "Gia Lane", company: "Lane Works Ltd", domain: "laneworks.example", title: "Director" }, webOffCfg)], { config: webOffCfg, contextText: aiCtx }, { fetchWebsiteFacts: stubFetch });
+  check("website toggle off -> no fetch, no website facts in the text", fetchCount === 1 && !String(cellOf(webOff.rows[0]).value).includes("We build bridges"));
+
+  // the external worker never claims an ai_write job
+  const unclaimedAiJobId = await createRoutedJob({ workspaceId: ws.id, actionKey: "ai_write" as never, rows: [{ rowKey: "ai-claim-r0", input: aiInput(adaData) }] });
+  const s17Claim = await claimNextJob("s17-worker");
+  check("worker claim never hands out an ai_write job", s17Claim?.job.id !== unclaimedAiJobId, `claimed=${s17Claim?.job.id}`);
+
+  // end to end from a real table: Hub sections -> job payload snapshot,
+  // row inputs carry only the lead fields, results land back in the table
+  await prisma.workspace.update({
+    where: { id: ws.id },
+    data: {
+      aiSections: JSON.stringify([
+        { id: "company-description", title: "Company Description", body: "BeeBlast brings one hot lunch a day to offices.", source: "edited", updatedAt: new Date().toISOString() },
+        { id: "ideal-customer-profile", title: "Ideal Customer Profile", body: "Office managers at firms with 10 to 50 staff.", source: "edited", updatedAt: new Date().toISOString() },
+        { id: "buyer-personas", title: "Buyer Personas", body: "The office manager who orders lunch today.", source: "edited", updatedAt: new Date().toISOString() },
+      ]),
+    },
+  });
+  const aiTable = await prisma.dataTable.create({ data: { workspaceId: ws.id, name: "AUD-271 harness table", sourceType: "people" } });
+  const aiColumn = await prisma.tableColumn.create({
+    data: { tableId: aiTable.id, actionKey: "ai_write", label: "Write with AI", config: JSON.stringify({ brief: aiBrief, mode: "email" }) },
+  });
+  const tRow1 = await prisma.tableRow.create({ data: { tableId: aiTable.id, position: 0, data: JSON.stringify({ person: "Hana Fox", company: "Foxglove Ltd", domain: "foxglove.example", title: "Office Manager" }) } });
+  const tRow2 = await prisma.tableRow.create({ data: { tableId: aiTable.id, position: 1, data: JSON.stringify({ person: "Ivy Chen", domain: "ivychen.example", title: "Director" }) } });
+  const tableJobId = await createRoutedJobFromTable({ workspaceId: ws.id, tableId: aiTable.id, columnId: aiColumn.id });
+  const tableJob = await prisma.routerJob.findUniqueOrThrow({ where: { id: tableJobId } });
+  const tablePayload = parseAiWritePayload(tableJob.payload);
+  check("table job snapshots the Hub context (AUD-253: payload carries only what the job needs)", !!tablePayload && tablePayload.contextText.includes("hot lunch a day") && tablePayload.config.brief === aiBrief);
+  const tableRows = await rowsFor(tableJobId);
+  const tableResult = await runAiWriteJob(
+    { id: tableJobId, workspaceId: ws.id, actionKey: "ai_write", isSample: false, tableId: aiTable.id, columnId: aiColumn.id },
+    tableRows.map((r) => ({ rowKey: r.rowKey, position: r.position, input: JSON.parse(r.input) as RowInputT })),
+    { store, adapter: buildAiWriteAdapter() as never, payload: tablePayload },
+  );
+  await finish(tableJobId, "ai_write", tableResult);
+  const tRow1After = await prisma.tableRow.findUniqueOrThrow({ where: { id: tRow1.id } });
+  const tRow2After = await prisma.tableRow.findUniqueOrThrow({ where: { id: tRow2.id } });
+  const delivered1 = (JSON.parse(tRow1After.data) as any)[`col_${aiColumn.id}`];
+  const delivered2 = (JSON.parse(tRow2After.data) as any)[`col_${aiColumn.id}`];
+  check("table delivery: written text lands in the column", delivered1?.status === "written" && String(delivered1.value).includes("Foxglove"), JSON.stringify(delivered1).slice(0, 160));
+  check("table delivery: row without a company is skipped in the column", delivered2?.status === "skipped", JSON.stringify(delivered2).slice(0, 160));
+  delete process.env.ROUTER_AI_DOUBLE;
 
   // ---- S14: ledger reconciliation ---------------------------------------------------------
   console.log("== S14 ledger reconciliation ==");

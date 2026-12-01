@@ -3,8 +3,12 @@
 // lib/hubspot.ts calls, with HubSpot-shaped responses and errors.
 //
 //   node scripts/fake-hubspot.mjs            # port 19341 (FAKE_HUBSPOT_PORT)
-//   GET  /__state   -> { patches, createdProperties } for assertions
-//   POST /__reset   -> clear recorded patches / created properties
+//   GET  /__state   -> { patches, createdContacts, createdProperties, contacts }
+//   POST /__reset   -> clear recorded patches / created contacts + properties
+//
+// Contact creation (POST /crm/v3/objects/contacts) is supported for the
+// AUD-276 universal push: new contacts get ids from 1001 up and are
+// recorded in createdContacts; later searches and PATCHes see them.
 //
 // The only accepted credential is the Bearer token "test-hubspot-key".
 // Fake data: list 101 "UK hiring managers" holds 4 contacts - ids 1..4,
@@ -40,8 +44,10 @@ const lists = [
 const memberships = { 101: ["1", "2", "3", "4"], 102: [] };
 
 let patches = [];
+let createdContacts = [];
 let createdProperties = [];
 let existingProperties = new Set();
+let nextContactId = 1001;
 
 function send(res, status, body) {
   const text = body === undefined ? "" : JSON.stringify(body);
@@ -61,10 +67,11 @@ const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, `http://127.0.0.1:${PORT}`);
   const path = url.pathname;
 
-  if (path === "/__state") return send(res, 200, { patches, createdProperties });
+  if (path === "/__state") return send(res, 200, { patches, createdContacts, createdProperties, contacts });
   if (path === "/__reset") {
-    patches = []; createdProperties = []; existingProperties = new Set();
+    patches = []; createdContacts = []; createdProperties = []; existingProperties = new Set();
     contacts = structuredClone(INITIAL_CONTACTS);
+    nextContactId = 1001;
     return send(res, 200, { ok: true });
   }
 
@@ -170,6 +177,14 @@ const server = http.createServer(async (req, res) => {
     createdProperties.push(body);
     existingProperties.add(body.name);
     return send(res, 201, body);
+  }
+
+  if (req.method === "POST" && path === "/crm/v3/objects/contacts") {
+    const body = await readBody(req);
+    const id = String(nextContactId++);
+    contacts[id] = { ...(body.properties ?? {}) };
+    createdContacts.push({ id, properties: body.properties ?? {} });
+    return send(res, 201, { id, properties: body.properties ?? {} });
   }
 
   const patchMatch = path.match(/^\/crm\/v3\/objects\/contacts\/(\d+)$/);

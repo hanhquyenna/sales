@@ -15,13 +15,20 @@ export default async function UsagePage() {
   const ctx = await getCurrentWorkspace();
   if (!ctx) return null;
   const wsId = ctx.workspace.id;
-  const [ledger, jobs] = await Promise.all([
+  const [ledger, jobs, routerJobs] = await Promise.all([
     prisma.creditLedger.findMany({ where: { workspaceId: wsId }, orderBy: { createdAt: "desc" }, take: 500 }),
     // AUD-172: count column runs ONLY. Upgrade orders create a Job too
     // (upgrade_call / upgrade_meeting, payload carries tableId, finished
     // "done" at placement) and were counted as a run, inflating RUNS /
     // COMPLETED and moving LAST RUN to the order time.
     prisma.job.findMany({ where: { workspaceId: wsId, type: { in: [...COLUMN_RUN_TYPES] } }, orderBy: { createdAt: "desc" }, take: 200 }),
+    // AUD-271 gate W-03: routed runs live in RouterJob, not the legacy
+    // Job queue — a table whose only runs are routed (Write with AI
+    // today, every action as they move to the router) showed "No runs
+    // yet" here while the ledger above listed their charges. Internal
+    // platform jobs (the Knowledge Hub's own enrich) are not customer
+    // runs and stay out.
+    prisma.routerJob.findMany({ where: { workspaceId: wsId, tableId: { not: null }, isInternal: false }, orderBy: { createdAt: "desc" }, take: 200 }),
   ]);
   const balance = ledger[0]?.balanceAfter ?? 0;
   const lowBalance = balance < LOW_BALANCE_THRESHOLD;
@@ -41,9 +48,12 @@ export default async function UsagePage() {
   const totalSpend = spendRows.reduce((s, [, v]) => s + v.total, 0);
 
   // ---- Runs by table (from the job queue) ----
-  const tableIds = [...new Set(jobs.map((j) => {
-    try { return JSON.parse(j.payload).tableId as string | undefined; } catch { return undefined; }
-  }).filter(Boolean) as string[])];
+  const tableIds = [...new Set([
+    ...jobs.map((j) => {
+      try { return JSON.parse(j.payload).tableId as string | undefined; } catch { return undefined; }
+    }).filter(Boolean) as string[],
+    ...routerJobs.map((j) => j.tableId).filter(Boolean) as string[],
+  ])];
   const tables = tableIds.length
     ? await prisma.dataTable.findMany({ where: { id: { in: tableIds } }, select: { id: true, name: true } })
     : [];
@@ -58,6 +68,20 @@ export default async function UsagePage() {
     if (j.status === "done") cur.done += 1;
     if (j.createdAt > cur.last) cur.last = j.createdAt;
     byTable.set(tid, cur);
+  }
+  // A RouterJob is ONE job per column run, not per row — convert it to
+  // the legacy queue's per-row counting so the two sources add up the
+  // same way: runs = the rows the run covered (totalRows), completed =
+  // the rows that produced a result (foundRows, the router's coverage
+  // count — written/found/verified rows; skipped and not-found rows
+  // are not "completed", exactly as a legacy not-found Job is not).
+  for (const j of routerJobs) {
+    if (!j.tableId) continue;
+    const cur = byTable.get(j.tableId) ?? { runs: 0, done: 0, last: j.createdAt };
+    cur.runs += j.totalRows;
+    cur.done += j.foundRows;
+    if (j.createdAt > cur.last) cur.last = j.createdAt;
+    byTable.set(j.tableId, cur);
   }
   const tableRows = [...byTable.entries()].sort((a, b) => b[1].runs - a[1].runs);
 

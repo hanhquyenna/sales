@@ -1,8 +1,10 @@
 import { prisma } from "@/lib/prisma";
 import { getBalance } from "@/lib/credits";
-import { ACTIONS } from "@/lib/pricing";
 import { filterPreviewRows } from "@/lib/demo";
 import { dedupeRecords, recordsIdentityKeys } from "@/lib/dedupe";
+
+// SP-07: saving search results is FREE (owner decision 1 Dec 2026).
+export const SAVE_PER_ROW_CREDITS = 0;
 
 // AUD-266 SP-06: the exact append outcome, computed WITHOUT writing or
 // charging — the Find save dialog shows it before the user commits.
@@ -51,7 +53,12 @@ export async function computeAppendPlan(
     }
   });
   const { kept, skipped } = dedupeRecords(rows, recordsIdentityKeys(existingRecords));
-  const perRow = kind === "people" ? ACTIONS.find_people.credits : ACTIONS.find_company.credits;
+  // SP-07 (owner decision, 1 Dec 2026): saving search results is FREE.
+  // The save price is its OWN constant — it is NOT the router action
+  // price (ACTIONS.find_people / find_company stay 0.1: running a Find
+  // column inside a table still charges 0.1/row). The dialog and this
+  // route both read the plan, so both quote Free.
+  const perRow = SAVE_PER_ROW_CREDITS;
   const charged = perRow * kept.length;
   const balance = await getBalance(wsId);
   return {

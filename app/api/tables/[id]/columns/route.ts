@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getCurrentWorkspace } from "@/lib/auth";
 import { ACTIONS, type ActionKey } from "@/lib/pricing";
+import { parseAiWriteConfig } from "@/lib/ai-write";
 
 async function ownTable(wsId: string, tableId: string) {
   return prisma.dataTable.findFirst({ where: { id: tableId, workspaceId: wsId } });
@@ -33,7 +34,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     const src = await prisma.tableColumn.findFirst({ where: { id: body.duplicateColumnId, tableId: id } });
     if (!src) return NextResponse.json({ error: "column not found" }, { status: 404 });
     const column = await prisma.tableColumn.create({
-      data: { tableId: id, actionKey: src.actionKey, label: `${src.label} copy` },
+      data: { tableId: id, actionKey: src.actionKey, label: `${src.label} copy`, config: src.config },
     });
     await mapRows(id, (d) => {
       if (d[`col_${src.id}`] !== undefined) d[`col_${column.id}`] = d[`col_${src.id}`];
@@ -58,14 +59,22 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   const def = ACTIONS[actionKey as ActionKey];
   if (!def) return NextResponse.json({ error: "unknown action" }, { status: 400 });
   if (!def.sellable) return NextResponse.json({ error: "This action is not available yet" }, { status: 400 });
+  // AUD-271: a Write with AI column may be created with its config
+  // (brief etc.); the config is normalised server-side so a stored
+  // config is always a valid AiWriteConfig.
+  const config = def.key === "ai_write" && body.config && typeof body.config === "object"
+    ? JSON.stringify(parseAiWriteConfig(JSON.stringify(body.config)))
+    : "{}";
   const column = await prisma.tableColumn.create({
-    data: { tableId: id, actionKey: def.key, label: def.label },
+    data: { tableId: id, actionKey: def.key, label: def.label, config },
   });
   return NextResponse.json({ column });
 }
 
 // Rename an action column (base-column labels live in the table's
-// columnState, saved through PATCH /api/tables/[id]).
+// columnState, saved through PATCH /api/tables/[id]). AUD-271: a
+// Write with AI column's config (brief etc.) is saved through the
+// same PATCH — send { columnId, config } with or without a label.
 export async function PATCH(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const ctx = await getCurrentWorkspace();
   if (!ctx) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
@@ -73,12 +82,24 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
   const body = await req.json().catch(() => ({}));
   const table = await ownTable(ctx.workspace.id, id);
   if (!table) return NextResponse.json({ error: "table not found" }, { status: 404 });
-  if (typeof body.columnId !== "string" || typeof body.label !== "string" || !body.label.trim()) {
-    return NextResponse.json({ error: "columnId and label required" }, { status: 400 });
+  if (typeof body.columnId !== "string") {
+    return NextResponse.json({ error: "columnId required" }, { status: 400 });
   }
+  const hasLabel = typeof body.label === "string" && !!body.label.trim();
+  const hasConfig = body.config && typeof body.config === "object";
+  if (!hasLabel && !hasConfig) {
+    return NextResponse.json({ error: "label or config required" }, { status: 400 });
+  }
+  const existing = await prisma.tableColumn.findFirst({ where: { id: body.columnId, tableId: id } });
+  if (!existing) return NextResponse.json({ error: "column not found" }, { status: 404 });
   const column = await prisma.tableColumn.updateMany({
     where: { id: body.columnId, tableId: id },
-    data: { label: body.label.trim() },
+    data: {
+      ...(hasLabel ? { label: body.label.trim() } : {}),
+      ...(hasConfig
+        ? { config: existing.actionKey === "ai_write" ? JSON.stringify(parseAiWriteConfig(JSON.stringify(body.config))) : existing.config }
+        : {}),
+    },
   });
   if (column.count === 0) return NextResponse.json({ error: "column not found" }, { status: 404 });
   return NextResponse.json({ ok: true });

@@ -1,0 +1,290 @@
+// NOTE (land-20261201-b): TWO Vertex adapters exist by design.
+// lib/router/ai-vertex.ts serves ai_write (prompt architecture,
+// fabrication-relevant strict mode, lead-field test double); this file
+// serves the Knowledge Hub (generic system/user text + PDF extraction
+// via the model, SA-file token fallback). They share the ADC idea but
+// differ in request shape, prompt and double — unifying them would mean
+// refactoring two walked, green suites for no behaviour gain.
+// AUD-277 — platform AI boundary for the Knowledge Hub (refine chat
+// + PDF text extraction). The transport is lifted from AUD-271's
+// Vertex adapter (lib/router/ai-vertex.ts on that branch): generation
+// runs PLATFORM-SIDE on Cloud Run, authenticated as the runtime's own
+// identity (Application Default Credentials) — no key file, no
+// service-account JSON stored anywhere.
+//
+// Config is env-only:
+//   VERTEX_PROJECT_ID  — required for the real leg; unset = the real
+//                        leg is unavailable and callers must say so
+//                        plainly (nothing faked, nothing charged).
+//   VERTEX_LOCATION    — default "europe-west4".
+//   VERTEX_MODEL       — default "gemini-2.5-flash".
+//   ROUTER_AI_DOUBLE=1 — deterministic test double at the same
+//                        boundary (verification walks only; never set
+//                        in production config).
+
+import { createSign } from "node:crypto";
+import { readFile } from "node:fs/promises";
+
+export interface AiTextRequest {
+  system: string;
+  user: string;
+  maxOutputTokens?: number;
+  temperature?: number;
+}
+
+export type AiTextOutcome =
+  | { kind: "hit"; text: string; demo?: boolean }
+  | { kind: "error"; message: string };
+
+export interface PlatformAi {
+  available(): boolean;
+  generateText(req: AiTextRequest): Promise<AiTextOutcome>;
+  extractPdfText(bytes: Buffer): Promise<AiTextOutcome>;
+}
+
+// ---------------------------------------------------------------------------
+// ADC access token: Cloud Run metadata server first, then a
+// GOOGLE_APPLICATION_CREDENTIALS service-account file via the SA JWT
+// exchange implemented directly — no new dependency.
+// ---------------------------------------------------------------------------
+
+interface CachedToken { token: string; expiresAt: number }
+
+function base64url(input: string | Buffer): string {
+  return Buffer.from(input).toString("base64url");
+}
+
+let tokenCache: CachedToken | null = null;
+
+async function accessToken(): Promise<string> {
+  if (tokenCache && tokenCache.expiresAt > Date.now() + 30_000) return tokenCache.token;
+  try {
+    const ctl = new AbortController();
+    const t = setTimeout(() => ctl.abort(), 3000);
+    const res = await fetch(
+      "http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/token",
+      { headers: { "Metadata-Flavor": "Google" }, signal: ctl.signal },
+    );
+    clearTimeout(t);
+    if (res.ok) {
+      const j = (await res.json()) as { access_token: string; expires_in: number };
+      tokenCache = { token: j.access_token, expiresAt: Date.now() + (j.expires_in ?? 3600) * 1000 };
+      return j.access_token;
+    }
+  } catch { /* not on GCP: fall through to the credentials file */ }
+
+  const saPath = process.env.GOOGLE_APPLICATION_CREDENTIALS;
+  if (saPath) {
+    const sa = JSON.parse(await readFile(saPath, "utf8")) as { client_email: string; private_key: string };
+    const now = Math.floor(Date.now() / 1000);
+    const header = base64url(JSON.stringify({ alg: "RS256", typ: "JWT" }));
+    const claims = base64url(JSON.stringify({
+      iss: sa.client_email,
+      scope: "https://www.googleapis.com/auth/cloud-platform",
+      aud: "https://oauth2.googleapis.com/token",
+      iat: now,
+      exp: now + 3600,
+    }));
+    const signer = createSign("RSA-SHA256");
+    signer.update(`${header}.${claims}`);
+    const signature = signer.sign(sa.private_key, "base64url");
+    const res = await fetch("https://oauth2.googleapis.com/token", {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({
+        grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer",
+        assertion: `${header}.${claims}.${signature}`,
+      }),
+    });
+    if (!res.ok) throw new Error(`adc_token_exchange_failed: ${res.status}`);
+    const j = (await res.json()) as { access_token: string; expires_in: number };
+    tokenCache = { token: j.access_token, expiresAt: Date.now() + (j.expires_in ?? 3600) * 1000 };
+    return j.access_token;
+  }
+  throw new Error("adc_unavailable");
+}
+
+// ---------------------------------------------------------------------------
+// Real leg: Vertex AI (Gemini).
+// ---------------------------------------------------------------------------
+
+class VertexPlatformAi implements PlatformAi {
+  private project = process.env.VERTEX_PROJECT_ID ?? "";
+  private location = process.env.VERTEX_LOCATION || "europe-west4";
+  private model = process.env.VERTEX_MODEL || "gemini-2.5-flash";
+
+  available(): boolean {
+    return !!this.project;
+  }
+
+  private async call(parts: unknown[], system: string, maxOutputTokens: number, temperature: number): Promise<AiTextOutcome> {
+    if (!this.available()) return { kind: "error", message: "ai_not_configured" };
+    let token: string;
+    try {
+      token = await accessToken();
+    } catch {
+      return { kind: "error", message: "ai_auth_failed" };
+    }
+    const host = this.location === "global" ? "aiplatform.googleapis.com" : `${this.location}-aiplatform.googleapis.com`;
+    const url = `https://${host}/v1/projects/${this.project}/locations/${this.location}/publishers/google/models/${this.model}:generateContent`;
+    const ctl = new AbortController();
+    const t = setTimeout(() => ctl.abort(), 60_000);
+    try {
+      const res = await fetch(url, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+        signal: ctl.signal,
+        body: JSON.stringify({
+          systemInstruction: { parts: [{ text: system }] },
+          contents: [{ role: "user", parts }],
+          generationConfig: { temperature, maxOutputTokens },
+        }),
+      });
+      if (!res.ok) return { kind: "error", message: `vertex_http_${res.status}` };
+      const j = (await res.json()) as { candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }> };
+      const text = (j.candidates?.[0]?.content?.parts ?? []).map((p) => p.text ?? "").join("").trim();
+      if (!text) return { kind: "error", message: "vertex_empty_response" };
+      return { kind: "hit", text };
+    } catch (e: any) {
+      return { kind: "error", message: e?.name === "AbortError" ? "vertex_timeout" : "vertex_request_failed" };
+    } finally {
+      clearTimeout(t);
+    }
+  }
+
+  async generateText(req: AiTextRequest): Promise<AiTextOutcome> {
+    return this.call([{ text: req.user }], req.system, req.maxOutputTokens ?? 1500, req.temperature ?? 0.4);
+  }
+
+  // Gemini reads PDFs natively: the document goes inline and the
+  // model returns its text in reading order.
+  async extractPdfText(bytes: Buffer): Promise<AiTextOutcome> {
+    return this.call(
+      [
+        { inlineData: { mimeType: "application/pdf", data: bytes.toString("base64") } },
+        { text: "Extract ALL of the text in this PDF document, in reading order. Output only the extracted text — no commentary, no summary, no markdown." },
+      ],
+      "You are a precise document text extractor.",
+      8192,
+      0,
+    );
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Test double — deterministic, env-gated. It proves the plumbing the
+// same way AUD-271's did: the chat prompt's own blocks (sections,
+// attachment text, latest user message) visibly drive its answer, and
+// its PDF "extraction" reads real text-showing operators out of
+// uncompressed PDF content streams (what a hand-built fixture PDF
+// contains). Compressed production PDFs are the real model's job.
+// ---------------------------------------------------------------------------
+
+function unescapePdfString(s: string): string {
+  return s
+    .replace(/\\([0-7]{1,3})/g, (_, oct: string) => String.fromCharCode(parseInt(oct, 8)))
+    .replace(/\\n/g, "\n")
+    .replace(/\\r/g, "")
+    .replace(/\\t/g, "\t")
+    .replace(/\\(.)/g, "$1");
+}
+
+function naivePdfText(bytes: Buffer): string {
+  const raw = bytes.toString("latin1");
+  const lines: string[] = [];
+  const tjRe = /\((?:\\.|[^\\()])*\)\s*Tj/g;
+  let m: RegExpExecArray | null;
+  while ((m = tjRe.exec(raw)) !== null) {
+    const str = m[0].match(/\((?:\\.|[^\\()])*\)/)?.[0] ?? "";
+    lines.push(unescapePdfString(str.slice(1, -1)));
+  }
+  const tjArrRe = /\[((?:\((?:\\.|[^\\()])*\)|[^\]])*)\]\s*TJ/g;
+  while ((m = tjArrRe.exec(raw)) !== null) {
+    const frags = [...m[1].matchAll(/\((?:\\.|[^\\()])*\)/g)].map((f) => unescapePdfString(f[0].slice(1, -1)));
+    if (frags.length) lines.push(frags.join(""));
+  }
+  return lines.join("\n").trim();
+}
+
+const SECTION_SYNONYMS: Record<string, string> = {
+  icp: "Ideal Customer Profile",
+  "ideal customer": "Ideal Customer Profile",
+  persona: "Buyer Personas",
+  description: "Company Description",
+  company: "Company Description",
+  signal: "Interest Signals",
+  market: "End Market",
+};
+
+class DoublePlatformAi implements PlatformAi {
+  available(): boolean {
+    return true;
+  }
+
+  async extractPdfText(bytes: Buffer): Promise<AiTextOutcome> {
+    const text = naivePdfText(bytes);
+    if (!text) return { kind: "error", message: "double_pdf_unreadable" };
+    return { kind: "hit", text, demo: true };
+  }
+
+  async generateText(req: AiTextRequest): Promise<AiTextOutcome> {
+    const prompt = req.user;
+    const wantsJson = /json/i.test(req.system) || /json/i.test(prompt);
+    // The latest user message sits in the CONVERSATION block.
+    const convMatch = prompt.match(/CONVERSATION:\n([\s\S]*?)(?:\n\nRespond|\s*$)/);
+    const conv = convMatch ? convMatch[1] : prompt;
+    const userLines = conv.split("\n").filter((l) => l.startsWith("User: "));
+    const latest = (userLines[userLines.length - 1] ?? "").replace(/^User: /, "").trim();
+
+    const attachMatch = prompt.match(/ATTACHED DOCUMENT \(([^)]+)\):\n([\s\S]*?)(?:\n\nCONVERSATION:|\s*$)/);
+    const attachName = attachMatch?.[1] ?? "";
+    const attachText = (attachMatch?.[2] ?? "").trim();
+    const attachSentence = attachText
+      .split(/(?<=[.!?])\s+/)
+      .map((s) => s.trim())
+      .find((s) => s.length >= 30) ?? "";
+
+    const proposals: unknown[] = [];
+    let reply = "Tell me what to change and I'll draft it here for your review — nothing is saved until you apply it.";
+
+    const makeMatch = latest.match(/make the (.+?) about (.+?)\.?$/i);
+    if (makeMatch) {
+      const wanted = makeMatch[1].toLowerCase();
+      const sectionTitle =
+        Object.entries(SECTION_SYNONYMS).find(([k]) => wanted.includes(k))?.[1] ??
+        (prompt.match(new RegExp(`^- (.+)$`, "m"))?.[1] ?? "Ideal Customer Profile");
+      const topic = makeMatch[2].trim();
+      let body = `Our ideal customers: ${topic}.`;
+      if (attachSentence) body += `\n\nFrom ${attachName}: ${attachSentence}`;
+      proposals.push({ action: "replace_section", section: sectionTitle, body });
+      reply = `Here's a draft for ${sectionTitle} built from your instruction${attachSentence ? ` and ${attachName}` : ""}. Review it below — applying it is your call.`;
+    } else if (attachSentence) {
+      reply = `From ${attachName}: "${attachSentence}" — tell me which section should use this and I'll draft the change.`;
+    }
+
+    if (wantsJson) {
+      return { kind: "hit", text: JSON.stringify({ reply, proposals }), demo: true };
+    }
+    return { kind: "hit", text: reply, demo: true };
+  }
+}
+
+// Honest dead end: no double, no Vertex project configured. Callers
+// check available() first and say plainly the feature isn't set up.
+class UnavailablePlatformAi implements PlatformAi {
+  available(): boolean {
+    return false;
+  }
+  async generateText(): Promise<AiTextOutcome> {
+    return { kind: "error", message: "ai_not_configured" };
+  }
+  async extractPdfText(): Promise<AiTextOutcome> {
+    return { kind: "error", message: "ai_not_configured" };
+  }
+}
+
+export function buildPlatformAi(): PlatformAi {
+  if (process.env.ROUTER_AI_DOUBLE === "1") return new DoublePlatformAi();
+  if (process.env.VERTEX_PROJECT_ID) return new VertexPlatformAi();
+  return new UnavailablePlatformAi();
+}

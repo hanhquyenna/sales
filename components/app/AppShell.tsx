@@ -160,6 +160,49 @@ interface RailItem {
   active?: boolean;
 }
 
+// AUD-266 SP-08 — the billing popover, shared by the full sidebar and
+// the icon rail: avatar + workspace name, "X / Y credits available" +
+// progress bar, two side-by-side actions (View usage / Upgrade to a
+// paid plan). One component so the two shells can never drift apart.
+function BillingPopover({ balance, monthlyGrant, workspaceName, planName, onClose, onTopup }: {
+  balance: number; monthlyGrant: number; workspaceName: string; planName: string;
+  onClose: () => void; onTopup: () => void;
+}) {
+  return (
+    <div className="animate-pop absolute bottom-full left-0 z-50 mb-2 w-72 rounded-3xl bg-white p-4 shadow-2xl ring-1 ring-line dark:bg-[#222221] dark:ring-[#2c2c2b]">
+      <div className="flex items-center gap-2.5">
+        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-accent text-[13px] font-bold text-white">
+          {workspaceName.split(/\s+/).slice(0, 2).map((w) => w.charAt(0).toUpperCase()).join("")}
+        </span>
+        <div className="min-w-0">
+          <div className="break-words font-semibold leading-tight">{workspaceName}</div>
+          <div className="text-xs text-ink-soft dark:text-[#a3a29b]">{planName} plan</div>
+        </div>
+      </div>
+      <div className="mt-3 text-sm">
+        <span className="font-semibold">{fmtCredits(balance)}</span>
+        <span className="text-ink-soft dark:text-[#a3a29b]"> / {fmtCredits(monthlyGrant)} credits available</span>
+      </div>
+      <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-cream-dark dark:bg-[#2c2c2b]">
+        <span
+          className="block h-full rounded-full bg-accent"
+          style={{ width: `${monthlyGrant > 0 ? Math.min(100, Math.max(0, (balance / monthlyGrant) * 100)) : 0}%` }}
+        />
+      </div>
+      {balance > monthlyGrant && (
+        <div className="mt-1.5 text-[13px] text-ink-soft dark:text-[#a3a29b]">
+          Includes {fmtCredits(balance - monthlyGrant)} above your plan&apos;s {fmtCredits(monthlyGrant)} monthly credits.
+        </div>
+      )}
+      <div className="mt-4 flex gap-2">
+        <Link href="/app/usage" onClick={onClose} className="flex-1 rounded-lg border border-line px-3 py-2 text-center text-sm font-medium hover:bg-cream dark:border-[#3a3a38] dark:hover:bg-[#2c2c2b]">View usage</Link>
+        <Link href="/app/settings/billing/plan-selector" onClick={onClose} className="flex-1 rounded-lg bg-accent px-3 py-2 text-center text-sm font-medium text-white hover:bg-accent-dark">⚡ Upgrade to a paid plan</Link>
+      </div>
+      <button onClick={onTopup} className="mt-3 block w-full px-1 text-left text-[13px] font-medium text-accent hover:underline dark:text-[#4cc38a]">Buy more credits</button>
+    </div>
+  );
+}
+
 export default function AppShell({ data, children }: { data: ShellData; children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
@@ -292,7 +335,7 @@ export default function AppShell({ data, children }: { data: ShellData; children
   return (
     <div className="q-app flex min-h-screen overflow-x-clip bg-white dark:bg-[#141413] dark:text-[#f2f1ec]">
       {isRail ? (
-        <aside className="sticky top-0 flex h-screen w-[52px] shrink-0 flex-col items-center border-r border-line bg-white py-3 dark:border-[#2c2c2b] dark:bg-[#191918]">
+        <aside className="sticky top-0 z-40 flex h-screen w-[52px] shrink-0 flex-col items-center border-r border-line bg-white py-3 dark:border-[#2c2c2b] dark:bg-[#191918]">
           <Link href="/app" title="BeeBlast" className="mb-3 flex items-center justify-center">
             {/* AUD-173: the rail mark is above the fold on every app page — preload it. */}
             <Image src="/brand/quarry-mark.webp" alt="BeeBlast" width={64} height={58} className="h-[26px] w-[26px] rounded object-contain" priority />
@@ -316,6 +359,23 @@ export default function AppShell({ data, children }: { data: ShellData; children
               <Icon name="help" />
             </button>
           </nav>
+          {/* AUD-266 SP-08 — the rail hid the balance entirely: table and
+              audience pages showed only "Upgrade your plan". The rail
+              carries the same credits button + billing popover as the
+              full sidebar (one shared BillingPopover, above). */}
+          <div className="relative mt-3 px-1" data-popover>
+            <button
+              onClick={() => togglePanel("billing")}
+              title={`${fmtCredits(balance)} ${creditWord(balance)}${balance < LOW_BALANCE_THRESHOLD ? " — Low balance" : ""}`}
+              className="flex w-full flex-col items-center rounded-md px-0.5 py-1.5 hover:bg-[#f4f4f0] dark:hover:bg-[#232322]"
+            >
+              <span className={`text-[11px] font-semibold leading-tight ${balance < LOW_BALANCE_THRESHOLD ? "text-[#b3261e]" : ""}`}>{fmtCredits(balance)}</span>
+              <span className="text-[9px] leading-tight text-ink-soft dark:text-[#a3a29b]">credits</span>
+            </button>
+            {billingOpen && (
+              <BillingPopover balance={balance} monthlyGrant={data.monthlyGrant} workspaceName={data.workspaceName} planName={data.planName} onClose={() => setPanel(null)} onTopup={() => setPanel("topup")} />
+            )}
+          </div>
           <Link
             href="/app/settings"
             title={data.userName}
@@ -325,7 +385,7 @@ export default function AppShell({ data, children }: { data: ShellData; children
           </Link>
         </aside>
       ) : (
-        <aside className="sticky top-0 flex h-screen w-[52px] shrink-0 flex-col border-r border-line bg-white px-1.5 py-4 dark:border-[#2c2c2b] dark:bg-[#191918] md:w-[224px] md:px-3">
+        <aside className="sticky top-0 z-40 flex h-screen w-[52px] shrink-0 flex-col border-r border-line bg-white px-1.5 py-4 dark:border-[#2c2c2b] dark:bg-[#191918] md:w-[224px] md:px-3">
           <Link href="/app" className="mb-4 flex items-center justify-center gap-2 px-1 md:justify-start">
             {/* AUD-173: the sidebar mark is above the fold on every app page — preload it. */}
             <Image src="/brand/quarry-mark.webp" alt="BeeBlast" width={64} height={58} className="h-[26px] w-[26px] rounded object-contain" priority />
@@ -360,9 +420,9 @@ export default function AppShell({ data, children }: { data: ShellData; children
             {data.role === "admin" && <NavItem href="/admin" label="Admin" icon="admin" />}
           </nav>
 
-          {/* Credits popover - Clay billing-popover structure: avatar +
-              workspace name, "X / Y credits available" + progress bar, two
-              side-by-side actions (View usage / Upgrade to a paid plan). */}
+          {/* Credits button + shared BillingPopover (Clay billing-popover
+              structure: avatar + workspace name, "X / Y credits
+              available" + progress bar, two side-by-side actions). */}
           <div className="relative mt-3 px-1" data-popover>
             <button onClick={() => togglePanel("billing")} title={`${fmtCredits(balance)} ${creditWord(balance)}`} className="flex w-full items-center justify-center gap-2 rounded-md px-2 py-1.5 text-left hover:bg-[#f4f4f0] dark:hover:bg-[#232322] md:justify-start">
               <span className="hidden text-sm font-semibold md:inline">{fmtCredits(balance)} {creditWord(balance)}</span>
@@ -371,37 +431,7 @@ export default function AppShell({ data, children }: { data: ShellData; children
               <span className="ml-auto hidden text-ink-soft md:inline">⌄</span>
             </button>
             {billingOpen && (
-              <div className="animate-pop absolute bottom-full left-0 z-50 mb-2 w-72 rounded-3xl bg-white p-4 shadow-2xl ring-1 ring-line dark:bg-[#222221] dark:ring-[#2c2c2b]">
-                <div className="flex items-center gap-2.5">
-                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-accent text-[13px] font-bold text-white">
-                    {data.workspaceName.split(/\s+/).slice(0, 2).map((w) => w.charAt(0).toUpperCase()).join("")}
-                  </span>
-                  <div className="min-w-0">
-                    <div className="break-words font-semibold leading-tight">{data.workspaceName}</div>
-                    <div className="text-xs text-ink-soft dark:text-[#a3a29b]">{data.planName} plan</div>
-                  </div>
-                </div>
-                <div className="mt-3 text-sm">
-                  <span className="font-semibold">{fmtCredits(balance)}</span>
-                  <span className="text-ink-soft dark:text-[#a3a29b]"> / {fmtCredits(data.monthlyGrant)} credits available</span>
-                </div>
-                <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-cream-dark dark:bg-[#2c2c2b]">
-                  <span
-                    className="block h-full rounded-full bg-accent"
-                    style={{ width: `${data.monthlyGrant > 0 ? Math.min(100, Math.max(0, (balance / data.monthlyGrant) * 100)) : 0}%` }}
-                  />
-                </div>
-                {balance > data.monthlyGrant && (
-                  <div className="mt-1.5 text-[13px] text-ink-soft dark:text-[#a3a29b]">
-                    Includes {fmtCredits(balance - data.monthlyGrant)} above your plan&apos;s {fmtCredits(data.monthlyGrant)} monthly credits.
-                  </div>
-                )}
-                <div className="mt-4 flex gap-2">
-                  <Link href="/app/usage" onClick={() => setPanel(null)} className="flex-1 rounded-lg border border-line px-3 py-2 text-center text-sm font-medium hover:bg-cream dark:border-[#3a3a38] dark:hover:bg-[#2c2c2b]">View usage</Link>
-                  <Link href="/app/settings/billing/plan-selector" onClick={() => setPanel(null)} className="flex-1 rounded-lg bg-accent px-3 py-2 text-center text-sm font-medium text-white hover:bg-accent-dark">⚡ Upgrade to a paid plan</Link>
-                </div>
-                <button onClick={() => setPanel("topup")} className="mt-3 block w-full px-1 text-left text-[13px] font-medium text-accent hover:underline dark:text-[#4cc38a]">Buy more credits</button>
-              </div>
+              <BillingPopover balance={balance} monthlyGrant={data.monthlyGrant} workspaceName={data.workspaceName} planName={data.planName} onClose={() => setPanel(null)} onTopup={() => setPanel("topup")} />
             )}
           </div>
 

@@ -25,6 +25,9 @@ export const CLAY_FORWARD_FIELDS: Record<RouterActionKey, Array<keyof RowInput>>
   find_company: ["query", "company", "domain"],
   find_people: ["query", "company", "domain"],
   find_mobile: ["fullName", "firstName", "lastName", "company", "domain", "linkedinUrl"],
+  // AUD-271: ai_write never goes to Clay — it runs platform-side.
+  // The empty whitelist keeps a package for it field-free by construction.
+  ai_write: [],
 };
 
 export interface ClayJobPackage {

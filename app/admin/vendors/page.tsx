@@ -9,9 +9,11 @@ import AdminVendors, {
   type ActionSectionView,
   type AdminAccountView,
   type OutcomeSectionView,
+  type OverviewView,
   type ServicePriceView,
   type SupportedVendorView,
   type VendorBlockView,
+  type VendorSummaryView,
 } from "@/components/app/AdminVendors";
 import VendorTracking, { type TrackedVendorView } from "@/components/app/VendorTracking";
 
@@ -197,6 +199,21 @@ export default async function AdminVendorsPage() {
       sourceDateLabel: f.sourceDateLabel,
     };
   };
+  // Every tracked service price for a vendor, in action order — the
+  // Vendors view shows the full list ONCE per vendor (AUD-279), where
+  // the routing view shows only the line for its own action.
+  const servicePricesFor = (vendor: string): ServicePriceView[] => {
+    const keys = priceFact.get(vendor);
+    if (!keys) return [];
+    const ordered = [...ACTION_ORDER, ...[...keys.keys()].filter((k) => !(ACTION_ORDER as string[]).includes(k))];
+    const out: ServicePriceView[] = [];
+    for (const k of ordered) {
+      if (!keys.has(k)) continue;
+      const sp = servicePriceFor(vendor, k);
+      if (sp) out.push(sp);
+    }
+    return out;
+  };
   const otherActionsFor = (vendor: string, except: string): string[] => {
     const labels: string[] = [];
     for (const k of priceFact.get(vendor)?.keys() ?? []) {
@@ -224,24 +241,70 @@ export default async function AdminVendorsPage() {
       remaining != null && baseline != null && baseline > 0 ? Math.max(0, Math.min(100, (remaining / baseline) * 100)) : null;
     const paidUsd = a.balanceNative != null && a.nativeToUsd != null ? a.balanceNative * a.nativeToUsd : null;
     const freeUsd = a.freeBalanceNative != null && a.nativeToUsd != null ? a.freeBalanceNative * a.nativeToUsd : null;
+    // Free-pool expiry (AUD-279 amendment 3): the account carries ONE
+    // recorded date — when the pool resets (periodic terms) or the
+    // trial expires (one-time terms, from the vendor's tracked
+    // freeAllowance text). A date in the past means the recorded pool
+    // period has ENDED: the pool shows as Expired and its credits
+    // drop out of every pooled-available total until a fresh sync or
+    // recording puts a new pool on the books. Nothing here is ever
+    // computed from a guessed period — no date, no expiry state.
+    const freeAllowanceText = profiles.find((p) => p.vendor === a.vendor)?.freeAllowance ?? "";
+    const freeOneTime = /one-time/i.test(freeAllowanceText);
+    const freeExpired = a.freeBalanceNative != null && a.freeResetsAt != null && a.freeResetsAt.getTime() < now.getTime();
+    const freeExpiringSoon = !freeExpired && a.freeBalanceNative != null && a.freeResetsAt != null
+      && a.freeResetsAt.getTime() - now.getTime() <= 7 * 24 * 60 * 60 * 1000;
     const cheapestByAction = cheapestByVendor.get(a.vendor) ?? new Map<string, number>();
     const capacities = [...cheapestByAction.entries()].map(([actionKey, price]) => ({
       actionKey,
       label: ACTIONS[actionKey as ActionKey].label,
       short: ACTION_SHORT[actionKey] ?? ACTIONS[actionKey as ActionKey].label,
       unlimited: price === 0,
-      paid: price === 0 ? null : paidUsd != null ? Math.floor(paidUsd / price) : null,
-      free: price === 0 ? null : freeUsd != null ? Math.floor(freeUsd / price) : null,
+      // The +1e-9 is NOT rounding up: it only corrects binary-float
+      // representation error (e.g. 0.57 / 0.019 === 29.999999999999996
+      // in floats although the exact quotient is 30 whole actions).
+      paid: price === 0 ? null : paidUsd != null ? Math.floor(paidUsd / price + 1e-9) : null,
+      free: price === 0 || freeExpired ? null : freeUsd != null ? Math.floor(freeUsd / price + 1e-9) : null,
     }));
     const actionHealth = Object.entries(parseActionHealth(a.actionHealth)).map(([action, h]) => ({
       action,
       label: ACTIONS[action as ActionKey]?.label ?? action,
       detail: h.detail,
     }));
+    // AUD-279 conversion fix (owner decision 1 Dec 2026): a free/trial
+    // pool is valued at OUR SELL PRICE for the action it funds — the
+    // pool's worth is the BeeBlast credits it can EARN (whole actions
+    // it funds × our sell price), not the USD value of its native
+    // units. The action is the vendor's first sellable action in
+    // ACTION_ORDER (its primary action); a pool with no priced sellable
+    // action falls back to the USD-value conversion. Paid balances
+    // keep the USD-value conversion: one balance funds several actions
+    // at different sell prices, so no single sell-price conversion
+    // exists for it.
+    const primaryActionKey = [...ACTION_ORDER].find(
+      (k) => ACTIONS[k].sellable && (cheapestByAction.get(k) ?? 0) > 0,
+    );
+    const primaryPriceUsd = primaryActionKey ? cheapestByAction.get(primaryActionKey)! : null;
+    const primarySell = primaryActionKey ? ACTIONS[primaryActionKey].credits : null;
+    const freeAtSellPrice = (native: number | null): number | null => {
+      if (native == null || a.nativeToUsd == null || primaryPriceUsd == null || primaryPriceUsd <= 0 || primarySell == null) return null;
+      // +1e-9 only corrects binary-float representation error in the
+      // quotient (e.g. 0.57 / 0.019 === 29.999999999999996 in floats
+      // although the exact quotient is 30 whole actions); it never
+      // invents an action.
+      const wholeActions = Math.floor((native * a.nativeToUsd) / primaryPriceUsd + 1e-9);
+      return Math.round(wholeActions * primarySell * 100) / 100;
+    };
+    const freeOurCredits = freeAtSellPrice(a.freeBalanceNative) ?? toOurCredits(a.freeBalanceNative);
+    const freeBaselineOurCredits = freeAtSellPrice(a.freeBaselineNative) ?? toOurCredits(a.freeBaselineNative);
+    const freeConversionBasis: "sell_price" | "usd_value" = freeAtSellPrice(a.freeBalanceNative) != null ? "sell_price" : "usd_value";
+    const freeCreditsPerNative = primaryPriceUsd != null && primaryPriceUsd > 0 && primarySell != null && a.nativeToUsd != null
+      ? Math.round(((a.nativeToUsd / primaryPriceUsd) * primarySell) * 100) / 100 : null;
     return {
       accountKey: a.accountKey ?? a.id,
       vendor: a.vendor,
       label: a.label,
+      identity: a.identity ?? "",
       enabled: a.enabled,
       stackIndex,
       connectionType: a.connectionType,
@@ -264,9 +327,16 @@ export default async function AdminVendorsPage() {
       freeBaselineNative: a.freeBaselineNative,
       freeUsedNative: a.freeBalanceNative != null && a.freeBaselineNative != null ? Math.max(0, a.freeBaselineNative - a.freeBalanceNative) : null,
       paidOurCredits: toOurCredits(a.balanceNative),
-      freeOurCredits: toOurCredits(a.freeBalanceNative),
+      freeOurCredits,
+      freeCountedOurCredits: freeExpired ? null : freeOurCredits,
+      freeExpired,
+      freeExpiringSoon,
+      freeOneTime,
       paidBaselineOurCredits: toOurCredits(a.balanceBaselineNative),
-      freeBaselineOurCredits: toOurCredits(a.freeBaselineNative),
+      freeBaselineOurCredits,
+      freeConversionAction: primaryActionKey ? ACTIONS[primaryActionKey].label : null,
+      freeConversionBasis,
+      freeCreditsPerNative,
       paidBarPct: barPct(a.balanceNative, a.balanceBaselineNative),
       freeBarPct: barPct(a.freeBalanceNative, a.freeBaselineNative),
       creditsPerNative: a.nativeToUsd != null ? a.nativeToUsd / CREDIT_USD : null,
@@ -298,8 +368,8 @@ export default async function AdminVendorsPage() {
   const blockFor = (vendor: string, actionKey: string): VendorBlockView => {
     const spec = specFor(vendor);
     const list = accountsByVendor.get(vendor) ?? [];
-    const pooled = list.reduce((s, a) => s + (a.paidOurCredits ?? 0) + (a.freeOurCredits ?? 0), 0);
-    const anyPooled = list.some((a) => a.paidOurCredits != null || a.freeOurCredits != null);
+    const pooled = list.reduce((s, a) => s + (a.paidOurCredits ?? 0) + (a.freeCountedOurCredits ?? 0), 0);
+    const anyPooled = list.some((a) => a.paidOurCredits != null || a.freeCountedOurCredits != null);
     return {
       vendor,
       logo: VENDOR_LOGOS[vendor] ?? null,
@@ -390,6 +460,85 @@ export default async function AdminVendorsPage() {
     });
   }
 
+  // ---- vendor-first summaries (AUD-279: the default view) ---------------
+  // One block per vendor that has accounts or a chain presence, each
+  // vendor and each account exactly ONCE. Routed vendors first, in
+  // the order they first appear across the chains; vendors with
+  // accounts but no chain go last, carrying their not-routed reason.
+  const vendorSummaries: VendorSummaryView[] = [];
+  {
+    const seen = new Set<string>();
+    const firstAction = new Map<string, string>();
+    const order: string[] = [];
+    for (const ak of ACTION_ORDER) {
+      for (const step of (chains[ak] ?? []) as ChainStep[]) {
+        const v = step.asyncOnly ? CLAY_VENDOR : step.vendor;
+        if (seen.has(v)) continue;
+        seen.add(v);
+        order.push(v);
+        firstAction.set(v, ak);
+      }
+    }
+    for (const vendor of accountsByVendor.keys()) {
+      if (seen.has(vendor)) continue;
+      seen.add(vendor);
+      order.push(vendor);
+    }
+    for (const vendor of order) {
+      const routed = chainedVendors.has(vendor) || (vendor === CLAY_VENDOR && chainedVendors.has(KEYLESS_VENDOR));
+      const prof = profiles.find((p) => p.vendor === vendor);
+      vendorSummaries.push({
+        ...blockFor(vendor, firstAction.get(vendor) ?? ""),
+        servicePrices: servicePricesFor(vendor),
+        freePoolTerms: prof?.freeAllowance ?? "",
+        routed,
+        reason: routed
+          ? undefined
+          : prof?.resale === "Banned"
+            ? `Not routed — ${vendor}'s terms ban resale, so it sits in no chain`
+            : "Not in any routing chain",
+      });
+    }
+  }
+
+  // ---- overview strip (AUD-279 amendment, 9Router-style) -----------------
+  // Every figure is summed from the same account views the cards show.
+  // Paid balances convert at USD value; free pools convert at OUR SELL
+  // PRICE for the action they fund (owner decision 1 Dec 2026) — the
+  // conversion lives in toAccountView, so the strip, the vendor pooled
+  // totals and the account headlines can never disagree. A figure is
+  // null only when NO account has the underlying number recorded — the
+  // strip then says so instead of printing a zero that would be a guess.
+  const overview: OverviewView = (() => {
+    let pooled = 0;
+    let anyPooled = false;
+    let freeLeft = 0;
+    let anyFree = false;
+    let connected = 0;
+    let attention = 0;
+    for (const list of accountsByVendor.values()) {
+      for (const a of list) {
+        if (a.paidOurCredits != null || a.freeCountedOurCredits != null) { anyPooled = true; pooled += (a.paidOurCredits ?? 0) + (a.freeCountedOurCredits ?? 0); }
+        if (a.freeCountedOurCredits != null) { anyFree = true; freeLeft += a.freeCountedOurCredits; }
+      }
+    }
+    for (const a of accounts) {
+      const poolExpired = a.freeBalanceNative != null && a.freeResetsAt != null && a.freeResetsAt.getTime() < now.getTime();
+      if (a.connectionType === "session" ? a.sessionState === "alive" : a.healthState === "healthy") connected++;
+      const expiringSoon = !poolExpired && a.freeBalanceNative != null && a.freeResetsAt != null
+        && a.freeResetsAt.getTime() - now.getTime() <= 7 * 24 * 60 * 60 * 1000;
+      if (a.healthState === "unhealthy" || a.sessionState === "expired" || a.sessionState === "unreachable" || expiringSoon) attention++;
+    }
+    const r2 = (n: number) => Math.round(n * 100) / 100;
+    return {
+      pooledOurCredits: anyPooled ? r2(pooled) : null,
+      freeOurCredits: anyFree ? r2(freeLeft) : null,
+      connectedCount: connected,
+      totalCount: accounts.length,
+      attentionCount: attention,
+    };
+  })();
+
   // ---- outcome sections ---------------------------------------------------
   const outcomeSections: OutcomeSectionView[] = (["call", "meeting"] as const).map((key) => {
     const up = UPGRADES[key];
@@ -434,12 +583,12 @@ export default async function AdminVendorsPage() {
     <div>
       <h1 className="text-[28px] font-semibold leading-tight">Vendors</h1>
       <p className="mt-1 max-w-3xl text-sm text-ink-soft">
-        One page for routing and accounts: per action, the vendor chain the router runs — in order — and,
-        inside each vendor, its accounts in fallback order. {totalAccounts} accounts · {totalConnected} connected.
+        Every vendor, its accounts and how many credits each one holds — {totalAccounts} accounts · {totalConnected} connected.
+        The Routing view shows the chain the router runs per action, in the engine&apos;s own order.
       </p>
 
       <div className="mt-6">
-        <AdminVendors sections={sections} notRouted={notRouted} outcomeSections={outcomeSections} supportedVendors={supportedVendors} usedKeyRefs={usedKeyRefs} />
+        <AdminVendors vendors={vendorSummaries} overview={overview} sections={sections} notRouted={notRouted} outcomeSections={outcomeSections} supportedVendors={supportedVendors} usedKeyRefs={usedKeyRefs} />
       </div>
 
       <h2 className="mt-12 text-lg font-semibold">Vendor tracking</h2>

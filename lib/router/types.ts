@@ -11,7 +11,10 @@ export type RouterActionKey =
   | "verify_email"
   | "enrich_person"
   | "enrich_company"
-  | "find_mobile";
+  | "find_mobile"
+  // AUD-271: platform-run action (Vertex AI via the Cloud Run identity);
+  // it has NO vendor chain and is never claimed by the external worker.
+  | "ai_write";
 
 export interface RowInput {
   firstName?: string;
@@ -23,6 +26,13 @@ export interface RowInput {
   linkedinUrl?: string;
   companyNumber?: string;
   query?: string;
+  // AUD-271 (ai_write): the lead's personalisation fields (identity +
+  // base scalars + enrichment scalars, whitelisted at job creation) and
+  // the pre-computed cache digest (brief + context + lead). Only the
+  // fields the writing job needs — AUD-253 payload discipline.
+  title?: string;
+  fields?: Record<string, string>;
+  aiCacheKey?: string;
 }
 
 export type AdapterErrorKind =

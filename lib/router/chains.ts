@@ -65,6 +65,12 @@ export const CHAINS: Record<RouterActionKey, ChainStep[]> = {
     { vendor: "Coresignal", pool: "any" },
   ],
   find_mobile: [],
+  // AUD-271: ai_write has NO vendor chain. It runs platform-side
+  // (Vertex AI via the Cloud Run runtime identity) through the internal
+  // runner in lib/router/ai-write-runner.ts. The empty chain keeps the
+  // engine refusing it if it is ever routed by mistake, and the worker
+  // claim path never hands ai_write jobs out (lib/router/jobs.ts).
+  ai_write: [],
 };
 
 export const PREMIUM_VENDORS = new Set(["People Data Labs", "Coresignal"]);

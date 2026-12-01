@@ -5,11 +5,12 @@ import Badge from "@/components/ui/Badge";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ACTIONS, COLUMN_ACTIONS, UPGRADES, creditWord, fmtCredits, type ActionKey } from "@/lib/pricing";
+import { aiWriteFieldLabel, parseAiWriteConfig, STANDARD_LEAD_FIELDS, type AiWriteConfig } from "@/lib/ai-write-config";
 import { useToasts } from "./Toasts";
 import { usePopoverDismiss } from "./usePopoverDismiss";
 
 export interface RowData { id: string; position: number; data: Record<string, any> }
-interface ColDef { id: string; actionKey: string; label: string }
+interface ColDef { id: string; actionKey: string; label: string; config?: string }
 
 const BASE_ORDER = ["company", "domain", "industry", "size", "location", "type", "description", "person", "title", "seniority", "linkedin"];
 const BASE_LABELS: Record<string, string> = {
@@ -87,6 +88,10 @@ function StatusPill({ result, running, progress }: { result?: any; running?: boo
   if (result.status === "found") pill = <span className="pill pill-green">✓ Found</span>;
   else if (result.status === "verified") pill = <span className="pill pill-green">✓ Verified</span>;
   else if (result.status === "done") pill = <span className="pill pill-green">✓ Enriched</span>;
+  else if (result.status === "written") pill = <span className="pill pill-green">✓ Written</span>;
+  else if (result.status === "fallback") pill = <span className="pill pill-yellow">Fallback</span>;
+  else if (result.status === "skipped") pill = <span className="pill pill-grey">Skipped</span>;
+  else if (result.status === "failed") pill = <span className="pill pill-red">Failed</span>;
   else if (result.status === "invalid") pill = <span className="pill pill-red">Invalid</span>;
   else pill = <span className="pill pill-red">Not found</span>;
   return (
@@ -127,12 +132,272 @@ function parseColumnState(raw: unknown): ColumnState {
   };
 }
 
+// AUD-271 price change (owner decision, 1 Dec 2026): a zero-price
+// action renders as "Free" wherever a per-row price is shown — never
+// "0 credits", and with no "/ row" tail. Write with AI is the free
+// action today; every other action keeps its credit wording.
+function priceText(credits: number): string {
+  return credits === 0 ? "Free" : `${fmtCredits(credits)} ${creditWord(credits)}`;
+}
+function pricePerRowText(credits: number): string {
+  return credits === 0 ? "Free" : `${fmtCredits(credits)} ${creditWord(credits)} / row`;
+}
+function approxPricePerRowText(credits: number): string {
+  return credits === 0 ? "Free" : `~${fmtCredits(credits)} ${creditWord(credits)} / row`;
+}
+
+// AUD-271: the Write with AI setup — written ONCE per column. The
+// brief, the output shape, what a row must have, an optional fallback
+// and example, and exactly which context the writing may use (the
+// workspace Knowledge Hub + the row's company website, fetched by us).
+// Every draft is checked against the row's facts before it lands.
+function AiWriteConfigModal({ tableId, col, baseKeys, onClose, onSaved }: {
+  tableId: string;
+  col: ColDef;
+  baseKeys: string[];
+  onClose: () => void;
+  onSaved: (config: AiWriteConfig) => void;
+}) {
+  const [cfg, setCfg] = useState<AiWriteConfig>(() => parseAiWriteConfig(col.config));
+  const [hub, setHub] = useState<{ sections: Array<{ title: string; hasContent: boolean }>; files: Array<{ name: string; hasContent: boolean }> } | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+  useEffect(() => {
+    fetch("/api/settings/ai-context")
+      .then((r) => r.json())
+      .then((j) => setHub({ sections: j.sections ?? [], files: j.files ?? [] }))
+      .catch(() => setHub({ sections: [], files: [] }));
+  }, []);
+  const sectionHas = (title: string) => hub?.sections.find((s) => s.title === title)?.hasContent ?? false;
+  const readableFiles = hub?.files.filter((f) => f.hasContent).length ?? 0;
+  const fieldOptions: Array<{ key: string; label: string }> = [
+    ...STANDARD_LEAD_FIELDS.map((k) => ({ key: k, label: aiWriteFieldLabel(k).replace(/^./, (c) => c.toUpperCase()) })),
+    ...baseKeys.filter((k) => !STANDARD_LEAD_FIELDS.includes(k)).map((k) => ({ key: k, label: BASE_LABELS[k] ?? k })),
+  ];
+  const toggleField = (key: string) =>
+    setCfg((c) => ({ ...c, requiredFields: c.requiredFields.includes(key) ? c.requiredFields.filter((f) => f !== key) : [...c.requiredFields, key] }));
+
+  async function save() {
+    setSaving(true);
+    setError("");
+    const res = await fetch(`/api/tables/${tableId}/columns`, {
+      method: "PATCH", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ columnId: col.id, config: cfg }),
+    });
+    const j = await res.json().catch(() => ({}));
+    setSaving(false);
+    if (!res.ok) { setError(j.error || "Could not save the setup."); return; }
+    onSaved(cfg);
+  }
+
+  const hubRow = (label: string, status: string, on: boolean, set: (v: boolean) => void) => (
+    <div className="flex items-center justify-between gap-3 py-1.5">
+      <div>
+        <div className="font-medium">{label}</div>
+        <div className="text-xs text-ink-soft">{status}</div>
+      </div>
+      <button type="button" role="switch" aria-checked={on} onClick={() => set(!on)}
+        className={`relative h-6 w-11 shrink-0 rounded-full transition-colors ${on ? "bg-accent" : "bg-line"}`}>
+        <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white shadow transition-all ${on ? "left-[22px]" : "left-0.5"}`} />
+      </button>
+    </div>
+  );
+
+  return (
+    <div className="fixed inset-0 z-[90] flex items-center justify-center p-4">
+      <div className="absolute inset-0 bg-ink/40" onClick={onClose} />
+      <div className="relative max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl bg-white p-5 shadow-2xl">
+        <div className="text-lg font-bold">Write with AI — set up this column</div>
+        <p className="mt-1 text-sm text-ink-soft">
+          Set it up once. Every row is then written from your brief, your Knowledge Hub and that row&apos;s own facts — nothing is invented: each draft is checked against the row&apos;s facts before it lands, and a draft that adds a number or a claim is rewritten or replaced with a brief-only version.
+        </p>
+        <div className="mt-4 space-y-4 text-sm">
+          <label className="block">
+            <span className="font-semibold">Brief</span>
+            <span className="mt-0.5 block text-xs text-ink-soft">What to say: your offer, the angle, the call to action, the tone.</span>
+            <textarea value={cfg.brief} onChange={(e) => setCfg({ ...cfg, brief: e.target.value })} rows={5}
+              placeholder="Example: Introduce our lunch service for offices in Amsterdam. Lead with one hot lunch a day, no ordering admin for the office manager. Ask for a 15-minute call next week. Friendly and plain, no hype."
+              className="mt-1.5 w-full rounded-md border border-line bg-white px-2.5 py-2 outline-none" />
+            {!cfg.brief.trim() && <span className="mt-1 block text-xs text-[#b3261e]">A brief is required before this column can run.</span>}
+          </label>
+
+          <div>
+            <span className="font-semibold">Write</span>
+            <div className="mt-1.5 grid grid-cols-2 gap-2">
+              {([["email", "Full email", "Subject line + body, up to about 120 words."], ["snippet", "Snippet", "1–3 sentences to drop into an email."]] as const).map(([mode, label, sub]) => (
+                <button key={mode} type="button" onClick={() => setCfg({ ...cfg, mode })}
+                  className={`rounded-lg border px-3 py-2 text-left ${cfg.mode === mode ? "border-accent bg-cream" : "border-line bg-white"}`}>
+                  <div className="font-medium">{label}</div>
+                  <div className="text-xs text-ink-soft">{sub}</div>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div>
+            <span className="font-semibold">Rows must have</span>
+            <span className="mt-0.5 block text-xs text-ink-soft">A row missing one of these is skipped and charged nothing — or gets the fallback text below.</span>
+            <div className="mt-1.5 flex flex-wrap gap-1.5">
+              {fieldOptions.map((f) => (
+                <button key={f.key} type="button" onClick={() => toggleField(f.key)}
+                  className={`rounded-md border border-line px-2.5 py-1 text-xs font-medium ${cfg.requiredFields.includes(f.key) ? "bg-ink text-white" : "bg-white"}`}>
+                  {f.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <label className="block">
+            <span className="font-semibold">Fallback text (optional)</span>
+            <span className="mt-0.5 block text-xs text-ink-soft">Used for rows missing a required field, marked as fallback in the cell. Leave empty to skip those rows instead.</span>
+            <input value={cfg.fallbackText} onChange={(e) => setCfg({ ...cfg, fallbackText: e.target.value })}
+              placeholder="We help teams like yours — happy to share how it works on a short call."
+              className="mt-1.5 w-full rounded-md border border-line bg-white px-2.5 py-1.5 outline-none" />
+          </label>
+
+          <label className="block">
+            <span className="font-semibold">Example email (optional)</span>
+            <span className="mt-0.5 block text-xs text-ink-soft">Paste an email you like. The writing mirrors its structure and tone — never its facts.</span>
+            <textarea value={cfg.exampleEmail} onChange={(e) => setCfg({ ...cfg, exampleEmail: e.target.value })} rows={4}
+              className="mt-1.5 w-full rounded-md border border-line bg-white px-2.5 py-2 outline-none" />
+          </label>
+
+          <div>
+            <span className="font-semibold">Context the writing may use</span>
+            <div className="mt-1 divide-y divide-line">
+              {hubRow("Company Description", hub === null ? "Loading your Knowledge Hub…" : sectionHas("Company Description") ? "From your Knowledge Hub" : "Not written yet — the writing goes without it", cfg.useCompanyDescription, (v) => setCfg({ ...cfg, useCompanyDescription: v }))}
+              {hubRow("Ideal Customer Profile", hub === null ? "Loading your Knowledge Hub…" : sectionHas("Ideal Customer Profile") ? "From your Knowledge Hub" : "Not written yet — the writing goes without it", cfg.useIcp, (v) => setCfg({ ...cfg, useIcp: v }))}
+              {hubRow("Buyer Personas", hub === null ? "Loading your Knowledge Hub…" : sectionHas("Buyer Personas") ? "From your Knowledge Hub" : "Not written yet — the writing goes without it", cfg.usePersonas, (v) => setCfg({ ...cfg, usePersonas: v }))}
+              {hubRow("Attached files", hub === null ? "Loading your Knowledge Hub…" : readableFiles > 0 ? `${readableFiles} ${readableFiles === 1 ? "file" : "files"} with readable text — tone guides and messaging you uploaded` : "No readable files attached", cfg.useFiles, (v) => setCfg({ ...cfg, useFiles: v }))}
+              {hubRow("Company website facts", "Our fetcher reads each row's company homepage and uses the company's own words as facts. The writer never browses on its own.", cfg.useWebsiteFacts, (v) => setCfg({ ...cfg, useWebsiteFacts: v }))}
+            </div>
+          </div>
+
+          <div className="rounded-lg bg-cream px-3.5 py-2.5">
+            Free — Write with AI costs no credits. Rows are written fresh or a saved result is reused; either way nothing is charged, and skipped and fallback rows are free too.
+          </div>
+          {error && <div className="rounded-lg border border-[#b3261e] bg-[#fdecea] px-3.5 py-2.5">{error}</div>}
+        </div>
+        <div className="mt-5 flex gap-2">
+          <button onClick={save} disabled={saving} className="flex-1 rounded-md bg-accent px-4 py-2 font-medium text-white hover:bg-accent-dark disabled:opacity-50">
+            {saving ? "Saving…" : "Save setup"}
+          </button>
+          <button onClick={onClose} className="rounded-md border border-line bg-white px-4 py-2 font-medium">Cancel</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// AUD-271 gate W-02: the full text behind a Write with AI cell. The
+// grid cell only fits a truncated preview, so this is where the user
+// actually reads (and copies) the email or snippet written for them.
+// Skipped and failed cells show their plain reason here instead.
+// Same modal shell as the column setup — no new design language.
+const AI_FAILED_REASONS: Record<string, string> = {
+  no_brief: "This column had no brief when it ran — write the brief first, then run it again. Nothing was charged.",
+  ai_not_configured: "Write with AI is not set up on this deployment yet. Nothing was charged.",
+  insufficient_credits: "There were not enough credits to write this row. Nothing was charged for it.",
+};
+
+function AiCellDetailModal({ row, col, onClose, onCopy }: {
+  row: RowData;
+  col: ColDef;
+  onClose: () => void;
+  onCopy: (text: string) => void;
+}) {
+  const result = row.data[`col_${col.id}`];
+  const payload = (result?.payload ?? {}) as { text?: string; mode?: string; missing?: string[]; reason?: string; error?: string; fallback?: boolean; fabrication?: boolean };
+  const text = String(payload.text ?? result?.value ?? "");
+  const leadLine = [row.data.person ?? row.data.fullName, row.data.title, row.data.company]
+    .filter((v) => typeof v === "string" && v.trim())
+    .join(" · ");
+  // Full emails are stored as one text whose first line is the
+  // subject; split it out so the reader sees subject and body the
+  // way they will be sent.
+  let subject = "";
+  let body = text;
+  if (result?.status === "written" && payload.mode !== "snippet") {
+    const nl = text.indexOf("\n");
+    const first = nl >= 0 ? text.slice(0, nl) : text;
+    if (/^subject:/i.test(first)) {
+      subject = first.replace(/^subject:\s*/i, "");
+      body = (nl >= 0 ? text.slice(nl + 1) : "").replace(/^\n+/, "");
+    }
+  }
+
+  return (
+    <div className="fixed inset-0 z-[90] flex items-center justify-center p-4">
+      <div className="absolute inset-0 bg-ink/40" onClick={onClose} />
+      <div className="relative max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl bg-white p-5 shadow-2xl">
+        <div className="text-lg font-bold">{col.label}</div>
+        {leadLine && <p className="mt-0.5 text-sm text-ink-soft">{leadLine}</p>}
+        <div className="mt-2 flex items-center gap-1.5">
+          {result?.status === "written" && <span className="pill pill-green">✓ Written</span>}
+          {result?.status === "fallback" && <span className="pill pill-yellow">Fallback</span>}
+          {result?.status === "skipped" && <span className="pill pill-grey">Skipped</span>}
+          {result?.status === "failed" && <span className="pill pill-red">Failed</span>}
+          {result?.cached && <span className="pill pill-cache">CACHE</span>}
+          {result?.sandbox && <span className="tag-beta">SANDBOX</span>}
+          {result?.demo && <span className="tag-beta">SAMPLE</span>}
+        </div>
+
+        {result?.status === "written" && (
+          <div className="mt-4 space-y-3 text-sm">
+            {subject && (
+              <div>
+                <div className="text-xs font-semibold uppercase tracking-wide text-ink-soft">Subject</div>
+                <div className="mt-1 font-medium">{subject}</div>
+              </div>
+            )}
+            <div>
+              <div className="text-xs font-semibold uppercase tracking-wide text-ink-soft">{payload.mode === "snippet" ? "Snippet" : "Body"}</div>
+              <p className="mt-1 whitespace-pre-wrap">{body}</p>
+            </div>
+          </div>
+        )}
+
+        {result?.status === "fallback" && (
+          <div className="mt-4 text-sm">
+            <p className="whitespace-pre-wrap">{text}</p>
+            <p className="mt-3 rounded-lg bg-cream px-3.5 py-2.5">
+              {payload.fabrication
+                ? "The first draft for this row added facts that are not in the row's data, so this brief-only version was used instead. This row was not charged."
+                : Array.isArray(payload.missing) && payload.missing.length > 0
+                  ? `This row is missing ${payload.missing.map((f) => aiWriteFieldLabel(f)).join(", ")}, so the fallback text from the column setup was used. This row was not charged.`
+                  : "The fallback text from the column setup was used for this row. This row was not charged."}
+            </p>
+          </div>
+        )}
+
+        {result?.status === "skipped" && (
+          <p className="mt-4 text-sm">{payload.reason ?? result?.value ?? "This row was skipped. It was not charged."}</p>
+        )}
+
+        {result?.status === "failed" && (
+          <p className="mt-4 text-sm">{AI_FAILED_REASONS[String(payload.error ?? "")] ?? payload.error ?? "The writing failed for this row. Nothing was charged."}</p>
+        )}
+
+        <div className="mt-5 flex gap-2">
+          {(result?.status === "written" || result?.status === "fallback") && text && (
+            <button onClick={() => onCopy(text)} className="flex-1 rounded-md bg-accent px-4 py-2 font-medium text-white hover:bg-accent-dark">
+              Copy
+            </button>
+          )}
+          <button onClick={onClose} className="flex-1 rounded-md border border-line bg-white px-4 py-2 font-medium">Close</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export default function TableView({
   table, initialRows, initialColumns, initialColumnState,
 }: {
   table: {
     id: string; name: string; sourceType: string; sandboxOf?: string;
-    hubspot?: { listName: string; lastSyncAt: string | null; lastSyncUpdated: number | null };
+    hubspot?: { listName: string; lastSyncAt: string | null; lastSyncUpdated: number | null; lastSyncCreated: number | null };
+    hubspotConnected?: boolean;
   };
   initialRows: RowData[];
   initialColumns: ColDef[];
@@ -182,11 +447,18 @@ export default function TableView({
   const [sandbox, setSandbox] = useState(isSandboxCopy);
   const [sandboxWelcome, setSandboxWelcome] = useState(false);
   const [sandboxBusy, setSandboxBusy] = useState(false);
-  // HubSpot sync-back state (only for tables imported from HubSpot).
+  // HubSpot sync-back state (AUD-276: every table can sync — the
+  // button shows whenever the workspace has a HubSpot connection; the
+  // last-sync line is live state written by the sync route, never
+  // placeholder text).
   const [hsSyncBusy, setHsSyncBusy] = useState(false);
-  const [hsLastSync, setHsLastSync] = useState<{ at: string; updated: number } | null>(
+  const [hsLastSync, setHsLastSync] = useState<{ at: string; updated: number; created: number } | null>(
     table.hubspot?.lastSyncAt
-      ? { at: table.hubspot.lastSyncAt, updated: table.hubspot.lastSyncUpdated ?? 0 }
+      ? {
+          at: table.hubspot.lastSyncAt,
+          updated: table.hubspot.lastSyncUpdated ?? 0,
+          created: table.hubspot.lastSyncCreated ?? 0,
+        }
       : null,
   );
 
@@ -196,12 +468,22 @@ export default function TableView({
     const j = await res.json().catch(() => ({}));
     setHsSyncBusy(false);
     if (!res.ok) { push("HubSpot sync failed", j.error || ""); return; }
-    setHsLastSync({ at: j.syncedAt, updated: j.updated });
-    const parts = [`${j.updated} contact${j.updated === 1 ? "" : "s"} updated in HubSpot.`];
+    setHsLastSync({ at: j.syncedAt, updated: j.updated, created: j.created ?? 0 });
+    // The toast states the REAL counts the route reports — created,
+    // updated, unchanged ("nothing to send") kept separate, and every
+    // skip with its reason.
+    const parts: string[] = [];
+    if (j.created) parts.push(`${j.created} contact${j.created === 1 ? "" : "s"} created in HubSpot.`);
+    if (j.updated) parts.push(`${j.updated} contact${j.updated === 1 ? "" : "s"} updated in HubSpot.`);
+    if (j.unchanged && !j.created && !j.updated) parts.push("Nothing to send — already up to date.");
+    else if (j.unchanged) parts.push(`${j.unchanged} already up to date.`);
+    if (j.skippedNoEmail) parts.push(`${j.skippedNoEmail} skipped — no email.`);
+    if (j.skippedDuplicate) parts.push(`${j.skippedDuplicate} skipped — duplicate${j.skippedDuplicate === 1 ? "" : "s"}.`);
     if (j.unmatched) parts.push(`${j.unmatched} not found in HubSpot.`);
-    if (j.noResult) parts.push(`${j.noResult} row${j.noResult === 1 ? "" : "s"} had no result to sync yet.`);
-    if (j.errors?.length) parts.push(`${j.errors.length} could not be updated.`);
-    push("Results synced to HubSpot", parts.join(" "));
+    if (j.noResult) parts.push(`${j.noResult} row${j.noResult === 1 ? "" : "s"} had nothing to sync yet.`);
+    if (j.errors?.length) parts.push(`${j.errors.length} could not be synced.`);
+    if (parts.length === 0) parts.push("No rows to sync.");
+    push("Synced to HubSpot", parts.join(" "));
   }
   const [reviewOpen, setReviewOpen] = useState(false);
   const [reviewChanges, setReviewChanges] = useState<Array<{ kind: string; summary: string }> | null>(null);
@@ -267,6 +549,18 @@ export default function TableView({
   // Credit system (F11): live balance + cost-preview confirmation before a run.
   const [balance, setBalance] = useState<number | null>(null);
   const [runConfirm, setRunConfirm] = useState<{ col: ColDef; pending: number; reruns: number; est: number; cached: number; total: number; scope: string; singleRow?: RowData; rowRun?: { row: RowData; items: Array<{ col: ColDef; est: number; cached: number }> } } | null>(null);
+  // AUD-276: the in-table result line — the most recent COMPLETED run
+  // on this table, in the run's real numbers (results and charges as
+  // the run route returned them, never the pre-run estimate). Set by
+  // every run entry point when its run finishes; the next completed
+  // run replaces it. The user stays in the table — Usage is a place
+  // visited on purpose, never a landing page after a run.
+  const [lastRun, setLastRun] = useState<{ label: string; found: number; total: number; charged: number; sandbox: boolean } | null>(null);
+  function recordRun(label: string, results: Array<{ status?: string } | undefined>, chargedTotal: number, isSandbox: boolean) {
+    if (results.length === 0) return;
+    const found = results.filter((r) => r && (r.status === "found" || r.status === "verified" || r.status === "done")).length;
+    setLastRun({ label, found, total: results.length, charged: chargedTotal, sandbox: isSandbox });
+  }
   // SP-01: in-app dialogs for Delete column / Delete row / Delete table /
   // Rename table. The old handlers called the browser's native
   // confirm()/prompt(), which embedded and automated browsing contexts
@@ -300,6 +594,14 @@ export default function TableView({
     tableDialogBusyRef.current = false;
     setTableDialogBusy(false);
   }
+  // AUD-271: the Write with AI setup modal (brief etc.) and the
+  // background job's progress while a writing run is in flight.
+  const [aiConfigCol, setAiConfigCol] = useState<ColDef | null>(null);
+  const [aiJob, setAiJob] = useState<{ colId: string; found: number; total: number } | null>(null);
+  // AUD-271 gate W-02: the full text behind a Write with AI cell,
+  // opened by clicking the cell (the grid only shows a truncated
+  // preview of what was written).
+  const [cellDetail, setCellDetail] = useState<{ rowId: string; colId: string } | null>(null);
 
   async function refreshBalance() {
     try {
@@ -307,6 +609,20 @@ export default function TableView({
       const j = await res.json();
       if (res.ok) setBalance(j.balance);
     } catch { /* balance stays as-is */ }
+  }
+
+  // AUD-271 gate W-01: refetch the table's rows and swap them into the
+  // grid. Router-run results are written into the rows by the job
+  // itself (platform runner / worker), not returned to this component,
+  // and router.refresh() does not reset the rows state — without this
+  // the grid kept showing "Not run" until a manual reload even though
+  // the run had finished and charged.
+  async function refreshRows() {
+    try {
+      const res = await fetch(`/api/tables/${table.id}/rows`);
+      const j = await res.json().catch(() => ({}));
+      if (res.ok && Array.isArray(j.rows)) setRows(j.rows);
+    } catch { /* rows stay as-is */ }
   }
 
   useEffect(() => {
@@ -501,7 +817,7 @@ export default function TableView({
       const v = row.data[`col_${colId}`];
       if (v?.value) return String(v.value);
       if (!v) return "Not run";
-      return v.status === "found" ? "Found" : v.status === "verified" ? "Verified" : v.status === "done" ? "Enriched" : v.status === "invalid" ? "Invalid" : "Not found";
+      return v.status === "found" ? "Found" : v.status === "verified" ? "Verified" : v.status === "done" ? "Enriched" : v.status === "written" ? "Written" : v.status === "fallback" ? "Fallback text" : v.status === "skipped" ? "Skipped" : v.status === "failed" ? "Failed" : v.status === "invalid" ? "Invalid" : "Not found";
     }
     if (baseKey) return String(row.data[baseKey] ?? "");
     return "";
@@ -581,8 +897,20 @@ export default function TableView({
   // Run ONE cell through the same cost-preview modal and per-row route as
   // a column run (AUD-154 scope rules, AUD-221 name split, cache + ledger
   // all live in the route - a single cell is just a one-row scope).
+  // AUD-271: a Write with AI column with no brief cannot run — send
+  // the user to the brief instead of quoting a run that would write
+  // nothing (and charge nothing).
+  function aiBriefMissing(col: ColDef): boolean {
+    return col.actionKey === "ai_write" && !parseAiWriteConfig(col.config).brief.trim();
+  }
+
   async function requestRunCell(col: ColDef, row: RowData) {
     if (runningCol) return;
+    if (aiBriefMissing(col)) {
+      setAiConfigCol(col);
+      push("Write the brief first", "This column needs a brief — what to say, the angle and the call to action — before it can write.");
+      return;
+    }
     const def = ACTIONS[col.actionKey as ActionKey];
     let est = sandbox ? 0 : def.credits;
     let cached = 0;
@@ -593,8 +921,10 @@ export default function TableView({
     setRunConfirm({ col, pending: 1, reruns: 0, est, cached, total: 1, scope: "1 row", singleRow: row });
   }
 
-  async function runSingleCell(col: ColDef, row: RowData) {
+  async function runSingleCell(col: ColDef, row: RowData, collect?: Array<{ result?: { status?: string }; charged: number }>) {
     if (runningCol) return;
+    // AUD-271: Write with AI cells run through the background job path.
+    if (col.actionKey === "ai_write") { await runAiColumn(col, [row.id]); return; }
     stopRef.current = false;
     setRunningCol(col.id);
     for (let p = 0; p <= 90; p += 30) {
@@ -615,6 +945,10 @@ export default function TableView({
     }
     if (!res.ok) { push("Run failed", j.error || ""); return; }
     setRows((rs) => rs.map((r) => r.id === row.id ? { ...r, data: { ...r.data, [`col_${col.id}`]: j.result } } : r));
+    // AUD-276 result line: a row run collects its cells and records
+    // ONE line at the end; a lone cell records its own line.
+    if (collect) collect.push({ result: j.result, charged: j.charged ?? 0 });
+    else recordRun(col.label, [j.result], j.charged ?? 0, sandbox);
     refreshBalance();
     push(
       `Ran 1 cell in “${col.label}”`,
@@ -656,11 +990,14 @@ export default function TableView({
   async function runRowCells(row: RowData, cols: ColDef[]) {
     // Runs the row's pending cells one by one through the per-cell route
     // (same price, cache and ledger per cell); runSingleCell toasts per
-    // cell, and the balance refreshes at the end.
+    // cell, and the balance refreshes at the end. AUD-276: the cells
+    // collect into ONE result line for the whole row run.
+    const collected: Array<{ result?: { status?: string }; charged: number }> = [];
     for (const col of cols) {
       if (stopRef.current) break;
-      await runSingleCell(col, row);
+      await runSingleCell(col, row, collected);
     }
+    recordRun("Row run", collected.map((c) => c.result), collected.reduce((s, c) => s + c.charged, 0), sandbox);
     refreshBalance();
   }
 
@@ -1053,7 +1390,11 @@ export default function TableView({
     });
     const j = await res.json().catch(() => ({}));
     if (!res.ok) { push("Add column failed", j.error || ""); return; }
-    setColumns((c) => [...c, { id: j.column.id, actionKey, label: def.label }]);
+    const newCol: ColDef = { id: j.column.id, actionKey, label: def.label, config: j.column.config ?? "{}" };
+    setColumns((c) => [...c, newCol]);
+    // AUD-271: a Write with AI column is set up once, before it can
+    // run — open its brief straight away (Claygent's in-flow builder).
+    if (actionKey === "ai_write") setAiConfigCol(newCol);
     // AUD-250: close the Tools panel after a successful add. It used to
     // stay open and cover the new column's ▶ run button — the toast tells
     // the user to press ▶, but the panel sits on top of it, and a click
@@ -1061,7 +1402,7 @@ export default function TableView({
     // column (probe7). Sculptor suggestion cards pass keepToolsOpen: they
     // open the panel deliberately after adding.
     if (!opts?.keepToolsOpen) setToolsOpen(false);
-    push(`Added column “${def.label}”`, `${fmtCredits(def.credits)} ${creditWord(def.credits)}/row. Press ▶ at the top of the column to run it.`);
+    push(`Added column “${def.label}”`, def.credits === 0 ? "Free. Press ▶ at the top of the column to run it." : `${fmtCredits(def.credits)} ${creditWord(def.credits)}/row. Press ▶ at the top of the column to run it.`);
   }
 
   // AUD-146: a cell whose last run came back "not_found" is NOT a finished
@@ -1070,7 +1411,9 @@ export default function TableView({
   // can be re-run. A stored result with any other status is final.
   function cellNeedsRun(r: RowData, colId: string) {
     const v = r.data[`col_${colId}`];
-    return !v || v.status === "not_found";
+    // AUD-271: a failed Write with AI cell can be re-run too (the
+    // failure charged 0 — e.g. the AI leg was not configured yet).
+    return !v || v.status === "not_found" || v.status === "failed";
   }
 
   // Cost preview first (F11): per-row price + estimated total for the rows
@@ -1080,6 +1423,11 @@ export default function TableView({
   // preview endpoint, same keys as the run route) instead of full price.
   async function requestRun(col: ColDef) {
     if (runningCol) return;
+    if (aiBriefMissing(col)) {
+      setAiConfigCol(col);
+      push("Write the brief first", "This column needs a brief — what to say, the angle and the call to action — before it can write.");
+      return;
+    }
     const pendingRows = runScopeRows.filter((r) => cellNeedsRun(r, col.id));
     const pending = pendingRows.length;
     if (pending === 0) {
@@ -1097,13 +1445,101 @@ export default function TableView({
     setRunConfirm({ col, pending, reruns, est, cached, total: runScopeRows.length, scope: runScopeLabel });
   }
 
+  // AUD-271: Write with AI runs as ONE background RouterJob (the
+  // platform writes platform-side and results land in the column when
+  // the job completes) — create it, then poll until it is done and
+  // refresh the table. The completion toast states the job's real
+  // found count and its exact charged total.
+  async function runAiColumn(col: ColDef, onlyRowIds?: string[]) {
+    if (runningCol) return;
+    const scope = onlyRowIds
+      ? rows.filter((r) => onlyRowIds.includes(r.id))
+      : runScopeRows.filter((r) => cellNeedsRun(r, col.id));
+    if (scope.length === 0) {
+      push("Column already complete", "Every row in scope already has a result - nothing left to run.");
+      return;
+    }
+    setRunningCol(col.id);
+    setAiJob({ colId: col.id, found: 0, total: scope.length });
+    try {
+      const res = await fetch("/api/router-jobs", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ tableId: table.id, columnId: col.id, rowIds: scope.map((r) => r.id), sample: sandbox }),
+      });
+      const j = await res.json().catch(() => ({}));
+      if (res.status === 402) {
+        push("Out of credits - stopped safely", "Only completed rows were charged; your balance never goes negative. Top up credits from the wallet in the left sidebar or the Usage page, then run again.");
+        return;
+      }
+      if (!res.ok || !j.jobId) { push("Run failed", j.error || ""); return; }
+      const jobId = j.jobId as string;
+      // Poll the job until it finishes (writing a full column takes a
+      // few seconds; cap the wait so a stuck job never traps the UI).
+      // W-01: as the written count moves, pull the fresh rows into the
+      // grid so cells fill in live; one last pull at the end covers
+      // the skipped / fallback / failed cells, which never move the
+      // found count but must still render.
+      let job: any = null;
+      let seenFound = -1;
+      for (let i = 0; i < 160; i++) {
+        await new Promise((r) => setTimeout(r, 1500));
+        const g = await fetch(`/api/router-jobs?tableId=${table.id}`).then((x) => x.json()).catch(() => ({}));
+        job = (g.jobs ?? []).find((x: any) => x.id === jobId) ?? null;
+        if (job) {
+          setAiJob({ colId: col.id, found: job.foundRows ?? 0, total: job.totalRows ?? scope.length });
+          if ((job.foundRows ?? 0) !== seenFound) {
+            seenFound = job.foundRows ?? 0;
+            void refreshRows();
+          }
+        }
+        if (job && (job.status === "done" || job.status === "failed")) break;
+      }
+      await refreshRows();
+      refreshBalance();
+      if (!job) {
+        push("Still writing", "The run is taking longer than expected — refresh the table in a moment to see the results.");
+      } else if (job.status === "failed") {
+        push("Run failed", job.error || "");
+      } else if (job.error) {
+        push("Nothing was written", job.error);
+      } else {
+        push(
+          `Completed column “${col.label}”`,
+          sandbox
+            ? `${job.foundRows}/${job.totalRows} rows written · SANDBOX - no credits charged.`
+            : (job.charged ?? 0) > 0
+              ? `${job.foundRows}/${job.totalRows} rows written · charged ${fmtCredits(job.charged ?? 0)} ${creditWord(job.charged ?? 0)}. Rows missing a required field were skipped for free.`
+              : `${job.foundRows}/${job.totalRows} rows written · Free — no credits charged.`,
+        );
+        // AUD-276: the in-table result line. The normal runColumn path
+        // records it; this ai_write path never did, so a completed
+        // Write run left no line under the toolbar. The counts are the
+        // job's own aggregates (foundRows / totalRows / charged) — the
+        // same numbers the toast above states.
+        recordRun(
+          col.label,
+          Array.from({ length: job.totalRows ?? scope.length }, (_, i) => ({ status: i < (job.foundRows ?? 0) ? "found" : "not_found" })),
+          job.charged ?? 0,
+          sandbox,
+        );
+      }
+    } finally {
+      setAiJob(null);
+      setRunningCol(null);
+      router.refresh();
+    }
+  }
+
   async function runColumn(col: ColDef) {
     if (runningCol) return;
+    // AUD-271: Write with AI columns run through the background job path.
+    if (col.actionKey === "ai_write") { await runAiColumn(col); return; }
     stopRef.current = false;
     setRunningCol(col.id);
     // AUD-154: run only the scope the dialog previewed - never the whole table.
     const scopeRows = [...runScopeRows];
     let charged = 0, cachedCount = 0, done = 0;
+    const ranResults: Array<{ status?: string } | undefined> = [];
     for (const row of scopeRows) {
       if (stopRef.current) break;
       if (row.data[`col_${col.id}`] && row.data[`col_${col.id}`].status !== "not_found") { done++; continue; } // AUD-146: not_found cells re-run
@@ -1123,12 +1559,14 @@ export default function TableView({
       }
       if (!res.ok) { push("Run failed", j.error || ""); break; }
       charged += j.charged ?? 0;
+      ranResults.push(j.result);
       if (j.result?.cached) cachedCount++;
       done++;
       setRows((rs) => rs.map((r) => r.id === row.id ? { ...r, data: { ...r.data, [`col_${col.id}`]: j.result } } : r));
     }
     setRunningCell(null);
     setRunningCol(null);
+    recordRun(col.label, ranResults, charged, sandbox);
     refreshBalance();
     push(
       `Completed column “${col.label}”`,
@@ -1167,6 +1605,8 @@ export default function TableView({
       if (e.key !== "Escape") return;
       if (tableDialog) { if (!tableDialogBusy) setTableDialog(null); }
       else if (runConfirm) setRunConfirm(null);
+      else if (cellDetail) setCellDetail(null);
+      else if (aiConfigCol) setAiConfigCol(null);
       else if (upgradeType && !placingUpgrade) setUpgradeType(null);
       else if (sandboxWelcome) setSandboxWelcome(false);
       else if (reviewOpen) setReviewOpen(false);
@@ -1176,7 +1616,7 @@ export default function TableView({
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, [tableDialog, tableDialogBusy, runConfirm, upgradeType, placingUpgrade, toolsOpen, sculptorOpen, historyOpen, sandboxWelcome, reviewOpen]);
+  }, [tableDialog, tableDialogBusy, runConfirm, cellDetail, aiConfigCol, upgradeType, placingUpgrade, toolsOpen, sculptorOpen, historyOpen, sandboxWelcome, reviewOpen]);
   const [defForm, setDefForm] = useState({ titles: "", seniority: [] as string[], companySize: "", industry: "", geography: "", exclusions: "", calendarLink: "" });
   const [rejections, setRejections] = useState<Array<{ person: string; reason: string }>>([]);
 
@@ -1346,22 +1786,32 @@ export default function TableView({
               Sandbox Mode
             </button>
           )}
-          {table.hubspot && !isSandboxCopy && (
-            <>
-              <button
-                onClick={syncToHubSpot}
-                disabled={hsSyncBusy}
-                title={table.hubspot.listName ? `Imported from the HubSpot list “${table.hubspot.listName}”` : "Imported from HubSpot"}
-                className="rounded-md bg-[#e8590c] px-2.5 py-1 text-xs font-medium text-white hover:bg-[#d9480f] disabled:opacity-50"
+          {!isSandboxCopy && (
+            table.hubspotConnected ? (
+              <>
+                <button
+                  onClick={syncToHubSpot}
+                  disabled={hsSyncBusy}
+                  title={table.hubspot?.listName ? `Imported from the HubSpot list “${table.hubspot.listName}” — sync its results back` : "Push this table's rows to your HubSpot contacts — matches update, new rows are created"}
+                  className="rounded-md bg-[#e8590c] px-2.5 py-1 text-xs font-medium text-white hover:bg-[#d9480f] disabled:opacity-50"
+                >
+                  {hsSyncBusy ? "Syncing…" : "Sync to HubSpot"}
+                </button>
+                {hsLastSync && (
+                  <span className="hidden self-center text-xs text-ink-soft md:inline">
+                    Last synced {new Date(hsLastSync.at).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })} · {hsLastSync.updated} updated{hsLastSync.created ? ` · ${hsLastSync.created} created` : ""}
+                  </span>
+                )}
+              </>
+            ) : (
+              <Link
+                href="/app/settings/connections?connect=hubspot"
+                title="Connect HubSpot to push this table's rows back to your contacts"
+                className="rounded-md border border-[#e8590c] bg-white px-2.5 py-1 text-xs font-medium text-[#d9480f] hover:bg-[#fff4e8]"
               >
-                {hsSyncBusy ? "Syncing…" : "Sync results to HubSpot"}
-              </button>
-              {hsLastSync && (
-                <span className="hidden self-center text-xs text-ink-soft md:inline">
-                  Last synced {new Date(hsLastSync.at).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })} · {hsLastSync.updated} updated
-                </span>
-              )}
-            </>
+                Connect HubSpot to sync
+              </Link>
+            )
           )}
           <button onClick={() => setSculptorOpen(true)} className="rounded-md border border-line bg-white px-2.5 py-1 text-xs font-medium hover:bg-[#f7f7f5]">Sculptor</button>
           <button onClick={() => setToolsOpen(true)} className="rounded-md bg-accent px-2.5 py-1 text-xs font-medium text-white hover:bg-accent-dark">Tools</button>
@@ -1524,6 +1974,17 @@ export default function TableView({
       )}
 
 
+      {/* AUD-276: the last completed run on this table, in its real
+          numbers — found / not found counted from the results the run
+          returned, charged summed from its actual charges. Replaced
+          by the next completed run; never a link, never a detour. */}
+      {lastRun && (
+        <div className="mt-3 flex flex-wrap items-center gap-x-2 rounded-lg border border-line bg-[#f9f8f6] px-3 py-2 text-xs text-ink-soft">
+          <span className="font-semibold text-ink">Last run{lastRun.sandbox ? " (sandbox)" : ""} — {lastRun.label}:</span>
+          <span>found {lastRun.found} of {lastRun.total} · not found {lastRun.total - lastRun.found} · charged {fmtCredits(lastRun.charged)} {creditWord(lastRun.charged)}</span>
+        </div>
+      )}
+
       {/* Selection / upgrade bar */}
       {selected.size > 0 && (
         <div className="mt-3 flex flex-wrap items-center gap-2 rounded-lg bg-ink px-3 py-2.5 text-white">
@@ -1592,13 +2053,13 @@ export default function TableView({
                         className="truncate text-left text-[13px] font-medium text-ink-soft hover:text-ink"
                       >
                         {colState.pinned.includes(c.id) ? "📌 " : ""}{c.label}
-                        {c.kind === "action" ? ` · ${fmtCredits(ACTIONS[c.col!.actionKey as ActionKey]?.credits ?? 0)} ${creditWord(ACTIONS[c.col!.actionKey as ActionKey]?.credits ?? 0)}` : ""}
+                        {c.kind === "action" ? ` · ${priceText(ACTIONS[c.col!.actionKey as ActionKey]?.credits ?? 0)}` : ""}
                       </button>
                       {c.kind === "action" && (
                         <button
                           onClick={() => requestRun(c.col!)}
                           disabled={runningCol === c.col!.id}
-                          title={`Run column · ${fmtCredits(ACTIONS[c.col!.actionKey as ActionKey]?.credits ?? 0)} ${creditWord(ACTIONS[c.col!.actionKey as ActionKey]?.credits ?? 0)} / row · ${runScopeLabel}`}
+                          title={`Run column · ${pricePerRowText(ACTIONS[c.col!.actionKey as ActionKey]?.credits ?? 0)} · ${runScopeLabel}`}
                           className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-accent text-[10px] text-white disabled:opacity-50"
                         >▶</button>
                       )}
@@ -1611,7 +2072,7 @@ export default function TableView({
                       {c.kind === "action" && (
                         <button onClick={() => { setColMenuId(null); requestRun(c.col!); }} title={`Runs ${runScopeLabel}`} className={MENU_ITEM}>
                           <MenuIcon name="run" />Run column
-                          <span className="ml-auto text-xs text-ink-soft">{fmtCredits(ACTIONS[c.col!.actionKey as ActionKey]?.credits ?? 0)} {creditWord(ACTIONS[c.col!.actionKey as ActionKey]?.credits ?? 0)} / row</span>
+                          <span className="ml-auto text-xs text-ink-soft">{pricePerRowText(ACTIONS[c.col!.actionKey as ActionKey]?.credits ?? 0)}</span>
                         </button>
                       )}
                       <button onClick={() => insertColumn(c, "left")} className={MENU_ITEM}><MenuIcon name="left" />Insert column left</button>
@@ -1704,16 +2165,19 @@ export default function TableView({
                     const pill = (
                       <StatusPill
                         result={r.data[`col_${c.col!.id}`]}
-                        running={runningCell?.col === c.col!.id && runningCell?.row === r.id}
-                        progress={runningCell?.progress}
+                        running={(runningCell?.col === c.col!.id && runningCell?.row === r.id) || (aiJob?.colId === c.col!.id && !r.data[`col_${c.col!.id}`])}
+                        progress={aiJob?.colId === c.col!.id ? (aiJob.total > 0 ? Math.round((aiJob.found / aiJob.total) * 100) : 0) : runningCell?.progress}
                       />
                     );
                     return (
-                      <td key={c.id} onContextMenu={(e) => openCellMenu(e, r, c.col!.id, null)} className="whitespace-nowrap px-3 py-1.5">
+                      <td key={c.id} onContextMenu={(e) => openCellMenu(e, r, c.col!.id, null)}
+                        onClick={c.col!.actionKey === "ai_write" && r.data[`col_${c.col!.id}`] ? () => setCellDetail({ rowId: r.id, colId: c.col!.id }) : undefined}
+                        title={c.col!.actionKey === "ai_write" && r.data[`col_${c.col!.id}`] ? "View the full text" : undefined}
+                        className={`whitespace-nowrap px-3 py-1.5 ${c.col!.actionKey === "ai_write" && r.data[`col_${c.col!.id}`] ? "cursor-pointer" : ""}`}>
                         {needsRun ? (
                           <button
                             onClick={() => void requestRunCell(c.col!, r)}
-                            title={`Run this cell · ${fmtCredits(ACTIONS[c.col!.actionKey as ActionKey]?.credits ?? 0)} ${creditWord(ACTIONS[c.col!.actionKey as ActionKey]?.credits ?? 0)}`}
+                            title={`Run this cell · ${pricePerRowText(ACTIONS[c.col!.actionKey as ActionKey]?.credits ?? 0)}`}
                             className="cursor-pointer rounded-md hover:ring-1 hover:ring-accent"
                           >{pill}</button>
                         ) : pill}
@@ -1836,10 +2300,23 @@ export default function TableView({
               <div className="mt-3 space-y-1.5 text-sm">
                 <div className="flex justify-between"><span className="text-ink-soft">Type</span><b>{c.kind === "base" ? "Text" : ACTIONS[c.col!.actionKey as ActionKey]?.typeLine ?? "Action"}</b></div>
                 {c.kind === "action" && (
-                  <div className="flex justify-between"><span className="text-ink-soft">Price</span><b>{fmtCredits(ACTIONS[c.col!.actionKey as ActionKey]?.credits ?? 0)} {creditWord(ACTIONS[c.col!.actionKey as ActionKey]?.credits ?? 0)} / row</b></div>
+                  <div className="flex justify-between"><span className="text-ink-soft">Price</span><b>{pricePerRowText(ACTIONS[c.col!.actionKey as ActionKey]?.credits ?? 0)}</b></div>
                 )}
                 <div className="flex justify-between"><span className="text-ink-soft">Filled cells</span><b>{rows.filter((r) => colCellText(r, c) !== "").length} of {rows.length}</b></div>
               </div>
+              {c.kind === "action" && c.col!.actionKey === "ai_write" && (
+                <div className="mt-3 rounded-lg border border-line px-3.5 py-3 text-sm">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-semibold">Writing brief</span>
+                    <button onClick={() => { setEditColId(null); setAiConfigCol(c.col!); }} className="rounded-md border border-line bg-white px-3 py-1.5 font-medium">Edit brief &amp; settings</button>
+                  </div>
+                  <p className="mt-1 text-ink-soft">
+                    {parseAiWriteConfig(c.col!.config).brief.trim()
+                      ? parseAiWriteConfig(c.col!.config).brief.trim().slice(0, 160)
+                      : "No brief yet — this column cannot run until you write one."}
+                  </p>
+                </div>
+              )}
               <div className="mt-5 flex gap-2">
                 <button
                   onClick={() => { const l = editColText.trim(); setEditColId(null); if (l && l !== c.label) void applyRename(c, l); }}
@@ -2014,6 +2491,37 @@ export default function TableView({
         </div>
       )}
 
+      {/* AUD-271 gate W-02: the full text behind a Write with AI cell */}
+      {cellDetail && (() => {
+        const row = rows.find((r) => r.id === cellDetail.rowId);
+        const col = columns.find((c) => c.id === cellDetail.colId);
+        if (!row || !col) return null;
+        return (
+          <AiCellDetailModal
+            row={row}
+            col={col}
+            onClose={() => setCellDetail(null)}
+            onCopy={(t) => void copyCellText(t)}
+          />
+        );
+      })()}
+
+      {/* AUD-271: Write with AI setup (brief, context toggles, facts) */}
+      {aiConfigCol && (
+        <AiWriteConfigModal
+          tableId={table.id}
+          col={aiConfigCol}
+          baseKeys={baseKeys}
+          onClose={() => setAiConfigCol(null)}
+          onSaved={(config) => {
+            const saved = JSON.stringify(config);
+            setColumns((cs) => cs.map((c) => (c.id === aiConfigCol.id ? { ...c, config: saved } : c)));
+            setAiConfigCol(null);
+            push("Writing setup saved", config.brief.trim() ? "Press ▶ at the top of the column to write the rows." : "Add a brief before running this column.");
+          }}
+        />
+      )}
+
       {/* Cost preview - shown before any column run charges credits (F11) */}
       {runConfirm && (
         <div className="fixed inset-0 z-[80] flex items-center justify-center p-4">
@@ -2067,7 +2575,7 @@ export default function TableView({
               return (
                 <>
                   <div className="mt-4 space-y-2 text-sm">
-                    <div className="flex justify-between"><span className="text-ink-soft">Price per row</span><b>{fmtCredits(def.credits)} {creditWord(def.credits)}</b></div>
+                    <div className="flex justify-between"><span className="text-ink-soft">Price per row</span><b>{priceText(def.credits)}</b></div>
                     {def.cachedCredits !== undefined && (
                       <div className="flex justify-between"><span className="text-ink-soft">Cached rows</span><b>{fmtCredits(def.cachedCredits)} {creditWord(def.cachedCredits)}</b></div>
                     )}
@@ -2078,6 +2586,8 @@ export default function TableView({
                     )}
                     {sandbox ? (
                       <div className="flex justify-between border-t border-line pt-2"><span className="text-ink-soft">Estimated total</span><b>0 {creditWord(0)}</b></div>
+                    ) : def.credits === 0 ? (
+                      <div className="flex justify-between border-t border-line pt-2"><span className="text-ink-soft">Total</span><b>Free</b></div>
                     ) : runConfirm.cached > 0 && def.cachedCredits !== undefined ? (
                       <div className="flex justify-between border-t border-line pt-2"><span className="text-ink-soft">{runConfirm.pending - runConfirm.cached} × {fmtCredits(def.credits)} {creditWord(def.credits)} + {runConfirm.cached} × {fmtCredits(def.cachedCredits)} {creditWord(def.cachedCredits)} (cached)</span><b>~{fmtCredits(runConfirm.est)} {creditWord(runConfirm.est)}</b></div>
                     ) : (
@@ -2088,6 +2598,11 @@ export default function TableView({
                   {sandbox && (
                     <div className="mt-3 rounded-lg border border-[#d9a514] bg-[#fdf3d7] px-3.5 py-2.5 text-sm">
                       SANDBOX MODE is on - this run is free, bypasses the cache, and results are marked SANDBOX.
+                    </div>
+                  )}
+                  {runConfirm.col.actionKey === "ai_write" && !sandbox && (
+                    <div className="mt-3 rounded-lg bg-cream px-3.5 py-2.5 text-sm">
+                      Write with AI is free — this run charges no credits at all. Rows that are written fresh, rows served from a saved result, and rows that are skipped or get the fallback text are all free.
                     </div>
                   )}
                   {overBalance && (
@@ -2102,7 +2617,7 @@ export default function TableView({
                       onClick={() => { const c = runConfirm; setRunConfirm(null); if (c.singleRow) runSingleCell(c.col, c.singleRow); else runColumn(c.col); }}
                       className="flex-1 rounded-md bg-accent px-4 py-2 font-medium text-white hover:bg-accent-dark"
                     >
-                      {sandbox ? "Run (sandbox - free)" : `Run - ~${fmtCredits(runConfirm.est)} ${creditWord(runConfirm.est)}`}
+                      {sandbox ? "Run (sandbox - free)" : def.credits === 0 ? "Run - Free" : `Run - ~${fmtCredits(runConfirm.est)} ${creditWord(runConfirm.est)}`}
                     </button>
                     <button onClick={() => setRunConfirm(null)} className="rounded-md border border-line bg-white px-4 py-2 font-medium">Cancel</button>
                   </div>
@@ -2416,7 +2931,7 @@ export default function TableView({
                       <div className="flex items-center gap-2 text-sm font-semibold">
                         {a.label}
                         {!a.sellable && <LockedChip label={a.lockedNote ?? "Coming soon"} />}
-                        <span className="ml-auto text-sm font-medium">~{fmtCredits(a.credits)} {creditWord(a.credits)} / row</span>
+                        <span className="ml-auto text-sm font-medium">{approxPricePerRowText(a.credits)}</span>
                       </div>
                       <p className="mt-1 text-xs leading-relaxed text-ink-soft">{reason[k]}</p>
                       <button
@@ -2445,7 +2960,7 @@ export default function TableView({
                             return (
                               <div key={k} className="flex items-center gap-2 rounded-lg border border-line bg-white px-3 py-2">
                                 <span className="min-w-0 flex-1 truncate text-sm font-medium">{a.label}</span>
-                                <span className="shrink-0 text-sm font-medium text-ink-soft">~{fmtCredits(a.credits)} {creditWord(a.credits)} / row</span>
+                                <span className="shrink-0 text-sm font-medium text-ink-soft">{approxPricePerRowText(a.credits)}</span>
                                 {!a.sellable && <LockedChip label={a.lockedNote ?? "Coming soon"} />}
                                 <button
                                   onClick={() => { if (a.sellable) { addColumn(k, { keepToolsOpen: true }); setSculptorOpen(false); setToolsOpen(true); setToolsTab("Enrich"); } }}
@@ -2527,7 +3042,7 @@ function ActionList({ actions, onAdd, favorites, onToggleFav, emptyText }: {
                 <span className="block truncate text-xs text-ink-soft">{a.typeLine}</span>
               </span>
               {a.providers && <span className="rounded-full bg-cream-dark px-2 py-0.5 text-xs">{a.providers}</span>}
-              <span className="text-sm font-medium">~{fmtCredits(a.credits)} {creditWord(a.credits)} / row</span>
+              <span className="text-sm font-medium">{approxPricePerRowText(a.credits)}</span>
             </button>
             <button
               onClick={() => onToggleFav(k)}

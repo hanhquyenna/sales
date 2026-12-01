@@ -22,6 +22,26 @@ async function ownTable(wsId: string, tableId: string) {
   return prisma.dataTable.findFirst({ where: { id: tableId, workspaceId: wsId } });
 }
 
+// Read the table's rows in the grid's shape. Router-run results are
+// written into the rows by the job (platform runner / worker), never
+// returned to the run call, so the grid refetches through here when a
+// background run finishes (AUD-271 gate W-01).
+export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
+  const ctx = await getCurrentWorkspace();
+  if (!ctx) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  const { id: tableId } = await params;
+  const table = await ownTable(ctx.workspace.id, tableId);
+  if (!table) return NextResponse.json({ error: "table not found" }, { status: 404 });
+  const rows = await prisma.tableRow.findMany({
+    where: { tableId },
+    orderBy: { position: "asc" },
+    select: { id: true, position: true, data: true },
+  });
+  return NextResponse.json({
+    rows: rows.map((r) => ({ id: r.id, position: r.position, data: JSON.parse(r.data) })),
+  });
+}
+
 // Add a row (optionally with base-field values). Appended at the end,
 // unless `position` is given (AUD-220 "Insert row" from the cell menu):
 // then the row lands at that position and the rows below shift down.

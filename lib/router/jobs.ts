@@ -3,6 +3,7 @@ import { getChainSteps } from "./chain-store";
 import type { ChainStep } from "./chains";
 import { cacheKeyFor } from "./cache-key";
 import { splitPersonName } from "../names";
+import { assembleAiContext, aiWriteDigest, extractLeadFields, parseAiWriteConfig } from "../ai-write";
 import type { RouterActionKey, RoutedRow, RowInput } from "./types";
 
 // Router job lifecycle on the platform side: creation (from a table
@@ -17,6 +18,7 @@ export async function createRoutedJob(data: {
   actionKey: RouterActionKey;
   isSample?: boolean;
   isInternal?: boolean;
+  payload?: string | null;
   rows: Array<{ rowKey: string; input: RowInput }>;
 }): Promise<string> {
   const job = await prisma.routerJob.create({
@@ -27,6 +29,7 @@ export async function createRoutedJob(data: {
       actionKey: data.actionKey,
       isSample: data.isSample ?? false,
       isInternal: data.isInternal ?? false,
+      payload: data.payload ?? null,
       status: "queued",
       totalRows: data.rows.length,
     },
@@ -71,6 +74,43 @@ export async function createRoutedJobFromTable(data: {
     where: { tableId: data.tableId, ...(data.rowIds ? { id: { in: data.rowIds } } : {}) },
     orderBy: { position: "asc" },
   });
+
+  // AUD-271: Write with AI jobs snapshot the column config + the
+  // assembled Knowledge Hub context onto the job, and each row input
+  // carries only the lead fields the writing needs plus the cache
+  // digest over (brief + context + lead) — AUD-253 discipline.
+  if (column.actionKey === "ai_write") {
+    const config = parseAiWriteConfig(column.config);
+    const workspace = await prisma.workspace.findUnique({ where: { id: data.workspaceId } });
+    const context = assembleAiContext(workspace ?? {}, config);
+    const inputs = rows.map((row) => {
+      const d = JSON.parse(row.data) as Record<string, any>;
+      const lead = extractLeadFields(d, column.id);
+      const input: RowInput = {
+        fullName: lead.fullName || undefined,
+        firstName: lead.firstName || undefined,
+        lastName: lead.lastName || undefined,
+        email: lead.email || undefined,
+        domain: lead.domain || undefined,
+        company: lead.company || undefined,
+        linkedinUrl: lead.linkedinUrl || undefined,
+        title: lead.title || undefined,
+        fields: lead,
+        aiCacheKey: aiWriteDigest(config, context.text, lead),
+      };
+      return { rowKey: row.id, input };
+    });
+    return createRoutedJob({
+      workspaceId: data.workspaceId,
+      tableId: data.tableId,
+      columnId: data.columnId,
+      actionKey: "ai_write",
+      isSample: data.isSample,
+      payload: JSON.stringify({ config, contextText: context.text, contextHash: context.hash, usedParts: context.usedParts }),
+      rows: inputs,
+    });
+  }
+
   const inputs = rows.map((row) => {
     const d = JSON.parse(row.data) as Record<string, any>;
     // AUD-221: post-nominals stripped before the split (see lib/names.ts).
@@ -117,9 +157,11 @@ export interface ClaimedJob {
 }
 
 // Claim the oldest queued job. The status flip is a conditional update
-// so two workers racing get exactly one winner.
+// so two workers racing get exactly one winner. ai_write jobs are
+// never handed out: they run platform-side (AUD-271 — Vertex AI via
+// the Cloud Run runtime identity, lib/router/ai-write-runner.ts).
 export async function claimNextJob(workerId: string): Promise<ClaimedJob | null> {
-  const candidate = await prisma.routerJob.findFirst({ where: { status: "queued" }, orderBy: { createdAt: "asc" } });
+  const candidate = await prisma.routerJob.findFirst({ where: { status: "queued", actionKey: { not: "ai_write" } }, orderBy: { createdAt: "asc" } });
   if (!candidate) return null;
   const chain = await getChainSteps(candidate.actionKey as RouterActionKey);
   const chainVendors = [...new Set(chain.map((s) => s.vendor))];

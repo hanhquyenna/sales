@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { EmptyLine } from "@/components/ui/EmptyState";
 import { useRouter } from "next/navigation";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useToasts } from "./Toasts";
 
 export interface FileRow {
@@ -142,15 +142,81 @@ export default function HomeFiles({ firstName, files, folders }: { firstName: st
     });
   }
 
-  async function deleteTable(f: FileRow) {
+  // SP-23: the Home row-menu Delete used the native confirm(), which
+  // embedded/automated browsing contexts silently dismiss — the menu
+  // closed and nothing happened (the SP-01 dead-control class, caught
+  // on the live site). It now opens the SAME in-app strong-confirm
+  // flow as Table settings → Delete table: type the table name, the
+  // Delete button stays disabled until it matches, toast + list update
+  // on success, plain error (dialog stays open) on failure.
+  const [deleteTarget, setDeleteTarget] = useState<FileRow | null>(null);
+  const [deleteName, setDeleteName] = useState("");
+  const [deleteBusy, setDeleteBusy] = useState(false);
+  const deleteBusyRef = useRef(false);
+
+  function requestDeleteTable(f: FileRow) {
     setMenuId(null);
-    if (!confirm(`Move “${f.name}” to trash? The table and its rows will be deleted.`)) return;
-    const res = await fetch(`/api/tables/${f.id}`, { method: "DELETE" });
-    if (res.ok) {
-      setLocalFiles((fs) => fs.filter((x) => x.id !== f.id));
-      push("Table deleted", `“${f.name}” has been deleted.`);
-      router.refresh();
-    } else push("Delete failed", "");
+    setDeleteName("");
+    setDeleteTarget(f);
+  }
+
+  async function confirmDeleteTable() {
+    const f = deleteTarget;
+    if (!f || deleteBusyRef.current) return;
+    if (deleteName.trim().toLowerCase() !== f.name.toLowerCase()) return;
+    deleteBusyRef.current = true;
+    setDeleteBusy(true);
+    try {
+      const res = await fetch(`/api/tables/${f.id}`, { method: "DELETE" });
+      if (res.ok) {
+        setLocalFiles((fs) => fs.filter((x) => x.id !== f.id));
+        setDeleteTarget(null);
+        push("Table deleted", `“${f.name}” has been deleted.`);
+        router.refresh();
+      } else {
+        const j = await res.json().catch(() => ({}));
+        push("Delete failed", j.error || "The table could not be deleted.");
+      }
+    } catch {
+      push("Delete failed", "The table could not be deleted.");
+    } finally {
+      deleteBusyRef.current = false;
+      setDeleteBusy(false);
+    }
+  }
+
+  // Folder delete had the same native-confirm() deadness — a plain
+  // in-app confirm (folders are recoverable in effect: their tables
+  // move back to All Files, so no type-the-name gate).
+  const [folderDeleteTarget, setFolderDeleteTarget] = useState<FolderRow | null>(null);
+  const [folderDeleteBusy, setFolderDeleteBusy] = useState(false);
+  const folderDeleteBusyRef = useRef(false);
+
+  function requestDeleteFolder(folder: FolderRow) {
+    setFolderMenuId(null);
+    setFolderDeleteTarget(folder);
+  }
+
+  async function confirmDeleteFolder() {
+    const folder = folderDeleteTarget;
+    if (!folder || folderDeleteBusyRef.current) return;
+    folderDeleteBusyRef.current = true;
+    setFolderDeleteBusy(true);
+    try {
+      const res = await fetch(`/api/folders/${folder.id}`, { method: "DELETE" });
+      if (res.ok) {
+        setLocalFolders((fs) => fs.filter((x) => x.id !== folder.id));
+        setLocalFiles((fs) => fs.map((x) => (x.folderId === folder.id ? { ...x, folderId: null } : x)));
+        if (currentFolder === folder.id) setCurrentFolder(null);
+        setFolderDeleteTarget(null);
+        push("Folder deleted", `“${folder.name}” was deleted; its tables are in All Files.`);
+      } else push("Delete failed", "");
+    } catch {
+      push("Delete failed", "");
+    } finally {
+      folderDeleteBusyRef.current = false;
+      setFolderDeleteBusy(false);
+    }
   }
 
   // AUD-188: "+ New → Workbook" creates a blank workbook and opens it.
@@ -223,18 +289,6 @@ export default function HomeFiles({ firstName, files, folders }: { firstName: st
     }
     setMoveTarget(null);
     setMenuId(null);
-  }
-
-  async function deleteFolder(folder: FolderRow) {
-    setFolderMenuId(null);
-    if (!confirm(`Delete the folder “${folder.name}”? Its tables move back to All Files.`)) return;
-    const res = await fetch(`/api/folders/${folder.id}`, { method: "DELETE" });
-    if (res.ok) {
-      setLocalFolders((fs) => fs.filter((x) => x.id !== folder.id));
-      setLocalFiles((fs) => fs.map((x) => (x.folderId === folder.id ? { ...x, folderId: null } : x)));
-      if (currentFolder === folder.id) setCurrentFolder(null);
-      push("Folder deleted", `“${folder.name}” was deleted; its tables are in All Files.`);
-    } else push("Delete failed", "");
   }
 
   async function setTags(f: FileRow, tags: string[]) {
@@ -507,7 +561,7 @@ export default function HomeFiles({ firstName, files, folders }: { firstName: st
                         <div className="fixed inset-0 z-30" onClick={() => setFolderMenuId(null)} aria-hidden="true" />
                         <div className="absolute right-4 top-9 z-40 w-44 rounded-2xl bg-white p-1.5 shadow-2xl ring-1 ring-line dark:bg-[#222221] dark:ring-[#2c2c2b]">
                           <button onClick={() => { setFolderMenuId(null); setRenameName(fo.name); setRenameTarget({ kind: "folder", id: fo.id, name: fo.name }); }} className="block w-full rounded-xl px-3 py-2 text-left text-sm hover:bg-cream dark:hover:bg-[#2c2c2b]">Rename</button>
-                          <button onClick={() => deleteFolder(fo)} className="block w-full rounded-xl px-3 py-2 text-left text-sm text-[#b3261e] hover:bg-cream dark:text-[#f28b82] dark:hover:bg-[#2c2c2b]">Delete</button>
+                          <button onClick={() => requestDeleteFolder(fo)} className="block w-full rounded-xl px-3 py-2 text-left text-sm text-[#b3261e] hover:bg-cream dark:text-[#f28b82] dark:hover:bg-[#2c2c2b]">Delete</button>
                         </div>
                       </>
                     )}
@@ -576,7 +630,7 @@ export default function HomeFiles({ firstName, files, folders }: { firstName: st
                         )}
                         <button onClick={() => openCreditUsage(t)} className="block w-full rounded-xl px-3 py-2 text-left text-sm hover:bg-cream dark:hover:bg-[#2c2c2b]">Credit usage</button>
                         <button onClick={() => { setMenuId(null); setTagInput(""); setTagTarget(t); }} className="block w-full rounded-xl px-3 py-2 text-left text-sm hover:bg-cream dark:hover:bg-[#2c2c2b]">Tag...</button>
-                        <button onClick={() => deleteTable(t)} className="block w-full rounded-xl px-3 py-2 text-left text-sm text-[#b3261e] hover:bg-cream dark:text-[#f28b82] dark:hover:bg-[#2c2c2b]">Delete</button>
+                        <button onClick={() => requestDeleteTable(t)} className="block w-full rounded-xl px-3 py-2 text-left text-sm text-[#b3261e] hover:bg-cream dark:text-[#f28b82] dark:hover:bg-[#2c2c2b]">Delete</button>
                         </div>
                       </>
                     )}
@@ -625,6 +679,60 @@ export default function HomeFiles({ firstName, files, folders }: { firstName: st
             <div className="mt-4 flex justify-end gap-2">
               <button onClick={() => setRenameTarget(null)} className="rounded-md border border-line px-3.5 py-1.5 text-sm font-medium dark:border-[#2c2c2b]">Cancel</button>
               <button onClick={saveRename} className="btn-app btn-app-primary">Save</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* SP-23: Delete table — the same strong-confirm flow as Table
+          settings (type the name; the button is gated on the match). */}
+      {deleteTarget && (
+        <div className="fixed inset-0 z-50 flex items-start justify-center bg-ink/40 pt-[10vh]" onClick={() => { if (!deleteBusy) setDeleteTarget(null); }}>
+          <div className="w-full max-w-md rounded-2xl bg-white p-5 shadow-2xl dark:bg-[#222221]" onClick={(e) => e.stopPropagation()}>
+            <h3 className="text-base font-bold">Delete “{deleteTarget.name}”?</h3>
+            <p className="mt-2 text-sm text-ink-soft dark:text-[#a3a29b]">
+              This permanently deletes the table and its {deleteTarget.rows} {deleteTarget.rows === 1 ? "row" : "rows"}. This cannot be undone.
+            </p>
+            <label className="mt-4 block text-sm">
+              <span className="font-semibold">Type the table name to confirm</span>
+              <input
+                autoFocus
+                value={deleteName}
+                onChange={(e) => setDeleteName(e.target.value)}
+                onKeyDown={(e) => { if (e.key === "Enter") void confirmDeleteTable(); }}
+                placeholder={deleteTarget.name}
+                className="mt-1.5 w-full rounded-md border border-line bg-white px-3 py-2 text-sm outline-none dark:bg-[#1d1d1c] dark:border-[#2c2c2b]"
+              />
+            </label>
+            <div className="mt-5 flex gap-2">
+              <button
+                onClick={() => void confirmDeleteTable()}
+                disabled={deleteBusy || deleteName.trim().toLowerCase() !== deleteTarget.name.toLowerCase()}
+                className="flex-1 rounded-md bg-[#e0245e] px-4 py-2 text-sm font-medium text-white hover:bg-[#c81e52] disabled:cursor-not-allowed disabled:opacity-40"
+              >
+                {deleteBusy ? "Deleting…" : "Delete table"}
+              </button>
+              <button onClick={() => setDeleteTarget(null)} disabled={deleteBusy} className="rounded-md border border-line px-4 py-2 text-sm font-medium dark:border-[#2c2c2b]">Cancel</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* SP-23: Delete folder — plain in-app confirm (no native dialog). */}
+      {folderDeleteTarget && (
+        <div className="fixed inset-0 z-50 flex items-start justify-center bg-ink/40 pt-[10vh]" onClick={() => { if (!folderDeleteBusy) setFolderDeleteTarget(null); }}>
+          <div className="w-full max-w-md rounded-2xl bg-white p-5 shadow-2xl dark:bg-[#222221]" onClick={(e) => e.stopPropagation()}>
+            <h3 className="text-base font-bold">Delete the folder “{folderDeleteTarget.name}”?</h3>
+            <p className="mt-2 text-sm text-ink-soft dark:text-[#a3a29b]">Its tables move back to All Files.</p>
+            <div className="mt-5 flex gap-2">
+              <button
+                onClick={() => void confirmDeleteFolder()}
+                disabled={folderDeleteBusy}
+                className="flex-1 rounded-md bg-[#e0245e] px-4 py-2 text-sm font-medium text-white hover:bg-[#c81e52] disabled:opacity-50"
+              >
+                {folderDeleteBusy ? "Deleting…" : "Delete folder"}
+              </button>
+              <button autoFocus onClick={() => setFolderDeleteTarget(null)} disabled={folderDeleteBusy} className="rounded-md border border-line px-4 py-2 text-sm font-medium dark:border-[#2c2c2b]">Cancel</button>
             </div>
           </div>
         </div>

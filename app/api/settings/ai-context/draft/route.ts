@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getSettingsContext } from "@/lib/settings";
-import { fetchWebsiteSignals, draftSections, parseSections, buildIcpFields, type CompanyFacts } from "@/lib/ai-context-draft";
+import { fetchWebsiteSignals, draftSections, parseSections, buildIcpFields, subsectionPreserved, type CompanyFacts } from "@/lib/ai-context-draft";
 import { getHubSpotConnection, fetchHubSpotEvidence, type HubSpotEvidence } from "@/lib/hubspot";
 import { parseAiSources, startOrReuseProfileEnrich, pollProfileEnrich } from "@/lib/ai-context-sources";
 
@@ -78,8 +78,20 @@ export async function POST(req: Request) {
   const drafted = draftSections({ signals, about, fileTexts, hubspot, company: enrich?.facts ?? null });
   const existing = parseSections(ctx.workspace.aiSections);
   const editedById = new Map(existing.filter((s) => s.source === "edited").map((s) => [s.id, s]));
+  const existingById = new Map(existing.map((s) => [s.id, s]));
   const custom = existing.filter((s) => s.custom);
-  const sections = [...drafted.map((s) => editedById.get(s.id) ?? s), ...custom];
+  const sections = [...drafted.map((s) => {
+    const edited = editedById.get(s.id);
+    if (edited) return edited;
+    // AUD-277: subsections the user wrote or applied from the refine
+    // chat survive a re-draft (appended after the fresh drafted ones);
+    // purely drafted subsections are regenerated with the section.
+    const kept = (existingById.get(s.id)?.subsections ?? []).filter(subsectionPreserved);
+    if (!kept.length) return s;
+    const draftedSubs = s.subsections ?? [];
+    const keptIds = new Set(kept.map((k) => k.id));
+    return { ...s, subsections: [...draftedSubs.filter((d) => !keptIds.has(d.id)), ...kept].slice(0, 10) };
+  }), ...custom];
 
   // Record only the sources that actually contributed to this draft.
   const state = priorState;

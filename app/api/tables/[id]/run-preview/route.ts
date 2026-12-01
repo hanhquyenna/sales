@@ -3,6 +3,8 @@ import { prisma } from "@/lib/prisma";
 import { getCurrentWorkspace } from "@/lib/auth";
 import { ACTIONS, type ActionKey } from "@/lib/pricing";
 import { lookupCacheKey } from "@/lib/lookup-cache-key";
+import { assembleAiContext, aiWriteDigest, extractLeadFields, parseAiWriteConfig } from "@/lib/ai-write";
+import { cacheKeyFor } from "@/lib/router/cache-key";
 
 // Cost preview for the run-confirm modal (AUD-255): for the rows about to
 // run, count how many resolve from LookupCache (charged the cached price)
@@ -29,7 +31,19 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     where: { id: { in: rowIds }, tableId },
     select: { id: true, data: true },
   });
-  const keys = rows.map((r) => lookupCacheKey(column.actionKey, JSON.parse(r.data) as Record<string, any>, r.id));
+  // AUD-271: Write with AI caches on the digest of brief + Knowledge
+  // Hub context + lead fields — the same key the job runner uses
+  // (lib/router/cache-key.ts), assembled the same way as job creation.
+  const keys = column.actionKey === "ai_write"
+    ? await (async () => {
+        const config = parseAiWriteConfig(column.config);
+        const context = assembleAiContext(ctx.workspace, config);
+        return rows.map((r) => {
+          const lead = extractLeadFields(JSON.parse(r.data) as Record<string, any>, column.id);
+          return cacheKeyFor("ai_write", { aiCacheKey: aiWriteDigest(config, context.text, lead) });
+        });
+      })()
+    : rows.map((r) => lookupCacheKey(column.actionKey, JSON.parse(r.data) as Record<string, any>, r.id));
   const hits = keys.length
     ? await prisma.lookupCache.findMany({
         where: { workspaceId: wsId, cacheKey: { in: keys } },
