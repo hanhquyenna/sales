@@ -1,0 +1,463 @@
+// Router core end-to-end harness (30 Nov 2026).
+//
+// Runs the REAL router engine against a scratch SQLite database with
+// test-double vendor adapters (no real keys anywhere). Proves:
+//  S0  chain shape: Findymail in no chain, find_mobile unsellable
+//  S1  find-email cascades free -> paid per row on misses (job built
+//      from a table run, results delivered back into the table)
+//  S2  balances convert to our credits; quota baseline unmoved by use
+//  S3  a held reservation blocks routing; releasing it restores routing
+//  S4  not-found rows charge the customer 0
+//  S5  a balance hitting zero mid-job falls back, never fails the job
+//  S6  a revoked key disables the account and routes skip it
+//  S7  verify chain: free pool first, invalid is a billable answer,
+//      per-vendor miss falls through to the paid verifier
+//  S8  garbage results are rejected (0 charge) and timeouts fall back
+//  S9  sample jobs spend free pools only and charge the customer 0
+//  S10 round-robin spreads hits across same-vendor accounts
+//  S11 worker API auth (401/503) + claim -> report applies to the DB
+//  S12 the headless worker PROCESS runs a job end to end over HTTP
+//  S13 timing: 100-row cascading job wall-clock (concurrency pool)
+//  S14 the credit ledger reconciles to the cent
+//
+// Run:  DATABASE_URL="file:/tmp/router-harness.db" npm run harness:router
+// (the npm script regenerates the Prisma client and compiles first).
+// Refuses to run against a dev.db.
+
+import { execSync } from "node:child_process";
+import { createServer } from "node:http";
+import { spawn } from "node:child_process";
+import path from "node:path";
+
+const dbUrl = process.env.DATABASE_URL ?? "";
+if (!dbUrl || dbUrl.includes("dev.db")) {
+  console.error("Refusing to run: set DATABASE_URL to a scratch database (never dev.db).");
+  process.exit(2);
+}
+
+const repoRoot = path.resolve(__dirname, "..", "..");
+
+let passed = 0;
+let failed = 0;
+const failures: string[] = [];
+function check(name: string, cond: boolean, detail = "") {
+  if (cond) { passed++; console.log(`  PASS ${name}`); }
+  else { failed++; failures.push(name); console.log(`  FAIL ${name}${detail ? ` — ${detail}` : ""}`); }
+}
+const round2 = (n: number) => Math.round(n * 100) / 100;
+
+async function main() {
+  console.log("== preparing scratch database ==");
+  execSync("npx prisma db push --skip-generate", {
+    cwd: repoRoot, stdio: "pipe", env: { ...process.env, DATABASE_URL: dbUrl },
+  });
+
+  const { prisma } = await import("../lib/prisma");
+  const { applyCredits, getBalance } = await import("../lib/credits");
+  const { SIGNUP_GRANT_REASON } = await import("../lib/pricing");
+  const { ensureVendorDefaults } = await import("../lib/vendors");
+  const { ensureVendorTracking } = await import("../lib/vendor-tracking");
+  const { CHAINS } = await import("../lib/router/chains");
+  const { DbStore } = await import("../lib/router/store-db");
+  const { MemoryStore } = await import("../lib/router/store-memory");
+  const { runRoutedJob } = await import("../lib/router/engine");
+  const { buildAdapters } = await import("../lib/router/adapters");
+  const { envKeyResolver } = await import("../lib/router/types");
+  const { createRoutedJob, createRoutedJobFromTable, completeJob, recordJobSummary } = await import("../lib/router/jobs");
+  type RowInputT = import("../lib/router/types").RowInput;
+
+  // ---- seed -------------------------------------------------------------
+  await ensureVendorDefaults();
+  await ensureVendorTracking();
+  const user = await prisma.user.create({ data: { email: "harness@quarry-test.dev", name: "Harness", passwordHash: "x" } });
+  const ws = await prisma.workspace.create({ data: { name: "Harness WS", ownerId: user.id } });
+  await prisma.$transaction((tx) => applyCredits(tx, ws.id, 500, SIGNUP_GRANT_REASON));
+  const store = new DbStore();
+  const adapters = buildAdapters(true);
+
+  for (const ref of ["ICYPEAS_API_KEY", "LEADMAGIC_API_KEY", "PDL_API_KEY", "MILLIONVERIFIER_API_KEY", "REOON_API_KEY", "CORESIGNAL_API_KEY", "COMPANIES_HOUSE_API_KEY"]) {
+    process.env[ref] = "test-key";
+  }
+  const account = (k: string) => prisma.vendorAccount.findUniqueOrThrow({ where: { accountKey: k } });
+  async function sync(key: string, paid?: number, free?: number) {
+    const a = await account(key);
+    await store.recordSyncedBalance(a.id, {
+      ...(paid !== undefined ? { balanceNative: paid } : {}),
+      ...(free !== undefined ? { freeBalanceNative: free } : {}),
+      source: "dashboard",
+    });
+  }
+  await sync("icypeas-trial", undefined, 1);
+  await sync("icypeas-main", 10);
+  await sync("leadmagic-main", 100);
+  await sync("people-data-labs-main", 100);
+  await sync("millionverifier-main", 100);
+  await sync("reoon-main", 100, 100);
+  await sync("coresignal-main", 1000);
+  await sync("companies-house-main");
+
+  const balance = () => getBalance(ws.id);
+  const logsFor = (jobId: string) => prisma.routingLog.findMany({ where: { jobId }, orderBy: { createdAt: "asc" } });
+  const rowsFor = (jobId: string) => prisma.routerJobRow.findMany({ where: { jobId }, orderBy: { position: "asc" } });
+  async function finish(jobId: string, actionKey: string, result: { totalCostUsd: number; found: number; total: number; waitingExternal: boolean; durationMs: number; rowsPerSec: number }) {
+    await completeJob(jobId, result);
+    await recordJobSummary(jobId, actionKey, result.totalCostUsd);
+    await store.settleJobReservations(jobId);
+  }
+  let jobSeq = 0;
+  async function runJob(actionKey: string, inputs: RowInputT[], opts: { isSample?: boolean; concurrency?: number } = {}) {
+    const seq = jobSeq++;
+    const jobId = await createRoutedJob({
+      workspaceId: ws.id, actionKey: actionKey as never, isSample: opts.isSample ?? false,
+      rows: inputs.map((input, i) => ({ rowKey: `h${seq}-r${i}`, input })),
+    });
+    const dbRows = await rowsFor(jobId);
+    const result = await runRoutedJob(
+      { id: jobId, workspaceId: ws.id, actionKey: actionKey as never, isSample: opts.isSample ?? false, tableId: null, columnId: null },
+      dbRows.map((r) => ({ rowKey: r.rowKey, position: r.position, input: JSON.parse(r.input) as RowInputT })),
+      { store, adapters, keyResolver: envKeyResolver, concurrency: opts.concurrency ?? 8 },
+    );
+    await finish(jobId, actionKey, result);
+    return { jobId, result };
+  }
+
+  // ---- S0: chain shape ---------------------------------------------------
+  console.log("== S0 chain shape ==");
+  const chainVendors = Object.values(CHAINS).flat().map((s) => s.vendor);
+  check("Findymail appears in no chain", !chainVendors.includes("Findymail"));
+  check("find_mobile chain is empty (unsellable)", (CHAINS.find_mobile?.length ?? 0) === 0);
+  let refused = false;
+  try {
+    await runRoutedJob(
+      { id: "x", workspaceId: ws.id, actionKey: "find_mobile", isSample: false, tableId: null, columnId: null },
+      [{ rowKey: "x", position: 0, input: {} }],
+      { store, adapters },
+    );
+  } catch (e) { refused = (e as Error).message.startsWith("action_not_sellable"); }
+  check("the engine refuses a find_mobile job", refused);
+
+  // ---- S1: cascade free -> paid (job created from a table run) -----------
+  console.log("== S1 find-email cascade ==");
+  const table = await prisma.dataTable.create({ data: { workspaceId: ws.id, name: "Harness people", sourceType: "people" } });
+  const column = await prisma.tableColumn.create({ data: { tableId: table.id, actionKey: "find_email", label: "Work email" } });
+  const tData = [
+    { person: "Ada Lovelace", company: "Analytical Engines", domain: "analytical.example" },
+    { person: "Bob Builder", company: "Buildwell", domain: "buildwell.example" },
+    { person: "Carol Missonly-icypeas", company: "Cascade Ltd", domain: "cascade.example" },
+  ];
+  const tRowIds: string[] = [];
+  for (let i = 0; i < tData.length; i++) {
+    const r = await prisma.tableRow.create({ data: { tableId: table.id, position: i, data: JSON.stringify(tData[i]) } });
+    tRowIds.push(r.id);
+  }
+  const job1Id = await createRoutedJobFromTable({ workspaceId: ws.id, tableId: table.id, columnId: column.id });
+  const job1DbRows = await rowsFor(job1Id);
+  check("table run extracted 3 job rows", job1DbRows.length === 3, `got ${job1DbRows.length}`);
+  const r1 = await runRoutedJob(
+    { id: job1Id, workspaceId: ws.id, actionKey: "find_email", isSample: false, tableId: table.id, columnId: column.id },
+    job1DbRows.map((r) => ({ rowKey: r.rowKey, position: r.position, input: JSON.parse(r.input) as RowInputT })),
+    // Serial on purpose: S1 proves the per-row cascade order
+    // (free -> paid -> next vendor), which is only deterministic
+    // row-by-row. Concurrency is proven separately in S13.
+    { store, adapters, keyResolver: envKeyResolver, concurrency: 1 },
+  );
+  await finish(job1Id, "find_email", r1);
+  const j1rows = await rowsFor(job1Id);
+  const j1logs = await logsFor(job1Id);
+  check("all 3 rows found", r1.found === 3, `found=${r1.found}`);
+  check("row 1 served by the Icypeas FREE pool (account icypeas-trial, tier 1)", j1rows[0].vendorUsed === "icypeas-trial" && j1logs.some((l) => l.rowKey === j1rows[0].rowKey && l.outcome === "hit" && l.tier === 1), `vendorUsed=${j1rows[0].vendorUsed}`);
+  check("trial free pool drained 1 -> 0", (await account("icypeas-trial")).freeBalanceNative === 0);
+  check("row 2 fell through to Icypeas PAID (10 -> 9)", j1rows[1].vendorUsed === "icypeas-main" && (await account("icypeas-main")).balanceNative === 9, `vendorUsed=${j1rows[1].vendorUsed}`);
+  check("row 3 missed Icypeas, hit LeadMagic (100 -> 99)", j1rows[2].vendorUsed === "leadmagic-main" && (await account("leadmagic-main")).balanceNative === 99, `vendorUsed=${j1rows[2].vendorUsed}`);
+  check("customer charged 3 x 1 credit (500 -> 497)", (await balance()) === 497, `balance=${await balance()}`);
+  const delivered = JSON.parse((await prisma.tableRow.findUniqueOrThrow({ where: { id: tRowIds[0] } })).data) as Record<string, unknown>;
+  check("result delivered into the customer's table", `col_${column.id}` in delivered);
+  const j1res = await prisma.jobReservation.findMany({ where: { jobId: job1Id } });
+  check("no reservation left held after completion", j1res.every((r) => r.state !== "held"), j1res.map((r) => r.state).join(","));
+  check("a reservation was consumed (Icypeas paid, row 2)", j1res.some((r) => r.accountKey === "icypeas-main" && r.state === "consumed" && r.consumedNative === 1), JSON.stringify(j1res.map((r) => [r.accountKey, r.state, r.consumedNative])));
+
+  // ---- S2: our-credit conversion + quota baseline -------------------------
+  console.log("== S2 our credits / quota bar inputs ==");
+  const im = await account("icypeas-main");
+  check("9 native Icypeas credits = 1.71 of our credits", round2(((im.balanceNative ?? 0) * (im.nativeToUsd ?? 0)) / 0.1) === 1.71);
+  check("baseline unmoved by use (still 10 -> bar at 90%)", im.balanceBaselineNative === 10 && (im.balanceNative ?? 0) / (im.balanceBaselineNative ?? 1) === 0.9);
+
+  // ---- S3: reservation blocks, release restores ---------------------------
+  console.log("== S3 reservations ==");
+  const fakeJobId = await createRoutedJob({ workspaceId: ws.id, actionKey: "find_email", rows: [] });
+  const lmState = (await store.listAccounts("LeadMagic")).find((a) => a.accountKey === "leadmagic-main");
+  if (!lmState) throw new Error("leadmagic-main account state missing");
+  await store.reserve(fakeJobId, lmState, "find_email", "paid", 99);
+  const lmBefore = (await account("leadmagic-main")).balanceNative;
+  const s3a = await runJob("find_email", [{ fullName: "Hold Missonly-icypeas", domain: "hold.example" }]);
+  const s3aLogs = await logsFor(s3a.jobId);
+  check("held balance blocks LeadMagic (insufficient_balance)", s3aLogs.some((l) => l.accountKey === "leadmagic-main" && l.outcome === "skipped" && l.fallbackReason === "insufficient_balance"), JSON.stringify(s3aLogs.map((l) => [l.vendor, l.outcome, l.fallbackReason])));
+  check("row ends not found while the pool is fully held", s3a.result.found === 0);
+  check("LeadMagic balance untouched while held", (await account("leadmagic-main")).balanceNative === lmBefore);
+  await store.settleJobReservations(fakeJobId);
+  const fakeRes = await prisma.jobReservation.findMany({ where: { jobId: fakeJobId } });
+  check("unused reservation released on settle", fakeRes.length > 0 && fakeRes.every((r) => r.state === "released"));
+  await prisma.routerJob.update({ where: { id: fakeJobId }, data: { status: "done" } });
+  const s3b = await runJob("find_email", [{ fullName: "Free Missonly-icypeas", domain: "free.example" }]);
+  check("after release the same kind of row routes to LeadMagic", s3b.result.found === 1 && (await rowsFor(s3b.jobId))[0].vendorUsed === "leadmagic-main");
+
+  // ---- S4: not-found charges 0 --------------------------------------------
+  console.log("== S4 not found ==");
+  const balBefore4 = await balance();
+  const s4 = await runJob("find_email", [{ fullName: "Dave Miss", domain: "gone.example" }]);
+  const s4row = (await rowsFor(s4.jobId))[0];
+  check("row marked not_found", s4row.status === "not_found");
+  check("customer charged 0 for the not-found row", s4row.customerCharge === 0 && (await balance()) === balBefore4);
+
+  // ---- S5: mid-job zero balance falls back ---------------------------------
+  console.log("== S5 mid-job empty balance ==");
+  await prisma.vendorAccount.update({ where: { accountKey: "icypeas-main" }, data: { balanceNative: 1 } });
+  const lmBefore5 = (await account("leadmagic-main")).balanceNative ?? 0;
+  // Serial: the scenario is the sequence "first row drains the pool,
+  // second row falls back" — under parallelism either row could win
+  // the single credit and the sequence would not be observable.
+  const s5 = await runJob("find_email", [
+    { fullName: "First Hitter", domain: "one.example" },
+    { fullName: "Second Missonly-icypeas", domain: "two.example" },
+  ], { concurrency: 1 });
+  check("job completes with both rows found", s5.result.found === 2, `found=${s5.result.found}`);
+  check("Icypeas paid drained to exactly 0", (await account("icypeas-main")).balanceNative === 0);
+  check("second row fell back to LeadMagic", ((await account("leadmagic-main")).balanceNative ?? 0) === lmBefore5 - 1);
+
+  // ---- S6: revoked key ------------------------------------------------------
+  console.log("== S6 revoked key ==");
+  await prisma.vendorAccount.update({ where: { accountKey: "icypeas-main" }, data: { balanceNative: 10 } });
+  await prisma.vendorAccount.update({ where: { accountKey: "icypeas-trial" }, data: { freeBalanceNative: 1 } });
+  process.env.ICYPEAS_API_KEY = "REVOKED";
+  const s6 = await runJob("find_email", [{ fullName: "Revoke Tester", domain: "revoke.example" }]);
+  const s6logs = await logsFor(s6.jobId);
+  check("key_invalid logged for Icypeas", s6logs.some((l) => l.vendor === "Icypeas" && l.fallbackReason === "key_invalid"), JSON.stringify(s6logs.map((l) => [l.vendor, l.fallbackReason])));
+  const imAfter6 = await account("icypeas-main");
+  check("Icypeas account auto-disabled", imAfter6.status === "disabled" && imAfter6.enabled === false, `status=${imAfter6.status} enabled=${imAfter6.enabled}`);
+  check("row still found via LeadMagic", s6.result.found === 1 && (await rowsFor(s6.jobId))[0].vendorUsed === "leadmagic-main");
+  process.env.ICYPEAS_API_KEY = "test-key";
+  await prisma.vendorAccount.updateMany({ where: { vendor: "Icypeas" }, data: { status: "connected", enabled: true, statusReason: "" } });
+  await prisma.vendorAccount.update({ where: { accountKey: "icypeas-main" }, data: { balanceNative: 50 } });
+
+  // ---- S7: verify chain ------------------------------------------------------
+  console.log("== S7 verify ==");
+  const reoonFreeBefore = (await account("reoon-main")).freeBalanceNative ?? 0;
+  const mvBefore = (await account("millionverifier-main")).balanceNative ?? 0;
+  const s7 = await runJob("verify_email", [
+    { email: "ok@verify.example" },
+    { email: "invalid@verify.example" },
+    { email: "missonly-reoon@verify.example" },
+  ]);
+  const s7rows = await rowsFor(s7.jobId);
+  const s7parsed = s7rows.map((r) => JSON.parse(r.result) as { payload?: { result?: string } });
+  check("all 3 verify rows answered", s7.result.found === 3, `found=${s7.result.found}`);
+  check("valid + invalid both delivered (invalid is an answer)", s7parsed[0]?.payload?.result === "ok" && s7parsed[1]?.payload?.result === "invalid", JSON.stringify(s7parsed.map((p) => p?.payload?.result)));
+  check("free pool used first (Reoon free -2)", (await account("reoon-main")).freeBalanceNative === reoonFreeBefore - 2, `free=${(await account("reoon-main")).freeBalanceNative} before=${reoonFreeBefore}`);
+  check("per-vendor miss fell through to MillionVerifier (-1)", s7rows[2].vendorUsed === "millionverifier-main" && (await account("millionverifier-main")).balanceNative === mvBefore - 1, `vendorUsed=${s7rows[2].vendorUsed}`);
+
+  // ---- S8: garbage + timeout ---------------------------------------------------
+  console.log("== S8 garbage / timeout ==");
+  const balBefore8 = await balance();
+  const s8 = await runJob("find_email", [
+    { fullName: "Garbage Person", domain: "junk.example" },
+    { fullName: "Tim Timeoutonly-icypeas", domain: "slow.example" },
+  ]);
+  const s8rows = await rowsFor(s8.jobId);
+  const s8logs = await logsFor(s8.jobId);
+  check("garbage row ends not_found and charges 0", s8rows[0].status === "not_found" && s8rows[0].customerCharge === 0, `status=${s8rows[0].status} charge=${s8rows[0].customerCharge}`);
+  check("bad results counted on the vendor account", (await account("icypeas-main")).badResults >= 1);
+  check("timeout logged and row fell back to LeadMagic", s8logs.some((l) => l.fallbackReason === "timeout") && s8rows[1].vendorUsed === "leadmagic-main", `vendorUsed=${s8rows[1].vendorUsed}`);
+  check("only the good row was charged", (await balance()) === balBefore8 - 1, `balance=${await balance()} before=${balBefore8}`);
+
+  // ---- S9: sample job -----------------------------------------------------------
+  console.log("== S9 sample job ==");
+  await prisma.vendorAccount.update({ where: { accountKey: "icypeas-trial" }, data: { freeBalanceNative: 1 } });
+  const paidSnapshot = async () => {
+    const all = await prisma.vendorAccount.findMany();
+    return Object.fromEntries(all.map((a) => [a.accountKey, a.balanceNative]));
+  };
+  const paidBefore9 = await paidSnapshot();
+  const balBefore9 = await balance();
+  const s9 = await runJob("find_email", [
+    { fullName: "Sample Sue", domain: "sample.example" },
+    { fullName: "Sample Missonly-icypeas", domain: "sample2.example" },
+  ], { isSample: true, concurrency: 1 });
+  const s9rows = await rowsFor(s9.jobId);
+  const paidAfter9 = await paidSnapshot();
+  check("sample row 1 found from the free pool", s9rows[0].status === "found" && s9rows[0].vendorUsed === "icypeas-trial", `status=${s9rows[0].status} vendorUsed=${s9rows[0].vendorUsed}`);
+  check("sample row 2 not found (paid pools never touched)", s9rows[1].status === "not_found");
+  check("no paid balance moved during the sample job", JSON.stringify(paidBefore9) === JSON.stringify(paidAfter9));
+  check("customer charged 0 for the whole sample job", (await balance()) === balBefore9 && s9rows.every((r) => r.customerCharge === 0));
+
+  // ---- S10: round-robin ------------------------------------------------------------
+  console.log("== S10 round-robin ==");
+  await prisma.vendorAccount.create({
+    data: { vendor: "LeadMagic", accountKey: "leadmagic-alt", label: "LeadMagic (second account)", apiKeyRef: "LEADMAGIC_API_KEY", nativeToUsd: 0.0071, balanceUnit: "credits" },
+  });
+  await sync("leadmagic-alt", 100);
+  const s10a = await runJob("find_email", [{ fullName: "Robin Missonly-icypeas A", domain: "rr-a.example" }]);
+  const s10b = await runJob("find_email", [{ fullName: "Robin Missonly-icypeas B", domain: "rr-b.example" }]);
+  const hit10a = (await logsFor(s10a.jobId)).find((l) => l.outcome === "hit");
+  const hit10b = (await logsFor(s10b.jobId)).find((l) => l.outcome === "hit");
+  check("consecutive hits land on DIFFERENT LeadMagic accounts", !!hit10a && !!hit10b && hit10a.accountKey !== hit10b.accountKey && [hit10a.accountKey, hit10b.accountKey].every((k) => k === "leadmagic-main" || k === "leadmagic-alt"), `a=${hit10a?.accountKey} b=${hit10b?.accountKey}`);
+
+  // ---- S11: worker API ---------------------------------------------------------------
+  console.log("== S11 worker API auth + claim/report ==");
+  process.env.WORKER_TOKEN = "harness-token";
+  const { POST: claimPOST } = await import("../app/api/worker/claim/route");
+  const { POST: reportPOST } = await import("../app/api/worker/jobs/[id]/report/route");
+  const mkReq = (url: string, body: unknown, token?: string) => new Request(url, {
+    method: "POST",
+    headers: { "content-type": "application/json", ...(token ? { authorization: `Bearer ${token}` } : {}) },
+    body: JSON.stringify(body),
+  });
+  const noTok = await claimPOST(mkReq("http://x/api/worker/claim", { workerId: "w" }));
+  check("claim without token -> 401", noTok.status === 401, `got ${noTok.status}`);
+  const wrongTok = await claimPOST(mkReq("http://x/api/worker/claim", { workerId: "w" }, "nope"));
+  check("claim with wrong token -> 401", wrongTok.status === 401);
+  delete process.env.WORKER_TOKEN;
+  const unset = await claimPOST(mkReq("http://x/api/worker/claim", { workerId: "w" }, "harness-token"));
+  check("WORKER_TOKEN unset -> 503 (endpoints refuse)", unset.status === 503, `got ${unset.status}`);
+  process.env.WORKER_TOKEN = "harness-token";
+
+  const apiJobId = await createRoutedJob({
+    workspaceId: ws.id, actionKey: "find_email",
+    rows: [
+      { rowKey: "api-r0", input: { fullName: "Api Annie", domain: "api.example" } },
+      { rowKey: "api-r1", input: { fullName: "Api Missonly-icypeas", domain: "api2.example" } },
+    ],
+  });
+  const claimRes = await claimPOST(mkReq("http://x/api/worker/claim", { workerId: "harness-worker" }, "harness-token"));
+  check("claim with token -> 200", claimRes.status === 200, `got ${claimRes.status}`);
+  const claim = await claimRes.json() as { job: { id: string; workspaceId: string; actionKey: never; isSample: boolean; tableId: string | null; columnId: string | null }; rows: Array<{ rowKey: string; position: number; input: RowInputT }>; accounts: never[]; prices: never[]; cache: never; heldByOthers: never; customerBalance: number };
+  check("claimed job is the queued one", claim.job.id === apiJobId, `got ${claim.job.id}`);
+  const memStore = new MemoryStore(claim as never, "harness-worker");
+  const apiResult = await runRoutedJob(
+    { id: claim.job.id, workspaceId: claim.job.workspaceId, actionKey: claim.job.actionKey, isSample: claim.job.isSample, tableId: claim.job.tableId, columnId: claim.job.columnId },
+    claim.rows,
+    { store: memStore, adapters, keyResolver: envKeyResolver },
+  );
+  const reportRes = await reportPOST(
+    mkReq(`http://x/api/worker/jobs/${apiJobId}/report`, memStore.finish(apiResult), "harness-token"),
+    { params: Promise.resolve({ id: apiJobId }) },
+  );
+  check("report accepted", reportRes.status === 200, `got ${reportRes.status}`);
+  const apiJobAfter = await prisma.routerJob.findUniqueOrThrow({ where: { id: apiJobId } });
+  const apiRows = await rowsFor(apiJobId);
+  check("job done with both rows delivered", apiJobAfter.status === "done" && apiJobAfter.foundRows === 2 && apiRows.every((r) => r.status === "found"), `status=${apiJobAfter.status} found=${apiJobAfter.foundRows} rows=${apiRows.map((r) => r.status).join(",")}`);
+  check("row results carry delivered values", apiRows.every((r) => (JSON.parse(r.result) as { value?: string }).value));
+
+  // ---- S12: worker process over HTTP ---------------------------------------------------
+  console.log("== S12 worker process ==");
+  const { POST: heartbeatPOST } = await import("../app/api/worker/jobs/[id]/heartbeat/route");
+  const server = createServer(async (req, res) => {
+    const chunks: Buffer[] = [];
+    for await (const c of req) chunks.push(c as Buffer);
+    const body = Buffer.concat(chunks).toString("utf8");
+    const url = req.url ?? "";
+    const headers = { "content-type": "application/json", authorization: req.headers.authorization ?? "" };
+    const nextReq = new Request(`http://127.0.0.1${url}`, { method: "POST", headers, body: body || undefined });
+    let out: Response;
+    const hb = url.match(/^\/api\/worker\/jobs\/([^/]+)\/heartbeat$/);
+    const rp = url.match(/^\/api\/worker\/jobs\/([^/]+)\/report$/);
+    if (url === "/api/worker/claim") out = await claimPOST(nextReq);
+    else if (hb) out = await heartbeatPOST(nextReq, { params: Promise.resolve({ id: hb[1] }) });
+    else if (rp) out = await reportPOST(nextReq, { params: Promise.resolve({ id: rp[1] }) });
+    else out = new Response("not found", { status: 404 });
+    res.writeHead(out.status, { "content-type": out.headers.get("content-type") ?? "application/json" });
+    res.end(await out.text());
+  });
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const port = (server.address() as { port: number }).port;
+  const procJobId = await createRoutedJob({
+    workspaceId: ws.id, actionKey: "find_email",
+    rows: [
+      { rowKey: "proc-r0", input: { fullName: "Proc Pete", domain: "proc.example" } },
+      { rowKey: "proc-r1", input: { fullName: "Proc Missonly-icypeas", domain: "proc2.example" } },
+    ],
+  });
+  const child = spawn(process.execPath, [path.join(repoRoot, ".worker-build", "worker", "main.js")], {
+    cwd: repoRoot,
+    env: {
+      ...process.env,
+      PLATFORM_URL: `http://127.0.0.1:${port}`,
+      WORKER_TOKEN: "harness-token",
+      WORKER_ONCE: "1",
+      ROUTER_TEST_DOUBLES: "1",
+      QUARRY_KEYS_FILE: "/tmp/harness-no-keys.env",
+      WORKER_POLL_MS: "300",
+    },
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+  let childOut = "";
+  child.stdout.on("data", (d) => { childOut += d; });
+  child.stderr.on("data", (d) => { childOut += d; });
+  const exitCode = await new Promise<number | null>((resolve) => { child.on("exit", resolve); setTimeout(() => { child.kill(); resolve(-1); }, 90000); });
+  server.close();
+  check("worker process exits 0", exitCode === 0, `exit=${exitCode} out=${childOut.slice(-300)}`);
+  const procJobAfter = await prisma.routerJob.findUnique({ where: { id: procJobId } });
+  check("worker process completed the job", procJobAfter?.status === "done" && procJobAfter.foundRows === 2, `status=${procJobAfter?.status} found=${procJobAfter?.foundRows}`);
+
+  // ---- S13: timing ----------------------------------------------------------------------
+  console.log("== S13 timing (100 rows, 25ms simulated latency) ==");
+  process.env.ROUTER_DOUBLE_LATENCY_MS = "25";
+  await sync("icypeas-main", 1000);
+  await sync("leadmagic-main", 1000);
+  await prisma.vendorAccount.update({ where: { accountKey: "icypeas-trial" }, data: { freeBalanceNative: 0 } });
+  const perfRows: RowInputT[] = Array.from({ length: 100 }, (_, i) => ({
+    fullName: i < 70 ? `Perf Person ${i}` : `Perf Missonly-icypeas ${i}`,
+    domain: `perf-${i}.example`,
+  }));
+  const t0 = Date.now();
+  const s13 = await runJob("find_email", perfRows, { concurrency: 10 });
+  const wallMs = Date.now() - t0;
+  check("100/100 found", s13.result.found === 100, `found=${s13.result.found}`);
+  check(`DbStore-path wall clock ${wallMs}ms is seconds, not minutes`, wallMs < 20000, `wall=${wallMs}ms`);
+  const s13job = await prisma.routerJob.findUniqueOrThrow({ where: { id: s13.jobId } });
+  check("job summary carries duration + rows/sec", (s13job.durationMs ?? 0) > 0 && (s13job.rowsPerSec ?? 0) > 0, `durationMs=${s13job.durationMs} rowsPerSec=${s13job.rowsPerSec}`);
+  console.log(`  TIMING (DbStore, platform path): 100 rows, engine ${s13.result.durationMs}ms, wall ${wallMs}ms, ${s13.result.rowsPerSec} rows/sec`);
+
+  // S13b: the same job through the WORKER path (MemoryStore — the
+  // production Mac 1 route: bookkeeping in memory, one report at the
+  // end). Claimed for real via claimNextJob and applied via
+  // applyWorkerReport, so this also re-proves the claim/report flow
+  // at volume.
+  const { claimNextJob } = await import("../lib/router/jobs");
+  const { applyWorkerReport } = await import("../lib/router/report");
+  const memJobId = await createRoutedJob({
+    workspaceId: ws.id, actionKey: "find_email",
+    rows: perfRows.map((input, i) => ({ rowKey: `mem-r${i}`, input: { ...input, fullName: input.fullName?.replace("Perf", "MemPerf") } })),
+  });
+  const memClaim = await claimNextJob("timing-worker");
+  check("timing job claimed", memClaim?.job.id === memJobId, `got ${memClaim?.job.id}`);
+  if (memClaim) {
+    const memStore = new MemoryStore(memClaim as never, "timing-worker");
+    const t1 = Date.now();
+    const memResult = await runRoutedJob(
+      { id: memClaim.job.id, workspaceId: memClaim.job.workspaceId, actionKey: memClaim.job.actionKey, isSample: memClaim.job.isSample, tableId: memClaim.job.tableId, columnId: memClaim.job.columnId },
+      memClaim.rows as never,
+      { store: memStore, adapters, keyResolver: envKeyResolver, concurrency: 10 },
+    );
+    const memWall = Date.now() - t1;
+    await applyWorkerReport(memJobId, memStore.finish(memResult));
+    check("worker-path 100/100 found", memResult.found === 100, `found=${memResult.found}`);
+    check(`worker-path wall clock ${memWall}ms well under serial floor (~3250ms)`, memWall < 3000, `wall=${memWall}ms`);
+    console.log(`  TIMING (MemoryStore, worker path): 100 rows, engine ${memResult.durationMs}ms, wall ${memWall}ms, ${memResult.rowsPerSec} rows/sec (serial floor with 25ms/call would be ~3250ms)`);
+  }
+  delete process.env.ROUTER_DOUBLE_LATENCY_MS;
+
+  // ---- S14: ledger reconciliation ---------------------------------------------------------
+  console.log("== S14 ledger reconciliation ==");
+  const totalCharged = (await prisma.routerJobRow.aggregate({ where: { job: { workspaceId: ws.id } }, _sum: { customerCharge: true } }))._sum.customerCharge ?? 0;
+  const finalBalance = await balance();
+  check("balance == 500 grant - total row charges", round2(finalBalance) === round2(500 - totalCharged), `balance=${finalBalance} charged=${totalCharged}`);
+  const lastEntry = await prisma.creditLedger.findFirst({ where: { workspaceId: ws.id }, orderBy: [{ createdAt: "desc" }, { id: "desc" }] });
+  check("ledger tail matches the balance", lastEntry?.balanceAfter === finalBalance);
+
+  console.log(`\n== HARNESS RESULT: ${passed} passed, ${failed} failed ==`);
+  if (failures.length) console.log(`failed checks: ${failures.join(" | ")}`);
+  await prisma.$disconnect();
+  process.exit(failed > 0 ? 1 : 0);
+}
+
+main().catch((e) => { console.error("HARNESS CRASH:", e); process.exit(3); });

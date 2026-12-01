@@ -1,7 +1,8 @@
 import { ensureVendorDefaults } from "@/lib/vendors";
 import { ensureVendorTracking, sellInfoFor, marginPct, freshnessOf, costCreditsFor, costUsdFor, TRACKED_VENDORS, CONNECTION_PROVIDER_KEY, connectionStatusFor, keyStatusFor } from "@/lib/vendor-tracking";
+import { ACTIONS, CREDIT_USD, type ActionKey } from "@/lib/pricing";
 import { prisma } from "@/lib/prisma";
-import AdminVendors from "@/components/app/AdminVendors";
+import AdminVendors, { type VendorAccountView } from "@/components/app/AdminVendors";
 import VendorTracking, { type TrackedVendorView } from "@/components/app/VendorTracking";
 
 export const dynamic = "force-dynamic";
@@ -94,12 +95,65 @@ export default async function AdminVendorsPage() {
     };
   });
 
+  // ---- Live configuration: ACCOUNT-level router view (router core).
+  // Balances convert native → USD via the account's tracked nativeToUsd,
+  // then to OUR credits at CREDIT_USD. Capacity per action = balance USD
+  // ÷ the tracked per-action price. The quota bar is remaining vs the
+  // last-sync baseline. Anything untracked stays null and renders as
+  // "Not tracked" — never an invented number.
+  const STALE_MS = 24 * 60 * 60 * 1000;
+  const accountViews: VendorAccountView[] = accounts.map((a) => {
+    const toOurCredits = (native: number | null): number | null =>
+      native != null && a.nativeToUsd != null ? Math.round(((native * a.nativeToUsd) / CREDIT_USD) * 100) / 100 : null;
+    const barPct = (remaining: number | null, baseline: number | null): number | null =>
+      remaining != null && baseline != null && baseline > 0 ? Math.max(0, Math.min(100, (remaining / baseline) * 100)) : null;
+    const paidUsd = a.balanceNative != null && a.nativeToUsd != null ? a.balanceNative * a.nativeToUsd : null;
+    const freeUsd = a.freeBalanceNative != null && a.nativeToUsd != null ? a.freeBalanceNative * a.nativeToUsd : null;
+    const cheapestByAction = new Map<string, number>();
+    for (const p of prices) {
+      if (p.vendor !== a.vendor || p.price == null || !p.actionKey) continue;
+      if (!(p.actionKey in ACTIONS)) continue;
+      const prev = cheapestByAction.get(p.actionKey);
+      if (prev == null || p.price < prev) cheapestByAction.set(p.actionKey, p.price);
+    }
+    const capacities = [...cheapestByAction.entries()].map(([actionKey, price]) => ({
+      actionKey,
+      label: ACTIONS[actionKey as ActionKey].label,
+      unlimited: price === 0,
+      paid: price === 0 ? null : paidUsd != null ? Math.floor(paidUsd / price) : null,
+      free: price === 0 ? null : freeUsd != null ? Math.floor(freeUsd / price) : null,
+    }));
+    return {
+      accountKey: a.accountKey ?? a.id,
+      vendor: a.vendor,
+      label: a.label,
+      enabled: a.enabled,
+      apiKeyRef: a.apiKeyRef,
+      status: a.status,
+      statusReason: a.statusReason,
+      balanceUnit: a.balanceUnit,
+      balanceNative: a.balanceNative,
+      freeBalanceNative: a.freeBalanceNative,
+      paidOurCredits: toOurCredits(a.balanceNative),
+      freeOurCredits: toOurCredits(a.freeBalanceNative),
+      paidBaselineOurCredits: toOurCredits(a.balanceBaselineNative),
+      freeBaselineOurCredits: toOurCredits(a.freeBaselineNative),
+      paidBarPct: barPct(a.balanceNative, a.balanceBaselineNative),
+      freeBarPct: barPct(a.freeBalanceNative, a.freeBaselineNative),
+      lastSyncedLabel: a.lastSyncedAt ? a.lastSyncedAt.toISOString().slice(0, 16).replace("T", " ") + " UTC" : null,
+      syncSource: a.syncSource,
+      stale: a.lastSyncedAt ? now.getTime() - a.lastSyncedAt.getTime() > STALE_MS : false,
+      badResults: a.badResults,
+      capacities,
+    };
+  });
+
   return (
     <div>
       <h1 className="text-[28px] font-semibold leading-tight">Vendors</h1>
       <p className="mt-1 max-w-3xl text-sm text-ink-soft">
         Tracking first: what each vendor sells, their price per unit, their terms and where each price came from.
-        Live configuration is below — that is the part the supplier layer reads when it runs.
+        Live configuration is below — accounts, balances and quota bars are what the router reads when it runs.
       </p>
 
       <h2 className="mt-8 text-lg font-semibold">Vendor tracking</h2>
@@ -107,10 +161,10 @@ export default async function AdminVendorsPage() {
         <VendorTracking vendors={tracked} />
       </div>
 
-      <h2 className="mt-10 text-lg font-semibold">Live configuration — supplier layer</h2>
-      <p className="mt-1 text-sm text-ink-soft">The supplier layer reads enabled flags from here — no code change needed to switch a vendor off.</p>
+      <h2 className="mt-10 text-lg font-semibold">Live configuration — router accounts</h2>
+      <p className="mt-1 text-sm text-ink-soft">Every account is a route stop with its own balance, key and status. The router drains balances as it calls; bars show what is left against the last synced total.</p>
       <div className="mt-4">
-        <AdminVendors vendors={accounts.map((v) => ({ vendor: v.vendor, label: v.label, enabled: v.enabled, apiKeyRef: v.apiKeyRef, monthlyCreditsBalance: v.monthlyCreditsBalance }))} />
+        <AdminVendors accounts={accountViews} />
       </div>
     </div>
   );

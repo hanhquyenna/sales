@@ -1,0 +1,222 @@
+import { prisma } from "../prisma";
+import { CHAINS } from "./chains";
+import { cacheKeyFor } from "./cache-key";
+import type { RouterActionKey, RoutedRow, RowInput } from "./types";
+
+// Router job lifecycle on the platform side: creation (from a table
+// run), worker claim (oldest first, with heartbeat), completion with a
+// coverage summary. The worker-facing HTTP routes live in
+// app/api/worker/*; these helpers are the shared implementation.
+
+export async function createRoutedJob(data: {
+  workspaceId: string;
+  tableId?: string | null;
+  columnId?: string | null;
+  actionKey: RouterActionKey;
+  isSample?: boolean;
+  rows: Array<{ rowKey: string; input: RowInput }>;
+}): Promise<string> {
+  const job = await prisma.routerJob.create({
+    data: {
+      workspaceId: data.workspaceId,
+      tableId: data.tableId ?? null,
+      columnId: data.columnId ?? null,
+      actionKey: data.actionKey,
+      isSample: data.isSample ?? false,
+      status: "queued",
+      totalRows: data.rows.length,
+    },
+  });
+  for (let i = 0; i < data.rows.length; i++) {
+    await prisma.routerJobRow.create({
+      data: {
+        jobId: job.id,
+        rowKey: data.rows[i].rowKey,
+        position: i,
+        input: JSON.stringify(data.rows[i].input),
+        status: "pending",
+      },
+    });
+  }
+  return job.id;
+}
+
+function findFirstEmail(data: Record<string, any>): string | undefined {
+  for (const v of Object.values(data)) {
+    if (typeof v === "string" && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) return v;
+    if (v && typeof v === "object" && typeof (v as any).value === "string" && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test((v as any).value)) return (v as any).value;
+  }
+  return undefined;
+}
+
+// Build a routed job from a table + action column, mirroring the
+// identity extraction of the in-process runner
+// (app/api/tables/[id]/run).
+export async function createRoutedJobFromTable(data: {
+  workspaceId: string;
+  tableId: string;
+  columnId: string;
+  rowIds?: string[];
+  isSample?: boolean;
+}): Promise<string> {
+  const table = await prisma.dataTable.findFirst({ where: { id: data.tableId, workspaceId: data.workspaceId } });
+  if (!table) throw new Error("table_not_found");
+  const column = await prisma.tableColumn.findFirst({ where: { id: data.columnId, tableId: data.tableId } });
+  if (!column) throw new Error("column_not_found");
+  const rows = await prisma.tableRow.findMany({
+    where: { tableId: data.tableId, ...(data.rowIds ? { id: { in: data.rowIds } } : {}) },
+    orderBy: { position: "asc" },
+  });
+  const inputs = rows.map((row) => {
+    const d = JSON.parse(row.data) as Record<string, any>;
+    const input: RowInput = {
+      fullName: d.person || d.name || "",
+      firstName: (d.person || "").split(" ")[0] || undefined,
+      lastName: (d.person || "").split(" ").slice(-1)[0] || undefined,
+      domain: d.domain,
+      company: d.company,
+      linkedinUrl: d.linkedin,
+      email: column.actionKey === "verify_email" ? (d.email || findFirstEmail(d)) : d.email,
+      query: d.company || d.person || undefined,
+    };
+    return { rowKey: row.id, input };
+  });
+  return createRoutedJob({
+    workspaceId: data.workspaceId,
+    tableId: data.tableId,
+    columnId: data.columnId,
+    actionKey: column.actionKey as RouterActionKey,
+    isSample: data.isSample,
+    rows: inputs,
+  });
+}
+
+export interface ClaimedJob {
+  job: {
+    id: string;
+    workspaceId: string;
+    tableId: string | null;
+    columnId: string | null;
+    actionKey: RouterActionKey;
+    isSample: boolean;
+  };
+  rows: RoutedRow[];
+  accounts: any[]; // VendorAccount rows for every vendor in the chain (snapshot)
+  prices: Array<{ vendor: string; actionKey: string; priceUsd: number }>;
+  cache: Record<string, { payload: Record<string, unknown>; value?: string; supplier: string }>;
+  heldByOthers: Record<string, number>; // `${accountId}|${pool}` -> native held by other jobs
+  customerBalance: number;
+}
+
+// Claim the oldest queued job. The status flip is a conditional update
+// so two workers racing get exactly one winner.
+export async function claimNextJob(workerId: string): Promise<ClaimedJob | null> {
+  const candidate = await prisma.routerJob.findFirst({ where: { status: "queued" }, orderBy: { createdAt: "asc" } });
+  if (!candidate) return null;
+  const chainVendors = [...new Set((CHAINS[candidate.actionKey as RouterActionKey] ?? []).map((s) => s.vendor))];
+  const now = new Date();
+  const flipped = await prisma.routerJob.updateMany({
+    where: { id: candidate.id, status: "queued" },
+    data: { status: "claimed", workerId, claimedAt: now, heartbeatAt: now },
+  });
+  if (flipped.count === 0) return null; // lost the race; caller retries
+
+  const [rows, accounts, prices, held, balanceRow] = await Promise.all([
+    prisma.routerJobRow.findMany({ where: { jobId: candidate.id }, orderBy: { position: "asc" } }),
+    prisma.vendorAccount.findMany({ where: { vendor: { in: chainVendors } }, orderBy: { createdAt: "asc" } }),
+    prisma.vendorPrice.findMany({ where: { price: { not: null } }, select: { vendor: true, actionKey: true, price: true, currency: true } }),
+    prisma.jobReservation.findMany({ where: { state: "held" } }),
+    prisma.creditLedger.findFirst({ where: { workspaceId: candidate.workspaceId }, orderBy: [{ createdAt: "desc" }, { id: "desc" }] }),
+  ]);
+
+  // Pre-resolve the cache for this job's rows (the worker's MemoryStore
+  // serves step 0 from this snapshot; the platform owns the cache).
+  const cache: ClaimedJob["cache"] = {};
+  for (const r of rows) {
+    const input = JSON.parse(r.input) as RowInput;
+    const cacheKey = cacheKeyFor(candidate.actionKey as RouterActionKey, input);
+    const hit = await prisma.lookupCache.findUnique({
+      where: { workspaceId_cacheKey: { workspaceId: candidate.workspaceId, cacheKey } },
+    });
+    if (hit) {
+      try {
+        const parsed = JSON.parse(hit.payload);
+        cache[cacheKey] = { payload: parsed?.payload ?? parsed, value: parsed?.value, supplier: hit.supplier };
+      } catch { /* unreadable cache entry: ignore */ }
+    }
+  }
+
+  const heldByOthers: Record<string, number> = {};
+  for (const h of held) {
+    const k = `${h.vendorAccountId}|${h.pool}`;
+    heldByOthers[k] = (heldByOthers[k] ?? 0) + Math.max(0, h.amountNative - h.consumedNative);
+  }
+
+  return {
+    job: {
+      id: candidate.id,
+      workspaceId: candidate.workspaceId,
+      tableId: candidate.tableId,
+      columnId: candidate.columnId,
+      actionKey: candidate.actionKey as RouterActionKey,
+      isSample: candidate.isSample,
+    },
+    rows: rows.map((r) => ({ rowKey: r.rowKey, position: r.position, input: JSON.parse(r.input) as RowInput })),
+    accounts: accounts.map((a) => ({ ...a, lastSyncedAt: a.lastSyncedAt?.toISOString() ?? null })),
+    prices: prices.filter((p) => p.currency === "USD" && p.price != null).map((p) => ({ vendor: p.vendor, actionKey: p.actionKey, priceUsd: p.price as number })),
+    cache,
+    heldByOthers,
+    customerBalance: balanceRow?.balanceAfter ?? 0,
+  };
+}
+
+export async function heartbeatJob(jobId: string, workerId: string): Promise<boolean> {
+  const res = await prisma.routerJob.updateMany({
+    where: { id: jobId, workerId, status: { in: ["claimed", "running"] } },
+    data: { heartbeatAt: new Date(), status: "running" },
+  });
+  return res.count > 0;
+}
+
+export async function completeJob(
+  jobId: string,
+  result: { found: number; total: number; waitingExternal: boolean; durationMs?: number; rowsPerSec?: number },
+): Promise<void> {
+  await prisma.routerJob.update({
+    where: { id: jobId },
+    data: {
+      status: result.waitingExternal ? "waiting_external" : "done",
+      foundRows: result.found,
+      totalRows: result.total,
+      ...(result.durationMs != null ? { durationMs: result.durationMs } : {}),
+      ...(result.rowsPerSec != null ? { rowsPerSec: result.rowsPerSec } : {}),
+      heartbeatAt: new Date(),
+    },
+  });
+}
+
+// Job-level summary row in the routing log: total vendor cost of the
+// run in our credits (timing itself lives on the RouterJob row). Used
+// by in-process (DbStore) runs; the worker path writes its summary in
+// lib/router/report.ts from the worker's report.
+export async function recordJobSummary(jobId: string, actionKey: string, totalCostUsd: number): Promise<void> {
+  await prisma.routingLog.create({
+    data: {
+      jobId,
+      rowKey: null,
+      step: 0,
+      vendor: "-",
+      tier: 0,
+      actionKey,
+      outcome: "summary",
+      fallbackReason: "",
+      costNative: 0,
+      costUsd: totalCostUsd,
+      costOurCredits: Math.round((totalCostUsd / 0.1) * 100) / 100,
+    },
+  });
+}
+
+export async function failJob(jobId: string, error: string): Promise<void> {
+  await prisma.routerJob.update({ where: { id: jobId }, data: { status: "failed", error } });
+}

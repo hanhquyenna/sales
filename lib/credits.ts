@@ -64,7 +64,12 @@ export async function getBalance(workspaceId: string): Promise<number> {
   await expireSignupGrantIfDue(workspaceId);
   const last = await prisma.creditLedger.findFirst({
     where: { workspaceId },
-    orderBy: { createdAt: "desc" },
+    // createdAt ties at millisecond precision under fast sequential
+    // charges; the cuid tiebreaker keeps "last" deterministic (cuids
+    // are monotonic within a millisecond in-process). Without it the
+    // balanceAfter chain regresses whenever two entries share a ms —
+    // the router's per-row charging exposed this (30 Nov 2026).
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
   });
   return last?.balanceAfter ?? 0;
 }
@@ -78,7 +83,7 @@ export async function applyCredits(
   const roundedAmount = roundCredits(amount);
   const last = await tx.creditLedger.findFirst({
     where: { workspaceId },
-    orderBy: { createdAt: "desc" },
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }], // see getBalance: ms ties need the cuid tiebreaker
   });
   const balanceAfter = roundCredits((last?.balanceAfter ?? 0) + roundedAmount);
   if (balanceAfter < 0) {

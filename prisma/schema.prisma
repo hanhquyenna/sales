@@ -328,15 +328,46 @@ model Job {
 // The supplier layer reads waterfall order + enabled flags from these
 // tables instead of hardcoding. API keys are referenced by env var name
 // (apiKeyRef) — never stored or displayed in full.
+//
+// ROUTER CORE (30 Nov 2026): routing is ACCOUNT-level, 9Router-style. A
+// vendor can have MULTIPLE accounts (a trial account + a paid account,
+// two paid accounts, …); each account is a first-class route stop with
+// its own balance, key and status. `vendor` is therefore no longer
+// unique — `accountKey` is the stable per-account identifier that chain
+// definitions, reservations and the routing log reference. Balances are
+// stored in the vendor's NATIVE units (balanceNative / freeBalanceNative)
+// plus the USD value of one native unit (nativeToUsd, from the tracked
+// price book), so the admin view and the router can convert to our
+// credits and to per-action capacity. Null balance = not tracked yet —
+// never an invented number.
 model VendorAccount {
   id          String   @id @default(cuid())
-  vendor      String   @unique // Icypeas | MillionVerifier | Findymail (stub) | LeadMagic (stub) | People Data Labs
+  accountKey  String?  @unique // stable slug, e.g. "icypeas-main", "icypeas-trial"; nullable so db push can add the column to existing rows — backfilled by ensureVendorDefaults / scripts/migrate-router-core.mjs
+  vendor      String // Icypeas | MillionVerifier | LeadMagic | People Data Labs | Companies House | Reoon | Coresignal | Findymail
   label       String
   enabled     Boolean  @default(true)
   apiKeyRef   String? // env var name, e.g. ICYPEAS_API_KEY
-  monthlyCreditsBalance Int?
+  monthlyCreditsBalance Int? // legacy admin-entered figure (pre-router); kept for history, not read by the router
+  // Router account state (spec §C/§F of backend-automation-plan-20261130):
+  balanceNative     Float? // paid balance in the vendor's native units; null = not tracked
+  freeBalanceNative Float? // trial / free-tier pool remaining, native units; null = no free pool tracked
+  balanceBaselineNative     Float? // paid balance AT LAST SYNC — the quota bar's "total"; the router's local decrements drain balanceNative away from this baseline immediately, the baseline only moves on a real sync / dashboard recording
+  freeBaselineNative        Float? // free-pool balance at last sync (quota bar total for the free pool)
+  balanceUnit       String   @default("") // native unit label, e.g. "credits", "verifications"
+  nativeToUsd       Float? // USD value of 1 native unit (tracked price book); null = unpriced
+  freeResetsAt      DateTime? // when the free pool resets / the trial expires
+  lastSyncedAt      DateTime? // last time balance/key state was refreshed from the vendor
+  syncSource        String   @default("") // api | dashboard | "" (never synced)
+  status            String   @default("not_configured") // connected | not_configured | disabled | stale
+  statusReason      String   @default("") // e.g. "API key rejected (401)" when disabled
+  badResults        Int      @default(0) // garbage/invalid results returned (quality record, spec §F edge 7)
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
+
+  reservations JobReservation[]
+  routingSteps RoutingLog[]
+
+  @@index([vendor])
 }
 
 model WaterfallConfig {
@@ -345,6 +376,114 @@ model WaterfallConfig {
   vendors   String // JSON array of vendor names, in priority order
 
   @@index([actionKey])
+}
+
+// ---- Headless router core (30 Nov 2026, spec: backend-automation-plan
+// §C–§F). The platform holds the queue; the worker (worker/, runs on
+// Mac 1 next to the key file) claims jobs, runs lib/router's engine and
+// posts results back. One RouterJob = one action over N rows of a table
+// (or a free sample). ----
+// Status: queued | claimed | running | done | failed | waiting_external
+// (waiting_external = only the keyless Mac 2 route could serve it and
+// that adapter is offline — spec §F edge 1).
+model RouterJob {
+  id          String    @id @default(cuid())
+  workspaceId String
+  tableId     String? // source table for a table run; null for ad-hoc samples
+  columnId    String? // action column the results belong to
+  actionKey   String // find_email | verify_email | enrich_person | enrich_company | find_company | find_people
+  isSample    Boolean   @default(false) // free sample: free pools only, customer charge 0 (spec §F)
+  status      String    @default("queued")
+  workerId    String? // worker that claimed the job
+  claimedAt   DateTime?
+  heartbeatAt DateTime?
+  totalRows   Int       @default(0)
+  foundRows   Int       @default(0) // coverage summary: found X of Y (spec §E)
+  durationMs  Int? // wall-clock of the routing run (speed is a hard requirement — measured, not assumed)
+  rowsPerSec  Float? // totalRows / duration, recorded with durationMs at completion
+  error       String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  rows         RouterJobRow[]
+  reservations JobReservation[]
+  routingSteps RoutingLog[]
+
+  @@index([status, createdAt])
+  @@index([workspaceId])
+}
+
+model RouterJobRow {
+  id             String   @id @default(cuid())
+  jobId          String
+  job            RouterJob @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  rowKey         String // table row id, or a synthetic key for ad-hoc rows
+  position       Int      @default(0)
+  input          String   @default("{}") // JSON: identity / email / domain the router works on
+  status         String   @default("pending") // pending | found | not_found | cached
+  result         String   @default("{}") // JSON: SupplierResult-shaped payload delivered for this row
+  vendorUsed     String? // accountKey that produced the result
+  customerCharge Float    @default(0) // OUR credits charged for this row (0 for not_found and samples)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@unique([jobId, rowKey])
+  @@index([jobId])
+}
+
+// Capacity holds (spec §F): when a job starts routing through an
+// account, it reserves the native capacity it needs so two jobs can
+// never promise the same free credits twice. State: held → consumed
+// (spend happened) | released (job ended / cancelled, remainder freed).
+// consumedNative tracks how much of the hold was actually spent; the
+// still-held remainder of a `held` row is amountNative - consumedNative.
+model JobReservation {
+  id              String        @id @default(cuid())
+  jobId           String
+  job             RouterJob     @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  vendorAccountId String
+  account         VendorAccount @relation(fields: [vendorAccountId], references: [id], onDelete: Cascade)
+  accountKey      String // denormalised for log/report reads
+  actionKey       String
+  pool            String // free | paid — which pool the hold is against
+  amountNative    Float // total native units held
+  consumedNative  Float         @default(0)
+  state           String        @default("held") // held | consumed | released
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  @@index([jobId])
+  @@index([vendorAccountId, state])
+}
+
+// One row per routing decision (spec §E observability): every attempt,
+// skip and fallback, per row, per account, with the reason and the cost.
+// fallbackReason is "" for a first-attempt hit; otherwise one of:
+// cache | empty | low_confidence | timeout | error | rate_limited |
+// insufficient_balance | key_invalid | not_configured | disabled |
+// stale_balance | no_tracked_price | offline | garbage_result |
+// sample_free_only | unsupported_shape.
+model RoutingLog {
+  id              String        @id @default(cuid())
+  jobId           String
+  job             RouterJob     @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  rowKey          String? // null for job-level entries
+  step            Int // chain step index for this row (0 = cache)
+  vendor          String // vendor name, "Cache", or "Keyless (Mac 2)"
+  vendorAccountId String?
+  account         VendorAccount? @relation(fields: [vendorAccountId], references: [id], onDelete: SetNull)
+  accountKey      String? // denormalised; survives account deletion
+  tier            Int           @default(0) // 1 free | 2 cheapest paid | 3 premium (spec §D)
+  actionKey       String
+  outcome         String // hit | miss | error | skipped | not_found | summary (job-level timing/cost rollup, rowKey null)
+  fallbackReason  String        @default("")
+  costNative      Float         @default(0) // vendor units the vendor charged for this attempt
+  costUsd         Float         @default(0)
+  costOurCredits  Float         @default(0) // costNative × nativeToUsd ÷ $0.10
+  createdAt       DateTime      @default(now())
+
+  @@index([jobId])
+  @@index([vendorAccountId])
 }
 
 // ---- Admin vendor TRACKING (read-only reference data). ----

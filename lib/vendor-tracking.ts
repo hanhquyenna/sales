@@ -310,6 +310,33 @@ const SEED_VENDORS: TrackedVendor[] = [
       { actionKey: "find_mobile", service: "Find mobile number", price: 0.0355, pricingModel: "per result", priceNote: "Mobile Finder 5 credits per valid mobile at $0.0071/credit (up to $0.099 on other plans)", source: SWEEP, sourceDate: D28 },
     ],
   },
+  {
+    vendor: "Coresignal", kind: "data",
+    sells: "Company + employee search and enrichment (API-first)",
+    resale: "Not stated on disk — not confirmed",
+    guaranteeTerms: "Search returns IDs only and is free; collect/enrich is charged per record",
+    pipelineStatus: "researched",
+    websiteUrl: "https://coresignal.com",
+    pricingUrl: "https://coresignal.com/pricing/",
+    docsUrl: "https://mcp.coresignal.com/mcp/v2",
+    notes: "Router fallback for find/enrich (after People Data Labs). No account yet. REST request/response shape is NOT in the research files — the router adapter is a test double until the shape is verified (router-core, 30 Nov 2026).",
+    billingTrigger: "Per record collected/enriched; search (IDs only) free",
+    paymentTiming: "Prepay — API plan credits (Mini $49/mo = 2,500 credits)",
+    fixedFees: "Mini plan $49/mo incl. 2,500 credits ($0.0196/credit); larger plans lower the per-credit price",
+    intakeMethod: "API — company/employee identifiers or search filters",
+    paymentShort: "Per record · prepaid plan credits",
+    connectionMethod: "API key",
+    connectionAccount: "No account yet",
+    connectionSource: SWEEP,
+    connectionDate: D29,
+    termsSource: SWEEP, termsDate: D28,
+    prices: [
+      { actionKey: "find_company", service: "Find company (search + collect)", price: 0.392, pricingModel: "per result", priceNote: "Full company record 20 credits at $0.0196/credit (Mini $49/mo = 2,500 credits); ID-only search is free", source: SWEEP, sourceDate: D28 },
+      { actionKey: "find_people", service: "Find people (search + collect)", price: 0.392, pricingModel: "per result", priceNote: "Full employee record 20 credits at $0.0196/credit (Mini $49/mo = 2,500 credits); ID-only search is free", source: SWEEP, sourceDate: D28 },
+      { actionKey: "enrich_person", service: "Enrich person", price: 0.392, pricingModel: "per result", priceNote: "Full employee record 20 credits at $0.0196/credit", source: SWEEP, sourceDate: D28 },
+      { actionKey: "enrich_company", service: "Enrich company", price: 0.392, pricingModel: "per result", priceNote: "Full company record 20 credits at $0.0196/credit", source: SWEEP, sourceDate: D28 },
+    ],
+  },
   // ---------------- Outcome suppliers ----------------
   {
     vendor: "Vivin", kind: "outcome",
@@ -527,6 +554,8 @@ export const CONNECTION_PROVIDER_KEY: Record<string, string> = {
   "Prospeo": "prospeo",
   "Reoon": "reoon",
   "LeadMagic": "leadmagic",
+  "Coresignal": "coresignal",
+  "Companies House": "companies-house",
 };
 
 export type ConnectionStatus = "Connected" | "Manual" | "Not configured";

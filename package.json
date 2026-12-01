@@ -6,7 +6,9 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "postinstall": "prisma generate"
+    "postinstall": "prisma generate",
+    "worker": "tsc -p tsconfig.worker.json && node .worker-build/worker/main.js",
+    "harness:router": "prisma generate && tsc -p tsconfig.worker.json && node .worker-build/scripts/router-harness.js"
   },
   "dependencies": {
     "@prisma/client": "6.19.3",
