@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { getCurrentWorkspace } from "@/lib/auth";
 import { fmtCredits } from "@/lib/pricing";
+import { getBalance } from "@/lib/credits";
 import { disputeEndsAt, parseHistory, statusLabel, upgradeStage } from "@/lib/monitor";
 import { parseDefinition } from "@/lib/guarantee";
 import ResolveButtons from "@/components/app/ResolveButtons";
@@ -28,6 +29,14 @@ export default async function OrderDetail({ params }: { params: Promise<{ id: st
   const ev = JSON.parse(order.evidence || "{}") as Record<string, any>;
   const disputeEnd = order.heldAt ? disputeEndsAt(order.heldAt) : null;
   const disputeDaysLeft = disputeEnd ? Math.max(0, Math.ceil((disputeEnd.getTime() - Date.now()) / 86400000)) : null;
+  // SP-16: warn when the order cannot be paid at the current balance. Not
+  // yet charged means a call still in received/in_progress (charged at
+  // Booked) or a meeting still in received/in_progress/booked (charged only
+  // at Held).
+  const balance = await getBalance(ctx.workspace.id);
+  const notYetCharged =
+    (order.type === "call" && ["received", "in_progress"].includes(order.status)) ||
+    (order.type === "meeting" && ["received", "in_progress", "booked"].includes(order.status));
 
   return (
     <div className="mx-auto max-w-3xl">
@@ -45,11 +54,18 @@ export default async function OrderDetail({ params }: { params: Promise<{ id: st
         {order.assignedTo ? ` · Handled by: ${order.assignedTo}` : ""}
       </p>
 
+      {notYetCharged && balance < order.credits && (
+        <div className="mt-5 rounded-[24px] border border-[#d9a514] bg-[#fdf3d7] p-5 ring-1 ring-[#d9a514]/40">
+          <div className="font-bold">Your balance ({fmtCredits(balance)} credits) is below this order&apos;s price ({fmtCredits(order.credits)} credits)</div>
+          <p className="mt-1 text-sm">This order can&apos;t be paid until you top up — top up before the {order.type === "call" ? "call is booked" : "meeting is held"}.</p>
+        </div>
+      )}
+
       {order.status === "no_show" && (
         <div className="mt-5 rounded-[24px] bg-red-50 p-5 ring-1 ring-red-200">
-          <div className="font-bold text-red-900">This meeting was a no-show - choose what happens next</div>
-          <p className="mt-1 text-sm text-red-900/80">Nothing was charged for this order - credits are only charged when a meeting is held. Choose a free reschedule, or close the order.</p>
-          <div className="mt-3"><ResolveButtons orderId={order.id} credits={order.credits} /></div>
+          <div className="font-bold text-red-900">{order.type === "call" ? "This call did not happen - choose what happens next" : "This meeting was a no-show - choose what happens next"}</div>
+          <p className="mt-1 text-sm text-red-900/80">{order.type === "call" ? "Your charge was final when the call was booked. Choose a free replacement booking or a full credit refund." : "Nothing was charged for this order - credits are only charged when a meeting is held. Choose a free reschedule, or close the order."}</p>
+          <div className="mt-3"><ResolveButtons orderId={order.id} credits={order.credits} type={order.type as "call" | "meeting"} /></div>
         </div>
       )}
 

@@ -41,6 +41,13 @@
 //      the error path: a non-200 Vertex response still maps to the
 //      short user-facing code, but Google's error.message must land
 //      in the server log (the discarded body hid the 403's cause)
+//  S19c billing-403 bounded retry: the global endpoint refuses SOME
+//      requests on the trial billing account with the eligible-billing
+//      403 while identical requests succeed (live rev 00020: 2 of 3
+//      simultaneous writes through, 1 refused; a refine 11s later the
+//      same) — that exact signature retries (4 attempts, 1s/3s/8s
+//      backoff, zeroed here via env); any other failure stays a
+//      single attempt with today's outcome
 //  S20 ai_write truncation gate: a MAX_TOKENS fragment is never
 //      stored / charged / cached — boosted regen recovers, a
 //      never-completing adapter ends failed or marked-fallback
@@ -954,6 +961,7 @@ async function main() {
     const prevProject = process.env.VERTEX_PROJECT_ID;
     const prevLocation = process.env.VERTEX_LOCATION;
     const prevDouble = process.env.ROUTER_AI_DOUBLE;
+    const prevDelays = process.env.VERTEX_RETRY_DELAYS_MS;
     const logged: string[] = [];
     globalThis.fetch = (async (input: unknown) => {
       const u = String(input);
@@ -968,6 +976,10 @@ async function main() {
       process.env.VERTEX_PROJECT_ID = "project-37833edc-bc1d-4627-a2d";
       delete process.env.VERTEX_LOCATION;
       delete process.env.ROUTER_AI_DOUBLE;
+      // The stub answers the billing 403 for every call, so the
+      // adapters now retry (S19c) — zero the backoff or this block
+      // sleeps ~12s per adapter for no extra signal.
+      process.env.VERTEX_RETRY_DELAYS_MS = "0,0,0";
 
       const { buildAiWriteAdapter } = await import("../lib/router/ai-vertex");
       const writeOutcome = await buildAiWriteAdapter().generate({
@@ -998,6 +1010,125 @@ async function main() {
       if (prevProject === undefined) delete process.env.VERTEX_PROJECT_ID; else process.env.VERTEX_PROJECT_ID = prevProject;
       if (prevLocation === undefined) delete process.env.VERTEX_LOCATION; else process.env.VERTEX_LOCATION = prevLocation;
       if (prevDouble === undefined) delete process.env.ROUTER_AI_DOUBLE; else process.env.ROUTER_AI_DOUBLE = prevDouble;
+      if (prevDelays === undefined) delete process.env.VERTEX_RETRY_DELAYS_MS; else process.env.VERTEX_RETRY_DELAYS_MS = prevDelays;
+    }
+  }
+
+  // ---- S19c: billing-403 bounded retry (live rev 00020 signature) --------------------------
+  // Live evidence (rev beeblast-00020-7rr, VERTEX_LOCATION=global):
+  // of 3 simultaneous ai_write calls, 2 succeeded and 1 logged the
+  // eligible-billing 403; a platform_ai call 11s later logged the
+  // identical 403. The endpoint refuses SOME requests on the trial
+  // billing account while identical requests succeed, so the shared
+  // wrapper (lib/vertex-endpoint.ts fetchVertexWithBillingRetry)
+  // retries that exact signature: 4 attempts, 1s/3s/8s backoff —
+  // zeroed here via VERTEX_RETRY_DELAYS_MS so the suite never sleeps.
+  // Same stubbed-fetch seam as S19b, with a response QUEUE per case.
+  console.log("== S19c vertex billing-403 retry ==");
+  {
+    const BILLING_403 = JSON.stringify({ error: { code: 403, message: "Access requires an eligible paid billing account in a supported region, subject to our terms and policies.", status: "PERMISSION_DENIED" } });
+    const OTHER_403 = JSON.stringify({ error: { code: 403, message: "The caller does not have permission to execute the specified operation.", status: "PERMISSION_DENIED" } });
+    const ERR_500 = JSON.stringify({ error: { code: 500, message: "Internal error encountered.", status: "INTERNAL" } });
+    const GEN_200 = JSON.stringify({ candidates: [{ content: { parts: [{ text: "Written after the retry." }] }, finishReason: "STOP" }] });
+    const fakeRes = (status: number, body: string, jsonVal?: unknown) => ({
+      ok: status >= 200 && status < 300,
+      status,
+      json: async () => (jsonVal !== undefined ? jsonVal : JSON.parse(body)),
+      text: async () => body,
+    });
+    const realFetch = globalThis.fetch;
+    const realConsoleError = console.error;
+    const prevProject = process.env.VERTEX_PROJECT_ID;
+    const prevLocation = process.env.VERTEX_LOCATION;
+    const prevDouble = process.env.ROUTER_AI_DOUBLE;
+    const prevDelays = process.env.VERTEX_RETRY_DELAYS_MS;
+    const logged: string[] = [];
+    let aiplatformCalls = 0;
+    let queue: Array<readonly [number, string]> = [];
+    globalThis.fetch = (async (input: unknown) => {
+      const u = String(input);
+      if (u.includes("metadata.google.internal")) {
+        return fakeRes(200, "", { access_token: "stub-token", expires_in: 3600 });
+      }
+      if (u.includes("aiplatform")) {
+        aiplatformCalls++;
+        const next = queue.length > 0 ? queue.shift()! : ([403, BILLING_403] as const);
+        return fakeRes(next[0], next[1]);
+      }
+      throw new Error(`harness fetch stub: unexpected URL ${u}`);
+    }) as unknown as typeof fetch;
+    console.error = (...args: unknown[]) => { logged.push(args.map(String).join(" ")); };
+    try {
+      process.env.VERTEX_PROJECT_ID = "project-37833edc-bc1d-4627-a2d";
+      delete process.env.VERTEX_LOCATION;
+      delete process.env.ROUTER_AI_DOUBLE;
+      process.env.VERTEX_RETRY_DELAYS_MS = "0,0,0";
+
+      const { isVertexBilling403, vertexRetryDelaysMs, VERTEX_RETRY_DELAYS_MS } = await import("../lib/vertex-endpoint");
+      check("retry signature: the verbatim live billing 403 matches", isVertexBilling403(403, BILLING_403) === true);
+      check("retry signature: a 403 with any other message does not match", isVertexBilling403(403, OTHER_403) === false);
+      check("retry signature: the billing text under a non-403 status does not match", isVertexBilling403(500, BILLING_403) === false);
+      check("retry policy: production backoff is 1s/3s/8s (4 attempts total)", JSON.stringify(VERTEX_RETRY_DELAYS_MS) === "[1000,3000,8000]", JSON.stringify(VERTEX_RETRY_DELAYS_MS));
+      check("retry policy: the env override zeroes the backoff for tests", JSON.stringify(vertexRetryDelaysMs()) === "[0,0,0]", JSON.stringify(vertexRetryDelaysMs()));
+
+      const { buildAiWriteAdapter } = await import("../lib/router/ai-vertex");
+      const writeReq = {
+        brief: "Write a short intro",
+        mode: "snippet" as const,
+        contextText: "",
+        lead: { firstName: "Test" },
+      };
+
+      // (a) billing 403, then a valid 200: the adapter recovers.
+      queue = [[403, BILLING_403], [200, GEN_200]];
+      aiplatformCalls = 0; logged.length = 0;
+      const recovered = await buildAiWriteAdapter().generate(writeReq);
+      check("retry: a billing 403 followed by a 200 returns the generation",
+        recovered.kind === "hit" && recovered.text === "Written after the retry.",
+        JSON.stringify(recovered).slice(0, 160));
+      check("retry: recovery took exactly 2 aiplatform calls", aiplatformCalls === 2, `calls=${aiplatformCalls}`);
+      check("retry: the retried attempt logs with its attempt number",
+        logged.some((l) => l.includes("(attempt 1/4, retrying)") && l.includes("eligible paid billing account")),
+        logged.join(" | ").slice(0, 200));
+
+      // (b) four billing 403s in a row: attempts exhaust, outcome unchanged.
+      queue = [[403, BILLING_403], [403, BILLING_403], [403, BILLING_403], [403, BILLING_403]];
+      aiplatformCalls = 0; logged.length = 0;
+      const exhausted = await buildAiWriteAdapter().generate(writeReq);
+      check("retry exhausted: the outcome is still the short vertex_http_403 code",
+        exhausted.kind === "error" && exhausted.message === "vertex_http_403",
+        JSON.stringify(exhausted).slice(0, 160));
+      check("retry exhausted: exactly 4 attempts, no more", aiplatformCalls === 4, `calls=${aiplatformCalls}`);
+      check("retry exhausted: attempts 1-3 log as retrying and the final failure logs plainly",
+        logged.some((l) => l.includes("(attempt 1/4, retrying)")) &&
+          logged.some((l) => l.includes("(attempt 3/4, retrying)")) &&
+          logged.some((l) => l.includes("HTTP 403:") && !l.includes("retrying")),
+        logged.join(" | ").slice(0, 300));
+
+      const { buildPlatformAi } = await import("../lib/ai-vertex");
+
+      // (c) a 403 with a DIFFERENT message: single attempt, no retry.
+      queue = [[403, OTHER_403]];
+      aiplatformCalls = 0; logged.length = 0;
+      const otherOutcome = await buildPlatformAi().generateText({ system: "You are helpful.", user: "Hello" });
+      check("no retry: a non-billing 403 maps to vertex_http_403 after ONE attempt",
+        otherOutcome.kind === "error" && otherOutcome.message === "vertex_http_403" && aiplatformCalls === 1 && !logged.some((l) => l.includes("retrying")),
+        `calls=${aiplatformCalls} outcome=${JSON.stringify(otherOutcome).slice(0, 120)}`);
+
+      // (d) a 500: single attempt, no retry.
+      queue = [[500, ERR_500]];
+      aiplatformCalls = 0; logged.length = 0;
+      const errOutcome = await buildPlatformAi().generateText({ system: "You are helpful.", user: "Hello" });
+      check("no retry: a 500 maps to vertex_http_500 after ONE attempt",
+        errOutcome.kind === "error" && errOutcome.message === "vertex_http_500" && aiplatformCalls === 1,
+        `calls=${aiplatformCalls} outcome=${JSON.stringify(errOutcome).slice(0, 120)}`);
+    } finally {
+      globalThis.fetch = realFetch;
+      console.error = realConsoleError;
+      if (prevProject === undefined) delete process.env.VERTEX_PROJECT_ID; else process.env.VERTEX_PROJECT_ID = prevProject;
+      if (prevLocation === undefined) delete process.env.VERTEX_LOCATION; else process.env.VERTEX_LOCATION = prevLocation;
+      if (prevDouble === undefined) delete process.env.ROUTER_AI_DOUBLE; else process.env.ROUTER_AI_DOUBLE = prevDouble;
+      if (prevDelays === undefined) delete process.env.VERTEX_RETRY_DELAYS_MS; else process.env.VERTEX_RETRY_DELAYS_MS = prevDelays;
     }
   }
 

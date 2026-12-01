@@ -95,3 +95,80 @@ export function logVertexHttpError(source: string, status: number, bodyText: str
   const detail = (message ?? bodyText).replace(/\s+/g, " ").trim().slice(0, message ? 500 : 200);
   console.error(`[vertex] ${source} HTTP ${status}${detail ? `: ${detail}` : ""}`);
 }
+
+// ---------------------------------------------------------------------------
+// Bounded retry for ONE specific live signature (rev
+// beeblast-00020-7rr, VERTEX_LOCATION=global): of 3 simultaneous
+// ai_write calls, 2 succeeded and 1 came back HTTP 403 with the
+// eligible-billing message; a platform_ai call 11 seconds later hit
+// the identical 403. The global endpoint evidently refuses SOME
+// requests on the free-trial billing account (per-request
+// eligibility/routing) while identical requests succeed — so for
+// this exact signature (status 403 AND Google's message naming the
+// eligible billing account) both adapters retry the SAME request a
+// bounded number of times. Every other failure keeps the previous
+// behaviour exactly: log once, map to the short code, no retry.
+// ---------------------------------------------------------------------------
+
+export const VERTEX_BILLING_403_MARKER = "eligible paid billing account";
+
+// Backoff between attempts: 1s, 3s, 8s → 4 attempts in total.
+export const VERTEX_RETRY_DELAYS_MS: readonly number[] = [1000, 3000, 8000];
+
+export function isVertexBilling403(status: number, bodyText: string): boolean {
+  if (status !== 403) return false;
+  const message = parseVertexErrorMessage(bodyText);
+  return !!message && message.includes(VERTEX_BILLING_403_MARKER);
+}
+
+export function logVertexHttpRetry(source: string, status: number, bodyText: string, attempt: number, maxAttempts: number): void {
+  const message = parseVertexErrorMessage(bodyText);
+  const detail = (message ?? bodyText).replace(/\s+/g, " ").trim().slice(0, message ? 500 : 200);
+  console.error(`[vertex] ${source} HTTP ${status} (attempt ${attempt}/${maxAttempts}, retrying)${detail ? `: ${detail}` : ""}`);
+}
+
+// Test seam: the harness zeroes the backoff via env so the suite does
+// not sleep ~12s per adapter run. Production never sets this.
+export function vertexRetryDelaysMs(env: Record<string, string | undefined> = process.env): number[] {
+  const raw = env.VERTEX_RETRY_DELAYS_MS;
+  if (raw !== undefined) {
+    const parts = raw.split(",").map((s) => Number(s.trim()));
+    if (parts.length > 0 && parts.every((n) => Number.isFinite(n) && n >= 0)) return parts;
+  }
+  return [...VERTEX_RETRY_DELAYS_MS];
+}
+
+const sleepMs = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+
+export interface VertexFetchOutcome {
+  res: Response;
+  // Body text of the FINAL response when it is not ok — already read
+  // for the retry decision, so the caller logs from this string and
+  // never re-reads the body. null when res.ok: the body is untouched
+  // and the caller parses res.json() exactly as before.
+  errorBodyText: string | null;
+}
+
+// Runs doFetch until a non-retryable outcome: success, any non-403
+// status, a 403 with any other message, or the billing-403 attempts
+// exhausted (1 + delays.length tries in total). A THROWN fetch
+// (network error, abort) propagates immediately — no retry — which
+// preserves the adapters' existing catch behaviour.
+export async function fetchVertexWithBillingRetry(
+  source: string,
+  doFetch: () => Promise<Response>,
+): Promise<VertexFetchOutcome> {
+  const delays = vertexRetryDelaysMs();
+  const maxAttempts = delays.length + 1;
+  for (let attempt = 1; ; attempt++) {
+    const res = await doFetch();
+    if (res.ok) return { res, errorBodyText: null };
+    const bodyText = await res.text().catch(() => "");
+    if (attempt < maxAttempts && isVertexBilling403(res.status, bodyText)) {
+      logVertexHttpRetry(source, res.status, bodyText, attempt, maxAttempts);
+      await sleepMs(delays[attempt - 1]);
+      continue;
+    }
+    return { res, errorBodyText: bodyText };
+  }
+}

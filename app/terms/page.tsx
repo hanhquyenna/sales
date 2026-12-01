@@ -91,6 +91,7 @@ const SECTIONS: Array<{ h: string; body: React.ReactNode }> = [
         <p>
           A <b>booked discovery call</b> costs 2,250 credits ($225). Booked means the invitation was sent and
           accepted, and booking evidence, the time, the attendee and the meeting link, is recorded on the order.
+          Your charge is final when the call is booked.
         </p>
         <p>
           A <b>held qualified meeting</b> costs 3,990 credits ($399). Held means the meeting time passed, attendance

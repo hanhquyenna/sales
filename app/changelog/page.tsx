@@ -102,7 +102,7 @@ const ENTRIES: Array<{ date: string; eyebrow: string; bullets: Array<[string, st
     eyebrow: "Product roundup · week of November 27, 2026",
     bullets: [
       ["Waterfall enrichment with a memory", "Columns check saved results first, then each source in order, stopping at the first hit. A result bought once is served again at half price, tagged CACHE."],
-      ["Upgrade orders", "Selected rows can become a booked discovery call or a held qualified meeting. You set the rules for what counts up front, and the charge is final only after the report and a 7-day dispute window."],
+      ["Upgrade orders", "Selected rows can become a booked discovery call or a held qualified meeting. You set the rules for what counts up front: a booked call's charge is final at Booked, a held meeting's only at Held."],
       ["No charge on a miss", "From this week, a step that finds nothing costs nothing, on every action, for every workspace."],
     ],
     href: "/waterfall-enrichment",

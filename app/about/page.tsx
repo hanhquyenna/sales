@@ -10,7 +10,7 @@ const STEPS: Array<[string, string, string]> = [
   ["1", "Build a table", "Find people or companies with filters, or import a list from a CSV or your CRM. Every row lands in one table, and duplicates are removed on arrival, matched on email, company domain and LinkedIn URL."],
   ["2", "Add the columns you need", "Add a find work email column, a verify column or an enrich column. Each action runs across the sources behind BeeBlast, one after another, until one returns a result."],
   ["3", "Pay per result, not per attempt", "Results land in the table and are charged from your one credit balance at the price shown before you run. A lookup that returns nothing costs nothing. A repeat lookup served from cache costs less."],
-  ["4", "Upgrade a row into a meeting", "Select rows and place an upgrade order: a booked discovery call, or a held qualified meeting. You set the rules for what counts as booked or held up front. The charge is final only when the meeting is held."],
+  ["4", "Upgrade a row into a meeting", "Select rows and place an upgrade order: a booked discovery call, or a held qualified meeting. You set the rules for what counts as booked or held up front. A booked call's charge is final at Booked; a held meeting's charge is final only when the meeting is held."],
 ];
 
 const MODEL: Array<[string, string]> = [

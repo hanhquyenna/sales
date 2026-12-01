@@ -2,18 +2,19 @@
 //
 // State machine (statuses on UpgradeOrder.status):
 //   received ──report──▶ in_progress ──report+booking evidence──▶ booked
-//   booked ──report: time passed + attendance confirmed──▶ held   (TERMINAL, charge final)
+//   booked ──report: time passed + attendance confirmed──▶ held   (TERMINAL)
 //   booked ──report: time passed + attendee absent──▶ no_show
 //   no_show ──customer choice "replace"──▶ in_progress (new SLA, re-book)
-//   no_show ──customer choice "refund"──▶ refunded                 (TERMINAL, credits back)
-//   received|in_progress|booked ──report failed + reason──▶ failed (TERMINAL, credits auto-refunded)
+//   no_show ──customer choice "refund"──▶ refunded                 (TERMINAL, credits back when a charge was taken)
+//   received|in_progress|booked ──report failed + reason──▶ failed (TERMINAL, charge already taken is auto-refunded)
 //
 // Rules enforced here and in the API routes:
 //  - Every order stores the customer's acceptance definition from intake.
 //  - Booking evidence is validated against BOTH the source-table row and the
 //    definition; a mismatch cannot be marked booked (and therefore not held).
-//  - Booked ≠ held: the credit charge is only final at "held". The 7-day
-//    dispute window runs from the HELD timestamp.
+//  - Booked ≠ held: the credit charge is final at "booked" for a booked
+//    discovery call and only at "held" for a held qualified meeting. The
+//    7-day dispute window runs from the HELD timestamp.
 //  - Exclusion list is enforced at order creation.
 //  - Duplicate protection: no two OPEN orders for the same contact + type in
 //    a workspace; a contact already delivered as a HELD meeting to this

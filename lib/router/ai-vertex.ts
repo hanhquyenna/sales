@@ -31,7 +31,7 @@
 
 import { createSign } from "node:crypto";
 import { readFile } from "node:fs/promises";
-import { buildVertexUrl, logVertexHttpError, resolveVertexConfig } from "../vertex-endpoint";
+import { buildVertexUrl, fetchVertexWithBillingRetry, logVertexHttpError, resolveVertexConfig } from "../vertex-endpoint";
 import type { AdapterErrorKind } from "./types";
 import type { AiWriteMode } from "../ai-write";
 
@@ -224,23 +224,30 @@ class VertexAiAdapter implements AiWriteAdapter {
     const maxOutputTokens = req.boostBudget
       ? req.mode === "email" ? 3072 : 1536
       : req.mode === "email" ? 1024 : 512;
+    const requestBody = JSON.stringify({
+      systemInstruction: { parts: [{ text: system }] },
+      contents: [{ role: "user", parts: [{ text: user }] }],
+      generationConfig: { temperature: 0.6, maxOutputTokens },
+    });
     try {
-      const res = await fetch(url, {
-        method: "POST",
-        headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
-        signal: ctl.signal,
-        body: JSON.stringify({
-          systemInstruction: { parts: [{ text: system }] },
-          contents: [{ role: "user", parts: [{ text: user }] }],
-          generationConfig: { temperature: 0.6, maxOutputTokens },
+      // The shared wrapper retries ONLY the intermittent billing-403
+      // signature (the global endpoint refusing some requests on the
+      // trial billing account — see lib/vertex-endpoint.ts). Every
+      // other outcome — success, other statuses, a thrown fetch —
+      // behaves exactly as the single call did before.
+      const { res, errorBodyText } = await fetchVertexWithBillingRetry("ai_write", () =>
+        fetch(url, {
+          method: "POST",
+          headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+          signal: ctl.signal,
+          body: requestBody,
         }),
-      });
+      );
       if (!res.ok) {
         // Log Google's own error text server-side before mapping to
         // the short code — the discarded body is what hid the live
         // 403's cause for three gates (see lib/vertex-endpoint.ts).
-        const bodyText = await res.text().catch(() => "");
-        logVertexHttpError("ai_write", res.status, bodyText);
+        logVertexHttpError("ai_write", res.status, errorBodyText ?? "");
         const errorKind: AdapterErrorKind =
           res.status === 401 || res.status === 403 ? "key_invalid"
           : res.status === 429 ? "rate_limited"

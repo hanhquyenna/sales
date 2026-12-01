@@ -269,7 +269,11 @@ model UpgradeOrder {
   // Guarantee state machine (lib/guarantee.ts):
   // received → in_progress → booked → held | no_show | failed
   // no_show → in_progress (customer chose replacement) | refunded (chose refund)
-  // failed → credits auto-refunded. Charge is only FINAL at "held".
+  // failed → credits auto-refunded when a charge was already taken.
+  // Charge timing (decided rule): a booked call's charge is FINAL at "booked";
+  // a held meeting's charge is FINAL only at "held". chargedAt records when
+  // the charge actually moved, so a re-book after a no-show replacement can
+  // never charge twice and a refund only ever returns a charge that happened.
   status      String   @default("received")
   // Acceptance definition captured at intake — evidence is validated against it.
   definition  String    @default("{}") // JSON: {titles[], seniority[], companySize, industry, geography, exclusions[], calendarLink}
@@ -282,6 +286,7 @@ model UpgradeOrder {
   evidence      String    @default("{}") // JSON: scheduledAt, attendeeName, attendeeEmail, attendeeTitle, attendeeCompany, meetingLink, supplier, inviteAccepted, attendanceConfirmed
   bookedAt    DateTime? // invite sent + accepted (booking evidence timestamp)
   heldAt      DateTime? // meeting time passed + attendance confirmed — starts the 7-day dispute window
+  chargedAt   DateTime? // when the order's credits actually moved (call: at booked; meeting: at held) — the double-charge guard and the refund gate
   deliveredAt DateTime? // kept in sync with heldAt (delivery-evidence timestamp)
   resolution  String? // no-show customer choice: replace | refund
   refundedAt  DateTime?

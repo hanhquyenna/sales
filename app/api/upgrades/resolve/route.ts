@@ -1,13 +1,16 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getCurrentWorkspace } from "@/lib/auth";
+import { applyCredits } from "@/lib/credits";
 import { appendHistory } from "@/lib/monitor";
 
 // Customer resolution of a no-show order: the customer chooses
 // "replace" (supplier re-books - order returns to in_progress with a fresh
-// SLA) or "refund" (order is closed out). Nothing was charged for the
-// order (credits move only when a meeting is held), so closing a no-show
-// moves no credits - the "refund" choice name is kept for compatibility.
+// SLA) or "refund" (order is closed out). Per type (SP-15 decided rule): a
+// booked CALL was already charged at Booked, so closing it refunds the full
+// order price; a MEETING was never charged (charge only at Held), so closing
+// it moves no credits. refundedAt is the guard - a refund can only happen
+// once, and only when a charge was actually taken (chargedAt set).
 export async function POST(req: Request) {
   const ctx = await getCurrentWorkspace();
   if (!ctx) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
@@ -23,6 +26,10 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: `Only a no-show order can be resolved (current status: ${order.status}).` }, { status: 400 });
   }
   const now = new Date();
+  const refundAmount =
+    choice === "refund" && order.type === "call" && order.chargedAt != null && order.refundedAt == null
+      ? order.credits
+      : 0;
   const updated = await prisma.$transaction(async (tx) => {
     const o = await tx.upgradeOrder.update({
       where: { id: order.id },
@@ -37,12 +44,18 @@ export async function POST(req: Request) {
           at: now.toISOString(),
           note: choice === "replace"
             ? "Customer chose REPLACEMENT booking after no-show - we will re-book."
-            : "Customer chose to CLOSE the order after no-show - nothing was charged for it, so nothing to refund.",
+            : refundAmount > 0
+              ? `Customer chose to CLOSE the order after no-show - the call was charged at Booked, so the full ${order.credits} credits were refunded.`
+              : "Customer chose to CLOSE the order after no-show - nothing was charged for it, so nothing to refund.",
           actor: ctx.user.name,
         }),
       },
     });
+    if (refundAmount > 0) {
+      await applyCredits(tx, order.workspaceId, refundAmount,
+        `Book discovery call - refunded after no-show (${order.personName})`);
+    }
     return o;
   });
-  return NextResponse.json({ order: updated });
+  return NextResponse.json({ order: updated, refunded: refundAmount });
 }

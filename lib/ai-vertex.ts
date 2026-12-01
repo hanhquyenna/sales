@@ -30,7 +30,7 @@
 
 import { createSign } from "node:crypto";
 import { readFile } from "node:fs/promises";
-import { buildVertexUrl, logVertexHttpError, resolveVertexConfig } from "./vertex-endpoint";
+import { buildVertexUrl, fetchVertexWithBillingRetry, logVertexHttpError, resolveVertexConfig } from "./vertex-endpoint";
 
 export interface AiTextRequest {
   system: string;
@@ -134,23 +134,30 @@ class VertexPlatformAi implements PlatformAi {
     const url = buildVertexUrl(this.vertexCfg);
     const ctl = new AbortController();
     const t = setTimeout(() => ctl.abort(), 60_000);
+    const requestBody = JSON.stringify({
+      systemInstruction: { parts: [{ text: system }] },
+      contents: [{ role: "user", parts }],
+      generationConfig: { temperature, maxOutputTokens },
+    });
     try {
-      const res = await fetch(url, {
-        method: "POST",
-        headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
-        signal: ctl.signal,
-        body: JSON.stringify({
-          systemInstruction: { parts: [{ text: system }] },
-          contents: [{ role: "user", parts }],
-          generationConfig: { temperature, maxOutputTokens },
+      // The shared wrapper retries ONLY the intermittent billing-403
+      // signature (the global endpoint refusing some requests on the
+      // trial billing account — see lib/vertex-endpoint.ts). Every
+      // other outcome — success, other statuses, a thrown fetch —
+      // behaves exactly as the single call did before.
+      const { res, errorBodyText } = await fetchVertexWithBillingRetry("platform_ai", () =>
+        fetch(url, {
+          method: "POST",
+          headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+          signal: ctl.signal,
+          body: requestBody,
         }),
-      });
+      );
       if (!res.ok) {
         // Log Google's own error text server-side before mapping to
         // the short code — the discarded body is what hid the live
         // 403's cause for three gates (see lib/vertex-endpoint.ts).
-        const bodyText = await res.text().catch(() => "");
-        logVertexHttpError("platform_ai", res.status, bodyText);
+        logVertexHttpError("platform_ai", res.status, errorBodyText ?? "");
         return { kind: "error", message: `vertex_http_${res.status}` };
       }
       const j = (await res.json()) as { candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }> };

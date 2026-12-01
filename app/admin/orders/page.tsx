@@ -23,7 +23,7 @@ export default async function AdminOrdersPage() {
       <h1 className="text-[28px] font-semibold leading-tight">Orders - guarantee monitoring</h1>
       <p className="mt-1 max-w-3xl text-sm text-ink-soft">
         State machine: received → in_progress → booked → held / no_show / failed. Booked needs invite evidence validated against the order definition;
-        held needs the time passed + attendance confirmed and makes the charge final (7-day dispute window starts). No-show waits for the customer's replace/refund choice.
+        booked makes a call's charge final; held needs the time passed + attendance confirmed and makes a meeting's charge final (7-day dispute window starts). No-show waits for the customer's replace/refund choice.
       </p>
       <div className="mt-5"><AdminOrders orders={rows} /></div>
     </div>

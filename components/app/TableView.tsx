@@ -1693,8 +1693,14 @@ export default function TableView({
     const industries = uniq(sel.map((r) => r.data.industry));
     const sizes = uniq(sel.map((r) => r.data.size));
     const locations = uniq(sel.map((r) => r.data.location));
+    // AUD-288: the prefilled titles end with ", " when non-empty, so a title
+    // the customer types next becomes a second title instead of gluing onto
+    // the last prefilled one ("Head of People" + "Hiring Manager" became one
+    // title "Head of PeopleHiring Manager"). Submit splits on commas and
+    // drops empties, so the trailing separator is harmless when untouched.
+    const prefilledTitles = uniq(sel.map((r) => r.data.title)).join(", ");
     setDefForm({
-      titles: uniq(sel.map((r) => r.data.title)).join(", "),
+      titles: prefilledTitles ? `${prefilledTitles}, ` : "",
       seniority: uniq(sel.map((r) => r.data.seniority)),
       companySize: sizes.length === 1 ? sizes[0] : "",
       industry: industries.length === 1 ? industries[0] : "",
@@ -2728,6 +2734,17 @@ export default function TableView({
                 ? "Nothing is charged to place this order - credits are deducted when the call is booked (invitation sent and accepted). If your balance is below the order price then, top up first."
                 : "Nothing is charged to place this order - credits are deducted only when the meeting is held and qualifies. If your balance is below the order price then, top up first."}
             </p>
+            {/* SP-16: show the actual balance against the order price, and
+                warn plainly when the order cannot be paid. Placing is still
+                allowed (no hold) - the warning says to top up before the
+                charge lands, it does not block the order. */}
+            <div className="mt-2 flex justify-between text-sm"><span className="text-ink-soft">Your balance</span><b>{balance === null ? "…" : `${fmtCredits(balance)} ${creditWord(balance)}`}</b></div>
+            <div className="mt-1 flex justify-between text-sm"><span className="text-ink-soft">Order price</span><b>{fmtCredits(UPGRADES[upgradeType].credits * selected.size)} {creditWord(UPGRADES[upgradeType].credits * selected.size)}</b></div>
+            {balance !== null && balance < UPGRADES[upgradeType].credits * selected.size && (
+              <div className="mt-3 rounded-lg border border-[#d9a514] bg-[#fdf3d7] px-3.5 py-2.5 text-sm">
+                ⚠ Your balance ({fmtCredits(balance)} credits) is below the order price ({fmtCredits(UPGRADES[upgradeType].credits * selected.size)} credits). This order can&apos;t be paid until you top up — place it now and top up before the {upgradeType === "call" ? "call is booked" : "meeting is held"}.
+              </div>
+            )}
             <div className="mt-4 space-y-3 text-sm">
               <label className="block">
                 <span className="font-semibold">Target titles (comma-separated)</span>

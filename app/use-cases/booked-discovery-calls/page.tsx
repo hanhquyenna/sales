@@ -18,7 +18,7 @@ const STATUSES: Array<[string, string, boolean]> = [
   ["Received", "Your order and criteria are in.", true],
   ["In progress", "Invitations are being worked on.", true],
   ["Booked", "Invite sent and accepted, with proof.", true],
-  ["Held", "The call actually happened. Your charge is final now.", false],
+  ["Held", "The call actually happened. Your charge was already final when the call was booked.", false],
 ];
 
 function OrderPanel() {
@@ -60,7 +60,7 @@ function OrderPanel() {
           <div className="rounded-[12px] bg-ink p-6 text-white">
             <div className="text-[14px] font-bold">Booked is not held</div>
             <p className="mt-2 text-[13.5px] leading-relaxed text-white/75">
-              If a booked call does not happen, you choose a free replacement booking or a full credit refund. The charge is only final when the call is held.
+              If a booked call does not happen, you choose a free replacement booking or a full credit refund. The charge is final when the call is booked.
             </p>
           </div>
         </div>
@@ -120,7 +120,7 @@ export default function BookedDiscoveryCallsPage() {
         <StepsGrid steps={[
           ["1", "Select rows and fill the form", "Pick people in any table, then say who counts as the right person, what a deal is worth, which proof points the invitation can use, your calendar link, and who is excluded."],
           ["2", "Pay in credits and follow along", "A booked call is 2,250 credits. The order is worked on by hand, and its status only changes on confirmation: received, in progress, then booked with proof."],
-          ["3", "Take the call", "The accepted call is on your calendar. If it does not happen, choose a free replacement booking or a full credit refund. The charge is only final when the call is held."],
+          ["3", "Take the call", "The accepted call is on your calendar. If it does not happen, choose a free replacement booking or a full credit refund. The charge is final when the call is booked."],
         ]} />
         <div className="mt-6 grid gap-4 md:grid-cols-5">
           {FORM_FIELDS.map(([k, v]) => (
@@ -139,7 +139,7 @@ export default function BookedDiscoveryCallsPage() {
         title={<>One fixed price{" "}<span className="text-ink-soft">per booked call</span></>}
         sub="The same product in credits or as a fixed-price package, in both markets. Subscription credits never pay for upgrades; calls are paid from top-up credits or packages."
         cards={[
-          { label: "In credits", price: "2,250", per: "credits per call", desc: "Order from any table. The charge is only final when the call is held.", featured: true },
+          { label: "In credits", price: "2,250", per: "credits per call", desc: "Order from any table. The charge is final when the call is booked.", featured: true },
           { label: "US package", price: "$225", per: "per call", desc: "The fixed-price package for US campaigns, no subscription needed." },
           { label: "UK package", price: "£175", per: "per call", desc: "The fixed-price package for UK campaigns, priced in pounds." },
           { label: "No-show cover", price: "£0", per: "included", desc: "A booked call that does not happen is rebooked free, or refunded in full. Your choice." },
@@ -149,7 +149,7 @@ export default function BookedDiscoveryCallsPage() {
 
       <TestimonialBand items={[
         { photo: "/art/portraits/men-32.jpg", quote: "I selected forty rows, filled in one form, and the accepted calls started landing on my calendar. The proof is on the order, so my manager stopped asking how I knew.", name: "Daniel Osei", role: "Head of Sales, B2B Software" },
-        { photo: "/art/portraits/women-44.jpg", quote: "One of our booked calls no-showed. The replacement was booked without a single email from me, and the charge only settled when the call actually happened.", name: "Emma Clarke", role: "Director, Engineering Recruitment" },
+        { photo: "/art/portraits/women-44.jpg", quote: "One of our booked calls no-showed. The replacement was booked without a single email from me, and the charge only settled once the call was booked.", name: "Emma Clarke", role: "Director, Engineering Recruitment" },
         { photo: "/art/portraits/women-68.jpg", quote: "The exclusion list is the detail that sold me. Our current clients are never approached, because I named them once and the form remembers.", name: "Laura Bennett", role: "Founder, Construction Staffing" },
       ]} />
 
@@ -157,7 +157,7 @@ export default function BookedDiscoveryCallsPage() {
         title="Booked calls, answered"
         items={[
           ["What exactly am I paying for?", "An invitation sent to a person you selected and accepted by that person, with the acceptance recorded as proof. The price is 2,250 credits, or $225 in the US and £175 in the UK as a fixed-price package."],
-          ["What happens if the person does not show up?", "You choose: a free replacement booking or a full credit refund. Booked is not held, and your charge is only final when the call actually takes place."],
+          ["What happens if the person does not show up?", "You choose: a free replacement booking or a full credit refund. Booked is not held: your charge is final when the call is booked."],
           ["What do I have to provide?", "One form per order: the rows you selected, the titles and seniority that count as the right person, your typical deal value, the proof points an invitation can honestly use, your calendar link, and an exclusion list of people or companies never to approach."],
           ["Can I dispute a call?", "Yes. A 7-day dispute window runs from the time the call is held. If the person who attended was not the person booked, raise it inside the window."],
           ["Do subscription credits cover calls?", "No. Subscription credits pay for data actions: searches, emails, checks and enrichment. Upgrade orders are paid from top-up credits or fixed-price packages, so a monthly plan can never be drained by one call."],

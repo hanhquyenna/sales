@@ -16,11 +16,16 @@ import {
 // create orders and POST /api/upgrades/resolve for a no-show.
 // Enforces the guarantee state machine in lib/guarantee.ts:
 //   received → in_progress → booked (evidence validated vs row + definition)
-//   booked → held (time passed + attendance confirmed; charge becomes final)
+//   booked → held (time passed + attendance confirmed)
 //   booked → no_show (customer then chooses replace / refund)
-//   open → failed (reason required; nothing was charged, so nothing is refunded)
-//   booked → held is also the moment credits are deducted (placement
-//   deducted nothing - see app/api/upgrades/route.ts).
+//   open → failed (reason required; a charge already taken is refunded
+//   automatically - see the terms: "An order that fails is refunded
+//   automatically.")
+// Charge timing (decided rule, SP-15): a booked CALL's credits move on the
+// transition INTO booked; a held MEETING's credits move on the transition
+// INTO held. Placement deducted nothing (see app/api/upgrades/route.ts).
+// chargedAt is the guard: a re-book after a no-show replacement never
+// charges twice, and a refund only ever returns a charge that happened.
 export async function POST(req: Request) {
   const user = await getCurrentUser();
   if (!user) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
@@ -99,15 +104,23 @@ export async function POST(req: Request) {
 
   if (nextStatus === "failed") {
     if (!note) return NextResponse.json({ error: "Marking failed requires a reason." }, { status: 400 });
-    // Nothing was charged at placement, so a failed order refunds nothing.
-    refundNow = false;
+    // A failed order is refunded automatically (terms) - but only when a
+    // charge was actually taken: a booked call (charged at booked) gets its
+    // credits back; a meeting that never reached held was never charged.
+    refundNow = order.chargedAt != null && order.refundedAt == null;
   }
 
-  // The ONLY deduction in the upgrade lifecycle: the transition INTO held.
-  // Placement charged nothing, so this is where credits actually move. If
-  // the workspace no longer has the credits, the charge (and with it the
-  // held transition) fails cleanly instead of overdrawing the wallet.
-  const chargeNow = nextStatus === "held" && order.status !== "held" ? order.credits : 0;
+  // The ONLY deduction in the upgrade lifecycle, per type (SP-15 decided
+  // rule): a call's credits move on the transition INTO booked, a meeting's
+  // on the transition INTO held. chargedAt guards against a second charge on
+  // a re-book after a no-show replacement. If the workspace no longer has
+  // the credits, the charge (and with it the transition) fails cleanly
+  // instead of overdrawing the wallet.
+  const isChargeTransition =
+    (order.type === "call" && nextStatus === "booked" && order.status !== "booked") ||
+    (order.type === "meeting" && nextStatus === "held" && order.status !== "held");
+  const chargeNow = isChargeTransition && order.chargedAt == null ? order.credits : 0;
+  const refundAmount = refundNow ? order.credits : 0;
 
   let updated;
   try {
@@ -122,29 +135,40 @@ export async function POST(req: Request) {
           bookedAt,
           heldAt,
           deliveredAt,
+          chargedAt: chargeNow > 0 ? now : order.chargedAt,
           refundedAt: refundNow ? now : order.refundedAt,
           statusHistory: appendHistory(order.statusHistory, {
             status: nextStatus,
             at: now.toISOString(),
-            note: note ?? (nextStatus === "held" ? "Held confirmed - credits charged now, as agreed. 7-day dispute window starts now." : ""),
+            note: note ?? (nextStatus === "held"
+              ? (order.type === "call"
+                ? "Held confirmed - the call happened. The charge was already final when the call was booked. 7-day dispute window starts now."
+                : "Held confirmed - credits charged now, as agreed. 7-day dispute window starts now.")
+              : nextStatus === "booked" && order.type === "call" && chargeNow > 0
+                ? "Booked confirmed - credits charged now, as agreed: the call is booked (invitation sent and accepted)."
+                : ""),
             actor: user.name,
           }),
         },
       });
       if (chargeNow > 0) {
         await applyCredits(tx, order.workspaceId, -chargeNow,
-          `${order.type === "call" ? "Book discovery call" : "Book held meeting"} - held (${order.personName})`);
+          `${order.type === "call" ? "Book discovery call" : "Book held meeting"} - ${order.type === "call" ? "booked" : "held"} (${order.personName})`);
+      }
+      if (refundAmount > 0) {
+        await applyCredits(tx, order.workspaceId, refundAmount,
+          `${order.type === "call" ? "Book discovery call" : "Book held meeting"} - refunded (order failed) (${order.personName})`);
       }
       return o;
     });
   } catch (e) {
     if (e instanceof Error && e.message.startsWith("insufficient_credits")) {
       return NextResponse.json(
-        { error: "insufficient_credits: the workspace no longer has the credits this order requires, so it cannot be marked held yet." },
+        { error: `insufficient_credits: the workspace no longer has the credits this order requires, so it cannot be marked ${order.type === "call" ? "booked" : "held"} yet.` },
         { status: 402 },
       );
     }
     throw e;
   }
-  return NextResponse.json({ order: updated, refunded: 0, charged: chargeNow });
+  return NextResponse.json({ order: updated, refunded: refundAmount, charged: chargeNow });
 }
