@@ -102,14 +102,14 @@ export function MultiTypeahead({ options, values, onChange, placeholder, ariaLab
     const val = v.trim();
     if (val && !values.includes(val)) onChange([...values, val]);
     setQuery("");
-    // AUD-248: close the panel on pick. It used to stay open after a pick,
-    // overlapping the field below (e.g. Industry's panel over Country), so
-    // a click aimed at the next field could silently add a stray chip —
-    // exactly how run 1 of the AUD-217 probe gained "Accessible
-    // Architecture and Design" as an Industry value. Re-opening for the
-    // next pick is one click on the input (it opens on focus).
-    setOpen(false);
+    // AUD-248 (iteration 2): focus FIRST, then close. add() refocuses the
+    // input, and the input's onFocus re-opens the panel — closing before
+    // the focus let the focus handler undo the close, so the panel stayed
+    // open after a pick (probe4: 60+ options still in the DOM, Country
+    // click added a stray chip). With focus first, the onFocus open is
+    // queued before the close, so the close wins.
     inputRef.current?.focus();
+    setOpen(false);
   }
   function remove(v: string) {
     onChange(values.filter((x) => x !== v));
@@ -208,8 +208,15 @@ export function SingleTypeahead({ options, value, onChange, placeholder, ariaLab
         // "Account" = "AccountingAccount"), which matches no taxonomy
         // entry and leaves the typeahead with no options.
         // AUD-249: the selection must also survive the mouse click that
-        // caused the focus — see justFocusedRef above.
+        // caused the focus — see justFocusedRef above. Iteration 2: the
+        // focus/mouseup pair only covers focus GAINED by the click. When
+        // the input is ALREADY focused (user just typed, then clicks the
+        // input again) no focus event fires, so select on click too —
+        // otherwise typing appends ("HR" + "X" = "HRX", probe4 DX2).
+        // A click always re-selects the value (re-pick combobox); caret
+        // placement mid-value is via keyboard after the click.
         onFocus={(e) => { e.target.select(); justFocusedRef.current = true; setOpen(true); }}
+        onClick={(e) => { e.currentTarget.select(); }}
         onMouseUp={(e) => { if (justFocusedRef.current) { e.preventDefault(); justFocusedRef.current = false; } }}
         onBlur={() => { justFocusedRef.current = false; }}
         onKeyDown={(e) => {

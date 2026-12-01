@@ -749,7 +749,7 @@ export default function TableView({
   const favoriteActions = COLUMN_ACTIONS.filter((k) => favorites.includes(k) && matchesQuery(k));
   const createdActions = COLUMN_ACTIONS.filter((k) => columns.some((c) => c.actionKey === k) && matchesQuery(k));
 
-  async function addColumn(actionKey: ActionKey) {
+  async function addColumn(actionKey: ActionKey, opts?: { keepToolsOpen?: boolean }) {
     const def = ACTIONS[actionKey];
     if (!def.sellable) { push(def.label, "This action is not available yet."); return; }
     const res = await fetch(`/api/tables/${table.id}/columns`, {
@@ -759,6 +759,13 @@ export default function TableView({
     const j = await res.json().catch(() => ({}));
     if (!res.ok) { push("Add column failed", j.error || ""); return; }
     setColumns((c) => [...c, { id: j.column.id, actionKey, label: def.label }]);
+    // AUD-250: close the Tools panel after a successful add. It used to
+    // stay open and cover the new column's ▶ run button — the toast tells
+    // the user to press ▶, but the panel sits on top of it, and a click
+    // meant for the table could land on a panel item and add a DUPLICATE
+    // column (probe7). Sculptor suggestion cards pass keepToolsOpen: they
+    // open the panel deliberately after adding.
+    if (!opts?.keepToolsOpen) setToolsOpen(false);
     push(`Added column “${def.label}”`, `${fmtCredits(def.credits)} ${creditWord(def.credits)}/row. Press ▶ at the top of the column to run it.`);
   }
 
@@ -1905,7 +1912,7 @@ export default function TableView({
                       </div>
                       <p className="mt-1 text-xs leading-relaxed text-ink-soft">{reason[k]}</p>
                       <button
-                        onClick={() => { if (a.sellable) { addColumn(k); setSculptorOpen(false); setToolsOpen(true); setToolsTab("Enrich"); } }}
+                        onClick={() => { if (a.sellable) { addColumn(k, { keepToolsOpen: true }); setSculptorOpen(false); setToolsOpen(true); setToolsTab("Enrich"); } }}
                         disabled={!a.sellable}
                         className="mt-2.5 rounded-full bg-ink px-4 py-1.5 text-xs font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"
                       >
@@ -1933,7 +1940,7 @@ export default function TableView({
                                 <span className="shrink-0 text-sm font-medium text-ink-soft">~{fmtCredits(a.credits)} {creditWord(a.credits)} / row</span>
                                 {!a.sellable && <LockedChip label={a.lockedNote ?? "Coming soon"} />}
                                 <button
-                                  onClick={() => { if (a.sellable) { addColumn(k); setSculptorOpen(false); setToolsOpen(true); setToolsTab("Enrich"); } }}
+                                  onClick={() => { if (a.sellable) { addColumn(k, { keepToolsOpen: true }); setSculptorOpen(false); setToolsOpen(true); setToolsTab("Enrich"); } }}
                                   disabled={!a.sellable}
                                   className="shrink-0 rounded-full bg-accent px-3 py-1 text-xs font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50"
                                 >
