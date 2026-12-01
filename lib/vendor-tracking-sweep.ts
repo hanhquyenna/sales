@@ -2,8 +2,10 @@
 // Generated 2026-12-01 from vendor-price-sweep-20261201.md (sections 1a/1b,
 // 2b, 4, 6) by parse_sweep.py (rules R1-R15) + generate_ts.py:
 // 474 NEW vendors (194 with at least one numeric price,
-// 280 unpriced, tracked as null rows), 278 numeric
-// prices (verified 2026-12-01, AUD-211 fix pass). Regenerate from the sweep
+// 280 unpriced, tracked as null rows), 275 numeric
+// prices (verified 2026-12-01, AUD-211 fix pass; AUD-211(h) dedup 2026-12-01: 4 duplicate
+// (vendor, service) keys collapsed — Bark 'Vendor credit', Curral call, Leadsmetric meeting,
+// ReachUP meeting — first row kept, later source merged into its priceNote). Regenerate from the sweep
 // file rather than editing rows here; the AUD-210 fix script
 // (fix_sweep_errors_aud210_20261201.py) is the documented exception.
 // This replaces the 1 Dec 00:28 file whose "first amount stated" rule
@@ -1093,20 +1095,10 @@ export const SWEEP_VENDORS: TrackedVendor[] = [
         "service": "Vendor credit",
         "price": null,
         "currency": "GBP",
-        "priceNote": "FIX 2026-12-01 (AUD-210) (F4): $/credit rate, not a per-unit price. | multiple sourced prices 1.8–9; low end used | Sourced: GBP 1.80/credit ex VAT (official) / Leads 5-20+ credits = ~GBP 9-36+ per lead / No membership; credits expire 3 months",
+        "priceNote": "FIX 2026-12-01 (AUD-210) (F4): $/credit rate, not a per-unit price. | multiple sourced prices 1.8–9; low end used | Sourced: GBP 1.80/credit ex VAT (official) / Leads 5-20+ credits = ~GBP 9-36+ per lead / No membership; credits expire 3 months | Also sourced: data-sources-exhaustive-20261128/cluster-D-vertical-marketplaces.csv L38",
         "pricingModel": "not tracked",
         "source": "data-sources-exhaustive-20261128/cluster-D-vertical-marketplaces.csv L45",
         "sourceDate": "2026-11-05"
-      },
-      {
-        "actionKey": "",
-        "service": "Vendor credit",
-        "price": null,
-        "currency": "USD",
-        "priceNote": "FIX 2026-12-01 (AUD-210) (F4): $/credit rate, not a per-unit price. | Sourced: not_found / $2.35/credit; most leads 6-12 credits (~$15-30); up to ~$50 reported / Prepaid credit packs; credits expire 3 months (from Nov 2025) | source date month-only; day set to 01 by convention | Date note: source date month-only; day set to 01 by convention",
-        "pricingModel": "not tracked",
-        "source": "data-sources-exhaustive-20261128/cluster-D-vertical-marketplaces.csv L38",
-        "sourceDate": "2026-09-01"
       },
       {
         "actionKey": "",
@@ -2676,19 +2668,9 @@ export const SWEEP_VENDORS: TrackedVendor[] = [
         "service": "Booked discovery call",
         "price": 200.0,
         "currency": "USD",
-        "priceNote": "Sourced: 200 / GBP per appointment + 2000 GBP/mo mobilisation (own pricing page curral.london/pricing, 2026-11-28); CONFLICT kept: own FAQ on same page says EUR 187.50/apt. Earlier secondary $200-vs-$400 conflict resolved: GBP 40",
+        "priceNote": "Sourced: 200 / GBP per appointment + 2000 GBP/mo mobilisation (own pricing page curral.london/pricing, 2026-11-28); CONFLICT kept: own FAQ on same page says EUR 187.50/apt. Earlier secondary $200-vs-$400 conflict resolved: GBP 40 | Also sourced: us-market-pass-20261128/us_roster.csv L54 — same price 200.0 (GBP per that source)",
         "pricingModel": "per unit",
         "source": "promise-suppliers-20261128/suppliers.csv L26",
-        "sourceDate": "2026-11-28"
-      },
-      {
-        "actionKey": "call",
-        "service": "Booked discovery call",
-        "price": 200.0,
-        "currency": "GBP",
-        "priceNote": "Sourced: GBP 200 per appointment + GBP 2000/mo mobilisation (own FAQ conflict kept: EUR 187.50) / BANT-qualified appointments that happen | Also sourced at 200 GBP (promise-suppliers-20261128/package_anatomy.csv L16, 2026-11-28)",
-        "pricingModel": "per appointment",
-        "source": "us-market-pass-20261128/us_roster.csv L54",
         "sourceDate": "2026-11-28"
       }
     ]
@@ -5952,19 +5934,9 @@ export const SWEEP_VENDORS: TrackedVendor[] = [
         "service": "Held qualified meeting",
         "price": 100.0,
         "currency": "GBP",
-        "priceNote": "range 100–500 as sourced; low end used | Sourced: GBP 100-500 per qualified meeting + GBP 1800/mo base + VAT / Qualified meeting that takes place with decision-maker on agreed list | source date month-only; day set to 01 by convention | Date note: source date month-only; day set to 01 by convention",
+        "priceNote": "range 100–500 as sourced; low end used | Sourced: GBP 100-500 per qualified meeting + GBP 1800/mo base + VAT / Qualified meeting that takes place with decision-maker on agreed list | source date month-only; day set to 01 by convention | Date note: source date month-only; day set to 01 by convention | Also sourced: promise-suppliers-20261128/suppliers.csv L42 — same price 100.0 (USD per that source)",
         "pricingModel": "per qualified",
         "source": "us-market-pass-20261128/us_roster.csv L57",
-        "sourceDate": "2026-11-01"
-      },
-      {
-        "actionKey": "meeting",
-        "service": "Held qualified meeting",
-        "price": 100.0,
-        "currency": "USD",
-        "priceNote": "range 100–500 as sourced; low end used | Sourced: 100-500 / GBP per qualified meeting + 1800 GBP/mo base + VAT / Qualified meeting that takes place with decision-maker on clients agreed list | source date month-only; day set to 01 by convention | Date note: source date month-only; day set to 01 by convention",
-        "pricingModel": "per unit",
-        "source": "promise-suppliers-20261128/suppliers.csv L42",
         "sourceDate": "2026-11-01"
       }
     ]
@@ -8257,19 +8229,9 @@ export const SWEEP_VENDORS: TrackedVendor[] = [
         "service": "Held qualified meeting",
         "price": 300.0,
         "currency": "USD",
-        "priceNote": "Sourced: 300 / EUR per qualified meeting that shows up / Qualified meeting in target market",
+        "priceNote": "Sourced: 300 / EUR per qualified meeting that shows up / Qualified meeting in target market | Also sourced: us-market-pass-20261128/us_roster.csv L11 — same price 300.0 (EUR per that source)",
         "pricingModel": "per unit",
         "source": "promise-suppliers-20261128/suppliers.csv L32",
-        "sourceDate": "2026-11-22"
-      },
-      {
-        "actionKey": "meeting",
-        "service": "Held qualified meeting",
-        "price": 300.0,
-        "currency": "EUR",
-        "priceNote": "Sourced: EUR 300 per qualified meeting that shows up / Qualified meeting in target market",
-        "pricingModel": "per qualified",
-        "source": "us-market-pass-20261128/us_roster.csv L11",
         "sourceDate": "2026-11-22"
       }
     ]
