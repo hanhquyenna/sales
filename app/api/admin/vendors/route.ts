@@ -23,7 +23,14 @@ export async function POST(req: Request) {
   const spec = SUPPORTED_ACCOUNT_VENDORS.find((v) => v.vendor === body?.vendor);
   if (!spec) return NextResponse.json({ error: "unsupported vendor" }, { status: 400 });
   const label = String(body?.label ?? "").trim() || spec.defaultLabel;
-  const apiKeyRef = String(body?.apiKeyRef ?? "").trim() || null;
+  const isSession = spec.connectionType === "session";
+  // Session accounts (Clay, §L): no key exists and no balance is ever
+  // typed in — the account registers WHICH session it is (the Clay
+  // workspace id), and every status/balance figure on its card will
+  // come from worker session reports. Anything key- or balance-shaped
+  // in the body is ignored for a session vendor.
+  const sessionRef = isSession ? String(body?.sessionRef ?? "").trim() || null : null;
+  const apiKeyRef = isSession ? null : String(body?.apiKeyRef ?? "").trim() || null;
   if (apiKeyRef && !/^[A-Za-z_][A-Za-z0-9_]*$/.test(apiKeyRef)) {
     return NextResponse.json({ error: "Key name must look like an environment variable name, e.g. ICYPEAS_API_KEY_2" }, { status: 400 });
   }
@@ -42,7 +49,9 @@ export async function POST(req: Request) {
       accountKey,
       vendor: spec.vendor,
       label,
+      connectionType: spec.connectionType,
       apiKeyRef,
+      sessionRef,
       balanceUnit: spec.balanceUnit,
       nativeToUsd: spec.nativeToUsd,
       enabled: true,
@@ -50,8 +59,8 @@ export async function POST(req: Request) {
     },
   });
   const start: { balanceNative?: number; freeBalanceNative?: number } = {};
-  if (typeof body?.balanceNative === "number" && body.balanceNative >= 0) start.balanceNative = body.balanceNative;
-  if (typeof body?.freeBalanceNative === "number" && body.freeBalanceNative >= 0) start.freeBalanceNative = body.freeBalanceNative;
+  if (!isSession && typeof body?.balanceNative === "number" && body.balanceNative >= 0) start.balanceNative = body.balanceNative;
+  if (!isSession && typeof body?.freeBalanceNative === "number" && body.freeBalanceNative >= 0) start.freeBalanceNative = body.freeBalanceNative;
   if (start.balanceNative !== undefined || start.freeBalanceNative !== undefined) {
     await new DbStore().recordSyncedBalance(account.id, { ...start, source: "dashboard" });
   }
@@ -107,13 +116,20 @@ export async function PATCH(req: Request) {
   // Re-enabling an account the router disabled (e.g. a rejected key,
   // since fixed in the key file) clears the disable: without this the
   // toggle would flip `enabled` while the status — and the router —
-  // kept reading "disabled".
+  // kept reading "disabled". For a SESSION account the restored
+  // status comes from the last worker session report, never from the
+  // balance-sync stamp: an expired session must not come back
+  // labelled "connected" (§L — the next check re-stamps it anyway,
+  // but the label is never wrong in between).
   const reenable = enabled === true && account.status === "disabled";
+  const reenableStatus = account.connectionType === "session"
+    ? account.sessionState === "alive" ? "connected" : account.sessionState ? "stale" : "not_configured"
+    : account.lastSyncedAt ? "connected" : "not_configured";
   const updated = await prisma.vendorAccount.update({
     where: { id: account.id },
     data: {
       ...(typeof enabled === "boolean" ? { enabled } : {}),
-      ...(reenable ? { status: account.lastSyncedAt ? "connected" : "not_configured", statusReason: "" } : {}),
+      ...(reenable ? { status: reenableStatus, statusReason: reenableStatus === "stale" ? account.statusReason : "" } : {}),
       ...(monthlyCreditsBalance === null || typeof monthlyCreditsBalance === "number" ? { monthlyCreditsBalance } : {}),
       ...(label ? { label: String(label) } : {}),
     },

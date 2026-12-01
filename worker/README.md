@@ -55,6 +55,8 @@ a launchd plist — the command does not change.)
 | `POLL_MS` | `3000` | Idle poll interval. |
 | `WORKER_ONCE` | — | `1` = process at most one job, then exit (smoke tests). |
 | `ROUTER_TEST_DOUBLES` | — | `1` = simulate all vendors (verification only — never in production). |
+| `SESSION_SYNC_MS` | `300000` | How often session accounts (Clay) are health-checked and reported. |
+| `CLAY_PROFILE_DIR` | `~/quarry-clay-profile` | The worker's dedicated Clay browser profile (see below). |
 
 ## Notes / limits of this build
 
@@ -69,9 +71,49 @@ a launchd plist — the command does not change.)
   from the vendor dashboard in Admin → Vendors (which stamps the sync
   time and the quota-bar baseline). Where a vendor documents a balance
   endpoint later, `syncBalance` on its adapter is the plug-in point.
-- The keyless Mac 2 route (Clay session) is a placeholder that reports
-  offline; a job only it could serve completes as `waiting_external`
-  instead of failing.
+- The keyless Mac 2 route (Clay session) works like this in the
+  engine: the in-run adapter reports offline (the real fulfilment is
+  asynchronous), so a job only it could serve completes as
+  `waiting_external` instead of failing. The worker then assembles
+  the job's **guided-run package** (lib/router/clay-package.ts) and
+  posts it to the job: whitelisted row fields only (AUD-253), an
+  ephemeral Clay table named after the job, and the exact steps —
+  create the table in our one Clay workspace, run the action, harvest
+  the results back to the platform job, delete the table. Nothing is
+  auto-run inside Clay yet; the package is the seam the future
+  unattended driver consumes unchanged.
+
+## Session accounts (Clay) — how the check works
+
+Admin → Vendors can register a **session account** (connection type
+"Logged-in session"): the Clay workspace signed in on Mac 2. The
+worker health-checks it and reports liveness + Clay credits to the
+platform (`POST /api/worker/session-accounts` /
+`session-status`), at startup, every `SESSION_SYNC_MS`, and once more
+immediately before a job whose chain can reach the Clay route.
+
+The mechanism, honestly: the check does **not** reuse Mac 2's
+everyday Chrome profile (Chrome locks a running profile; no headless
+driver can attach to it). The worker owns a dedicated Playwright
+persistent profile (`CLAY_PROFILE_DIR`). One-time setup on the
+worker machine:
+
+```bash
+npm i playwright && npx playwright install chromium
+# then, once, sign in to Clay in that profile with a visible browser
+# (an owner action — the worker never sees or types the password),
+# e.g. via a small launchPersistentContext script pointed at
+# CLAY_PROFILE_DIR, and close it.
+```
+
+After that, checks are unattended: the worker opens the profile
+headlessly, loads Clay, and classifies — sign-in screen → `expired`,
+signed-in shell → `alive` (credits read from the billing menu when
+visible), load failure → `unreachable`. If Playwright is not
+installed, every check reports `unreachable` with that reason; the
+worker never reports a session alive that it did not actually see.
+When a check reports `expired`, the fix is a person signing in to
+Clay on Mac 2 again — there is deliberately no automated re-login.
 - If the worker dies mid-job, the job stays `claimed` with a stale
   heartbeat (visible in Admin → Jobs); automatic requeue is future
   work.

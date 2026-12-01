@@ -2,9 +2,12 @@ import { existsSync, readFileSync } from "node:fs";
 import { hostname } from "node:os";
 import { join } from "node:path";
 import { buildAdapters } from "../lib/router/adapters";
+import { CHAINS } from "../lib/router/chains";
+import { buildClayJobPackage } from "../lib/router/clay-package";
 import { runRoutedJob } from "../lib/router/engine";
 import type { ClaimedJob } from "../lib/router/jobs";
 import { MemoryStore } from "../lib/router/store-memory";
+import { runSessionSync, type SessionSyncResult } from "./session-sync";
 
 // Quarry headless router worker — NO UI, NO browser (9Router-style:
 // a plain background process). It runs on Mac 1 as the user who owns
@@ -23,6 +26,10 @@ import { MemoryStore } from "../lib/router/store-memory";
 //   ROUTER_TEST_DOUBLES 1 = simulate vendors (verification only)
 //   POLL_MS             idle poll interval (default 3000)
 //   WORKER_ONCE         1 = process at most one job, then exit
+//   SESSION_SYNC_MS     session-account check interval (default 300000)
+//   CLAY_PROFILE_DIR    the worker's dedicated Clay browser profile
+//                       (default ~/quarry-clay-profile) — see
+//                       worker/clay-session.ts for the mechanism
 
 const PLATFORM_URL = (process.env.PLATFORM_URL ?? "http://localhost:3000").replace(/\/+$/, "");
 const WORKER_TOKEN = process.env.WORKER_TOKEN ?? "";
@@ -31,6 +38,8 @@ const POLL_MS = Number(process.env.POLL_MS ?? 3000) || 3000;
 const CONCURRENCY = Number(process.env.ROUTER_CONCURRENCY ?? 8) || 8;
 const TEST_DOUBLES = process.env.ROUTER_TEST_DOUBLES === "1";
 const ONCE = process.env.WORKER_ONCE === "1";
+const SESSION_SYNC_MS = Number(process.env.SESSION_SYNC_MS ?? 300000) || 300000;
+const CLAY_PROFILE_DIR = process.env.CLAY_PROFILE_DIR ?? join(process.env.HOME ?? "", "quarry-clay-profile");
 
 function log(msg: string): void {
   console.log(`[quarry-worker ${new Date().toISOString()}] ${msg}`);
@@ -66,6 +75,58 @@ async function api(path: string, body: unknown): Promise<{ status: number; json:
   return { status: res.status, json };
 }
 
+// ---- Session accounts (§L): periodic liveness sync + the fresh
+// re-check immediately before a job that could route through the
+// session. A platform without the session endpoints answers 404 —
+// noted once, then session sync stays off for this process.
+let sessionSyncUnsupported = false;
+let lastSessionSync: SessionSyncResult | null = null;
+
+async function sessionSyncPass(reason: string): Promise<void> {
+  if (sessionSyncUnsupported) return;
+  try {
+    const result = await runSessionSync({ api, workerId: WORKER_ID, profileDir: CLAY_PROFILE_DIR, log });
+    if (result === "unsupported") {
+      sessionSyncUnsupported = true;
+      log("Session sync: the platform has no session-account endpoints (older build) — session sync disabled for this run.");
+      return;
+    }
+    if (result) {
+      lastSessionSync = result;
+      if (result.accounts.length > 0) log(`Session sync (${reason}): ${result.accounts.length} session account(s) checked.`);
+    }
+  } catch (e: any) {
+    log(`Session sync (${reason}) errored: ${e?.message ?? e} — continuing without it.`);
+  }
+}
+
+// When a job ends waiting_external, the Clay session route was its
+// last resort: assemble the guided-run package (AUD-253 — whitelisted
+// fields only, ephemeral job-named table, harvest + delete steps) and
+// post it so the job sits ready for a guided GUI run on Mac 2.
+async function postClayPackage(claim: ClaimedJob): Promise<void> {
+  const job = claim.job;
+  if (!lastSessionSync) {
+    log(`Job ${job.id} waits on the Clay route, but no session sync has succeeded — package not assembled.`);
+    return;
+  }
+  const account = lastSessionSync.accounts.find((a) => a.vendor === "Clay") ?? null;
+  const verdict = account ? lastSessionSync.verdicts.get(account.accountKey) : undefined;
+  const pkg = buildClayJobPackage({
+    jobId: job.id,
+    actionKey: job.actionKey,
+    isSample: job.isSample,
+    rows: claim.rows,
+    session: account ? { accountKey: account.accountKey, workspaceId: account.sessionRef, state: verdict?.state ?? "" } : null,
+  });
+  const posted = await api(`/api/worker/jobs/${job.id}/clay-package`, { workerId: WORKER_ID, package: pkg });
+  if (posted.status === 200) {
+    log(`Job ${job.id}: Clay guided-run package posted (${pkg.rows.length} rows, table "${pkg.ephemeralTable.name}"${pkg.readyForRun ? ", session alive — ready for the guided run" : `, blocked: ${pkg.blockedReason}`}).`);
+  } else {
+    log(`Job ${job.id}: Clay package post failed: HTTP ${posted.status} ${JSON.stringify(posted.json)}`);
+  }
+}
+
 async function processOne(): Promise<boolean> {
   const { status, json } = await api("/api/worker/claim", { workerId: WORKER_ID });
   if (status === 204) return false;
@@ -76,6 +137,12 @@ async function processOne(): Promise<boolean> {
   const claim = json as ClaimedJob;
   const job = claim.job;
   log(`Claimed job ${job.id} (${job.actionKey}, ${claim.rows.length} rows${job.isSample ? ", free sample" : ""}).`);
+
+  // §L: a job whose chain can reach the session route gets a FRESH
+  // session check of the specific account before anything routes.
+  if ((CHAINS[job.actionKey] ?? []).some((s) => s.asyncOnly)) {
+    await sessionSyncPass("pre-job fresh check");
+  }
 
   const heartbeat = setInterval(() => {
     api(`/api/worker/jobs/${job.id}/heartbeat`, { workerId: WORKER_ID }).catch(() => {});
@@ -96,6 +163,9 @@ async function processOne(): Promise<boolean> {
       log(`Report for job ${job.id} failed: HTTP ${posted.status} ${JSON.stringify(posted.json)} — job stays claimed; platform SLA/heartbeat will surface it.`);
     } else {
       log(`Job ${job.id} done: found ${result.found}/${result.total} in ${result.durationMs}ms (${result.rowsPerSec} rows/sec).`);
+      if (result.waitingExternal) {
+        await postClayPackage(claim).catch((e: any) => log(`Clay package for job ${job.id} errored: ${e?.message ?? e}`));
+      }
     }
   } catch (e: any) {
     log(`Job ${job.id} errored: ${e?.message ?? e}`);
@@ -112,6 +182,13 @@ async function main(): Promise<void> {
   }
   loadKeyFile();
   log(`Started (id=${WORKER_ID}, platform=${PLATFORM_URL}, concurrency=${CONCURRENCY}${TEST_DOUBLES ? ", TEST DOUBLES ON" : ""}).`);
+  // Session accounts: check once at startup, then on the sync
+  // interval. In WORKER_ONCE mode the startup pass is the only one.
+  await sessionSyncPass("startup");
+  if (!ONCE) {
+    const timer = setInterval(() => { void sessionSyncPass("interval"); }, SESSION_SYNC_MS);
+    timer.unref?.();
+  }
   // Node's fetch (undici) pools and reuses connections per origin by
   // default, so the poll + claim + report calls share keep-alive
   // connections to the platform.

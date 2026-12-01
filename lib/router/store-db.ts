@@ -16,7 +16,12 @@ function toAccountState(a: any): AccountState {
     vendor: a.vendor,
     label: a.label,
     enabled: a.enabled,
+    connectionType: a.connectionType ?? "api_key",
     apiKeyRef: a.apiKeyRef,
+    sessionRef: a.sessionRef ?? null,
+    sessionState: a.sessionState ?? "",
+    sessionCheckedAt: a.sessionCheckedAt ?? null,
+    sessionDetail: a.sessionDetail ?? "",
     balanceNative: a.balanceNative,
     freeBalanceNative: a.freeBalanceNative,
     balanceUnit: a.balanceUnit,
@@ -127,7 +132,7 @@ export class DbStore implements RouterStore {
   // path that moves the baseline — router decrements never do.
   async recordSyncedBalance(
     accountId: string,
-    data: { balanceNative?: number | null; freeBalanceNative?: number | null; source: "api" | "dashboard" },
+    data: { balanceNative?: number | null; freeBalanceNative?: number | null; source: "api" | "dashboard" | "session" },
   ): Promise<void> {
     await prisma.vendorAccount.update({
       where: { id: accountId },

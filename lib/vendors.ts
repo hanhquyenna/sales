@@ -55,6 +55,10 @@ export interface SupportedAccountVendor {
   defaultKeyRef: string | null;
   balanceUnit: string;
   nativeToUsd: number | null; // USD value of 1 native unit (tracked price book)
+  // Which of the three connect doors (AUD-249b) this vendor uses.
+  // "api_key" vendors register a key NAME; "session" vendors (Clay)
+  // register a held browser session instead — no key exists.
+  connectionType: "api_key" | "session";
 }
 
 const VENDOR_PICKER_LINES: Record<string, string> = {
@@ -85,8 +89,32 @@ export const SUPPORTED_ACCOUNT_VENDORS: SupportedAccountVendor[] = [
     defaultKeyRef: d.apiKeyRef,
     balanceUnit: d.balanceUnit,
     nativeToUsd: d.nativeToUsd,
+    connectionType: "api_key" as const,
   };
 });
+
+// Connection type 3 — LOGGED-IN SESSION (§L, owner decision 1 Dec
+// 2026): Clay, signed in on Mac 2. There is deliberately NO
+// DEFAULT_VENDORS entry and NO auto-seed for Clay: a session account
+// exists only when an admin registers it (the registration names the
+// Clay workspace), and its balance/status arrive only from worker
+// session reports — seeding one would put a permanently-unchecked
+// card in Admin, which is dead text by another name (AUD-249).
+// nativeToUsd: Clay data credits cost $0.05 each at the small tier
+// (Launch $125 / 2,500 credits; clay.com pricing, checked Nov 2026).
+export const CLAY_VENDOR = "Clay";
+export const SESSION_ACCOUNT_VENDORS: SupportedAccountVendor[] = [
+  {
+    vendor: CLAY_VENDOR,
+    does: "Logged-in session on Mac 2 — supplementary route behind the API vendors",
+    defaultLabel: "Clay — Mac 2 session",
+    defaultKeyRef: null,
+    balanceUnit: "credits",
+    nativeToUsd: 0.05,
+    connectionType: "session",
+  },
+];
+SUPPORTED_ACCOUNT_VENDORS.push(...SESSION_ACCOUNT_VENDORS);
 
 export const DEFAULT_WATERFALLS: Record<string, string[]> = {
   // AUD-168 (30 Nov 2026): was ["Icypeas", "Findymail"]. Findymail's

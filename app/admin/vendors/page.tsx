@@ -147,7 +147,14 @@ export default async function AdminVendorsPage() {
       vendor: a.vendor,
       label: a.label,
       enabled: a.enabled,
+      connectionType: a.connectionType,
       apiKeyRef: a.apiKeyRef,
+      sessionRef: a.sessionRef,
+      sessionState: a.sessionState,
+      sessionDetail: a.sessionDetail,
+      sessionCheckedLabel: a.sessionCheckedAt
+        ? a.sessionCheckedAt.toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "UTC" }) + " UTC"
+        : null,
       status: a.status,
       statusReason: a.statusReason,
       balanceUnit: a.balanceUnit,
@@ -180,6 +187,7 @@ export default async function AdminVendorsPage() {
   const supportedVendors: SupportedVendorView[] = SUPPORTED_ACCOUNT_VENDORS.map((v) => ({
     vendor: v.vendor,
     does: v.does,
+    connectionType: v.connectionType,
     defaultLabel: v.defaultLabel,
     defaultKeyRef: v.defaultKeyRef,
     balanceUnit: v.balanceUnit,

@@ -37,7 +37,14 @@ export interface AdminAccountView {
   vendor: string;
   label: string;
   enabled: boolean;
+  connectionType: string; // api_key | oauth | session
   apiKeyRef: string | null;
+  // Session accounts (§L): every value below comes from a worker
+  // session report — sessionState "" means no check has ever landed.
+  sessionRef: string | null;
+  sessionState: string; // "" | alive | expired | unreachable
+  sessionDetail: string;
+  sessionCheckedLabel: string | null;
   status: string; // connected | not_configured | disabled | stale
   statusReason: string;
   balanceUnit: string;
@@ -65,6 +72,7 @@ export interface AdminAccountView {
 export interface SupportedVendorView {
   vendor: string;
   does: string;
+  connectionType: string; // api_key | session
   defaultLabel: string;
   defaultKeyRef: string | null;
   balanceUnit: string;
@@ -191,6 +199,139 @@ function RecordBalancePanel({ account, onDone }: { account: AdminAccountView; on
 
 // ------------------------------------------------------------ account card
 function AccountCard({ account }: { account: AdminAccountView }) {
+  if (account.connectionType === "session") return <SessionAccountCard account={account} />;
+  return <ApiKeyAccountCard account={account} />;
+}
+
+// Session account card (§L): shows ONLY what worker session reports
+// have actually said — session liveness, when it was last checked,
+// and the credits the vendor reported at that check. Before the first
+// report the card says exactly that ("Waiting for first check"); it
+// never renders a status nobody measured (AUD-249 no-dead-text rule).
+// There is no "Record balance" here: a session's numbers come from
+// the worker's checks, not from typing.
+function sessionPill(a: AdminAccountView): { text: string; cls: string } {
+  if (!a.enabled) return { text: "Disabled", cls: "bg-red-100 text-red-800 ring-red-200" };
+  switch (a.sessionState) {
+    case "alive": return { text: "Session alive", cls: "bg-emerald-100 text-emerald-800 ring-emerald-200" };
+    case "expired": return { text: "Session expired", cls: "bg-red-100 text-red-800 ring-red-200" };
+    case "unreachable": return { text: "Session unreachable", cls: "bg-amber-100 text-amber-800 ring-amber-200" };
+    default: return { text: "Waiting for first check", cls: "bg-cream-dark text-ink-soft ring-line" };
+  }
+}
+
+function SessionAccountCard({ account }: { account: AdminAccountView }) {
+  const router = useRouter();
+  const { push } = useToasts();
+  const [confirmRemove, setConfirmRemove] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const p = sessionPill(account);
+  const unit = account.balanceUnit || "credits";
+
+  async function toggleEnabled() {
+    setBusy(true);
+    const { ok } = await api("PATCH", { accountKey: account.accountKey, enabled: !account.enabled });
+    setBusy(false);
+    if (ok) { push(account.enabled ? "Account disabled" : "Account enabled", account.label); router.refresh(); }
+    else push("Update failed", "");
+  }
+
+  async function remove() {
+    setBusy(true);
+    const { ok } = await api("DELETE", { accountKey: account.accountKey });
+    setBusy(false);
+    if (ok) { push("Account removed", account.label); router.refresh(); }
+    else push("Remove failed", "");
+  }
+
+  const btnCls = "rounded-full bg-white px-3 py-1.5 text-xs font-semibold ring-1 ring-line hover:bg-cream-dark/60 disabled:opacity-50";
+
+  return (
+    <div className="flex flex-col rounded-2xl bg-white p-5 ring-1 ring-line">
+      <div className="flex flex-wrap items-start gap-2">
+        <div className="min-w-0">
+          <div className="text-[15px] font-semibold leading-snug">{account.vendor}</div>
+          <div className="truncate text-xs text-ink-soft">{account.label}</div>
+        </div>
+        <span className={`ml-auto rounded-full px-2.5 py-0.5 text-xs font-medium ring-1 ${p.cls}`}>{p.text}</span>
+      </div>
+      <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ink-soft">
+        <code className="break-all rounded bg-cream px-1.5 py-0.5 ring-1 ring-line">{account.accountKey}</code>
+        <span>Logged-in session{account.sessionRef ? <> · workspace <code className="break-all rounded bg-cream px-1.5 py-0.5 ring-1 ring-line">{account.sessionRef}</code></> : null}</span>
+      </div>
+
+      <div className="mt-4 flex-1">
+        {account.sessionState === "" && (
+          <p className="rounded-xl bg-cream px-4 py-3 text-sm text-ink-soft">
+            <span className="font-semibold text-ink">Waiting for first check</span> — no worker has reported this
+            session yet. The worker on Mac 2 checks it on its sync loop; the live state appears here the moment
+            the first check lands.
+          </p>
+        )}
+        {account.sessionState === "alive" && (
+          account.balanceNative != null && account.paidOurCredits != null ? (
+            <div>
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <span className="text-lg font-semibold leading-tight">
+                  {fmt(account.balanceNative)} {unit} held = {fmt(account.paidOurCredits)} Quarry credits
+                </span>
+                {account.paidBaselineOurCredits != null && (
+                  <span className="text-xs text-ink-soft">
+                    of {fmt(account.paidBaselineOurCredits)} at last check{account.paidBarPct != null ? ` · ${Math.round(account.paidBarPct)}% left` : ""}
+                  </span>
+                )}
+              </div>
+              {account.paidBarPct != null && <div className="mt-2"><BigBar pct={account.paidBarPct} /></div>}
+              <div className="mt-1.5 text-xs text-ink-soft">
+                Credits held in the {account.vendor} session, read at the last check
+                {account.creditsPerNative != null ? <> · 1 {account.vendor} {account.unitSingular} = {fmtRate(account.creditsPerNative)} Quarry credits</> : null}
+              </div>
+            </div>
+          ) : (
+            <p className="rounded-xl bg-cream px-4 py-3 text-sm text-ink-soft">
+              The session is alive — {account.vendor} credits could not be read at the last check, so none are shown.
+            </p>
+          )
+        )}
+        {account.sessionState === "expired" && (
+          <p className="rounded-xl bg-red-50 px-4 py-3 text-sm text-red-900 ring-1 ring-red-100">
+            <span className="font-semibold">This session has expired.</span> Sign in to {account.vendor} again on
+            Mac 2 — the checks resume on their own and the router keeps avoiding this account until one reports
+            it alive.
+            {account.sessionDetail ? <span className="mt-1 block text-xs text-red-800">{account.sessionDetail}</span> : null}
+          </p>
+        )}
+        {account.sessionState === "unreachable" && (
+          <p className="rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900 ring-1 ring-amber-100">
+            <span className="font-semibold">The worker could not check this session.</span> Its state is unknown —
+            not alive, not expired — until a check gets through.
+            {account.sessionDetail ? <span className="mt-1 block text-xs text-amber-800">{account.sessionDetail}</span> : null}
+          </p>
+        )}
+      </div>
+
+      <div className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-line pt-3 text-xs text-ink-soft">
+        <span>{account.sessionCheckedLabel ? <>Last checked {account.sessionCheckedLabel} · by the worker</> : "Never checked"}</span>
+        <span className="ml-auto flex flex-wrap items-center gap-1.5">
+          {confirmRemove ? (
+            <>
+              <span className="font-medium text-ink">Remove this account?</span>
+              <button onClick={remove} disabled={busy} className="rounded-full bg-red-600 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-50">Remove</button>
+              <button onClick={() => setConfirmRemove(false)} className={btnCls}>Cancel</button>
+            </>
+          ) : (
+            <>
+              <button onClick={toggleEnabled} disabled={busy} className={btnCls}>{account.enabled ? "Disable" : "Enable"}</button>
+              <button onClick={() => setConfirmRemove(true)} className={`${btnCls} text-red-700`}>Remove</button>
+            </>
+          )}
+        </span>
+      </div>
+    </div>
+  );
+}
+
+function ApiKeyAccountCard({ account }: { account: AdminAccountView }) {
   const router = useRouter();
   const { push } = useToasts();
   const [recordOpen, setRecordOpen] = useState(false);
@@ -375,6 +516,7 @@ interface CreatedSummary {
   accountKey: string;
   paidNative: number | null;
   freeNative: number | null;
+  sessionRef: string | null;
 }
 
 function AddAccountPanel({ supportedVendors, usedKeyRefs, onClose, onCreated }: {
@@ -388,6 +530,7 @@ function AddAccountPanel({ supportedVendors, usedKeyRefs, onClose, onCreated }: 
   const [spec, setSpec] = useState<SupportedVendorView | null>(null);
   const [label, setLabel] = useState("");
   const [keyRef, setKeyRef] = useState("");
+  const [sessionRef, setSessionRef] = useState("");
   const [paid, setPaid] = useState("");
   const [free, setFree] = useState("");
   const [busy, setBusy] = useState(false);
@@ -403,31 +546,41 @@ function AddAccountPanel({ supportedVendors, usedKeyRefs, onClose, onCreated }: 
     setSpec(v);
     setLabel(v.defaultLabel);
     setKeyRef(suggestKeyRef(v, usedKeyRefs));
+    setSessionRef("");
     setError("");
   }
 
   async function connect() {
     if (!spec) return;
-    if (paidNum != null && (!Number.isFinite(paidNum) || paidNum < 0)) { setError("Starting balances must be numbers of 0 or more."); return; }
-    if (freeNum != null && (!Number.isFinite(freeNum) || freeNum < 0)) { setError("Starting balances must be numbers of 0 or more."); return; }
+    const isSession = spec.connectionType === "session";
+    if (!isSession) {
+      if (paidNum != null && (!Number.isFinite(paidNum) || paidNum < 0)) { setError("Starting balances must be numbers of 0 or more."); return; }
+      if (freeNum != null && (!Number.isFinite(freeNum) || freeNum < 0)) { setError("Starting balances must be numbers of 0 or more."); return; }
+    }
     setBusy(true);
     setError("");
-    const { ok, data } = await api("POST", {
-      vendor: spec.vendor,
-      label: label.trim() || spec.defaultLabel,
-      apiKeyRef: keyRef.trim() || null,
-      ...(paidNum != null ? { balanceNative: paidNum } : {}),
-      ...(freeNum != null ? { freeBalanceNative: freeNum } : {}),
-    });
+    const { ok, data } = await api("POST", isSession
+      ? { vendor: spec.vendor, label: label.trim() || spec.defaultLabel, sessionRef: sessionRef.trim() || null }
+      : {
+          vendor: spec.vendor,
+          label: label.trim() || spec.defaultLabel,
+          apiKeyRef: keyRef.trim() || null,
+          ...(paidNum != null ? { balanceNative: paidNum } : {}),
+          ...(freeNum != null ? { freeBalanceNative: freeNum } : {}),
+        });
     setBusy(false);
     if (!ok) { setError(data?.error ?? "The account was not created."); return; }
-    setCreated({ spec, label: label.trim() || spec.defaultLabel, accountKey: data?.account?.accountKey ?? "", paidNative: paidNum, freeNative: freeNum });
-    onCreated(keyRef.trim() || null);
+    setCreated({
+      spec, label: label.trim() || spec.defaultLabel, accountKey: data?.account?.accountKey ?? "",
+      paidNative: isSession ? null : paidNum, freeNative: isSession ? null : freeNum,
+      sessionRef: isSession ? sessionRef.trim() || null : null,
+    });
+    onCreated(isSession ? null : keyRef.trim() || null);
     setStep(3);
   }
 
   function reset() {
-    setStep(1); setSpec(null); setLabel(""); setKeyRef(""); setPaid(""); setFree(""); setCreated(null); setError("");
+    setStep(1); setSpec(null); setLabel(""); setKeyRef(""); setSessionRef(""); setPaid(""); setFree(""); setCreated(null); setError("");
     router.refresh();
   }
 
@@ -449,6 +602,9 @@ function AddAccountPanel({ supportedVendors, usedKeyRefs, onClose, onCreated }: 
               <button key={v.vendor} onClick={() => pick(v)}
                 className={`rounded-xl px-4 py-3 text-left ring-1 ${spec?.vendor === v.vendor ? "bg-emerald-50/60 ring-2 ring-accent" : "bg-white ring-line hover:bg-cream-dark/50"}`}>
                 <span className="block text-sm font-semibold">{v.vendor}</span>
+                {v.connectionType === "session" && (
+                  <span className="mt-1 inline-block rounded-full bg-cream px-2 py-0.5 text-[11px] font-medium ring-1 ring-line">Logged-in session — no key</span>
+                )}
                 <span className="mt-0.5 block text-xs text-ink-soft">{v.does}</span>
               </button>
             ))}
@@ -460,7 +616,37 @@ function AddAccountPanel({ supportedVendors, usedKeyRefs, onClose, onCreated }: 
         </>
       )}
 
-      {step === 2 && spec && (
+      {step === 2 && spec && spec.connectionType === "session" && (
+        <>
+          <div className="mt-3 grid gap-4 sm:grid-cols-2">
+            <label className="block">
+              <span className="text-xs font-medium text-ink-soft">Account label</span>
+              <input value={label} onChange={(e) => setLabel(e.target.value)} className={inputCls} />
+            </label>
+            <label className="block">
+              <span className="text-xs font-medium text-ink-soft">{spec.vendor} workspace ID</span>
+              <input value={sessionRef} onChange={(e) => setSessionRef(e.target.value)} className={inputCls} placeholder="e.g. 1093988" />
+            </label>
+          </div>
+          <p className="mt-2 text-xs text-ink-soft">
+            There is no key to paste: this account IS the {spec.vendor} session signed in on Mac 2. Registering it
+            here only names which workspace that session belongs to — the worker checks the session from Mac 2 and
+            reports its state and {spec.vendor} credits to the account card. If the session expires the card says
+            so; signing in again on Mac 2 is the fix, and only a person can do that.
+          </p>
+          {spec.creditsPerNative != null && (
+            <div className="mt-4 rounded-xl bg-cream px-4 py-3">
+              <p className="text-sm">
+                Balances convert at the tracked rate:{" "}
+                <span className="font-semibold">1 {spec.vendor} {spec.unitSingular} = {fmtRate(spec.creditsPerNative)} Quarry credits</span>
+                <span className="text-ink-soft"> · tracked price ${fmtRate(spec.nativeToUsd ?? 0)} per {spec.unitSingular}, and 1 Quarry credit = $0.10. Balances appear on the card from the worker&apos;s session checks — nothing is typed in here.</span>
+              </p>
+            </div>
+          )}
+        </>
+      )}
+
+      {step === 2 && spec && spec.connectionType !== "session" && (
         <>
           <div className="mt-3 grid gap-4 sm:grid-cols-2">
             <label className="block">
@@ -508,10 +694,15 @@ function AddAccountPanel({ supportedVendors, usedKeyRefs, onClose, onCreated }: 
             </>
           )}
 
+        </>
+      )}
+
+      {step === 2 && spec && (
+        <>
           {error && <p className="mt-3 text-sm font-medium text-red-700">{error}</p>}
           <div className="mt-4 flex gap-2">
             <button onClick={connect} disabled={busy} className="rounded-full bg-accent px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">
-              {busy ? "Connecting…" : "Connect account"}
+              {busy ? "Connecting…" : spec.connectionType === "session" ? "Register session account" : "Connect account"}
             </button>
             <button onClick={() => setStep(1)} className="rounded-full bg-white px-4 py-2 text-sm font-semibold ring-1 ring-line">Back</button>
             <button onClick={onClose} className="rounded-full bg-white px-4 py-2 text-sm font-semibold ring-1 ring-line">Cancel</button>
@@ -519,7 +710,30 @@ function AddAccountPanel({ supportedVendors, usedKeyRefs, onClose, onCreated }: 
         </>
       )}
 
-      {step === 3 && created && (
+      {step === 3 && created && created.spec.connectionType === "session" && (
+        <>
+          <p className="mt-2 text-sm">
+            <span className="font-semibold text-accent-dark">✓ Session account registered</span> — {created.label}
+            {created.accountKey && <> (<code className="rounded bg-cream px-1.5 py-0.5 text-xs ring-1 ring-line">{created.accountKey}</code>)</>}
+            {created.sessionRef && <> · workspace {created.sessionRef}</>}
+            . Its card is in the list below.
+          </p>
+          <div className="mt-3 rounded-xl bg-cream px-4 py-3 text-sm">
+            <p className="text-ink-soft">
+              Nothing is claimed about the session yet: the card honestly shows “Waiting for first check” until
+              the worker on Mac 2 runs its next session check and reports whether the session is alive and how
+              many {created.spec.vendor} credits it holds. If that check finds the session expired, the card
+              will say so — signing in again on Mac 2 is the fix.
+            </p>
+          </div>
+          <div className="mt-4 flex gap-2">
+            <button onClick={() => { router.refresh(); onClose(); }} className="rounded-full bg-accent px-4 py-2 text-sm font-semibold text-white">Done</button>
+            <button onClick={reset} className="rounded-full bg-white px-4 py-2 text-sm font-semibold ring-1 ring-line">Add another</button>
+          </div>
+        </>
+      )}
+
+      {step === 3 && created && created.spec.connectionType !== "session" && (
         <>
           <p className="mt-2 text-sm">
             <span className="font-semibold text-accent-dark">✓ Account connected</span> — {created.label}
@@ -586,7 +800,7 @@ export default function AdminAccounts({ accounts, supportedVendors, usedKeyRefs 
 }) {
   const [addOpen, setAddOpen] = useState(false);
   const [extraRefs, setExtraRefs] = useState<string[]>([]);
-  const connected = accounts.filter((a) => pill(a).text === "Connected").length;
+  const connected = accounts.filter((a) => (a.connectionType === "session" ? a.enabled && a.sessionState === "alive" : pill(a).text === "Connected")).length;
   const trackedCredits = accounts.reduce((sum, a) => sum + (a.paidOurCredits ?? 0) + (a.freeOurCredits ?? 0), 0);
   const anyTracked = accounts.some((a) => a.paidOurCredits != null || a.freeOurCredits != null);
 

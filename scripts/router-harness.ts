@@ -19,6 +19,9 @@
 //  S12 the headless worker PROCESS runs a job end to end over HTTP
 //  S13 timing: 100-row cascading job wall-clock (concurrency pool)
 //  S14 the credit ledger reconciles to the cent
+//  S15 session accounts (§L): worker discovery + status reports stamp
+//      liveness/balances honestly, the Clay snapshot classifier, and
+//      the guided-run package (AUD-253 field whitelist, endpoint gate)
 //
 // Run:  DATABASE_URL="file:/tmp/router-harness.db" npm run harness:router
 // (the npm script regenerates the Prisma client and compiles first).
@@ -445,6 +448,104 @@ async function main() {
     console.log(`  TIMING (MemoryStore, worker path): 100 rows, engine ${memResult.durationMs}ms, wall ${memWall}ms, ${memResult.rowsPerSec} rows/sec (serial floor with 25ms/call would be ~3250ms)`);
   }
   delete process.env.ROUTER_DOUBLE_LATENCY_MS;
+
+  // ---- S15: session accounts (Clay, §L) ---------------------------------------------------
+  console.log("== S15 session accounts ==");
+  const { POST: sessionAccountsPOST } = await import("../app/api/worker/session-accounts/route");
+  const { POST: sessionStatusPOST } = await import("../app/api/worker/session-status/route");
+  const { POST: clayPackagePOST } = await import("../app/api/worker/jobs/[id]/clay-package/route");
+  const { classifyClaySnapshot, parseClayNumber } = await import("../worker/clay-session");
+  const { buildClayJobPackage } = await import("../lib/router/clay-package");
+
+  // Registered the way the admin Add-account API stores a session
+  // account: no key, no balance, never checked.
+  await prisma.vendorAccount.create({
+    data: {
+      vendor: "Clay", accountKey: "clay-mac2", label: "Clay — Mac 2 session",
+      connectionType: "session", sessionRef: "1093988",
+      balanceUnit: "credits", nativeToUsd: 0.05, status: "not_configured",
+    },
+  });
+  const clay0 = await account("clay-mac2");
+  check("session account starts never-checked (no status claimed)", clay0.sessionState === "" && clay0.sessionCheckedAt === null);
+
+  const saNoTok = await sessionAccountsPOST(mkReq("http://x/api/worker/session-accounts", { workerId: "w" }));
+  check("session-accounts without token -> 401", saNoTok.status === 401, `got ${saNoTok.status}`);
+  const saRes = await sessionAccountsPOST(mkReq("http://x/api/worker/session-accounts", { workerId: "harness-worker" }, "harness-token"));
+  const saJson = await saRes.json() as { accounts?: Array<{ accountKey: string; sessionRef: string | null }> };
+  check("worker discovers the Clay session account", saRes.status === 200 && !!saJson.accounts?.some((a) => a.accountKey === "clay-mac2" && a.sessionRef === "1093988"), `got ${saRes.status} ${JSON.stringify(saJson).slice(0, 160)}`);
+
+  // The checker's pure classifier, proven on stub page snapshots.
+  const aliveSnap = classifyClaySnapshot({ url: "https://app.clay.com/workspace/1093988", title: "Clay", text: "Home Tables 671 / 2K credits available" });
+  check("classifier: signed-in shell + credits line -> alive, 671 of 2000", aliveSnap.state === "alive" && aliveSnap.balanceNative === 671 && aliveSnap.balanceTotalNative === 2000, JSON.stringify(aliveSnap));
+  const expiredSnap = classifyClaySnapshot({ url: "https://app.clay.com/login", title: "Sign in", text: "Sign in to Clay — Continue with Google" });
+  check("classifier: login wall -> expired (no credits claimed)", expiredSnap.state === "expired" && expiredSnap.balanceNative === null);
+  const oddSnap = classifyClaySnapshot({ url: "https://example.com/", title: "?", text: "hello" });
+  check("classifier: unexpected page -> unreachable, never alive", oddSnap.state === "unreachable");
+  check("clay number parsing (commas, K, M)", parseClayNumber("1,234") === 1234 && parseClayNumber("2K") === 2000 && parseClayNumber("1.5M") === 1500000);
+
+  const ssAlive = await sessionStatusPOST(mkReq("http://x/api/worker/session-status", {
+    workerId: "harness-worker",
+    reports: [{ accountKey: "clay-mac2", sessionState: "alive", detail: "Signed-in Clay shell reached; credits read from the billing menu", balanceNative: 671, balanceTotalNative: 2000 }],
+  }, "harness-token"));
+  check("session-status alive report accepted", ssAlive.status === 200, `got ${ssAlive.status}`);
+  const clay1 = await account("clay-mac2");
+  check("alive report stamps state + check time + connected", clay1.sessionState === "alive" && clay1.sessionCheckedAt != null && clay1.status === "connected", `state=${clay1.sessionState} status=${clay1.status}`);
+  check("credits land as balance 671, pool total 2000 as the quota baseline", clay1.balanceNative === 671 && clay1.balanceBaselineNative === 2000, `balance=${clay1.balanceNative} baseline=${clay1.balanceBaselineNative}`);
+  check("session sync source recorded", clay1.syncSource === "session", `source=${clay1.syncSource}`);
+
+  const ssExpired = await sessionStatusPOST(mkReq("http://x/api/worker/session-status", {
+    workerId: "harness-worker",
+    reports: [{ accountKey: "clay-mac2", sessionState: "expired", detail: "Clay presented its sign-in screen" }],
+  }, "harness-token"));
+  check("session-status expired report accepted", ssExpired.status === 200, `got ${ssExpired.status}`);
+  const clay2 = await account("clay-mac2");
+  check("expired report flags the account stale with a reason", clay2.sessionState === "expired" && clay2.status === "stale" && clay2.statusReason.length > 0, `status=${clay2.status} reason=${clay2.statusReason}`);
+  check("expired report does NOT move the balance", clay2.balanceNative === 671);
+
+  const ssRefused = await sessionStatusPOST(mkReq("http://x/api/worker/session-status", {
+    workerId: "harness-worker",
+    reports: [{ accountKey: "icypeas-main", sessionState: "alive" }],
+  }, "harness-token"));
+  const ssRefusedJson = await ssRefused.json() as { unknown?: string[] };
+  check("reports for non-session accounts are not applied", ssRefused.status === 200 && !!ssRefusedJson.unknown?.includes("icypeas-main"), JSON.stringify(ssRefusedJson));
+  const ssBad = await sessionStatusPOST(mkReq("http://x/api/worker/session-status", {
+    workerId: "harness-worker",
+    reports: [{ accountKey: "clay-mac2", sessionState: "banana" }],
+  }, "harness-token"));
+  check("invalid sessionState -> 400", ssBad.status === 400, `got ${ssBad.status}`);
+
+  // Guided-run package: whitelist enforced by the builder, endpoint
+  // gated to waiting_external jobs.
+  const pkgInput: RowInputT = { fullName: "Pkg Person", firstName: "Pkg", lastName: "Person", domain: "pkg.example", company: "Pkg Ltd", email: "not-for-clay@example.com" };
+  const pkgJobId = await createRoutedJob({ workspaceId: ws.id, actionKey: "find_email", rows: [{ rowKey: "pkg-r0", input: pkgInput }] });
+  await prisma.routerJob.update({ where: { id: pkgJobId }, data: { status: "waiting_external" } });
+  const pkg = buildClayJobPackage({
+    jobId: pkgJobId, actionKey: "find_email", isSample: false,
+    rows: [{ rowKey: "pkg-r0", input: pkgInput }],
+    session: { accountKey: "clay-mac2", workspaceId: "1093988", state: "alive" },
+  });
+  check("package forwards ONLY whitelisted fields (email dropped from a find_email package)", pkg.rows[0].email === undefined && pkg.rows[0].domain === "pkg.example" && pkg.rows[0].fullName === "Pkg Person", JSON.stringify(pkg.rows[0]));
+  check("package table is ephemeral + job-named (carries no customer name)", pkg.ephemeralTable.name.startsWith("beeblast-job-") && pkg.ephemeralTable.deleteAfterHarvest === true && !pkg.ephemeralTable.name.includes("pkg"), pkg.ephemeralTable.name);
+  check("package ready when the session was alive at assembly", pkg.readyForRun === true && pkg.blockedReason === "");
+  const pkgBlocked = buildClayJobPackage({
+    jobId: pkgJobId, actionKey: "find_email", isSample: false,
+    rows: [{ rowKey: "pkg-r0", input: pkgInput }],
+    session: { accountKey: "clay-mac2", workspaceId: "1093988", state: "expired" },
+  });
+  check("expired session -> package assembled but blocked, never ready", pkgBlocked.readyForRun === false && pkgBlocked.blockedReason === "session_expired");
+  const pkgRes = await clayPackagePOST(
+    mkReq(`http://x/api/worker/jobs/${pkgJobId}/clay-package`, { workerId: "harness-worker", package: pkg }, "harness-token"),
+    { params: Promise.resolve({ id: pkgJobId }) },
+  );
+  check("clay-package post accepted for a waiting_external job", pkgRes.status === 200, `got ${pkgRes.status}`);
+  const pkgJobAfter = await prisma.routerJob.findUniqueOrThrow({ where: { id: pkgJobId } });
+  check("package stored on the job", !!pkgJobAfter.clayPackage && (JSON.parse(pkgJobAfter.clayPackage) as { ephemeralTable: { name: string } }).ephemeralTable.name === pkg.ephemeralTable.name);
+  const pkgWrong = await clayPackagePOST(
+    mkReq(`http://x/api/worker/jobs/${apiJobId}/clay-package`, { workerId: "harness-worker", package: { ...pkg, jobId: apiJobId } }, "harness-token"),
+    { params: Promise.resolve({ id: apiJobId }) },
+  );
+  check("clay-package refused for a completed job (409)", pkgWrong.status === 409, `got ${pkgWrong.status}`);
 
   // ---- S14: ledger reconciliation ---------------------------------------------------------
   console.log("== S14 ledger reconciliation ==");
