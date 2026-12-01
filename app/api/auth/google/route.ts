@@ -1,6 +1,7 @@
 import { randomBytes } from "crypto";
 import { NextResponse, type NextRequest } from "next/server";
 import { GOOGLE_REF_COOKIE, GOOGLE_STATE_COOKIE, googleAuthUrl, googleClientId } from "@/lib/google";
+import { requestOrigin } from "@/lib/origin";
 
 // Starts Google sign-in: sets the state nonce (and any referral code) in
 // httpOnly cookies, then redirects to Google. 404s when Google sign-in is
@@ -10,7 +11,7 @@ export async function GET(req: NextRequest) {
     return new NextResponse("Not found", { status: 404 });
   }
   const state = randomBytes(32).toString("hex");
-  const res = NextResponse.redirect(googleAuthUrl(req.nextUrl.origin, state));
+  const res = NextResponse.redirect(googleAuthUrl(requestOrigin(req), state));
   const cookieOpts = {
     httpOnly: true,
     sameSite: "lax" as const,

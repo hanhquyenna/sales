@@ -10,6 +10,7 @@ import {
   getStripe,
   stripeConfigured,
 } from "@/lib/stripe";
+import { originFromHeaders } from "@/lib/origin";
 
 // Plan switch (plan selector "Review changes" -> confirm).
 //
@@ -51,7 +52,7 @@ export async function POST(req: Request) {
     try {
       const customer = await ensureStripeCustomer(wsId);
       const priceId = await findPriceIdByLookupKey(LOOKUP_KEYS.plan(planName, period));
-      const origin = req.headers.get("origin") ?? new URL(req.url).origin;
+      const origin = originFromHeaders(req.headers, new URL(req.url).origin);
       const meta = { workspaceId: wsId, kind: "subscription", plan: planName, period };
       const session = await getStripe().checkout.sessions.create({
         mode: "subscription",

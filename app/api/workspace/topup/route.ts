@@ -8,6 +8,7 @@ import {
   getStripe,
   stripeConfigured,
 } from "@/lib/stripe";
+import { originFromHeaders } from "@/lib/origin";
 
 // Legacy top-up endpoint. This route NEVER grants credits: while Stripe
 // is unconfigured it refuses outright, and once payments are configured
@@ -35,7 +36,7 @@ export async function POST(req: Request) {
   try {
     const customer = await ensureStripeCustomer(ctx.workspace.id);
     const price = await findPriceIdByLookupKey(LOOKUP_KEYS.topup(pack.credits));
-    const origin = req.headers.get("origin") ?? new URL(req.url).origin;
+    const origin = originFromHeaders(req.headers, new URL(req.url).origin);
     const session = await getStripe().checkout.sessions.create({
       mode: "payment",
       customer,
