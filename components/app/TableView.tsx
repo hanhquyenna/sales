@@ -1845,7 +1845,7 @@ export default function TableView({
                       <div className="flex items-center gap-2 text-sm font-semibold">
                         {a.label}
                         {!a.sellable && <LockedChip label={a.lockedNote ?? "Coming soon"} />}
-                        <span className="ml-auto text-sm font-medium">~{fmtCredits(a.credits)} / row</span>
+                        <span className="ml-auto text-sm font-medium">~{fmtCredits(a.credits)} {creditWord(a.credits)} / row</span>
                       </div>
                       <p className="mt-1 text-xs leading-relaxed text-ink-soft">{reason[k]}</p>
                       <button
@@ -1874,6 +1874,7 @@ export default function TableView({
                             return (
                               <div key={k} className="flex items-center gap-2 rounded-lg border border-line bg-white px-3 py-2">
                                 <span className="min-w-0 flex-1 truncate text-sm font-medium">{a.label}</span>
+                                <span className="shrink-0 text-sm font-medium text-ink-soft">~{fmtCredits(a.credits)} {creditWord(a.credits)} / row</span>
                                 {!a.sellable && <LockedChip label={a.lockedNote ?? "Coming soon"} />}
                                 <button
                                   onClick={() => { if (a.sellable) { addColumn(k); setSculptorOpen(false); setToolsOpen(true); setToolsTab("Enrich"); } }}
@@ -1955,7 +1956,7 @@ function ActionList({ actions, onAdd, favorites, onToggleFav, emptyText }: {
                 <span className="block truncate text-xs text-ink-soft">{a.typeLine}</span>
               </span>
               {a.providers && <span className="rounded-full bg-cream-dark px-2 py-0.5 text-xs">{a.providers}</span>}
-              <span className="text-sm font-medium">~{fmtCredits(a.credits)} / row</span>
+              <span className="text-sm font-medium">~{fmtCredits(a.credits)} {creditWord(a.credits)} / row</span>
             </button>
             <button
               onClick={() => onToggleFav(k)}
