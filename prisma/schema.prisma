@@ -51,9 +51,16 @@ model Workspace {
   stripeCustomerId String? // Stripe customer id, created lazily on first checkout (lib/stripe.ts)
   aiWebsite      String?
   aiContext      String?
-  // AUD-208 (Knowledge Hub): context files attached via the drop zone.
-  // Metadata only (name/size/type) as JSON; file contents are not stored.
+  // AUD-208 (Knowledge Hub): context files attached via the drop zone,
+  // as JSON. AUD-261: readable text files (.txt/.md/.csv) also carry
+  // their contents (capped at 20 KB each) so the draft can use them;
+  // binary formats (PDF/DOC/PPT) stay metadata only (name/size/type).
   aiFiles        String?
+  // AUD-261/224 (Knowledge Hub draft): the five drafted sections
+  // (Company Description, Ideal Customer Profile, Buyer Personas,
+  // Interest Signals, End Market) plus up to 3 custom sections, as JSON:
+  // [{id, title, body, source: 'draft'|'edited', custom, updatedAt}].
+  aiSections     String?
   betaEnrolled   Boolean        @default(false)
   // Signup onboarding (AUD-126): Clay names the workspace and asks
   // segmentation questions before the app opens. Accounts created after
