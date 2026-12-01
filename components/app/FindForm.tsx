@@ -4,7 +4,7 @@ import Badge from "@/components/ui/Badge";
 import { fieldCls } from "@/components/ui/fields";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { filterPreviewRows } from "@/lib/demo";
+import { filterPreviewRows, findTableName } from "@/lib/demo";
 import { creditWord, fmtCredits } from "@/lib/pricing";
 import {
   TEXT_OPERATORS, COUNTRY_OPERATORS, COUNT_OPERATORS, TENURES,
@@ -15,7 +15,7 @@ import {
 import { useToasts } from "./Toasts";
 import { usePopoverDismiss } from "./usePopoverDismiss";
 import { MultiTypeahead, SingleTypeahead } from "./Typeahead";
-import { COUNTRIES, INDUSTRIES, JOB_TITLES, CITIES, REVENUE_RANGES, FOUNDED_OPTIONS } from "@/lib/find-fields";
+import { COUNTRIES, INDUSTRIES, JOB_TITLES, CITIES, REVENUE_RANGES, FOUNDED_OPTIONS, LANGUAGES } from "@/lib/find-fields";
 
 // Clay field-map (29 Nov 2026): the 11 confirmed Seniority values, in
 // Clay's recorded order — plus "Director", confirmed by the live Clay
@@ -681,39 +681,12 @@ export default function FindForm({ kind, variant = "standard" }: { kind: "compan
   }
 
   const title = TITLES[variant][kind];
-  // AUD-217: Clay auto-names the created table from the search itself —
-  // "Engineering Directors, United Kingdom" / "UK Construction Companies,
-  // Hiring Engineering" (workflow trace 18/20) — and offers NO name field
-  // at creation; a chosen name is only possible afterwards via Rename.
-  // createTable used to send the generic form title ("Find Companies"), so
-  // an unedited find landed with that literal name. Derive the name from
-  // the live filters instead; fall back to the generic title when the
-  // search has no descriptive terms. The page heading keeps `title`.
-  const autoTableName = useMemo(() => {
-    const liveChip = (c: Chip) => c.value.trim() !== "" && !c.disabled;
-    const pluralTitle = (t: string) => {
-      const v = t.trim();
-      if (!v || / of /i.test(v) || /s$/i.test(v)) return v;
-      return `${v}s`;
-    };
-    if (kind === "people") {
-      const titles = [...new Set(groups.flatMap((g) => g.chips.filter((c) => c.field === "title" && liveChip(c)).map((c) => c.value.trim())))];
-      const countries = [...new Set(topCountry.filter(liveChip).map((c) => c.value.trim()))];
-      if (countries.length === 0) {
-        countries.push(...[...new Set(groups.flatMap((g) => g.chips.filter((c) => c.field === "country" && liveChip(c)).map((c) => c.value.trim())))]);
-      }
-      const parts = [...titles.map(pluralTitle), ...countries.slice(0, 2)];
-      return parts.length > 0 ? parts.join(", ") : title;
-    }
-    const industry = csvValues(f.industry)[0];
-    const country = csvValues(f.country)[0];
-    const jobTitle = (f.title ?? "").trim();
-    if (!industry && !country && !jobTitle) return title;
-    const parts = [industry ? `${industry} Companies` : "Companies"];
-    if (country) parts.push(country);
-    if (jobTitle) parts.push(jobTitle);
-    return parts.join(", ");
-  }, [kind, f, groups, topCountry, title]);
+  // AUD-217 + SW-20: the created table's name is derived from the search
+  // itself (Clay offers NO name field at creation; a chosen name is only
+  // possible afterwards via Rename) — findTableName in lib/demo.ts, shared
+  // with the /api/find route so every creation path names identically.
+  // Falls back to the generic screen title only when no distinguishing
+  // filter is set. The page heading keeps `title`.
   // Effective filters: for people the groups govern (matchGroups + the
   // flat unions the query view shows); for companies the flat record.
   // Groups with no enabled chip contribute nothing; disabled groups and
@@ -755,6 +728,10 @@ export default function FindForm({ kind, variant = "standard" }: { kind: "compan
       ...(f.targetCompanies?.trim() ? { targetCompaniesMode: targetMode } : {}),
     };
   }, [f, groups, industryGroups, topCountry, targetMode, kind, variant]);
+  const autoTableName = useMemo(
+    () => findTableName(kind, filters as Parameters<typeof findTableName>[1]) ?? title,
+    [kind, filters, title],
+  );
   // One counting model (SW-02): every count on this screen comes from the
   // preview set itself — `previewMatched` (rows matching the filters,
   // uncapped) and `previewRows` (the capped rows a created table starts
@@ -789,6 +766,76 @@ export default function FindForm({ kind, variant = "standard" }: { kind: "compan
     () => filterPreviewRows(kind, filters, Number.MAX_SAFE_INTEGER).length,
     [kind, filters],
   );
+  // Zero-match relaxation (SW-18): a combination with no matches must not
+  // be a dead end. For every active filter dimension, count what removing
+  // ONLY that dimension would give back; the empty state offers the single
+  // most helpful removal (plus Clear all filters) as one-click buttons
+  // that change the real filter state. Counts come from the same preview
+  // set as everything else on this screen — nothing is invented.
+  const relaxations = useMemo(() => {
+    if (previewMatched !== 0 || !hasFilters) return [] as Array<{ label: string; count: number; apply: () => void }>;
+    const out: Array<{ label: string; count: number; apply: () => void }> = [];
+    const countWithout = (candidate: typeof filters) => filterPreviewRows(kind, candidate, Number.MAX_SAFE_INTEGER).length;
+    const mg = (filters as { matchGroups?: MatchGroupFilter[] }).matchGroups;
+    if (kind === "people" && mg && mg.length > 0) {
+      const strip = (key: "titleChips" | "seniority" | "industryChips") => {
+        const next = mg
+          .map((g) => ({ ...g, [key]: [] as never[] }))
+          .filter((g) => g.titleChips.length + g.seniority.length + g.countryChips.length + g.industryChips.length > 0);
+        return next.length > 0 ? next : undefined;
+      };
+      if (mg.some((g) => g.titleChips.length > 0)) {
+        out.push({
+          label: "Job title",
+          count: countWithout({ ...filters, matchGroups: strip("titleChips") }),
+          apply: () => setGroups((prev) => pruneEmpty(prev.map((g) => ({ ...g, chips: g.chips.filter((c) => c.field !== "title") })))),
+        });
+      }
+      if (mg.some((g) => g.seniority.length > 0)) {
+        out.push({
+          label: "Seniority",
+          count: countWithout({ ...filters, matchGroups: strip("seniority"), seniority: [] }),
+          apply: () => setGroups((prev) => pruneEmpty(prev.map((g) => ({ ...g, chips: g.chips.filter((c) => c.field !== "seniority") })))),
+        });
+      }
+      if (mg.some((g) => g.industryChips.length > 0)) {
+        out.push({
+          label: "Company industry",
+          count: countWithout({ ...filters, matchGroups: strip("industryChips") }),
+          apply: () => setIndustryGroups([]),
+        });
+      }
+    }
+    const countryChips = (filters as { countryChips?: TitleChip[] }).countryChips;
+    if (countryChips && countryChips.length > 0) {
+      out.push({
+        label: "Country",
+        count: countWithout({ ...filters, countryChips: undefined }),
+        apply: () => setTopCountry([]),
+      });
+    }
+    const FLAT_LABELS: Record<string, string> = {
+      languages: "Languages", targetCompanies: "Target companies", excludedPeople: "Excluded people",
+      companyIndustry: "Company industry", industry: "Industry", country: "Country", size: "Company size",
+      type: "Company type", location: "Location", description: "Description", companyName: "Company name",
+      domain: "Domain", title: "Job title",
+    };
+    for (const [k, v] of Object.entries(filters)) {
+      if (typeof v !== "string" || v.trim() === "" || k === "variant") continue;
+      out.push({
+        label: FLAT_LABELS[k] ?? k,
+        count: countWithout({ ...filters, [k]: undefined }),
+        apply: () => setF((prev) => { const next = { ...prev }; delete next[k]; return next; }),
+      });
+    }
+    const best = new Map<string, { label: string; count: number; apply: () => void }>();
+    for (const r of out) {
+      if (r.count <= 0) continue;
+      const cur = best.get(r.label);
+      if (!cur || r.count > cur.count) best.set(r.label, r);
+    }
+    return [...best.values()].sort((a, b) => b.count - a.count);
+  }, [previewMatched, hasFilters, filters, kind]);
   // A created table starts with the preview rows (filterPreviewRows,
   // capped at 12 — the same call /api/find makes). SP-07 (owner
   // decision, 1 Dec): saving search results is FREE, and SW-01: the
@@ -1410,7 +1457,7 @@ export default function FindForm({ kind, variant = "standard" }: { kind: "compan
                   <QuickChip label="Job title" target="title" onAdd={() => addChipRow("title")} />
                   <QuickChip label="Seniority" target="seniority" onAdd={() => addChipRow("seniority")} />
                   <QuickChip label="Country" target="country" onAdd={() => addChipRow("country")} />
-                  <QuickChip label="Company industry" target="industry" icon="industry" onAdd={() => addChipRow("industry")} />
+                  <QuickChip label="Company: Industry" target="industry" icon="industry" onAdd={() => addChipRow("industry")} />
                 </div>
               </>
             )}
@@ -1589,7 +1636,11 @@ export default function FindForm({ kind, variant = "standard" }: { kind: "compan
                       <MultiTypeahead options={INDUSTRIES} values={industryValues()} onChange={setIndustryValues} placeholder="Search industries" ariaLabel="Company industry" />
                     </FieldDiv>
                   )}
-                  {showField("Languages") && <Field id="languages" label="Languages"><input value={f.languages ?? ""} onChange={set("languages")} placeholder="e.g. English" className={inputCls} /></Field>}
+                  {showField("Languages") && (
+                    <FieldDiv id="languages" label="Languages">
+                      <MultiTypeahead options={LANGUAGES} values={csvValues(f.languages)} onChange={setCsv("languages")} placeholder="Search languages" ariaLabel="Languages" />
+                    </FieldDiv>
+                  )}
                   {showField("Target companies") && renderTargetCompanies()}
                   {showField("Excluded people") && renderExcludedPeople()}
                 </>
@@ -1653,8 +1704,27 @@ export default function FindForm({ kind, variant = "standard" }: { kind: "compan
               <tbody>
                 {previewRows.length === 0 && (
                   <tr>
-                    <td colSpan={kind === "companies" ? 6 : 5} className="px-4 py-12 text-center text-ink-soft">
-                      No matches in preview
+                    <td colSpan={kind === "companies" ? 6 : 5} className="px-4 py-12 text-center">
+                      {hasFilters ? (
+                        <div className="mx-auto max-w-md">
+                          <p className="font-medium text-ink">No {kind === "people" ? "people" : "companies"} match this exact combination of filters.</p>
+                          <p className="mt-1 text-ink-soft">Remove one filter to see results again — the rest of your search stays as it is.</p>
+                          <div className="mt-3 flex flex-wrap justify-center gap-2">
+                            {relaxations.slice(0, 1).map((r) => (
+                              <button key={r.label} type="button" onClick={r.apply}
+                                className="flex h-8 items-center rounded-md border border-line bg-white px-3 text-sm font-medium hover:bg-[#f9f8f6]">
+                                Remove the {r.label} filter · {r.count} {r.count === 1 ? "match" : "matches"}
+                              </button>
+                            ))}
+                            <button type="button" onClick={clearAll}
+                              className="flex h-8 items-center rounded-md border border-line bg-white px-3 text-sm font-medium hover:bg-[#f9f8f6]">
+                              Clear all filters
+                            </button>
+                          </div>
+                        </div>
+                      ) : (
+                        <span className="text-ink-soft">No matches in preview</span>
+                      )}
                     </td>
                   </tr>
                 )}

@@ -27,7 +27,6 @@ const PROVIDER_GROUPS: Array<[string, ActionKey[]]> = [
   ["MillionVerifier", ["verify_email"]],
   ["People Data Labs", ["enrich_person", "enrich_company"]],
   ["Companies House", ["enrich_company"]],
-  ["More providers", ["find_mobile"]],
 ];
 
 // Gated/unavailable chip - ONE spec everywhere (same as the gated chips
@@ -1226,6 +1225,22 @@ export default function TableView({
     () => columns.some((c) => rows.some((r) => (r.data[`col_${c.id}`] as any)?.demo)),
     [rows, columns],
   );
+  // SW-09 (AUD-266): the Tools entry point carries the starting per-row
+  // price of the columns inside it, on the control itself — the cheapest
+  // PAID column action (Write with AI is free and says so in the panel).
+  const toolsMinPaid = Math.min(
+    ...COLUMN_ACTIONS.map((k) => ACTIONS[k]).filter((a) => a.sellable && a.credits > 0).map((a) => a.credits),
+  );
+  // SW-17 (AUD-266): a companies table has company rows and no people —
+  // Sculptor must not suggest people-only actions on it, nor suggest
+  // Enrich company for firmographics the table already carries as base
+  // columns (size + industry). People actions stay on people tables.
+  const isCompanyTable = baseKeys.includes("company") && !baseKeys.includes("person");
+  const PEOPLE_ONLY_ACTIONS: ActionKey[] = ["find_email", "enrich_person"];
+  const sculptorSuggestions = COLUMN_ACTIONS
+    .filter((k) => !columns.some((c) => c.actionKey === k))
+    .filter((k) => !(isCompanyTable && PEOPLE_ONLY_ACTIONS.includes(k)))
+    .filter((k) => !(isCompanyTable && k === "enrich_company" && baseKeys.includes("size") && baseKeys.includes("industry")));
 
   // ---- Column-header menu actions (AUD-064): every item does its real
   // action on the table and persists it. ----
@@ -1865,10 +1880,10 @@ export default function TableView({
                 <button
                   onClick={syncToHubSpot}
                   disabled={hsSyncBusy}
-                  title={table.hubspot?.listName ? `Imported from the HubSpot list “${table.hubspot.listName}” — sync its results back` : "Push this table's rows to your HubSpot contacts — matches update, new rows are created"}
+                  title={table.hubspot?.listName ? `Imported from the HubSpot list “${table.hubspot.listName}” — sync its results back. Syncing is free.` : "Push this table's rows to your HubSpot contacts — matches update, new rows are created. Syncing is free."}
                   className="rounded-md bg-[#e8590c] px-2.5 py-1 text-xs font-medium text-white hover:bg-[#d9480f] disabled:opacity-50"
                 >
-                  {hsSyncBusy ? "Syncing…" : "Sync to HubSpot"}
+                  {hsSyncBusy ? "Syncing…" : `Sync to HubSpot · ${rows.length} ${rows.length === 1 ? "row" : "rows"} · Free`}
                 </button>
                 {hsLastSync && (
                   <span className="hidden self-center text-xs text-ink-soft md:inline">
@@ -1879,15 +1894,23 @@ export default function TableView({
             ) : (
               <Link
                 href="/app/settings/connections?connect=hubspot"
-                title="Connect HubSpot to push this table's rows back to your contacts"
-                className="rounded-md border border-[#e8590c] bg-white px-2.5 py-1 text-xs font-medium text-[#d9480f] hover:bg-[#fff4e8]"
+                title="Connect HubSpot — then this table's rows can sync to your contacts. Syncing is free."
+                className="flex items-center gap-1.5 rounded-md border border-line bg-white px-2.5 py-1 text-xs font-medium text-ink hover:bg-[#f7f7f5]"
               >
-                Connect HubSpot to sync
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src="/logos/hubspot.svg" alt="" className="h-3.5 w-3.5" />
+                Connect HubSpot
               </Link>
             )
           )}
-          <button onClick={() => setSculptorOpen(true)} className="rounded-md border border-line bg-white px-2.5 py-1 text-xs font-medium hover:bg-[#f7f7f5]">Sculptor</button>
-          <button onClick={() => setToolsOpen(true)} className="rounded-md bg-accent px-2.5 py-1 text-xs font-medium text-white hover:bg-accent-dark">Tools</button>
+          <button onClick={() => setSculptorOpen(true)} title="Ask AI — add columns to this table or ask about its rows" className="rounded-md border border-line bg-white px-2.5 py-1 text-xs font-medium hover:bg-[#f7f7f5]">Ask AI</button>
+          <button
+            onClick={() => { setToolsOpen(true); if (columns.length === 0) setToolsTab("Enrich"); }}
+            title={`Add columns to this table — paid columns run from ${pricePerRowText(toolsMinPaid)}; Write with AI is free`}
+            className="rounded-md bg-accent px-2.5 py-1 text-xs font-medium text-white hover:bg-accent-dark"
+          >
+            {columns.length === 0 ? `Add a column · from ${fmtCredits(toolsMinPaid)} credits/row` : `Tools · from ${fmtCredits(toolsMinPaid)} credits/row`}
+          </button>
         </span>
       </div>
 
@@ -2174,7 +2197,7 @@ export default function TableView({
               <th className="w-12 px-2 py-2">
                 <button
                   onClick={() => { setToolsOpen(true); setToolsTab("Enrich"); }}
-                  title="Add column"
+                  title={`Add column · paid columns from ${pricePerRowText(toolsMinPaid)}`}
                   aria-label="Add column"
                   className="flex h-7 w-7 items-center justify-center rounded-md bg-accent text-base font-bold text-white"
                 >+</button>
@@ -2333,7 +2356,7 @@ export default function TableView({
           <button onClick={addTable} title="Add a new table" className="rounded-md border border-line bg-white px-3 py-1.5 font-medium hover:bg-[#f7f7f5]">+ Add</button>
         </span>
         <span className="ml-auto flex items-center gap-2.5">
-          <span className="text-ink-soft">{pct}% of table completed</span>
+          <span className="text-ink-soft">{columns.length === 0 ? "No enrichment columns yet" : `${doneCells} of ${totalCells} enrichment cells filled`}</span>
           <span className="h-2 w-32 overflow-hidden rounded-full bg-cream-dark">
             <span className="block h-full bg-accent" style={{ width: `${pct}%` }} />
           </span>
@@ -2868,7 +2891,7 @@ export default function TableView({
                       ["New in BeeBlast", "M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8L12 3z"],
                       ["Build with AI", "M15 4V2m0 20v-2m7-13h2M2 7h2m14.5-3.5L20 2M4 20l1.5-1.5M19 15l-1.2 4.2L14 12l4.2-1.2L19 15zM7 10l.9 2.6L10.5 13.5 7.9 14.4 7 17l-.9-2.6L3.5 13.5l2.6-.9L7 10z"],
                       ["CRM connections", "M9 15l6-6M11 5l1.5-1.5a4.24 4.24 0 0 1 6 6L17 11M13 19l-1.5 1.5a4.24 4.24 0 0 1-6-6L7 13"],
-                      ["Waterfalls", "M12 3l9 5-9 5-9-5 9-5zM3 13l9 5 9-5"],
+                      ["Find emails", "M12 3l9 5-9 5-9-5 9-5zM3 13l9 5 9-5"],
                       ["Use cases", "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"],
                       ["Templates", "M4 4h16v16H4zM4 9h16M9 9v11"],
                     ] as Array<[string, string]>).map(([t, d]) => (
@@ -2899,15 +2922,15 @@ export default function TableView({
               )}
               {toolsTab === "Sources" && (
                 <>
-                  <p className="text-sm text-ink-soft">Sources add rows to a table. Searches cost {fmtCredits(ACTIONS.find_company.credits)} credits per row returned.</p>
+                  <p className="text-sm text-ink-soft">Sources add rows to a table. Searching is free — you pay only for the columns you run on a table.</p>
                   <div className="mt-3 space-y-1">
                     <Link href="/app/find/companies" className="block rounded-md px-3 py-2.5 hover:bg-[#f4f4f2]">
                       <div className="text-sm font-semibold">Find companies</div>
-                      <div className="text-xs text-ink-soft">Source · By BeeBlast - {fmtCredits(ACTIONS.find_company.credits)} credit / row</div>
+                      <div className="text-xs text-ink-soft">Source · By BeeBlast - Free</div>
                     </Link>
                     <Link href="/app/find/people" className="block rounded-md px-3 py-2.5 hover:bg-[#f4f4f2]">
                       <div className="text-sm font-semibold">Find people</div>
-                      <div className="text-xs text-ink-soft">Source · By BeeBlast - {fmtCredits(ACTIONS.find_people.credits)} credit / row</div>
+                      <div className="text-xs text-ink-soft">Source · By BeeBlast - Free</div>
                     </Link>
                   </div>
                 </>
@@ -2971,7 +2994,7 @@ export default function TableView({
               )}
               {toolsTab === "Signals" && (
                 <div className="space-y-1">
-                  {["Job changes", "Company news", "Web intent"].map((s) => (
+                  {["Job changes", "Company news", "Website visits"].map((s) => (
                     <div key={s} className="flex items-center gap-2 rounded-2xl px-3 py-2.5 opacity-70">
                       <span className="flex-1 text-sm font-semibold">{s}</span>
                       <span className="tag-upgrade">Upgrade</span>
@@ -3020,14 +3043,13 @@ export default function TableView({
               </div>
               <div className="mt-5 text-sm font-semibold">Here are some examples of what I can do</div>
               <div className="mt-3 space-y-2">
-                {COLUMN_ACTIONS.filter((k) => !columns.some((c) => c.actionKey === k)).map((k) => {
+                {sculptorSuggestions.map((k) => {
                   const a = ACTIONS[k];
                   const reason: Record<string, string> = {
                     find_email: "Start here: find a work email for every person before anything else can run.",
                     verify_email: "Verify found emails before outreach - dead addresses hurt deliverability and waste upgrade credits.",
                     enrich_person: "Fill in titles, seniority and profiles so you can target the right people.",
-                    enrich_company: "Add firmographics (size, industry, revenue) to segment this list.",
-                    find_mobile: "Direct dials for call-first outreach.",
+                    enrich_company: "Add company details (size, industry, revenue) to segment this list.",
                   };
                   return (
                     <div key={k} className="rounded-lg border border-line bg-[#f9f8f6] p-3.5">
@@ -3047,7 +3069,7 @@ export default function TableView({
                     </div>
                   );
                 })}
-                {COLUMN_ACTIONS.every((k) => columns.some((c) => c.actionKey === k)) && (
+                {sculptorSuggestions.length === 0 && (
                   <div className="py-6 text-center text-sm text-ink-soft">Every enrichment column is already on this table - nothing left to suggest.</div>
                 )}
               </div>

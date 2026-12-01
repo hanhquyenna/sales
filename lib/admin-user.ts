@@ -13,10 +13,21 @@ import { getBalance, roundCredits } from "./credits";
 import {
   LEGACY_SIGNUP_GRANT_REASON,
   PLAN_GRANT_REASON,
+  PLANS,
   REFERRAL_REWARD_REASON,
   SIGNUP_GRANT_EXPIRED_REASON,
   SIGNUP_GRANT_REASON,
+  type PlanKey,
 } from "./pricing";
+
+// SW-14 (AUD-266): ONE plan name for a free workspace everywhere. A
+// legacy seeded subscription row can carry a plan name that is not a
+// real plan ("Demo"); the billing pages already fall back to Free for
+// unknown names — Admin must agree with them, never show a second name.
+export function displayPlanName(raw: string | null | undefined): string | null {
+  if (!raw) return null;
+  return PLANS[raw as PlanKey] ? raw : "Free";
+}
 
 // ---- Ledger classification -------------------------------------------------
 
@@ -247,7 +258,7 @@ export async function getWorkspaceDetail(workspaceId: string): Promise<Workspace
   if (workspace.subscription) {
     timeline.push({
       at: workspace.subscription.planStartedAt,
-      text: `Plan started — ${workspace.subscription.planName}`,
+      text: `Plan started — ${displayPlanName(workspace.subscription.planName)}`,
       amount: null,
     });
   }
@@ -302,7 +313,7 @@ export async function getWorkspaceDetail(workspaceId: string): Promise<Workspace
 
   return {
     workspace: { id: workspace.id, name: workspace.name, createdAt: workspace.createdAt },
-    planName: workspace.subscription?.planName ?? null,
+    planName: displayPlanName(workspace.subscription?.planName),
     stripeStatus: workspace.subscription?.stripeStatus ?? null,
     balance,
     totalIn: roundCredits(totals.in),

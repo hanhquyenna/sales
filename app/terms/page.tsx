@@ -36,9 +36,10 @@ const SECTIONS: Array<{ h: string; body: React.ReactNode }> = [
       <>
         <p>
           Everything in BeeBlast is paid from one credit balance. One credit equals $0.10. Data actions are charged
-          per result at the price listed on the pricing page: for example, finding a company or a person costs 0.1
-          credits per row, finding a work email costs 1 credit per result, verifying an email costs 0.1 credits per
-          result, and enriching a person or a company costs 5 or 2.5 credits per result. A lookup or enrichment that
+          per result at the price listed on the pricing page: for example, searching for companies or people and
+          saving the results to a table is free, finding a work email costs 1 credit per result, verifying an email
+          costs 0.1 credits per result, and enriching a person or a company costs 5 or 2.5 credits per result. A
+          lookup or enrichment that
           returns no result is not charged. A repeat lookup served from cache is charged at the lower cached price
           and marked as cached. Every grant, charge and refund on your balance is recorded, and you can
           read it line by line in Settings, under Usage.

@@ -60,7 +60,7 @@ export const ACTIONS: Record<ActionKey, ActionDef> = {
   find_email: {
     key: "find_email",
     label: "Find work email",
-    typeLine: "Waterfall · By BeeBlast",
+    typeLine: "Checks several sources · By BeeBlast",
     credits: 1,
     cachedCredits: 0.5,
     providers: "3 sources",
@@ -133,14 +133,16 @@ export const ACTIONS: Record<ActionKey, ActionDef> = {
 };
 
 // Actions offered in the table "Add column" Tools panel (Clay order: the
-// enrichments a user adds to an existing table).
+// enrichments a user adds to an existing table). Find mobile is NOT here:
+// it has no licensed vendor route and is not sellable, so it must not sit
+// in the panel as a dead "Coming soon" entry (AUD-266 SW-17, 1 Dec 2026).
+// Its ACTIONS record stays above for the Admin price book only.
 export const COLUMN_ACTIONS: ActionKey[] = [
   "find_email",
   "verify_email",
   "enrich_person",
   "enrich_company",
   "ai_write",
-  "find_mobile",
 ];
 
 export const UPGRADES = {

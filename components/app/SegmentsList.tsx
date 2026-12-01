@@ -7,6 +7,9 @@ export interface SegmentRow {
   id: string;
   name: string;
   sourceType: string;
+  // SW-20: distinguishing line under the name (filter summary for Find
+  // tables, import source otherwise) — see lib/segment-detail.ts.
+  detail: string;
   rows: number;
   updatedISO: string;
 }
@@ -27,7 +30,10 @@ function SegmentTable({ tables }: { tables: SegmentRow[] }) {
       <tbody>
         {tables.map((t) => (
           <tr key={t.id} className="border-b border-line/60 hover:bg-cream/60">
-            <td className="px-5 py-3"><Link href={`/app/tables/${t.id}`} className="font-medium hover:underline">{t.name}</Link></td>
+            <td className="px-5 py-3">
+              <Link href={`/app/tables/${t.id}`} className="font-medium hover:underline">{t.name}</Link>
+              <div className="mt-0.5 text-xs text-ink-soft">{t.detail}</div>
+            </td>
             <td className="px-5 py-3">{t.rows}</td>
             <td className="px-5 py-3 capitalize">{t.sourceType === "demo" ? "Sample" : t.sourceType}</td>
             <td className="px-5 py-3">{fmtDate(t.updatedISO)}</td>

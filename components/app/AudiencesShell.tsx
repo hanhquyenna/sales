@@ -5,8 +5,9 @@ import { useMemo, useState } from "react";
 import type { SegmentRow } from "./SegmentsList";
 
 // Audiences section shell - Clay shot 05: icon rail (from AppShell) plus a
-// dedicated audiences column: section switcher, All / Segments / Data hub /
-// Reporting, then the Segments list (Created by me / Recent), Archived last.
+// dedicated audiences column: section switcher, All / Segments,
+// then the Segments list (Created by me; Recent only when it is
+// a genuinely smaller set — SW-20), Archived last.
 export type AudiencesSection = "companies" | "people";
 export type AudiencesItem = "all" | "segments";
 
@@ -110,8 +111,9 @@ export default function AudiencesShell({
         <nav className="mt-3 space-y-0.5">
           {navItem(section === "companies" ? "All Companies" : "All People", `/app/${section}`, section === "companies" ? ICONS.building : ICONS.people, active === "all")}
           {navItem("Segments", "/app/segments", ICONS.list, active === "segments")}
-          {navItem("Data hub", "/app/import", ICONS.hub, false)}
-          {navItem("Reporting", "/app/usage", ICONS.chart, false)}
+          {/* No "Data hub" / "Reporting" items: they linked to /app/import
+              and /app/usage — other pages wearing audience names (owner
+              findings, 1 Dec). Both keep their real doors in the main flow. */}
         </nav>
 
         <div className="mt-6 flex items-center gap-1 px-3">
@@ -133,7 +135,10 @@ export default function AudiencesShell({
           />
         )}
         {segmentGroup("Created by me", filtered)}
-        {segmentGroup("Recent", recent)}
+        {/* SW-20: when every segment is recent (the common case) the Recent
+            group repeats the Created-by-me list verbatim — show it only
+            when it is a genuinely different, smaller set. */}
+        {recent.length > 0 && recent.length < filtered.length && segmentGroup("Recent", recent)}
 
         <div className="mt-auto pt-6">
           <Link href="/app/segments" className="flex items-center gap-2.5 rounded-lg px-3 py-1.5 text-sm text-ink-soft hover:bg-[#f4f4f0]">

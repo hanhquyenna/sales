@@ -251,6 +251,14 @@ export const CITIES: string[] = [
   "Utrecht", "Vancouver", "Vienna", "Warsaw", "Zurich",
 ];
 
+// Languages spoken by a person (Find People, SW-19b): a multi-select
+// dropdown list like Country — typed values outside the list still work.
+export const LANGUAGES: string[] = [
+  "Arabic", "Bengali", "Dutch", "English", "French", "German", "Hindi", "Italian",
+  "Japanese", "Korean", "Mandarin Chinese", "Polish", "Portuguese", "Punjabi",
+  "Romanian", "Russian", "Spanish", "Turkish", "Ukrainian", "Urdu", "Welsh",
+];
+
 export const REVENUE_RANGES: string[] = [
   "Under £1M", "£1M – £10M", "£10M – £50M", "£50M – £100M", "£100M – £500M", "Over £500M",
 ];

@@ -2,6 +2,7 @@ import { prisma } from "@/lib/prisma";
 import { getCurrentWorkspace } from "@/lib/auth";
 import AudiencesShell from "@/components/app/AudiencesShell";
 import SegmentsList, { type SegmentRow } from "@/components/app/SegmentsList";
+import { segmentDetail } from "@/lib/segment-detail";
 import AppPageHeader from "@/components/ui/AppPageHeader";
 
 export const dynamic = "force-dynamic";
@@ -14,8 +15,10 @@ export default async function SegmentsPage() {
     orderBy: { updatedAt: "desc" },
     include: { _count: { select: { rows: true } } },
   });
+  const nameById = new Map(tables.map((t) => [t.id, t.name]));
   const rows: SegmentRow[] = tables.map((t) => ({
     id: t.id, name: t.name, sourceType: t.sourceType,
+    detail: segmentDetail(t, nameById),
     rows: t._count.rows, updatedISO: t.updatedAt.toISOString(),
   }));
   return (

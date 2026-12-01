@@ -47,6 +47,29 @@ const PREVIEW_EXTRA: Array<[string, string, string, string, string, string, stri
   ["Pennine Rail Services", "penninerail.co.uk", "Construction", "York, Yorkshire", "Callum Briggs", "Recruitment Manager", "Manager"],
 ];
 
+// International preview records (SW-18): the UK-only set dead-ended the
+// first combinations a new user actually tries — Founder/Manager hiring
+// managers at Dutch accommodation companies, US rows, other languages.
+// Each row's country agrees with its location string, and the person's
+// language is the working language of that country, so the Country and
+// Languages filters join through the company exactly like the UK rows.
+const PREVIEW_INTL: Array<[string, string, string, string, string, string, string, string, string]> = [
+  // company, domain, industry, location, country, person, title, seniority, language
+  ["Van der Berg Hotels", "vanderberghotels.nl", "Accommodation Services", "Amsterdam, Netherlands", "Netherlands", "Sanne de Vries", "Hiring Manager", "Manager", "Dutch"],
+  ["Zuiderzee Stays Group", "zuiderzeestays.nl", "Accommodation Services", "Rotterdam, Netherlands", "Netherlands", "Bram Janssen", "Hiring Manager", "Founder", "Dutch"],
+  ["Oranje Hotel Groep", "oranjehotelgroep.nl", "Accommodation Services", "Utrecht, Netherlands", "Netherlands", "Lotte Vermeulen", "HR Manager", "Manager", "Dutch"],
+  ["Deltawerkt Engineering", "deltawerkt.nl", "Engineering", "Eindhoven, Netherlands", "Netherlands", "Femke van Dijk", "HR Director", "Director", "Dutch"],
+  ["Hollandse Bouwgroep", "hollandsebouwgroep.nl", "Construction", "Utrecht, Netherlands", "Netherlands", "Thijs Willems", "Talent Acquisition Manager", "Manager", "Dutch"],
+  ["Lone Star Hospitality Group", "lonestarhospitality.com", "Accommodation Services", "Austin, Texas", "United States", "Emily Carter", "Hiring Manager", "Manager", "English"],
+  ["Cascade Robotics Inc", "cascaderobotics.com", "Engineering", "Seattle, Washington", "United States", "Daniel Cho", "Head of People", "Head", "English"],
+  ["Heartland Builders LLC", "heartlandbuilders.com", "Construction", "Denver, Colorado", "United States", "Mike Donovan", "Owner", "Owner", "English"],
+  ["Cotswold Stays Ltd", "cotswoldstays.co.uk", "Accommodation Services", "Bath, South West", "United Kingdom", "Oliver Grant", "Hiring Manager", "Founder", "English"],
+  ["Highland Lodges Group", "highlandlodges.co.uk", "Accommodation Services", "Inverness, Scotland", "United Kingdom", "Isla Robertson", "Hiring Manager", "Manager", "English"],
+  ["Thames Gateway Civils", "thamesgatewaycivils.co.uk", "Construction", "London, South East", "United Kingdom", "Hannah Osei", "Senior Recruiter", "Senior", "English"],
+  ["Rhein Main Bau GmbH", "rheinmainbau.de", "Construction", "Frankfurt, Germany", "Germany", "Jonas Weber", "Hiring Manager", "Manager", "German"],
+  ["Lumière Hôtels", "lumierehotels.fr", "Accommodation Services", "Lyon, France", "France", "Camille Moreau", "Hiring Manager", "Manager", "French"],
+];
+
 function nameSlug(name: string): string {
   return name
     .toLowerCase()
@@ -58,7 +81,12 @@ function nameSlug(name: string): string {
 const COMPANY_TYPES = ["Private company", "Private limited company"];
 
 function previewBase(): DemoRow[] {
-  const base = demoEmployerRows().map((r, i) => ({ ...r, type: COMPANY_TYPES[i % 3 === 0 ? 0 : 1] }));
+  // Country/language ride along on the internal rows only: the seeded
+  // sample table (demoEmployerRows) keeps its existing columns, while the
+  // Find previews filter on both fields.
+  const base = demoEmployerRows().map((r, i) => ({
+    ...r, type: COMPANY_TYPES[i % 3 === 0 ? 0 : 1], country: "United Kingdom", language: "English",
+  }));
   const extra = PREVIEW_EXTRA.map((c, i) => ({
     company: c[0],
     domain: c[1],
@@ -70,8 +98,24 @@ function previewBase(): DemoRow[] {
     seniority: c[6],
     linkedin: "https://linkedin.com/in/" + nameSlug(c[4]),
     type: COMPANY_TYPES[(i + 1) % 3 === 0 ? 0 : 1],
+    country: "United Kingdom",
+    language: "English",
   }));
-  return [...base, ...extra];
+  const intl = PREVIEW_INTL.map((c, i) => ({
+    company: c[0],
+    domain: c[1],
+    industry: c[2],
+    size: SIZES[(i + 1) % SIZES.length],
+    location: c[3],
+    country: c[4],
+    person: c[5],
+    title: c[6],
+    seniority: c[7],
+    language: c[8],
+    linkedin: "https://linkedin.com/in/" + nameSlug(c[5]),
+    type: COMPANY_TYPES[i % 3 === 0 ? 0 : 1],
+  }));
+  return [...base, ...extra, ...intl];
 }
 
 function seedHash(seedText: string): number {
@@ -209,13 +253,13 @@ function countryChipsOf(v: unknown): TitleChip[] {
 // operator (AUD-234): "is not" inverts the match; "is empty" matches only
 // rows with no location (none in the demo set); "isn't empty" matches any
 // row that has one.
-function countryChipMatches(location: string, chip: TitleChip): boolean {
+function countryChipMatches(location: string, chip: TitleChip, country = ""): boolean {
   switch (chip.operator) {
-    case "is": return countryMatches(location, chip.value);
-    case "is not": return !countryMatches(location, chip.value);
+    case "is": return countryMatches(location, chip.value, country);
+    case "is not": return !countryMatches(location, chip.value, country);
     case "is empty": return location.trim() === "";
     case "isn't empty": return location.trim() !== "";
-    default: return countryMatches(location, chip.value);
+    default: return countryMatches(location, chip.value, country);
   }
 }
 
@@ -232,15 +276,21 @@ function anyTermIn(haystack: string, v: unknown): boolean {
   return t.some((x) => h.includes(x));
 }
 
-// The sample dataset is UK-only, so UK-wide terms match every row; a
-// devolved nation or a region/city matches against the location string.
-function countryMatches(location: string, v: unknown): boolean {
+// A country term matches the row's own country first (SW-18: the dataset
+// is no longer UK-only, so a UK term must not match Dutch or US rows);
+// UK aliases and "England" resolve against the United Kingdom rows, and
+// anything else (a devolved nation, region or city) matches against the
+// location string, as before.
+function countryMatches(location: string, v: unknown, country = ""): boolean {
   const t = termsOf(v);
   if (t.length === 0) return true;
   const loc = location.toLowerCase();
+  const ctry = country.toLowerCase();
   return t.some((x) => {
-    if (["uk", "united kingdom", "great britain", "britain"].includes(x)) return true;
-    if (x === "england") return !loc.includes("scotland") && !loc.includes("wales");
+    if (ctry && x === ctry) return true;
+    if (["uk", "united kingdom", "great britain", "britain"].includes(x)) return ctry === "united kingdom";
+    if (x === "england") return ctry === "united kingdom" && !loc.includes("scotland") && !loc.includes("wales");
+    if (x === "usa" || x === "united states of america" || x === "america") return ctry === "united states";
     return loc.includes(x);
   });
 }
@@ -250,7 +300,7 @@ export function filterPreviewRows(kind: "companies" | "people", filters: Preview
   const matched = base.filter((r) => {
     if (kind === "companies") {
       if (!anyTermIn(r.industry, filters.industry)) return false;
-      if (!countryMatches(r.location, filters.country)) return false;
+      if (!countryMatches(r.location, filters.country, r.country)) return false;
       if (filters.size && r.size !== filters.size) return false;
       if (filters.type && r.type !== filters.type) return false;
       if (!anyTermIn(r.location, filters.location)) return false;
@@ -273,7 +323,7 @@ export function filterPreviewRows(kind: "companies" | "people", filters: Preview
       const ok = matchGroups.every((g) => {
         const titleOk = (g.titleChips ?? []).every((c) => matchText(r.title, c.operator, c.value));
         const senOk = (g.seniority ?? []).length === 0 || (g.seniority ?? []).some((s) => s.toLowerCase() === r.seniority.toLowerCase());
-        const ctryOk = (g.countryChips ?? []).length === 0 || (g.countryChips ?? []).some((c) => countryMatches(r.location, c));
+        const ctryOk = (g.countryChips ?? []).length === 0 || (g.countryChips ?? []).some((c) => countryMatches(r.location, c, r.country));
         // Industry chips of an industry experience group (AUD-237): at
         // least one chip's operator/value must match the row's company
         // industry (matchText, so "is" is exact and "is similar to" is
@@ -293,13 +343,16 @@ export function filterPreviewRows(kind: "companies" | "people", filters: Preview
       if (!chipsMatch) return false;
       // Legacy flat country string (old saved searches): only when no
       // countryChips are present — chips take precedence, as before.
-      if (countryChipsOf(filters.countryChips).length === 0 && !countryMatches(r.location, filters.country)) return false;
+      if (countryChipsOf(filters.countryChips).length === 0 && !countryMatches(r.location, filters.country, r.country)) return false;
     }
     // Top-level country rows (AUD-235): outside the experience groups,
     // their own AND condition on the row's location, honouring each
     // chip's operator (AUD-234). Applies in both branches above.
     const topCountry = countryChipsOf(filters.countryChips);
-    if (topCountry.length > 0 && !topCountry.some((c) => countryChipMatches(r.location, c))) return false;
+    if (topCountry.length > 0 && !topCountry.some((c) => countryChipMatches(r.location, c, r.country))) return false;
+    // Languages (SW-19b): a flat multi-value field on the person, matched
+    // comma-aware like the other text criteria.
+    if (!anyTermIn(r.language, filters.languages)) return false;
     if (!anyTermIn(r.industry, filters.companyIndustry)) return false;
     if (filters.size && r.size !== filters.size) return false;
     if (!anyTermIn(`${r.company} ${r.domain}`, filters.targetCompanies)) return false;
@@ -325,9 +378,55 @@ export function filterPreviewRows(kind: "companies" | "people", filters: Preview
           company: r.company,
           domain: r.domain,
           location: r.location,
+          language: r.language,
           linkedin: r.linkedin,
         },
   );
+}
+
+// Auto-naming for tables created from a Find screen (SW-20): two tables
+// both called "Find Companies" are indistinguishable in the list, so the
+// name is derived from the filters themselves, in plain words —
+// companies: "<Industry> companies · <place>", people: "<Job title> ·
+// <Country>". Place is the location text when set, else the country.
+// Returns null when no distinguishing filter is set; callers then fall
+// back to the generic screen name. Deterministic, capped at ~60 chars.
+// Works from the filters object itself, so the Find form and the
+// /api/find route name a search identically.
+export function findTableName(kind: "companies" | "people", filters: PreviewFilters): string | null {
+  const first = (v: unknown): string => {
+    if (typeof v === "string") return v.split(",").map((s) => s.trim()).filter(Boolean)[0] ?? "";
+    if (Array.isArray(v)) {
+      for (const item of v) {
+        if (typeof item === "string" && item.trim()) return item.trim();
+        if (item && typeof item === "object" && typeof (item as TitleChip).value === "string" && (item as TitleChip).value.trim()) {
+          return (item as TitleChip).value.trim();
+        }
+      }
+    }
+    return "";
+  };
+  const cap = (s: string) => (s.length > 60 ? s.slice(0, 57).trimEnd() + "…" : s);
+  if (kind === "companies") {
+    const industry = first(filters.industry);
+    const place = first(filters.location) || first(filters.country);
+    const head = industry ? `${industry} companies` : "Companies";
+    if (industry || place) return cap(place ? `${head} · ${place}` : head);
+    const size = first(filters.size);
+    const extra = size ? `${size} employees` : first(filters.type) || first(filters.title);
+    return extra ? cap(`Companies · ${extra}`) : null;
+  }
+  const mg = Array.isArray(filters.matchGroups) ? (filters.matchGroups as unknown as MatchGroupFilter[]) : [];
+  const jobTitle = mg.map((g) => first(g.titleChips)).find(Boolean) ?? "";
+  const industry = mg.map((g) => first(g.industryChips)).find(Boolean) ?? "";
+  const country = first(filters.countryChips) || first(filters.country);
+  const seniority = first(filters.seniority);
+  const head = jobTitle || "People";
+  if (country) return cap(`${head} · ${country}`);
+  if (jobTitle) return cap(jobTitle);
+  if (seniority) return cap(`People · ${seniority}`);
+  if (industry) return cap(`People · ${industry}`);
+  return null;
 }
 
 export function demoPeopleRows(seedText: string, n = 12): DemoRow[] {
@@ -343,6 +442,7 @@ export function demoPeopleRows(seedText: string, n = 12): DemoRow[] {
       company: r.company,
       domain: r.domain,
       location: r.location,
+      language: r.language,
       linkedin: r.linkedin,
     });
   }

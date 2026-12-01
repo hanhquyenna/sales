@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getCurrentWorkspace } from "@/lib/auth";
-import { filterPreviewRows } from "@/lib/demo";
+import { filterPreviewRows, findTableName } from "@/lib/demo";
 import { createJob, finishJob } from "@/lib/vendors";
 
 // Creates a table from a Find Companies / Find People search.
@@ -25,12 +25,20 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "no_rows", message: "No rows match these filters." }, { status: 400 });
   }
 
+  // SW-20: name the table from its filters (shared findTableName rule) —
+  // a missing name, or one that is still the generic screen title, is
+  // replaced by the filter-derived name whenever the filters distinguish
+  // the search, so a user's list never fills with identical names.
+  const genericName = kind === "people" ? "Find People" : "Find Companies";
+  const derivedName = findTableName(kind === "people" ? "people" : "companies", (filters || {}) as Parameters<typeof findTableName>[1]);
+  const tableName = !name || String(name) === genericName ? derivedName ?? genericName : String(name);
+
   const jobId = await createJob({ workspaceId: wsId, type: kind === "people" ? "find_people" : "find_company", payload: { filters } });
   const table = await prisma.$transaction(async (tx) => {
     const t = await tx.dataTable.create({
       data: {
         workspaceId: wsId,
-        name: String(name || (kind === "people" ? "Find People" : "Find Companies")),
+        name: tableName,
         sourceType: kind === "people" ? "people" : "companies",
         filters: JSON.stringify(filters || {}),
       },
