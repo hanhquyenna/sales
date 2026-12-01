@@ -35,6 +35,11 @@ export interface ActionDef {
 // for find_email). An action with no named source gets "" = no chip.
   sellable: boolean;
   lockedNote?: string;
+  // BF-02 (AUD-266 Slice C part 10): rendered verbatim in the table Tools
+  // panel, so this must stay plain business language — NO supplier names,
+  // NO internal mechanics (owner pricing-truth rule, 29 Nov 2026). The old
+  // descriptions named Icypeas/LeadMagic/MillionVerifier/People Data Labs
+  // and were never rendered; they are rewritten, not just displayed.
   description: string;
 }
 
@@ -46,7 +51,7 @@ export const ACTIONS: Record<ActionKey, ActionDef> = {
     credits: 0.1,
     providers: "3 sources",
     sellable: true,
-    description: "Search companies by filters (Icypeas · Prospeo · Companies House).",
+    description: "Search companies by filters — industry, size, location and more.",
   },
   find_people: {
     key: "find_people",
@@ -55,7 +60,7 @@ export const ACTIONS: Record<ActionKey, ActionDef> = {
     credits: 0.1,
     providers: "2 sources",
     sellable: true,
-    description: "Search people by filters (Icypeas · Prospeo).",
+    description: "Search people by filters — title, seniority, company and more.",
   },
   find_email: {
     key: "find_email",
@@ -65,7 +70,7 @@ export const ACTIONS: Record<ActionKey, ActionDef> = {
     cachedCredits: 0.5,
     providers: "3 sources",
     sellable: true,
-    description: "We check saved results first, then Icypeas, then LeadMagic. Charged only when an email is found; saved results cost 0.5 credits.",
+    description: "Find a work email for each row. Charged only when an email is found; a result you already own costs 0.5 credits.",
   },
   verify_email: {
     key: "verify_email",
@@ -74,7 +79,7 @@ export const ACTIONS: Record<ActionKey, ActionDef> = {
     credits: 0.1,
     providers: "1 source",
     sellable: true,
-    description: "Verify an email address with MillionVerifier.",
+    description: "Check whether an email address is deliverable.",
   },
   enrich_person: {
     key: "enrich_person",
@@ -84,7 +89,7 @@ export const ACTIONS: Record<ActionKey, ActionDef> = {
     cachedCredits: 0.5,
     providers: "1 source",
     sellable: true,
-    description: "Full person record via People Data Labs (resale-display route).",
+    description: "Fill in each person's title, seniority, company and profile details.",
   },
   enrich_company: {
     key: "enrich_company",
@@ -94,7 +99,7 @@ export const ACTIONS: Record<ActionKey, ActionDef> = {
     cachedCredits: 0.5,
     providers: "2 sources",
     sellable: true,
-    description: "Full company record via People Data Labs + Companies House.",
+    description: "Add each company's size, industry, revenue and other details.",
   },
   // AUD-271 — FREE, decided by Ivy 1 Dec 2026: the proposed price
   // (1 credit per generated lead, 0.5 cached) was REJECTED, and with

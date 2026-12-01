@@ -2348,8 +2348,14 @@ export default function TableView({
       </div>
       )}
 
-      {/* Bottom bar - Clay shot 02: table tabs left · % completed · Stop · History · gear right */}
-      <div className="sticky bottom-0 z-10 mt-3 flex flex-wrap items-center gap-2 border-t border-line bg-white py-2 text-sm">
+      {/* Bottom bar - Clay shot 02: table tabs left · % completed · Stop · History · gear right.
+          AUD-291: sticky only from sm up. At phone widths the bar wraps to
+          ~130px tall; stuck to the viewport bottom it covered the last
+          table rows (their checkboxes sat under the bar — a real click hit
+          the bar, not the checkbox) and its right group overflowed past
+          the edge, leaving the gear unreachable. In flow at narrow widths
+          it can never overlay a row. */}
+      <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-line bg-white py-2 text-sm sm:sticky sm:bottom-0 sm:z-10">
         <span className="flex items-center gap-1">
           <button onClick={() => setBottomTab("overview")}
             className={`rounded-md px-3 py-1.5 font-medium ${bottomTab === "overview" ? "bg-ink text-white" : "border border-line bg-white"}`}>
@@ -2373,9 +2379,9 @@ export default function TableView({
           </span>
           <button onClick={addTable} title="Add a new table" className="rounded-md border border-line bg-white px-3 py-1.5 font-medium hover:bg-[#f7f7f5]">+ Add</button>
         </span>
-        <span className="ml-auto flex items-center gap-2.5">
+        <span className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-2.5">
           <span className="text-ink-soft">{columns.length === 0 ? "No enrichment columns yet" : `${doneCells} of ${totalCells} enrichment cells filled`}</span>
-          <span className="h-2 w-32 overflow-hidden rounded-full bg-cream-dark">
+          <span className="h-2 w-24 overflow-hidden rounded-full bg-cream-dark sm:w-32">
             <span className="block h-full bg-accent" style={{ width: `${pct}%` }} />
           </span>
           <button
@@ -3183,6 +3189,12 @@ function ActionList({ actions, onAdd, favorites, onToggleFav, emptyText }: {
                   )}
                 </span>
                 <span className="block truncate text-xs text-ink-soft">{a.typeLine}</span>
+                {/* BF-02 (AUD-266 Slice C part 10): the panel used to show label
+                    + typeLine + price only — nothing said what the action does
+                    or what the customer gets. The ACTIONS description is now
+                    plain business language (no supplier names, no internal
+                    terms) and renders here. */}
+                <span className="mt-0.5 block text-xs leading-snug text-ink-soft">{a.description}</span>
               </span>
               {a.providers && <span className="rounded-full bg-cream-dark px-2 py-0.5 text-xs">{a.providers}</span>}
               <span className="text-sm font-medium">{pricePerRowText(a.credits)}</span>
@@ -3197,6 +3209,10 @@ function ActionList({ actions, onAdd, favorites, onToggleFav, emptyText }: {
           </div>
         );
       })}
+      {/* BF-02: the miss rule was only in the run-confirm dialog, never in
+          the panel where the customer chooses the action. Same wording as
+          the dialog (TableView run-confirm, ~line 2676). */}
+      <p className="px-3 pt-2 text-xs text-ink-soft">Rows that come back “Not found” cost nothing — this is the most you will pay.</p>
     </div>
   );
 }

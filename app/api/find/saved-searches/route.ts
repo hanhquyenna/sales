@@ -41,3 +41,17 @@ export async function POST(req: Request) {
   });
   return NextResponse.json({ ok: true, id: row.id });
 }
+
+// AUD-293 (AUD-266 Slice C part 10, 1 Dec 2026): saved searches had no
+// delete affordance anywhere in the UI — a list the user could add to but
+// never prune. DELETE removes one of the workspace's own saved searches.
+export async function DELETE(req: Request) {
+  const ctx = await getCurrentWorkspace();
+  if (!ctx) return NextResponse.json({ error: "Not signed in." }, { status: 401 });
+  const body = await req.json().catch(() => ({}));
+  const id = typeof body.id === "string" ? body.id : "";
+  if (!id) return NextResponse.json({ error: "Nothing to delete." }, { status: 400 });
+  const r = await prisma.savedSearch.deleteMany({ where: { id, workspaceId: ctx.workspace.id } });
+  if (r.count === 0) return NextResponse.json({ error: "That search is already gone." }, { status: 404 });
+  return NextResponse.json({ ok: true });
+}

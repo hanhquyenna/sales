@@ -301,6 +301,9 @@ export default function FindForm({ kind, variant = "standard" }: { kind: "compan
   const [saveError, setSaveError] = useState("");
   const [savedSearches, setSavedSearches] = useState<Array<{ id: string; name: string; description: string | null; filters: string }>>([]);
   const [savedLoaded, setSavedLoaded] = useState(false);
+  // AUD-293: which saved-search row has its delete armed (first click arms,
+  // second click deletes — the same armed two-click pattern as Hub deletes).
+  const [deleteArmedId, setDeleteArmedId] = useState<string | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [upgradedSearch, setUpgradedSearch] = useState<boolean>(() => {
     try { return window.localStorage.getItem("quarry:upgraded-search") !== "off"; } catch { return true; }
@@ -690,6 +693,21 @@ export default function FindForm({ kind, variant = "standard" }: { kind: "compan
     setSavedLoaded(false);
     await loadSavedSearches();
     push("Search saved", `"${saveName.trim()}" is in Save and view searches.`);
+  }
+
+  // AUD-293: delete one of the workspace's saved searches. First click arms
+  // the row's button ("Delete?"), second click calls DELETE and drops the
+  // row from the list. Loading a search or closing the menu disarms.
+  async function deleteSavedSearch(id: string, name: string) {
+    if (deleteArmedId !== id) { setDeleteArmedId(id); return; }
+    setDeleteArmedId(null);
+    const res = await fetch("/api/find/saved-searches", {
+      method: "DELETE", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id }),
+    });
+    if (!res.ok) { push("Could not delete search", "That search may already be gone — reopen the menu to check."); return; }
+    setSavedSearches((list) => list.filter((s) => s.id !== id));
+    push("Search deleted", `"${name}" is gone from Save and view searches.`);
   }
 
   const title = TITLES[variant][kind];
@@ -1292,7 +1310,7 @@ export default function FindForm({ kind, variant = "standard" }: { kind: "compan
             searches in the same menu: that is the "view" half of the button
             (Clay's menu shows no list to capture, so the list lives here). */}
         <span className="relative inline-flex" data-popover="find-save-searches">
-          <button type="button" onClick={() => { setSaveMenuOpen((v) => !v); if (!saveMenuOpen) void loadSavedSearches(); }} aria-expanded={saveMenuOpen} aria-haspopup="menu"
+          <button type="button" onClick={() => { if (saveMenuOpen) setDeleteArmedId(null); setSaveMenuOpen((v) => !v); if (!saveMenuOpen) void loadSavedSearches(); }} aria-expanded={saveMenuOpen} aria-haspopup="menu"
             className="flex h-8 items-center rounded-md border border-line bg-white px-2.5 font-medium hover:bg-[#f9f8f6]">
             Save and view searches ▾
           </button>
@@ -1306,10 +1324,17 @@ export default function FindForm({ kind, variant = "standard" }: { kind: "compan
                 </button>
                 {savedSearches.length > 0 && <span className="mt-1 block border-t border-line px-3 pb-1 pt-2 text-xs font-semibold uppercase tracking-wide text-ink-soft">Saved searches</span>}
                 {savedSearches.map((s) => (
-                  <button key={s.id} type="button" role="menuitem" onClick={() => loadSavedSearch(s)}
-                    className="block w-full truncate px-3 py-1.5 text-left hover:bg-[#f9f8f6]" title={s.description ?? s.name}>
-                    {s.name}
-                  </button>
+                  <span key={s.id} className="flex items-center">
+                    <button type="button" role="menuitem" onClick={() => { setDeleteArmedId(null); loadSavedSearch(s); }}
+                      className="min-w-0 flex-1 truncate px-3 py-1.5 text-left hover:bg-[#f9f8f6]" title={s.description ?? s.name}>
+                      {s.name}
+                    </button>
+                    <button type="button" aria-label={`Delete saved search "${s.name}"`}
+                      onClick={() => void deleteSavedSearch(s.id, s.name)}
+                      className={`mr-1 shrink-0 rounded px-1.5 py-0.5 text-xs ${deleteArmedId === s.id ? "bg-red-600 font-semibold text-white" : "text-ink-soft hover:bg-[#f9f8f6] hover:text-[#b3261e]"}`}>
+                      {deleteArmedId === s.id ? "Delete?" : "✕"}
+                    </button>
+                  </span>
                 ))}
                 {savedSearches.length === 0 && savedLoaded && (
                   <span className="block px-3 py-1.5 text-ink-soft">No saved searches yet.</span>
