@@ -1,4 +1,5 @@
 import { ACTIONS, type ActionKey } from "../pricing";
+import { rowEntityName, runReasonSuffix } from "../credits";
 import { CHAINS, tierFor, type ChainStep } from "./chains";
 import type {
   AccountState,
@@ -184,6 +185,13 @@ export async function runRoutedJob(
     let delivered = false;
     let rowDefinitive = false;
 
+    // SP-20(a): the charge reason names the table + the row's entity,
+    // appended after the existing "<label> - row N" text (see
+    // lib/credits.ts runReasonSuffix) so Usage's labelOf() grouping
+    // keeps working and old rows render unchanged.
+    const chargeReason = (cached: boolean) =>
+      `${def.label}${cached ? " (cache)" : ""} - row ${row.position + 1}${runReasonSuffix(job.tableName, rowEntityName(action, row.input as unknown as Record<string, any>))}`;
+
     const log = (
       step: number,
       vendor: string,
@@ -202,7 +210,7 @@ export async function runRoutedJob(
     const cached = await store.getCache(job.workspaceId, action, row.input);
     if (cached) {
       const price = freeForCustomer ? 0 : (def.cachedCredits ?? def.credits);
-      if (await tryCharge(row, price, `${def.label} (cache) - row ${row.position + 1}`)) {
+      if (await tryCharge(row, price, chargeReason(true))) {
         await log(0, "Cache", null, 0, "hit", "", 0);
         await write(() => store.saveRowResult(job.id, row, {
           status: "cached",
@@ -229,7 +237,7 @@ export async function runRoutedJob(
           const out = await attemptAdapter(adapter, row.input, undefined);
           if (out.kind === "hit") {
             const price = freeForCustomer ? 0 : def.credits;
-            if (await tryCharge(row, price, `${def.label} - row ${row.position + 1}`)) {
+            if (await tryCharge(row, price, chargeReason(false))) {
               await log(stepNo, step.vendor, null, 2, "hit", reachedReason, out.chargedNative);
               await write(() => store.saveRowResult(job.id, row, {
                 status: "found",
@@ -418,7 +426,7 @@ export async function runRoutedJob(
               continue;
             }
             const price = freeForCustomer ? 0 : def.credits;
-            if (!(await tryCharge(row, price, `${def.label} - row ${row.position + 1}`))) {
+            if (!(await tryCharge(row, price, chargeReason(false)))) {
               reachedReason = "insufficient_balance";
               continue;
             }

@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getCurrentWorkspace } from "@/lib/auth";
-import { applyCredits, getBalance } from "@/lib/credits";
+import { applyCredits, getBalance, rowEntityName, runReasonSuffix } from "@/lib/credits";
 import { ACTIONS, type ActionKey } from "@/lib/pricing";
 import {
   DemoAdapter,
@@ -77,7 +77,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     if (balance < price) return NextResponse.json({ error: "insufficient_credits", balance }, { status: 402 });
     const payload = JSON.parse(cached.payload) as SupplierResult;
     const newBalance = await prisma.$transaction(async (tx) => {
-      const b = await applyCredits(tx, wsId, -price, `${def.label} (cache) - row ${row.position + 1}`);
+      const b = await applyCredits(tx, wsId, -price, `${def.label} (cache) - row ${row.position + 1}${runReasonSuffix(table.name, rowEntityName(column.actionKey, data))}`);
       data[`col_${columnId}`] = { ...payload, cached: true };
       await tx.tableRow.update({ where: { id: row.id }, data: { data: JSON.stringify(data) } });
       return b;
@@ -176,7 +176,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   const newBalance = await prisma.$transaction(async (tx) => {
     let b = balance;
     if (price > 0) {
-      b = await applyCredits(tx, wsId, -price, `${def.label} - row ${row.position + 1}`);
+      b = await applyCredits(tx, wsId, -price, `${def.label} - row ${row.position + 1}${runReasonSuffix(table.name, rowEntityName(column.actionKey, data))}`);
     }
     data[`col_${columnId}`] = result;
     await tx.tableRow.update({ where: { id: row.id }, data: { data: JSON.stringify(data) } });

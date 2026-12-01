@@ -74,6 +74,35 @@ export async function getBalance(workspaceId: string): Promise<number> {
   return last?.balanceAfter ?? 0;
 }
 
+// SP-20(a): every run charge names its table + the row's entity, so
+// Usage can show WHAT the credits bought ("Find work email - row 11 ·
+// UK Engineering Employers · Acme Ltd"). The suffix is appended AFTER
+// the existing "<label> - row N" / "<label> (cache) - row N" text, so
+// Usage's labelOf() (split on " - ") and the spend grouping keep working,
+// and old rows without the suffix render unchanged.
+export function runReasonSuffix(tableName?: string | null, entity?: string | null): string {
+  const parts = [tableName, entity].filter(Boolean) as string[];
+  return parts.length ? ` · ${parts.join(" · ")}` : "";
+}
+
+// The entity a run charge names: the person for person actions, the
+// company for company actions, the address being verified for verify.
+// Works on both the legacy run route's row data (person / name /
+// company / domain keys) and the router's RowInput (fullName /
+// firstName / lastName / company / email / domain / query).
+export function rowEntityName(actionKey: string, data: Record<string, any>): string | null {
+  const person =
+    data.person || data.name || data.fullName ||
+    [data.firstName, data.lastName].filter(Boolean).join(" ") ||
+    null;
+  const company = data.company || null;
+  const email = data.email || null;
+  if (actionKey === "enrich_company" || actionKey === "find_company")
+    return company || person || data.query || data.domain || null;
+  if (actionKey === "verify_email") return email || person || company || null;
+  return person || company || email || data.domain || null;
+}
+
 export async function applyCredits(
   tx: Tx,
   workspaceId: string,

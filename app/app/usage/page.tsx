@@ -3,6 +3,7 @@ import { EmptyLine } from "@/components/ui/EmptyState";
 import { prisma } from "@/lib/prisma";
 import { getCurrentWorkspace } from "@/lib/auth";
 import { fmtCredits, isLowBalance, lowBalanceThreshold, PLANS, type PlanKey } from "@/lib/pricing";
+import { statusLabel } from "@/lib/monitor";
 import { COLUMN_RUN_TYPES } from "@/lib/vendors";
 import TopupPacks from "@/components/app/TopupPacks";
 
@@ -15,7 +16,7 @@ export default async function UsagePage() {
   const ctx = await getCurrentWorkspace();
   if (!ctx) return null;
   const wsId = ctx.workspace.id;
-  const [ledger, jobs, routerJobs] = await Promise.all([
+  const [ledger, jobs, routerJobs, pendingOrders] = await Promise.all([
     prisma.creditLedger.findMany({ where: { workspaceId: wsId }, orderBy: { createdAt: "desc" }, take: 500 }),
     // AUD-172: count column runs ONLY. Upgrade orders create a Job too
     // (upgrade_call / upgrade_meeting, payload carries tableId, finished
@@ -29,6 +30,15 @@ export default async function UsagePage() {
     // platform jobs (the Knowledge Hub's own enrich) are not customer
     // runs and stay out.
     prisma.routerJob.findMany({ where: { workspaceId: wsId, tableId: { not: null }, isInternal: false }, orderBy: { createdAt: "desc" }, take: 200 }),
+    // SP-20(b): upgrade orders placed but not yet charged. Charge timing
+    // (lib/guarantee.ts): a booked call is charged at "booked", a held
+    // meeting only at "held" — so an open order with chargedAt null is a
+    // real commitment against the balance, not spend yet.
+    prisma.upgradeOrder.findMany({
+      where: { workspaceId: wsId, status: { in: ["received", "in_progress", "booked"] }, chargedAt: null },
+      orderBy: { createdAt: "asc" },
+      select: { id: true, personName: true, companyName: true, type: true, credits: true, status: true, createdAt: true },
+    }),
   ]);
   const balance = ledger[0]?.balanceAfter ?? 0;
   // AUD-185: same low-balance rule as the shell (relative to the plan's
@@ -170,6 +180,44 @@ export default async function UsagePage() {
                   <td className="px-3 py-2"><Link href={`/app/tables/${tid}`} className="font-medium text-accent hover:underline">Open</Link></td>
                 </tr>
               ))}
+            </tbody>
+          </table>
+        )}
+      </div>
+
+      {/* Pending upgrade orders - SP-20(b): orders placed but not yet
+          charged. A discovery call is charged when it is booked; a held
+          meeting is charged only when it is held. Until then the credits
+          below are committed, not spent. */}
+      <div className="mt-5 rounded-[24px] bg-white p-6 ring-1 ring-line">
+        <div className="font-bold">Pending upgrade orders</div>
+        <p className="mt-1 text-sm text-ink-soft">Orders placed but not yet charged. Discovery calls are charged when booked; meetings are charged only when held.</p>
+        {pendingOrders.length === 0 ? (
+          <EmptyLine>No pending upgrade orders</EmptyLine>
+        ) : (
+          <table className="mt-3 w-full text-sm">
+            <thead><tr className="border-b border-line text-left text-xs uppercase tracking-wide text-ink-soft">
+              <th className="px-3 py-2">Person</th><th className="px-3 py-2">Company</th>
+              <th className="px-3 py-2">Type</th><th className="px-3 py-2">Status</th>
+              <th className="px-3 py-2">Placed</th><th className="px-3 py-2 text-right">Credits committed</th><th className="px-3 py-2"></th>
+            </tr></thead>
+            <tbody>
+              {pendingOrders.map((o) => (
+                <tr key={o.id} className="border-b border-line/60">
+                  <td className="px-3 py-2">{o.personName}</td>
+                  <td className="px-3 py-2">{o.companyName}</td>
+                  <td className="px-3 py-2">{o.type === "call" ? "Discovery call" : "Held meeting"}</td>
+                  <td className="px-3 py-2">{statusLabel(o.status)}</td>
+                  <td className="px-3 py-2">{o.createdAt.toLocaleString("en-GB")}</td>
+                  <td className="px-3 py-2 text-right font-medium">{fmtCredits(o.credits)}</td>
+                  <td className="px-3 py-2 text-right"><Link href={`/app/orders/${o.id}`} className="font-medium text-accent hover:underline">View order</Link></td>
+                </tr>
+              ))}
+              <tr>
+                <td className="px-3 py-2 font-bold" colSpan={5}>Total committed</td>
+                <td className="px-3 py-2 text-right font-bold">{fmtCredits(pendingOrders.reduce((s, o) => s + o.credits, 0))}</td>
+                <td></td>
+              </tr>
             </tbody>
           </table>
         )}

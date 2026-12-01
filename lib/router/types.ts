@@ -116,6 +116,9 @@ export interface RoutedJobInfo {
   // way a sample is — the vendor cost is the platform's own.
   isInternal?: boolean;
   tableId: string | null;
+  // SP-20(a): the table's name, so run charges can name the table in
+  // the ledger reason. Set by the claim path; null for jobs with no table.
+  tableName?: string | null;
   columnId: string | null;
 }
 

@@ -453,7 +453,7 @@ export default function AppShell({ data, children }: { data: ShellData; children
                 </div>
                 <Link href="/app/settings" onClick={() => setPanel(null)} className="block rounded-xl px-3 py-2 text-sm hover:bg-cream dark:hover:bg-[#2c2c2b]">Settings</Link>
                 <Link href="/app/usage" onClick={() => setPanel(null)} className="block rounded-xl px-3 py-2 text-sm hover:bg-cream dark:hover:bg-[#2c2c2b]">View usage</Link>
-                <Link href="/pricing" onClick={() => setPanel(null)} className="block rounded-xl px-3 py-2 text-sm hover:bg-cream dark:hover:bg-[#2c2c2b]">View plan options</Link>
+                <Link href="/app/settings/billing" onClick={() => setPanel(null)} className="block rounded-xl px-3 py-2 text-sm hover:bg-cream dark:hover:bg-[#2c2c2b]">View plan options</Link>
                 {data.role === "admin" && (
                   <Link href="/admin" onClick={() => setPanel(null)} className="block rounded-xl px-3 py-2 text-sm hover:bg-cream dark:hover:bg-[#2c2c2b]">Admin</Link>
                 )}
@@ -469,7 +469,10 @@ export default function AppShell({ data, children }: { data: ShellData; children
         {!hideHeader && (
           <header className="sticky top-0 z-30 flex items-center gap-2 border-b border-line bg-white px-3 py-2 dark:border-[#2c2c2b] dark:bg-[#141413] sm:px-5">
             <div className="ml-auto flex items-center gap-2">
-              <Link href="/pricing" className="whitespace-nowrap rounded-md bg-accent px-2.5 py-1.5 text-[13px] font-medium text-white hover:bg-accent-dark sm:px-3.5 sm:text-sm">
+              {/* SP-21(b): this header is the signed-in app shell — a plan
+                  upgrade goes to in-app Plan & billing, never the public
+                  /pricing page (which shows "Log in" and no way back). */}
+              <Link href="/app/settings/billing" className="whitespace-nowrap rounded-md bg-accent px-2.5 py-1.5 text-[13px] font-medium text-white hover:bg-accent-dark sm:px-3.5 sm:text-sm">
                 Upgrade your plan
               </Link>
               <button data-popover onClick={() => togglePanel("notif")} title="Notifications" className="relative flex h-8 w-8 items-center justify-center rounded-md border border-line bg-white hover:bg-[#f7f7f5] dark:bg-[#222221] dark:border-[#2c2c2b] dark:hover:bg-[#2c2c2b]">

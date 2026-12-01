@@ -1181,6 +1181,21 @@ export default function TableView({
     [uniCols, colState.hidden],
   );
 
+  // SP-22(b): the toolbar sort menu offers only the sorts this table can
+  // actually do — "Company A–Z" only when a Company column exists,
+  // "Name A–Z" only when a Name column exists. The label comes from the
+  // column itself, so a renamed column stays truthful. (Clay sorts
+  // per-column via the column menu — that mechanism difference is noted,
+  // not rebuilt; this menu just stops promising sorts the table has not got.)
+  const sortOptions = useMemo(() => {
+    const out: Array<{ key: string; label: string }> = [];
+    const companyCol = uniCols.find((c) => c.baseKey === "company");
+    if (companyCol) out.push({ key: "company", label: `${companyCol.label} A–Z` });
+    const personCol = uniCols.find((c) => c.baseKey === "person");
+    if (personCol) out.push({ key: "person", label: `${personCol.label} A–Z` });
+    return out;
+  }, [uniCols]);
+
   function colCellText(r: RowData, c: UniCol): string {
     if (c.kind === "base") {
       const v = r.data[c.baseKey!];
@@ -1824,8 +1839,11 @@ export default function TableView({
 
   return (
     <div className="tv">
-      {/* Breadcrumb - reference table view: Home / workbook ▾ / table ▾ */}
-      <div className="flex items-center gap-2 text-sm text-ink-soft">
+      {/* Breadcrumb - reference table view: Home / workbook ▾ / table ▾.
+          AUD-291(b): the row wraps at narrow widths — the header buttons
+          (Sandbox Mode / Ask AI / Tools) used to overflow past the 420px
+          viewport inside an overflow-x-clip shell, unreachable by scroll. */}
+      <div className="flex flex-wrap items-center gap-2 text-sm text-ink-soft">
         <Link href="/app" className="hover:underline">Home</Link> <span>/</span>
         <span className="relative" data-popover="wb">
           <button onClick={() => toggleMenu("wb")} className="rounded-md px-1.5 py-0.5 hover:bg-cream-dark">
@@ -1858,7 +1876,7 @@ export default function TableView({
         </span>
         {table.sourceType === "demo" && <span className="tag-beta" title="Sample data — the rows in this table are examples, and results marked SAMPLE are simulated, not real lookups.">Sample data</span>}
         {isSandboxCopy && <span className="tag-beta">SANDBOX</span>}
-        <span className="ml-auto flex flex-wrap justify-end gap-2">
+        <span className="ml-auto flex min-w-0 flex-wrap justify-end gap-2">
           {isSandboxCopy ? (
             <>
               <button onClick={openReview} className="rounded-md border border-line bg-white px-2.5 py-1 text-xs font-medium hover:bg-[#f7f7f5]">Review changes</button>
@@ -1977,10 +1995,10 @@ export default function TableView({
                   className={`${MENU_ITEM} ${sortSpec === null ? "font-semibold" : ""}`}>
                   Default order{sortSpec === null ? " ✓" : ""}
                 </button>
-                {([["company", "Company A–Z"], ["person", "Name A–Z"]] as const).map(([k, label]) => (
-                  <button key={k} onClick={() => { setSortSpec({ key: k, dir: 1 }); setMenuState(null); }}
-                    className={`${MENU_ITEM} ${sortSpec?.key === k && sortSpec.dir === 1 ? "font-semibold" : ""}`}>
-                    {label}{sortSpec?.key === k && sortSpec.dir === 1 ? " ✓" : ""}
+                {sortOptions.map(({ key, label }) => (
+                  <button key={key} onClick={() => { setSortSpec({ key, dir: 1 }); setMenuState(null); }}
+                    className={`${MENU_ITEM} ${sortSpec?.key === key && sortSpec.dir === 1 ? "font-semibold" : ""}`}>
+                    {label}{sortSpec?.key === key && sortSpec.dir === 1 ? " ✓" : ""}
                   </button>
                 ))}
               </span>

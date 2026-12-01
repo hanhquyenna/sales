@@ -142,6 +142,7 @@ export interface ClaimedJob {
     id: string;
     workspaceId: string;
     tableId: string | null;
+    tableName: string | null; // SP-20(a): ledger reasons name the table
     columnId: string | null;
     actionKey: RouterActionKey;
     isSample: boolean;
@@ -172,12 +173,17 @@ export async function claimNextJob(workerId: string): Promise<ClaimedJob | null>
   });
   if (flipped.count === 0) return null; // lost the race; caller retries
 
-  const [rows, accounts, prices, held, balanceRow] = await Promise.all([
+  const [rows, accounts, prices, held, balanceRow, tableRow] = await Promise.all([
     prisma.routerJobRow.findMany({ where: { jobId: candidate.id }, orderBy: { position: "asc" } }),
     prisma.vendorAccount.findMany({ where: { vendor: { in: chainVendors } }, orderBy: [{ priority: "asc" }, { createdAt: "asc" }] }),
     prisma.vendorPrice.findMany({ where: { price: { not: null } }, select: { vendor: true, actionKey: true, price: true, currency: true } }),
     prisma.jobReservation.findMany({ where: { state: "held" } }),
     prisma.creditLedger.findFirst({ where: { workspaceId: candidate.workspaceId }, orderBy: [{ createdAt: "desc" }, { id: "desc" }] }),
+    // SP-20(a): the table name travels with the claim so the worker's
+    // run charges can name the table in the ledger reason.
+    candidate.tableId
+      ? prisma.dataTable.findUnique({ where: { id: candidate.tableId }, select: { name: true } })
+      : Promise.resolve(null),
   ]);
 
   // Pre-resolve the cache for this job's rows (the worker's MemoryStore
@@ -208,6 +214,7 @@ export async function claimNextJob(workerId: string): Promise<ClaimedJob | null>
       id: candidate.id,
       workspaceId: candidate.workspaceId,
       tableId: candidate.tableId,
+      tableName: tableRow?.name ?? null,
       columnId: candidate.columnId,
       actionKey: candidate.actionKey as RouterActionKey,
       isSample: candidate.isSample,

@@ -1266,8 +1266,8 @@ export default function FindForm({ kind, variant = "standard" }: { kind: "compan
       <div className="flex items-center gap-3">
         <h1 className="text-lg font-semibold">{title}</h1>
         <span className="ml-auto flex gap-2">
-          <Link href="/pricing" className="flex h-8 items-center rounded-md bg-accent px-3.5 text-sm font-medium text-white hover:bg-accent-dark">Upgrade your plan</Link>
-          <Link href="/contact" className="flex h-8 items-center rounded-md border border-line bg-white px-3.5 text-sm font-medium hover:bg-[#f9f8f6]">Chat</Link>
+          <Link href="/app/settings/billing" className="flex h-8 items-center rounded-md bg-accent px-3.5 text-sm font-medium text-white hover:bg-accent-dark">Upgrade your plan</Link>
+          <Link href="/app/settings/support" className="flex h-8 items-center rounded-md border border-line bg-white px-3.5 text-sm font-medium hover:bg-[#f9f8f6]">Chat</Link>
         </span>
       </div>
 

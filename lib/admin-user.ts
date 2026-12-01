@@ -61,8 +61,11 @@ const USAGE_RULES: Array<{ prefix: string; key: string; label: string }> = [
 
 // Spend reasons are written by the run routes / router engine as
 // "<Action label> - row N", "<Action label> (cache) - row N" or, for the
-// find searches, "<Action label> - N rows". Upgrade charges read
-// "Book discovery call - held (Name)" / "Book held meeting - held (Name)".
+// find searches, "<Action label> - N rows". Since SP-20(a) a run reason
+// may carry " · <table> · <entity>" AFTER that text, so Usage can name
+// what the credits bought; the row-count match below tolerates the
+// suffix. Upgrade charges read "Book discovery call - held (Name)" /
+// "Book held meeting - held (Name)".
 export function classifyLedgerReason(reason: string, amount: number): Classified {
   // Known credit-in reasons match on the reason itself, so a group whose
   // entries happen to net to zero still lands on the right side.
@@ -78,7 +81,7 @@ export function classifyLedgerReason(reason: string, amount: number): Classified
     return { side: "usage", key: "cached", label: "Cached lookups", rowsPerEntry: 1 };
   for (const rule of USAGE_RULES) {
     if (reason.startsWith(rule.prefix)) {
-      const rowsMatch = reason.match(/- (\d+) rows?$/);
+      const rowsMatch = reason.match(/- (\d+) rows?(?= ·|$)/);
       return {
         side: "usage",
         key: rule.key,

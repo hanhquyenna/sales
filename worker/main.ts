@@ -228,7 +228,7 @@ async function processOne(): Promise<boolean> {
     if (lastAccountSync) store.applyAccountSync(lastAccountSync.accounts as Array<Record<string, any>>);
     const adapters = buildAdapters(TEST_DOUBLES);
     const result = await runRoutedJob(
-      { id: job.id, workspaceId: job.workspaceId, actionKey: job.actionKey, isSample: job.isSample, isInternal: job.isInternal, tableId: job.tableId, columnId: job.columnId },
+      { id: job.id, workspaceId: job.workspaceId, actionKey: job.actionKey, isSample: job.isSample, isInternal: job.isInternal, tableId: job.tableId, tableName: job.tableName ?? null, columnId: job.columnId },
       claim.rows,
       { adapters, store, concurrency: CONCURRENCY, chain: jobChain },
     );
