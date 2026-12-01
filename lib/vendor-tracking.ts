@@ -542,6 +542,21 @@ export function keyStatusFor(hasKey: boolean): "Has key" | "Not configured" {
 }
 
 export async function ensureVendorTracking(): Promise<void> {
+  // AUD-214: this used to upsert EVERY profile + price row (~1,150 sequential
+  // writes) on EVERY /admin/vendors load — ~35s per load on sqlite, before
+  // any admin check or redirect. The seed is still the source of truth, but
+  // a row is now written only when it is missing or differs from the seed
+  // (same final DB state, same update payloads). Two reads replace ~1,150
+  // writes on a steady-state load.
+  const [storedProfiles, storedPrices] = await Promise.all([
+    prisma.vendorProfile.findMany(),
+    prisma.vendorPrice.findMany(),
+  ]);
+  const profileByVendor = new Map(storedProfiles.map((p) => [p.vendor, p]));
+  const priceByKey = new Map(storedPrices.map((p) => [`${p.vendor}\u0000${p.service}`, p]));
+  const sameDay = (a: Date | null, b: Date | null) =>
+    (a === null && b === null) || (a !== null && b !== null && a.toISOString().slice(0, 10) === b.toISOString().slice(0, 10));
+  const sameStr = (a: string | null | undefined, b: string | null | undefined) => (a ?? "") === (b ?? "");
   for (const v of TRACKED_VENDORS) {
     // The seed is the source of truth for every research-controlled field
     // (admin never edits tracking data), so re-seeding refreshes them —
@@ -560,12 +575,51 @@ export async function ensureVendorTracking(): Promise<void> {
       connectionSource: v.connectionSource ?? "",
       connectionDate: v.connectionDate ? new Date(v.connectionDate) : null,
     };
-    await prisma.vendorProfile.upsert({
-      where: { vendor: v.vendor },
-      create: { vendor: v.vendor, ...profileData },
-      update: profileData,
-    });
+    const storedProfile = profileByVendor.get(v.vendor);
+    const profileSame = storedProfile !== undefined
+      && sameStr(storedProfile.kind, profileData.kind)
+      && sameStr(storedProfile.sells, profileData.sells)
+      && sameStr(storedProfile.markets, profileData.markets)
+      && sameStr(storedProfile.resale, profileData.resale)
+      && sameStr(storedProfile.guaranteeTerms, profileData.guaranteeTerms)
+      && sameStr(storedProfile.freeAllowance, profileData.freeAllowance)
+      && sameStr(storedProfile.pipelineStatus, profileData.pipelineStatus)
+      && sameStr(storedProfile.websiteUrl, profileData.websiteUrl)
+      && sameStr(storedProfile.pricingUrl, profileData.pricingUrl)
+      && sameStr(storedProfile.docsUrl, profileData.docsUrl)
+      && sameStr(storedProfile.dashboardUrl, profileData.dashboardUrl)
+      && sameStr(storedProfile.notes, profileData.notes)
+      && sameStr(storedProfile.billingTrigger, profileData.billingTrigger)
+      && sameStr(storedProfile.paymentTiming, profileData.paymentTiming)
+      && sameStr(storedProfile.fixedFees, profileData.fixedFees)
+      && sameStr(storedProfile.minimumCommitment, profileData.minimumCommitment)
+      && sameStr(storedProfile.contactEmail, profileData.contactEmail)
+      && sameStr(storedProfile.intakeMethod, profileData.intakeMethod)
+      && sameStr(storedProfile.paymentShort, profileData.paymentShort)
+      && sameStr(storedProfile.paymentTermsSource, profileData.paymentTermsSource)
+      && sameDay(storedProfile.paymentTermsDate, profileData.paymentTermsDate)
+      && sameStr(storedProfile.connectionMethod, profileData.connectionMethod)
+      && sameStr(storedProfile.connectionAccount, profileData.connectionAccount)
+      && sameStr(storedProfile.connectionSource, profileData.connectionSource)
+      && sameDay(storedProfile.connectionDate, profileData.connectionDate);
+    if (!profileSame) {
+      await prisma.vendorProfile.upsert({
+        where: { vendor: v.vendor },
+        create: { vendor: v.vendor, ...profileData },
+        update: profileData,
+      });
+    }
     for (const p of v.prices) {
+      const storedPrice = priceByKey.get(`${v.vendor}\u0000${p.service}`);
+      const priceSame = storedPrice !== undefined
+        && storedPrice.actionKey === p.actionKey
+        && (storedPrice.price ?? null) === (p.price ?? null)
+        && storedPrice.currency === (p.currency ?? "USD")
+        && sameStr(storedPrice.priceNote, p.priceNote ?? "")
+        && storedPrice.pricingModel === p.pricingModel
+        && storedPrice.source === p.source
+        && sameDay(storedPrice.sourceDate, new Date(p.sourceDate));
+      if (priceSame) continue;
       await prisma.vendorPrice.upsert({
         where: { vendor_service: { vendor: v.vendor, service: p.service } },
         create: {
@@ -583,6 +637,20 @@ export async function ensureVendorTracking(): Promise<void> {
         },
       });
     }
+  }
+  // AUD-211: prune orphaned price rows. A seed rename (e.g. SignalHire
+  // "Find mobile number (custom)" -> "Find work email") otherwise leaves the
+  // old row in the DB forever and the admin view shows both. VendorPrice
+  // rows are created only by this seeder, so a row whose (vendor, service)
+  // key is absent from the seed is stale by definition. (Profiles are not
+  // pruned: vendors are never removed from the seed.)
+  const seedKeys = new Set<string>();
+  for (const v of TRACKED_VENDORS) for (const p of v.prices) seedKeys.add(`${v.vendor}\u0000${p.service}`);
+  const orphanIds = storedPrices
+    .filter((p) => !seedKeys.has(`${p.vendor}\u0000${p.service}`))
+    .map((p) => p.id);
+  if (orphanIds.length > 0) {
+    await prisma.vendorPrice.deleteMany({ where: { id: { in: orphanIds } } });
   }
 }
 

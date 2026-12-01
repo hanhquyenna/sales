@@ -75,7 +75,8 @@ const ACTION_LABELS: Record<string, string> = {
 
 function fmtPrice(p: TrackedPriceView): string {
   if (p.price == null) return "Not tracked";
-  const sym = p.currency === "GBP" ? "£" : "$";
+  // AUD-215: EUR (14 rows) and SAR (1 row) used to render with a "$" prefix.
+  const sym = ({ USD: "$", GBP: "£", EUR: "€", SAR: "SAR " } as Record<string, string>)[p.currency] ?? `${p.currency} `;
   const num = p.price >= 1
     ? p.price.toLocaleString("en-US", { maximumFractionDigits: 2 })
     : String(Math.round(p.price * 10000) / 10000);
