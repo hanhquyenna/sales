@@ -4,6 +4,7 @@ import { ACTIONS, UPGRADES, CREDIT_USD, type ActionKey } from "@/lib/pricing";
 import { prisma } from "@/lib/prisma";
 import { getAllChainSteps } from "@/lib/router/chain-store";
 import { KEYLESS_VENDOR, type ChainStep } from "@/lib/router/chains";
+import { expireStalePickups } from "@/lib/router/key-pickup";
 import { parseActionHealth } from "@/lib/router/types";
 import AdminVendors, {
   type ActionSectionView,
@@ -12,6 +13,7 @@ import AdminVendors, {
   type OverviewView,
   type ServicePriceView,
   type SupportedVendorView,
+  type UnitPriceView,
   type VendorBlockView,
   type VendorSummaryView,
 } from "@/components/app/AdminVendors";
@@ -73,6 +75,20 @@ const fmtDate = (d: Date | null): string | null =>
 export default async function AdminVendorsPage() {
   await ensureVendorDefaults();
   await ensureVendorTracking();
+  // Attach redesign: enforce pickup expiry on read — a pasted key
+  // nobody claimed is deleted and its account gets the tombstone, so
+  // no card waits forever on a hand-off that already died.
+  await expireStalePickups();
+  const pendingPickups = await prisma.vendorKeyPickup.findMany({
+    where: { expiresAt: { gte: new Date() } },
+    select: { accountId: true, expiresAt: true },
+  });
+  const pendingPickupAccounts = new Set(pendingPickups.map((p) => p.accountId));
+  const pickupExpiryByAccount = new Map<string, string>();
+  for (const p of pendingPickups) {
+    const prev = pickupExpiryByAccount.get(p.accountId);
+    if (!prev || p.expiresAt.toISOString() > prev) pickupExpiryByAccount.set(p.accountId, p.expiresAt.toISOString());
+  }
   const [accounts, profiles, prices, connections, chains, activity] = await Promise.all([
     prisma.vendorAccount.findMany({ orderBy: [{ priority: "asc" }, { createdAt: "asc" }] }),
     prisma.vendorProfile.findMany({ orderBy: [{ kind: "asc" }, { vendor: "asc" }] }),
@@ -214,6 +230,33 @@ export default async function AdminVendorsPage() {
     }
     return out;
   };
+  // Unit-price lines (attach redesign, owner addition 1 Dec ~16:45):
+  // one line per service the vendor provides, in unit wording —
+  // "1 email = 1 credit" — with the tracked vendor cost in credits
+  // beside it. Only services we actually sell get a line (find
+  // mobile is priced at some vendors but not sellable, so it earns
+  // no line); a service with no sourced cost shows the sell line
+  // only.
+  const UNIT_NOUN: Record<string, string> = {
+    find_email: "email",
+    verify_email: "check",
+    find_people: "person",
+    find_company: "company",
+    enrich_person: "person",
+    enrich_company: "company",
+    find_mobile: "number",
+    cached_lookup: "lookup",
+  };
+  const fmtCr = (n: number): string => String(Math.round(n * 100) / 100);
+  const unitPricesFor = (vendor: string): UnitPriceView[] =>
+    servicePricesFor(vendor)
+      .filter((sp) => sp.sellCredits != null)
+      .map((sp) => ({
+        actionKey: sp.actionKey,
+        label: sp.label,
+        line: `1 ${UNIT_NOUN[sp.actionKey] ?? "result"} = ${fmtCr(sp.sellCredits!)} credit${sp.sellCredits === 1 ? "" : "s"}`,
+        costLabel: sp.costCredits != null ? `cost ${sp.costCreditsApprox ? "≈" : ""}${fmtCr(sp.costCredits)}` : null,
+      }));
   const otherActionsFor = (vendor: string, except: string): string[] => {
     const labels: string[] = [];
     for (const k of priceFact.get(vendor)?.keys() ?? []) {
@@ -305,6 +348,20 @@ export default async function AdminVendorsPage() {
       vendor: a.vendor,
       label: a.label,
       identity: a.identity ?? "",
+      // Attach redesign (owner clarification 1 Dec ~16:48): the
+      // account row's identity line — the account's email/identity
+      // when one is on record, else how it signs in.
+      displayIdentity: a.identity
+        ? a.identity
+        : a.connectionType === "session" ? "Session · Mac 2" : "API key",
+      // Attach hand-off state: a live queued pickup (the card waits
+      // for the worker), or the tombstone of one that expired
+      // unclaimed (the card offers Sign in again).
+      pickupPending: pendingPickupAccounts.has(a.id),
+      pickupExpiresAtISO: pickupExpiryByAccount.get(a.id) ?? null,
+      handoffExpired: a.keyHandoffExpiredAt != null,
+      sessionWaiting: a.sessionSignInAt != null
+        && (a.sessionCheckedAt == null || a.sessionSignInAt.getTime() > a.sessionCheckedAt.getTime()),
       enabled: a.enabled,
       stackIndex,
       connectionType: a.connectionType,
@@ -490,6 +547,7 @@ export default async function AdminVendorsPage() {
       vendorSummaries.push({
         ...blockFor(vendor, firstAction.get(vendor) ?? ""),
         servicePrices: servicePricesFor(vendor),
+        unitPrices: unitPricesFor(vendor),
         freePoolTerms: prof?.freeAllowance ?? "",
         routed,
         reason: routed
@@ -566,6 +624,7 @@ export default async function AdminVendorsPage() {
     balanceSync: v.balanceSync,
     multiAccountTerms: v.multiAccountTerms,
     multiAccountNote: v.multiAccountNote,
+    signinUrl: v.signinUrl,
     actions: [...(cheapestByVendor.get(v.vendor) ?? new Map<string, number>()).entries()]
       .filter(([, price]) => price > 0)
       .map(([actionKey, priceUsd]) => ({

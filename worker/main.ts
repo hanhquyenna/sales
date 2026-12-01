@@ -8,6 +8,7 @@ import { runRoutedJob } from "../lib/router/engine";
 import type { ClaimedJob } from "../lib/router/jobs";
 import { MemoryStore } from "../lib/router/store-memory";
 import { runAccountSync, type AccountSyncResult } from "./account-sync";
+import { runKeyPickupPass } from "./key-pickup";
 import { runSessionSync, type SessionSyncResult } from "./session-sync";
 
 // Quarry headless router worker — NO UI, NO browser (9Router-style:
@@ -50,10 +51,12 @@ function log(msg: string): void {
   console.log(`[quarry-worker ${new Date().toISOString()}] ${msg}`);
 }
 
+const KEYS_FILE_PATH = process.env.QUARRY_KEYS_FILE ?? join(process.env.HOME ?? "", "quarry-keys", ".env");
+
 // Load the key file in place. Values go into this process's env only —
 // never printed, never written anywhere else.
 function loadKeyFile(): void {
-  const path = process.env.QUARRY_KEYS_FILE ?? join(process.env.HOME ?? "", "quarry-keys", ".env");
+  const path = KEYS_FILE_PATH;
   if (!existsSync(path)) {
     log(`WARNING: key file not found at ${path} — accounts whose keys live there will be skipped as not configured.`);
     return;
@@ -105,6 +108,31 @@ async function sessionSyncPass(reason: string): Promise<void> {
   }
 }
 
+// ---- Key pickups (attach redesign): keys an admin pasted in Admin
+// Vendors wait in the platform's queue; this pass claims them,
+// writes them into the key file HERE, and confirms so the platform
+// deletes its copy. It runs BEFORE every account sync pass, so the
+// sync that follows verifies the new key in the same cycle and the
+// account flips to Connected without a second wait. A platform
+// without the pickup endpoints answers 404 — noted once, then
+// pickups stay off for this process.
+let keyPickupUnsupported = false;
+
+async function keyPickupPass(reason: string): Promise<void> {
+  if (keyPickupUnsupported) return;
+  try {
+    const result = await runKeyPickupPass({ api, workerId: WORKER_ID, keysFilePath: KEYS_FILE_PATH, log });
+    if (result === "unsupported") {
+      keyPickupUnsupported = true;
+      log("Key pickup: the platform has no pickup endpoints (older build) — key pickup disabled for this run.");
+      return;
+    }
+    if (result && result.written > 0) log(`Key pickup (${reason}): ${result.written} key(s) written to the key file.`);
+  } catch (e: any) {
+    log(`Key pickup (${reason}) errored: ${e?.message ?? e} — continuing without it.`);
+  }
+}
+
 // ---- API-key accounts (AUD-249a): periodic sync + the fresh
 // re-check immediately before a job routes. A platform without the
 // account endpoints answers 404 — noted once, then account sync
@@ -115,6 +143,8 @@ let lastAccountSyncAt = 0;
 
 async function accountSyncPass(reason: string): Promise<void> {
   if (ACCOUNT_SYNC_OFF || accountSyncUnsupported) return;
+  // Freshly pasted keys first, so this pass's checks see them.
+  await keyPickupPass(reason);
   try {
     const result = await runAccountSync({ api, workerId: WORKER_ID, testDoubles: TEST_DOUBLES, log });
     if (result === "unsupported") {
@@ -235,7 +265,9 @@ async function main(): Promise<void> {
     timer.unref?.();
   }
   // API-key accounts (AUD-249a): same cadence — startup, interval,
-  // and a fresh pass inside processOne before a job routes.
+  // and a fresh pass inside processOne before a job routes. The
+  // startup pickup pass runs first (inside accountSyncPass) so a key
+  // pasted while the worker was down is verified in the first cycle.
   await accountSyncPass("startup");
   if (!ONCE) {
     const timer = setInterval(() => { void accountSyncPass("interval"); }, ACCOUNT_SYNC_MS);

@@ -94,40 +94,54 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   });
   await prisma.job.update({ where: { id: jobId }, data: { status: "running" } });
   let result: SupplierResult;
-  const order = await getWaterfall(column.actionKey);
-  // No vendor available (AUD-093): every vendor for this action is disabled
-  // in Admin (or the waterfall is empty). The run is refused at 0 charge -
-  // and the job must SAY so: recording it "done" with vendor "-" made a
-  // refused run indistinguishable from a success in /admin/jobs.
-  if (order.length === 0) {
-    await finishJob(jobId, { status: "failed", error: "No vendor available" });
-    result = { status: "not_found", payload: {}, supplier: "-", demo: false, costUsd: 0 };
-    data[`col_${columnId}`] = result;
-    await prisma.tableRow.update({ where: { id: row.id }, data: { data: JSON.stringify(data) } });
-    const balance = await getBalance(wsId);
-    return NextResponse.json({ result, charged: 0, balance, jobId, error: "no_vendor_available" });
-  }
-  switch (column.actionKey) {
-    case "find_email":
-      result = await findEmailWaterfallOrdered(order, identity);
-      break;
-    case "verify_email": {
-      const email = emailToVerify;
-      if (!email) {
-        result = { status: "not_found", payload: {}, supplier: "-", demo: false, costUsd: 0 };
+  // AUD-281: the vendor call must never escape as an uncaught 500 — that
+  // left the job orphaned in "running", the cell stuck on "Not run" and
+  // the user with no error (fresh find_email 500'd this way when the
+  // dev DB was missing VendorAccount.identity). A vendor failure now
+  // fails the job with the error and returns a plain 500 JSON at 0 charge.
+  try {
+    const order = await getWaterfall(column.actionKey);
+    // No vendor available (AUD-093): every vendor for this action is disabled
+    // in Admin (or the waterfall is empty). The run is refused at 0 charge -
+    // and the job must SAY so: recording it "done" with vendor "-" made a
+    // refused run indistinguishable from a success in /admin/jobs.
+    if (order.length === 0) {
+      await finishJob(jobId, { status: "failed", error: "No vendor available" });
+      result = { status: "not_found", payload: {}, supplier: "-", demo: false, costUsd: 0 };
+      data[`col_${columnId}`] = result;
+      await prisma.tableRow.update({ where: { id: row.id }, data: { data: JSON.stringify(data) } });
+      const balance = await getBalance(wsId);
+      return NextResponse.json({ result, charged: 0, balance, jobId, error: "no_vendor_available" });
+    }
+    switch (column.actionKey) {
+      case "find_email":
+        result = await findEmailWaterfallOrdered(order, identity);
+        break;
+      case "verify_email": {
+        const email = emailToVerify;
+        if (!email) {
+          result = { status: "not_found", payload: {}, supplier: "-", demo: false, costUsd: 0 };
+          break;
+        }
+        result = await adapterFor(order[0] ?? "MillionVerifier").verifyEmail(email);
         break;
       }
-      result = await adapterFor(order[0] ?? "MillionVerifier").verifyEmail(email);
-      break;
+      case "enrich_person":
+        result = await adapterFor(order[0] ?? "People Data Labs").enrichPerson(identity);
+        break;
+      case "enrich_company":
+        result = await adapterFor(order[0] ?? "People Data Labs").enrichCompany(data.domain || data.company || "");
+        break;
+      default:
+        result = await DemoAdapter.enrichPerson(identity);
     }
-    case "enrich_person":
-      result = await adapterFor(order[0] ?? "People Data Labs").enrichPerson(identity);
-      break;
-    case "enrich_company":
-      result = await adapterFor(order[0] ?? "People Data Labs").enrichCompany(data.domain || data.company || "");
-      break;
-    default:
-      result = await DemoAdapter.enrichPerson(identity);
+  } catch (err) {
+    console.error("run route: vendor call failed", err);
+    await finishJob(jobId, { status: "failed", error: err instanceof Error ? err.message : "vendor call failed" });
+    return NextResponse.json(
+      { error: "The run failed before any vendor answered — nothing was charged. Please try again." },
+      { status: 500 },
+    );
   }
   // Truthful lifecycle (AUD-093): a run that produced no result is a
   // failed job with an error, never a silent "done". Successful runs keep

@@ -422,10 +422,50 @@ model VendorAccount {
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
+  // Attach hand-off state (attach redesign, 1 Dec 2026): when an
+  // admin pastes a key in Admin Vendors, the value waits in a
+  // VendorKeyPickup row for the worker. keyHandoffExpiredAt is the
+  // tombstone the expiry sweep leaves when a queued value died
+  // unclaimed — the card then honestly offers Sign in again instead
+  // of waiting forever. Cleared when a fresh pickup is queued or a
+  // sync reports healthy. sessionSignInAt stamps the admin's last
+  // "Sign in" click on a session account: while it is newer than
+  // sessionCheckedAt the card shows "Waiting for sign-in" (the
+  // worker's next check re-stamps the real state).
+  keyHandoffExpiredAt DateTime?
+  sessionSignInAt     DateTime?
+
   reservations JobReservation[]
   routingSteps RoutingLog[]
+  keyPickups   VendorKeyPickup[]
 
   @@index([vendor])
+}
+
+// The key hand-off queue (attach redesign, 1 Dec 2026). An admin
+// pastes a vendor API key ONCE in Admin Vendors; the value lives in
+// this row ONLY until the Mac 2 worker claims it (POST
+// /api/worker/key-pickups), writes it into ~/quarry-keys/.env itself
+// and confirms (POST /api/worker/key-pickups/confirm) — the platform
+// then DELETES the row, value and all. Unclaimed rows expire after
+// KEY_PICKUP_TTL_MS (lib/router/key-pickup.ts) and are deleted by the
+// sweep. The value is never rendered, never logged, never returned
+// by any admin-facing API — the worker claim is its only exit.
+model VendorKeyPickup {
+  id         String   @id @default(cuid())
+  accountId  String
+  account    VendorAccount @relation(fields: [accountId], references: [id], onDelete: Cascade)
+  accountKey String // copied so the worker can log/match without a join
+  vendor     String
+  apiKeyRef  String // the env-var NAME the worker writes the value under
+  keyValue   String // the pasted value — transient, see the note above
+  status     String   @default("queued") // queued | claimed
+  claimedBy  String   @default("")
+  createdAt  DateTime @default(now())
+  expiresAt  DateTime
+
+  @@index([status, expiresAt])
+  @@index([accountId])
 }
 
 // The routing chain per action (AUD-249 amendment, 1 Dec 2026):

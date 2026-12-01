@@ -13,8 +13,13 @@
 //   VERTEX_PROJECT_ID  — required for the real leg; unset = the real
 //                        leg is unavailable and runs honestly report
 //                        that the column cannot run yet (charge 0).
-//   VERTEX_LOCATION    — default "europe-west4" (beside Cloud Run).
-//   VERTEX_MODEL       — default "gemini-2.5-flash" (Flash-class).
+//   VERTEX_LOCATION    — default "eu" (multi-region endpoint; ML
+//                        processing stays in the EU).
+//   VERTEX_MODEL       — default "gemini-3.8-flash" (Flash-class).
+//                        (gemini-2.5-flash was retired on Vertex on
+//                        20 Oct 2026 and 404s — see
+//                        lib/vertex-endpoint.ts, which owns the URL
+//                        construction + defaults for both adapters.)
 //
 // The test double (ROUTER_AI_DOUBLE=1, never set in production config)
 // sits at the same boundary so verification walks can SEE that the
@@ -25,6 +30,7 @@
 
 import { createSign } from "node:crypto";
 import { readFile } from "node:fs/promises";
+import { buildVertexUrl, resolveVertexConfig } from "../vertex-endpoint";
 import type { AdapterErrorKind } from "./types";
 import type { AiWriteMode } from "../ai-write";
 
@@ -121,9 +127,8 @@ function base64url(input: string | Buffer): string {
 
 class VertexAiAdapter implements AiWriteAdapter {
   name = AI_WRITE_VENDOR;
-  private project = process.env.VERTEX_PROJECT_ID ?? "";
-  private location = process.env.VERTEX_LOCATION || "europe-west4";
-  private model = process.env.VERTEX_MODEL || "gemini-2.5-flash";
+  private vertexCfg = resolveVertexConfig();
+  private project = this.vertexCfg.project;
   private tokenCache: CachedToken | null = null;
 
   available(): boolean {
@@ -197,8 +202,7 @@ class VertexAiAdapter implements AiWriteAdapter {
       return { kind: "error", errorKind: "key_invalid", message: "ai_auth_failed" };
     }
     const { system, user } = buildPrompt(req);
-    const host = this.location === "global" ? "aiplatform.googleapis.com" : `${this.location}-aiplatform.googleapis.com`;
-    const url = `https://${host}/v1/projects/${this.project}/locations/${this.location}/publishers/google/models/${this.model}:generateContent`;
+    const url = buildVertexUrl(this.vertexCfg);
     const ctl = new AbortController();
     const t = setTimeout(() => ctl.abort(), 45_000);
     try {

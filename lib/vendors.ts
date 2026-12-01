@@ -81,7 +81,46 @@ export interface SupportedAccountVendor {
   // reason shown. No vendor is sourced as banned today.
   multiAccountTerms: "allowed" | "banned" | "not_tracked";
   multiAccountNote: string;
+  // Attach redesign (1 Dec 2026): where the "Sign in at <Vendor>"
+  // button in the attach panel sends the owner — the vendor's own
+  // login / app / API-keys surface. SOURCED ONLY (see
+  // VENDOR_SIGNIN_URLS below): a vendor with no sourced dashboard or
+  // keys URL links to its tracked website root; a vendor with no
+  // sourced URL at all gets null and the panel shows no button.
+  signinUrl: string | null;
 }
+
+// Sign-in destinations for the attach panel, one per supported
+// account vendor, each with its source. NEVER invent a deep link:
+// where research names an app/dashboard host we use it; everywhere
+// else the tracked website root (lib/vendor-tracking.ts) is the
+// destination, exactly as the brief prescribes.
+const VENDOR_SIGNIN_URLS: Record<string, string | null> = {
+  // The vendor's app host — the API base in lib/router/adapters.ts
+  // (https://app.icypeas.com/api/...), built from the vendor's API
+  // docs; the app root is where its login lives.
+  Icypeas: "https://app.icypeas.com",
+  // The vendor's app host — its sign-up page is sourced at
+  // app.leadmagic.io/sign-up (vendor-input-verification-20261129,
+  // accessed 2026-11-29); the app root is the sign-in surface.
+  LeadMagic: "https://app.leadmagic.io",
+  // No sourced dashboard/keys URL — tracked website root.
+  MillionVerifier: "https://millionverifier.com",
+  // The tracked website root IS the verifier app itself.
+  Reoon: "https://emailverifier.reoon.com",
+  // No sourced dashboard/keys URL — tracked website root.
+  "People Data Labs": "https://peopledatalabs.com",
+  // No sourced dashboard/keys URL — tracked website root.
+  Coresignal: "https://coresignal.com",
+  // The tracked developer hub (docsUrl in lib/vendor-tracking.ts) —
+  // the surface where Companies House API keys are created/managed.
+  // Its tracked websiteUrl is the public register search, which has
+  // no keys, so the developer hub is the sourced destination.
+  "Companies House": "https://developer.company-information.service.gov.uk",
+  // The held session's app — worker/clay-session.ts drives exactly
+  // this host (app.clay.com) in the Mac 2 browser profile.
+  Clay: "https://app.clay.com",
+};
 
 const VENDOR_PICKER_LINES: Record<string, string> = {
   "Companies House": "UK company register — free, no per-call charge",
@@ -116,6 +155,7 @@ export const SUPPORTED_ACCOUNT_VENDORS: SupportedAccountVendor[] = [
     balanceSync: false,
     multiAccountTerms: "not_tracked" as const,
     multiAccountNote: "",
+    signinUrl: VENDOR_SIGNIN_URLS[vendor] ?? null,
   };
 });
 
@@ -142,6 +182,7 @@ export const SESSION_ACCOUNT_VENDORS: SupportedAccountVendor[] = [
     balanceSync: false,
     multiAccountTerms: "not_tracked" as const,
     multiAccountNote: "",
+    signinUrl: VENDOR_SIGNIN_URLS[CLAY_VENDOR] ?? null,
   },
 ];
 SUPPORTED_ACCOUNT_VENDORS.push(...SESSION_ACCOUNT_VENDORS);

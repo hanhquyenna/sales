@@ -134,6 +134,9 @@ export async function applyAccountStatusReports(
           syncSource: "api",
           status: "connected",
           statusReason: "",
+          // A passing sync resolves any attach hand-off tombstone:
+          // the key demonstrably arrived and works.
+          keyHandoffExpiredAt: null,
           ...(freeResetsAt && !Number.isNaN(freeResetsAt.getTime()) ? { freeResetsAt } : {}),
         },
       });

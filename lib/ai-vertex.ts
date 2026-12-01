@@ -16,14 +16,20 @@
 //   VERTEX_PROJECT_ID  — required for the real leg; unset = the real
 //                        leg is unavailable and callers must say so
 //                        plainly (nothing faked, nothing charged).
-//   VERTEX_LOCATION    — default "europe-west4".
-//   VERTEX_MODEL       — default "gemini-2.5-flash".
+//   VERTEX_LOCATION    — default "eu" (multi-region endpoint; ML
+//                        processing stays in the EU).
+//   VERTEX_MODEL       — default "gemini-3.8-flash".
+//                        (gemini-2.5-flash was retired on Vertex on
+//                        20 Oct 2026 and 404s — see
+//                        lib/vertex-endpoint.ts, which owns the URL
+//                        construction + defaults for both adapters.)
 //   ROUTER_AI_DOUBLE=1 — deterministic test double at the same
 //                        boundary (verification walks only; never set
 //                        in production config).
 
 import { createSign } from "node:crypto";
 import { readFile } from "node:fs/promises";
+import { buildVertexUrl, resolveVertexConfig } from "./vertex-endpoint";
 
 export interface AiTextRequest {
   system: string;
@@ -109,9 +115,8 @@ async function accessToken(): Promise<string> {
 // ---------------------------------------------------------------------------
 
 class VertexPlatformAi implements PlatformAi {
-  private project = process.env.VERTEX_PROJECT_ID ?? "";
-  private location = process.env.VERTEX_LOCATION || "europe-west4";
-  private model = process.env.VERTEX_MODEL || "gemini-2.5-flash";
+  private vertexCfg = resolveVertexConfig();
+  private project = this.vertexCfg.project;
 
   available(): boolean {
     return !!this.project;
@@ -125,8 +130,7 @@ class VertexPlatformAi implements PlatformAi {
     } catch {
       return { kind: "error", message: "ai_auth_failed" };
     }
-    const host = this.location === "global" ? "aiplatform.googleapis.com" : `${this.location}-aiplatform.googleapis.com`;
-    const url = `https://${host}/v1/projects/${this.project}/locations/${this.location}/publishers/google/models/${this.model}:generateContent`;
+    const url = buildVertexUrl(this.vertexCfg);
     const ctl = new AbortController();
     const t = setTimeout(() => ctl.abort(), 60_000);
     try {

@@ -142,9 +142,6 @@ function priceText(credits: number): string {
 function pricePerRowText(credits: number): string {
   return credits === 0 ? "Free" : `${fmtCredits(credits)} ${creditWord(credits)} / row`;
 }
-function approxPricePerRowText(credits: number): string {
-  return credits === 0 ? "Free" : `~${fmtCredits(credits)} ${creditWord(credits)} / row`;
-}
 
 // AUD-271: the Write with AI setup — written ONCE per column. The
 // brief, the output shape, what a row must have, an optional fallback
@@ -417,7 +414,17 @@ export default function TableView({
   // condition on that column, ready to type a value.
   type RowFilterOp = "contains" | "equals" | "starts" | "empty" | "not_empty";
   type RowFilter = { id: string; colId: string; op: RowFilterOp; value: string };
-  const [rowFilters, setRowFilters] = useState<RowFilter[]>([]);
+  // SP-11: view state (search, status filter, filter builder, sort)
+  // survives leaving the table and coming back — kept in localStorage
+  // per table and restored on mount. Clay behaviour for this is
+  // UNREFERENCED; localStorage is the honest local choice, not a
+  // Clay claim.
+  const VIEW_STATE_KEY = `beeblast:tableview:${table.id}`;
+  type SavedViewState = { q?: string; status?: "all" | "with" | "without"; filters?: RowFilter[]; sort?: { key: string; dir: 1 | -1 } | null };
+  function loadViewState(): SavedViewState {
+    try { return JSON.parse(localStorage.getItem(VIEW_STATE_KEY) ?? "{}") as SavedViewState; } catch { return {}; }
+  }
+  const [rowFilters, setRowFilters] = useState<RowFilter[]>(() => loadViewState().filters ?? []);
   // Builder draft: the column / operator / value the panel is composing.
   const [filterColId, setFilterColId] = useState<string>("");
   const [filterOp, setFilterOp] = useState<RowFilterOp>("contains");
@@ -488,14 +495,22 @@ export default function TableView({
   const [reviewOpen, setReviewOpen] = useState(false);
   const [reviewChanges, setReviewChanges] = useState<Array<{ kind: string; summary: string }> | null>(null);
   // Toolbar (F7): filter / sort / search + Sculptor + bottom-bar tabs + gear.
-  const [rowQuery, setRowQuery] = useState("");
-  const [searchOpen, setSearchOpen] = useState(false);
+  // SP-11: search, status filter and sort restore from the saved view state.
+  const [rowQuery, setRowQuery] = useState(() => loadViewState().q ?? "");
+  const [searchOpen, setSearchOpen] = useState(() => (loadViewState().q ?? "") !== "");
   const [filterOpen, setFilterOpen] = useState(false);
-  const [statusFilter, setStatusFilter] = useState<"all" | "with" | "without">("all");
+  const [statusFilter, setStatusFilter] = useState<"all" | "with" | "without">(() => loadViewState().status ?? "all");
   // Generic sort: a base key (e.g. "company") or a "col:<columnId>" action
   // column, ascending or descending. The toolbar sort menu and the
   // column-header menu both write here.
-  const [sortSpec, setSortSpec] = useState<{ key: string; dir: 1 | -1 } | null>(null);
+  const [sortSpec, setSortSpec] = useState<{ key: string; dir: 1 | -1 } | null>(() => loadViewState().sort ?? null);
+  // SP-11: persist the view state on every change, so leaving the table
+  // and coming back restores the search, filters and sort exactly.
+  useEffect(() => {
+    try {
+      localStorage.setItem(VIEW_STATE_KEY, JSON.stringify({ q: rowQuery, status: statusFilter, filters: rowFilters, sort: sortSpec }));
+    } catch { /* private mode — view state just does not survive */ }
+  }, [rowQuery, statusFilter, rowFilters, sortSpec]);
   const [sculptorOpen, setSculptorOpen] = useState(false);
   // Sculptor chat: the input genuinely matches typed text to the SAME
   // add-column actions the suggestion cards run (Build), or answers with
@@ -2545,9 +2560,12 @@ export default function TableView({
                         );
                       })}
                       <div className="flex justify-between"><span className="text-ink-soft">Scope</span><b>{runConfirm.scope}</b></div>
-                      <div className="flex justify-between border-t border-line pt-2"><span className="text-ink-soft">Estimated total</span><b>~{fmtCredits(runConfirm.est)} {creditWord(runConfirm.est)}</b></div>
+                      <div className="flex justify-between border-t border-line pt-2"><span className="text-ink-soft">Total</span><b>{fmtCredits(runConfirm.est)} {creditWord(runConfirm.est)}</b></div>
                       <div className="flex justify-between"><span className="text-ink-soft">Your balance</span><b>{balance === null ? "…" : `${fmtCredits(balance)} ${creditWord(balance)}`}</b></div>
                     </div>
+                    {!sandbox && runConfirm.est > 0 && (
+                      <p className="mt-2 text-xs text-ink-soft">Rows that come back “Not found” cost nothing — this is the most you will pay.</p>
+                    )}
                     {sandbox && (
                       <div className="mt-3 rounded-lg border border-[#d9a514] bg-[#fdf3d7] px-3.5 py-2.5 text-sm">
                         SANDBOX MODE is on - this run is free, bypasses the cache, and results are marked SANDBOX.
@@ -2565,7 +2583,7 @@ export default function TableView({
                         onClick={() => { const c = runConfirm; setRunConfirm(null); if (c.rowRun) void runRowCells(c.rowRun.row, c.rowRun.items.map((i) => i.col)); }}
                         className="flex-1 rounded-md bg-accent px-4 py-2 font-medium text-white hover:bg-accent-dark"
                       >
-                        {sandbox ? "Run (sandbox - free)" : `Run - ~${fmtCredits(runConfirm.est)} ${creditWord(runConfirm.est)}`}
+                        {sandbox ? "Run (sandbox - free)" : `Run - ${fmtCredits(runConfirm.est)} ${creditWord(runConfirm.est)}`}
                       </button>
                       <button onClick={() => setRunConfirm(null)} className="rounded-md border border-line bg-white px-4 py-2 font-medium">Cancel</button>
                     </div>
@@ -2577,7 +2595,10 @@ export default function TableView({
                   <div className="mt-4 space-y-2 text-sm">
                     <div className="flex justify-between"><span className="text-ink-soft">Price per row</span><b>{priceText(def.credits)}</b></div>
                     {def.cachedCredits !== undefined && (
-                      <div className="flex justify-between"><span className="text-ink-soft">Cached rows</span><b>{fmtCredits(def.cachedCredits)} {creditWord(def.cachedCredits)}</b></div>
+                      <>
+                        <div className="flex justify-between"><span className="text-ink-soft">Cached rows</span><b>{fmtCredits(def.cachedCredits)} {creditWord(def.cachedCredits)}</b></div>
+                        <p className="-mt-1 text-xs text-ink-soft">A cached row was found before for the same person, so it costs the cached price instead of the full {fmtCredits(def.credits)} {creditWord(def.credits)} per row.</p>
+                      </>
                     )}
                     <div className="flex justify-between"><span className="text-ink-soft">Rows to run</span><b>{runConfirm.pending} of {runConfirm.total}</b></div>
                     <div className="flex justify-between"><span className="text-ink-soft">Scope</span><b>{runConfirm.scope}</b></div>
@@ -2585,16 +2606,19 @@ export default function TableView({
                       <div className="flex justify-between"><span className="text-ink-soft">Re-running “Not found” rows</span><b>{runConfirm.reruns}</b></div>
                     )}
                     {sandbox ? (
-                      <div className="flex justify-between border-t border-line pt-2"><span className="text-ink-soft">Estimated total</span><b>0 {creditWord(0)}</b></div>
+                      <div className="flex justify-between border-t border-line pt-2"><span className="text-ink-soft">Total</span><b>0 {creditWord(0)}</b></div>
                     ) : def.credits === 0 ? (
                       <div className="flex justify-between border-t border-line pt-2"><span className="text-ink-soft">Total</span><b>Free</b></div>
                     ) : runConfirm.cached > 0 && def.cachedCredits !== undefined ? (
-                      <div className="flex justify-between border-t border-line pt-2"><span className="text-ink-soft">{runConfirm.pending - runConfirm.cached} × {fmtCredits(def.credits)} {creditWord(def.credits)} + {runConfirm.cached} × {fmtCredits(def.cachedCredits)} {creditWord(def.cachedCredits)} (cached)</span><b>~{fmtCredits(runConfirm.est)} {creditWord(runConfirm.est)}</b></div>
+                      <div className="flex justify-between border-t border-line pt-2"><span className="text-ink-soft">{runConfirm.pending - runConfirm.cached} × {fmtCredits(def.credits)} {creditWord(def.credits)} + {runConfirm.cached} × {fmtCredits(def.cachedCredits)} {creditWord(def.cachedCredits)} (cached)</span><b>{fmtCredits(runConfirm.est)} {creditWord(runConfirm.est)}</b></div>
                     ) : (
-                      <div className="flex justify-between border-t border-line pt-2"><span className="text-ink-soft">{runConfirm.pending} × {fmtCredits(def.credits)} {creditWord(def.credits)}</span><b>~{fmtCredits(runConfirm.est)} {creditWord(runConfirm.est)}</b></div>
+                      <div className="flex justify-between border-t border-line pt-2"><span className="text-ink-soft">{runConfirm.pending} × {fmtCredits(def.credits)} {creditWord(def.credits)}</span><b>{fmtCredits(runConfirm.est)} {creditWord(runConfirm.est)}</b></div>
                     )}
                     <div className="flex justify-between"><span className="text-ink-soft">Your balance</span><b>{balance === null ? "…" : `${fmtCredits(balance)} ${creditWord(balance)}`}</b></div>
                   </div>
+                  {!sandbox && def.credits > 0 && (
+                    <p className="mt-2 text-xs text-ink-soft">Rows that come back “Not found” cost nothing — this is the most you will pay.</p>
+                  )}
                   {sandbox && (
                     <div className="mt-3 rounded-lg border border-[#d9a514] bg-[#fdf3d7] px-3.5 py-2.5 text-sm">
                       SANDBOX MODE is on - this run is free, bypasses the cache, and results are marked SANDBOX.
@@ -2617,7 +2641,7 @@ export default function TableView({
                       onClick={() => { const c = runConfirm; setRunConfirm(null); if (c.singleRow) runSingleCell(c.col, c.singleRow); else runColumn(c.col); }}
                       className="flex-1 rounded-md bg-accent px-4 py-2 font-medium text-white hover:bg-accent-dark"
                     >
-                      {sandbox ? "Run (sandbox - free)" : def.credits === 0 ? "Run - Free" : `Run - ~${fmtCredits(runConfirm.est)} ${creditWord(runConfirm.est)}`}
+                      {sandbox ? "Run (sandbox - free)" : def.credits === 0 ? "Run - Free" : `Run - ${fmtCredits(runConfirm.est)} ${creditWord(runConfirm.est)}`}
                     </button>
                     <button onClick={() => setRunConfirm(null)} className="rounded-md border border-line bg-white px-4 py-2 font-medium">Cancel</button>
                   </div>
@@ -2931,7 +2955,7 @@ export default function TableView({
                       <div className="flex items-center gap-2 text-sm font-semibold">
                         {a.label}
                         {!a.sellable && <LockedChip label={a.lockedNote ?? "Coming soon"} />}
-                        <span className="ml-auto text-sm font-medium">{approxPricePerRowText(a.credits)}</span>
+                        <span className="ml-auto text-sm font-medium">{pricePerRowText(a.credits)}</span>
                       </div>
                       <p className="mt-1 text-xs leading-relaxed text-ink-soft">{reason[k]}</p>
                       <button
@@ -2960,7 +2984,7 @@ export default function TableView({
                             return (
                               <div key={k} className="flex items-center gap-2 rounded-lg border border-line bg-white px-3 py-2">
                                 <span className="min-w-0 flex-1 truncate text-sm font-medium">{a.label}</span>
-                                <span className="shrink-0 text-sm font-medium text-ink-soft">{approxPricePerRowText(a.credits)}</span>
+                                <span className="shrink-0 text-sm font-medium text-ink-soft">{pricePerRowText(a.credits)}</span>
                                 {!a.sellable && <LockedChip label={a.lockedNote ?? "Coming soon"} />}
                                 <button
                                   onClick={() => { if (a.sellable) { addColumn(k, { keepToolsOpen: true }); setSculptorOpen(false); setToolsOpen(true); setToolsTab("Enrich"); } }}
@@ -3042,7 +3066,7 @@ function ActionList({ actions, onAdd, favorites, onToggleFav, emptyText }: {
                 <span className="block truncate text-xs text-ink-soft">{a.typeLine}</span>
               </span>
               {a.providers && <span className="rounded-full bg-cream-dark px-2 py-0.5 text-xs">{a.providers}</span>}
-              <span className="text-sm font-medium">{approxPricePerRowText(a.credits)}</span>
+              <span className="text-sm font-medium">{pricePerRowText(a.credits)}</span>
             </button>
             <button
               onClick={() => onToggleFav(k)}

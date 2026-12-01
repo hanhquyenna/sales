@@ -30,6 +30,18 @@ export interface ServicePriceView {
   sourceDateLabel: string;
 }
 
+// Unit-price line (attach redesign, owner addition 1 Dec ~16:45):
+// one per service the vendor provides, rendered in the vendor
+// expansion's Services part — "1 email = 1 credit" with the tracked
+// vendor cost in credits beside it ("cost 0.19"). costLabel is null
+// when no cost is sourced for the service.
+export interface UnitPriceView {
+  actionKey: string;
+  label: string;
+  line: string;
+  costLabel: string | null;
+}
+
 export interface AccountCapacityView {
   actionKey: string;
   label: string;
@@ -44,6 +56,19 @@ export interface AdminAccountView {
   vendor: string;
   label: string;
   identity: string; // AUD-279: email / profile name / phone identifying the account at the vendor; "" = not recorded
+  // Attach redesign (owner clarification 1 Dec ~16:48): the row's
+  // identity line — the recorded identity, else how the account
+  // signs in ("API key" / "Session · Mac 2").
+  displayIdentity: string;
+  // Attach hand-off state: pickupPending = a pasted key is queued
+  // for the Mac 2 worker right now (pickupExpiresAtISO is when the
+  // platform deletes it unclaimed); handoffExpired = a queued key
+  // died unclaimed (the tombstone); sessionWaiting = the admin
+  // clicked Sign in and no worker session check has landed since.
+  pickupPending: boolean;
+  pickupExpiresAtISO: string | null;
+  handoffExpired: boolean;
+  sessionWaiting: boolean;
   enabled: boolean;
   stackIndex: number;
   connectionType: string; // api_key | oauth | session
@@ -117,6 +142,9 @@ export interface SupportedVendorView {
   multiAccountNote: string;
   oauthScopes?: string[];
   oauthStartUrl?: string;
+  // Attach redesign: the vendor's own sign-in destination (sourced
+  // in lib/vendors.ts); null = no sourced URL, no sign-in button.
+  signinUrl: string | null;
   actions: Array<{ actionKey: string; short: string; priceUsd: number }>;
 }
 
@@ -150,6 +178,7 @@ export interface VendorBlockView {
 // accounts exactly once, and whether it sits in a routing chain.
 export interface VendorSummaryView extends VendorBlockView {
   servicePrices: ServicePriceView[];
+  unitPrices: UnitPriceView[]; // attach redesign: the Services part of the expansion
   freePoolTerms: string; // the vendor's tracked freeAllowance text ("" = not tracked)
   routed: boolean;
 }
@@ -251,6 +280,23 @@ function ResetCountdown({ iso }: { iso: string }) {
     : mins >= 60 ? `${Math.floor(mins / 60)}h ${mins % 60}m`
     : `${mins}m`;
   return <span> · resets in {label}</span>;
+}
+
+// Live countdown to a key hand-off's expiry (attach redesign): a
+// pasted key the worker never claims is deleted by the platform at
+// the pickup's expiry — the waiting line counts down to it, so the
+// state on the card always resolves (Connected, or deleted with the
+// tombstone reason) and never spins forever.
+function PickupCountdown({ iso }: { iso: string }) {
+  const [nowMs, setNowMs] = useState(() => Date.now());
+  useEffect(() => {
+    const t = setInterval(() => setNowMs(Date.now()), 15000);
+    return () => clearInterval(t);
+  }, []);
+  const diff = new Date(iso).getTime() - nowMs;
+  if (!Number.isFinite(diff) || diff <= 0) return null;
+  const mins = Math.max(1, Math.round(diff / 60000));
+  return <span> · the key deletes itself in {mins}m if unclaimed</span>;
 }
 
 // Live countdown to a one-time pool's expiry (amendment 3): same
@@ -365,6 +411,7 @@ function AccountRow({
 }) {
   const { push } = useToasts();
   const [showBalance, setShowBalance] = useState(false);
+  const [showAttach, setShowAttach] = useState(false);
   const [confirmingRemove, setConfirmingRemove] = useState(false);
   const [busy, setBusy] = useState(false);
   const [open, setOpen] = useState(false);
@@ -412,6 +459,39 @@ function AccountRow({
     pill = <span className="rounded-full bg-cream-dark px-2.5 py-0.5 text-xs font-semibold text-ink-soft">Checking</span>;
   }
 
+  // Status AS the control (owner clarification 1 Dec ~16:48): a
+  // connected account's state is its credit bar below; a waiting
+  // account shows the wait itself (which always resolves — the
+  // pickup expires and deletes the key, the tombstone then offers
+  // Sign in again; a session check always lands); a disconnected
+  // account's state is a Sign in button right on the row, opening
+  // the same attach panel as "+ Attach account". Accounts whose
+  // vendor has no registry spec (legacy rows) keep the plain pill.
+  const connected = !disabled && (isSession ? account.sessionState === "alive" : account.healthState === "healthy");
+  const waiting = !disabled && !connected && (account.pickupPending || account.sessionWaiting);
+  let statusControl: React.ReactNode;
+  if (disabled || connected) {
+    statusControl = pill;
+  } else if (waiting) {
+    statusControl = (
+      <span className="flex items-center gap-1.5 text-xs font-semibold text-ink-soft">
+        <span className="spinner" aria-hidden /> {isSession ? "Waiting for sign-in" : "Waiting for the Mac 2 worker"}
+      </span>
+    );
+  } else if (spec) {
+    statusControl = (
+      <>
+        {(account.healthState === "unhealthy" || account.sessionState === "expired" || account.sessionState === "unreachable") && pill}
+        <button onClick={() => setShowAttach((s) => !s)}
+          className="rounded-full bg-accent px-3.5 py-1.5 text-xs font-semibold text-white">
+          Sign in
+        </button>
+      </>
+    );
+  } else {
+    statusControl = pill;
+  }
+
   const stackArrows = stackCount > 1 && (
     <div className="flex items-center gap-1.5">
       <button aria-label="Move up in fallback order" disabled={busy || account.stackIndex === 0}
@@ -455,8 +535,8 @@ function AccountRow({
         )}
         <div className="min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="text-sm font-semibold">{account.label}</span>
-            {pill}
+            <span className="text-sm font-semibold">{account.displayIdentity}</span>
+            {statusControl}
             {account.badResults > 0 && (
               <span className="rounded-full bg-red-100 px-2.5 py-0.5 text-xs font-semibold text-red-900">
                 {account.badResults} bad result{account.badResults === 1 ? "" : "s"}
@@ -469,8 +549,19 @@ function AccountRow({
               </button>
             )}
           </div>
-          {account.identity && (
-            <p className="mt-0.5 text-xs font-medium text-ink">{account.identity}</p>
+          {account.label && account.label !== account.displayIdentity && (
+            <p className="mt-0.5 text-xs text-ink-soft">{account.label}</p>
+          )}
+          {account.pickupPending && (
+            <p className="mt-1 text-xs text-ink-soft">
+              Waiting for the Mac 2 worker to pick up the key
+              {account.pickupExpiresAtISO && <PickupCountdown iso={account.pickupExpiresAtISO} />}
+            </p>
+          )}
+          {account.handoffExpired && !account.pickupPending && !isSession && (
+            <p className="mt-1 text-xs font-medium text-red-700">
+              The worker didn&apos;t pick up the key in time — it was deleted. Sign in to try again.
+            </p>
           )}
           {detail && (
             <p className="mt-0.5 text-xs text-ink-soft">
@@ -643,168 +734,102 @@ function AccountRow({
         )}
       </div>
       {showBalance && <RecordBalancePanel account={account} onDone={() => { setShowBalance(false); onChanged(); }} />}
+      {showAttach && spec && (
+        <div className="mt-3">
+          <AttachPanel vendorName={account.vendor} connectionType={account.connectionType} signinUrl={spec.signinUrl ?? null}
+            accountKey={account.accountKey}
+            onClose={() => setShowAttach(false)} onDone={() => { setShowAttach(false); onChanged(); }} />
+        </div>
+      )}
     </div>
   );
 }
 
 
-// --------------------------------------------------------- add-account door
-// The doors (AUD-249b), all IN PLACE inside the vendor's block:
-//  - api_key: label + key NAME. The value is never typed here — it
-//    lives in ~/quarry-keys/.env on Mac 2, and the account stays in
-//    Checking until the worker's sync confirms the key (validate
-//    before connected, the 9Router pattern).
-//  - session: label + workspace id for a held browser session.
-//  - oauth: scope-first sign-in (the HubSpot pattern: scopes are
-//    listed BEFORE the redirect). No router vendor offers OAuth API
-//    access today, so no registry entry enables this door; the
-//    renderer is here so attaching one later is registry data only.
-function suggestKeyRef(spec: SupportedVendorView | undefined, used: string[]): string {
-  const base = spec?.defaultKeyRef;
-  if (!base) return "";
-  if (!used.includes(base)) return base;
-  for (let n = 2; n <= 9; n++) {
-    const candidate = `${base}_${n}`;
-    if (!used.includes(candidate)) return candidate;
-  }
-  return base;
-}
-
-function AddAccountForm({
-  block, spec, usedKeyRefs, onClose, onDone,
+// ---------------------------------------------------------- attach panel
+// The attach panel (attach redesign, 1 Dec 2026 — owner-designed in
+// chat, clarification 2): ONE panel, TWO explicit options.
+//   (1) "Sign in at <Vendor> ↗" — passes the owner to the vendor's
+//       own login / API-keys page (sourced URL from the registry).
+//       For a SESSION vendor this click is also the attach: it
+//       creates/marks the account waiting-for-sign-in, and the
+//       worker's session checks flip the card to Connected by
+//       themselves when the held session verifies alive.
+//   (2) the API-key paste — ONE password box. The value goes to the
+//       pickup queue (POST /api/admin/vendors/attach); the Mac 2
+//       worker claims it, writes it into ~/quarry-keys/.env itself
+//       and confirms, and the platform deletes its copy. The card
+//       says Connected only after the worker's sync verifies the
+//       key. Session vendors show no paste option.
+// No label field, no key-name field, no identity field, no
+// explanation paragraphs — the account names itself from the
+// worker's sync report.
+function AttachPanel({
+  vendorName, connectionType, signinUrl, accountKey, onClose, onDone,
 }: {
-  block: VendorBlockView;
-  spec: SupportedVendorView | undefined;
-  usedKeyRefs: string[];
+  vendorName: string;
+  connectionType: string;
+  signinUrl: string | null;
+  accountKey?: string; // set when re-attaching an existing account
   onClose: () => void;
   onDone: () => void;
 }) {
   const { push } = useToasts();
-  const doors = block.doors;
-  const [door, setDoor] = useState<"api_key" | "oauth" | "session">(doors[0] ?? "api_key");
-  const [label, setLabel] = useState(block.defaultLabel);
-  const [keyRef, setKeyRef] = useState(() => suggestKeyRef(spec, usedKeyRefs));
-  const [identity, setIdentity] = useState("");
-  const [sessionRef, setSessionRef] = useState("");
+  const isSession = connectionType === "session";
+  const [keyValue, setKeyValue] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const inputCls = "h-9 w-full rounded-lg border border-line bg-white px-3 text-sm outline-none focus:border-[#b9b7b0]";
 
-  async function submit() {
+  async function markSession() {
+    const { ok } = await api("POST", "/api/admin/vendors/attach",
+      accountKey ? { accountKey, session: true } : { vendor: vendorName, session: true });
+    if (ok) { push("Waiting for sign-in", "The card flips to Connected when the Mac 2 worker sees the session alive"); onDone(); }
+  }
+
+  async function submitKey() {
     setError("");
-    const body: Record<string, unknown> = { vendor: block.vendor, label: label.trim() };
-    if (door === "api_key") {
-      if (!keyRef.trim()) { setError("Enter the key name exactly as it appears in the Mac 2 key file."); return; }
-      body.apiKeyRef = keyRef.trim();
-      // Optional, never blocking (AUD-279): the email / profile that
-      // identifies this account at the vendor, so the card can say
-      // WHOSE account it is. Sent only when typed.
-      if (identity.trim()) body.identity = identity.trim();
-    } else if (door === "session") {
-      if (!sessionRef.trim()) { setError("Enter the workspace ID shown in the vendor account."); return; }
-      body.sessionRef = sessionRef.trim();
-    }
+    if (!keyValue.trim()) { setError("Paste the API key"); return; }
     setBusy(true);
-    const { ok, data } = await vendorsApi("POST", body);
+    const { ok, data } = await api("POST", "/api/admin/vendors/attach",
+      accountKey ? { accountKey, keyValue: keyValue.trim() } : { vendor: vendorName, keyValue: keyValue.trim() });
     setBusy(false);
-    if (ok) {
-      push("Account added in Checking state", "It flips to Connected when the worker's sync confirms it");
-      onDone();
-    } else {
-      setError(data?.error ?? "Could not add the account");
-    }
+    if (ok) { push("Key handed off", "Connected when the Mac 2 worker picks it up and its check passes"); onDone(); }
+    else setError(data?.error ?? "Could not attach the account");
   }
 
   return (
     <div className="rounded-xl bg-cream p-4">
       <div className="flex items-center justify-between">
-        <div className="text-sm font-semibold">Add a {block.displayVendor ?? block.vendor} account</div>
+        <div className="text-sm font-semibold">{accountKey ? `Reconnect ${vendorName}` : `Attach a ${vendorName} account`}</div>
         <button onClick={onClose} className="text-xs font-semibold text-ink-soft hover:text-ink">Close</button>
       </div>
-      {doors.length > 1 && (
-        <div className="mt-3 flex gap-1.5">
-          {doors.map((d) => (
-            <button key={d} onClick={() => setDoor(d)}
-              className={`rounded-full px-3 py-1 text-xs font-semibold ring-1 ${door === d ? "bg-accent text-white ring-accent" : "bg-white ring-line"}`}>
-              {d === "api_key" ? "API key" : d === "session" ? "Logged-in session" : "Sign in (OAuth)"}
+      <div className="mt-3 space-y-3">
+        {signinUrl && (
+          <a href={signinUrl} target="_blank" rel="noreferrer"
+            onClick={isSession ? () => { void markSession(); } : undefined}
+            className="block rounded-full bg-ink px-4 py-2 text-center text-xs font-semibold text-white">
+            Sign in at {vendorName} ↗
+          </a>
+        )}
+        {!isSession && signinUrl && (
+          <div className="flex items-center gap-3 text-[11px] font-semibold uppercase tracking-wide text-ink-soft" aria-hidden>
+            <span className="h-px flex-1 bg-line" />or<span className="h-px flex-1 bg-line" />
+          </div>
+        )}
+        {!isSession && (
+          <div className="flex gap-2">
+            <input type="password" value={keyValue} onChange={(e) => setKeyValue(e.target.value)}
+              onKeyDown={(e) => { if (e.key === "Enter") void submitKey(); }}
+              placeholder="Paste API key" autoComplete="off" className={`${inputCls} flex-1`} aria-label={`API key for ${vendorName}`} />
+            <button onClick={submitKey} disabled={busy}
+              className="shrink-0 rounded-full bg-accent px-4 py-1.5 text-xs font-semibold text-white disabled:opacity-50">
+              {busy ? "Attaching…" : "Attach"}
             </button>
-          ))}
-        </div>
-      )}
-      {door === "api_key" && (
-        <div className="mt-3">
-          <p className="text-xs text-ink-soft">
-            Only the key&apos;s <span className="font-semibold text-ink">name</span> is stored here. The key
-            value itself is never entered on this page and never stored in the platform — it lives in
-            ~/quarry-keys/.env on Mac 2, and the worker reads it in place. Add the value to that file under
-            this name first; the account below starts in Checking and turns Connected only when the
-            worker&apos;s next sync finds the key there and its check passes.
-          </p>
-          <div className="mt-3 grid gap-3 sm:grid-cols-2">
-            <label className="block">
-              <span className="text-xs font-medium text-ink-soft">Account label</span>
-              <input value={label} onChange={(e) => setLabel(e.target.value)} className={inputCls} />
-            </label>
-            <label className="block">
-              <span className="text-xs font-medium text-ink-soft">Key name in the Mac 2 key file</span>
-              <input value={keyRef} onChange={(e) => setKeyRef(e.target.value)} className={`${inputCls} font-mono`} placeholder="e.g. ICYPEAS_API_KEY_2" />
-            </label>
-            <label className="block">
-              <span className="text-xs font-medium text-ink-soft">Account email / note (optional)</span>
-              <input value={identity} onChange={(e) => setIdentity(e.target.value)} className={inputCls} placeholder="e.g. ops@yourcompany.com" />
-            </label>
           </div>
-        </div>
-      )}
-      {door === "session" && (
-        <div className="mt-3">
-          <p className="text-xs text-ink-soft">
-            A person signs in to {block.displayVendor ?? block.vendor} once in the worker&apos;s browser
-            profile on Mac 2; the platform stores only the account label and workspace ID — never a
-            password. The worker checks the held session and reports it here: the account shows Session
-            live only while a check says the session is alive.
-          </p>
-          <div className="mt-3 grid gap-3 sm:grid-cols-2">
-            <label className="block">
-              <span className="text-xs font-medium text-ink-soft">Account label</span>
-              <input value={label} onChange={(e) => setLabel(e.target.value)} className={inputCls} />
-            </label>
-            <label className="block">
-              <span className="text-xs font-medium text-ink-soft">Workspace ID</span>
-              <input value={sessionRef} onChange={(e) => setSessionRef(e.target.value)} className={`${inputCls} font-mono`} placeholder="e.g. 1093988" />
-            </label>
-          </div>
-        </div>
-      )}
-      {door === "oauth" && (
-        <div className="mt-3">
-          <p className="text-xs text-ink-soft">
-            Sign-in happens on {block.displayVendor ?? block.vendor}&apos;s own site — BeeBlast never sees
-            the password. The access BeeBlast requests is listed before you are sent there:
-          </p>
-          {spec?.oauthScopes?.length ? (
-            <ul className="mt-2 list-disc pl-5 text-xs text-ink-soft">
-              {spec.oauthScopes.map((s) => <li key={s} className="font-mono">{s}</li>)}
-            </ul>
-          ) : null}
-          {spec?.oauthStartUrl ? (
-            <a href={spec.oauthStartUrl} className="mt-3 inline-block rounded-full bg-accent px-4 py-1.5 text-xs font-semibold text-white">
-              Sign in with {block.displayVendor ?? block.vendor}
-            </a>
-          ) : (
-            <p className="mt-2 text-xs font-medium text-amber-800">This vendor has no OAuth sign-in configured.</p>
-          )}
-        </div>
-      )}
+        )}
+      </div>
       {error && <p className="mt-2 text-xs font-medium text-red-700">{error}</p>}
-      {door !== "oauth" && (
-        <div className="mt-3 flex gap-2">
-          <button onClick={submit} disabled={busy} className="rounded-full bg-accent px-4 py-1.5 text-xs font-semibold text-white disabled:opacity-50">
-            {busy ? "Adding…" : "Add account"}
-          </button>
-          <button onClick={onClose} className="rounded-full bg-white px-4 py-1.5 text-xs font-semibold ring-1 ring-line">Cancel</button>
-        </div>
-      )}
     </div>
   );
 }
@@ -932,23 +957,24 @@ function VendorBlock({
           ))}
         </div>
 
-        <AddAccountTail block={block} spec={spec} usedKeyRefs={usedKeyRefs} name={name} onChanged={onChanged} />
+        <AddAccountTail block={block} spec={spec} name={name} onChanged={onChanged} />
         {plain && block.accounts.length === 0 && <p className="mt-2 text-xs text-ink-soft">No accounts.</p>}
       </div>
     </section>
   );
 }
 
-// ------------------------------------------------- add-account tail
+// ------------------------------------------------- attach-account tail
 // Shared by the routing-view vendor block and the vendor-first
-// summary block: the stacking-ban notice, the in-place Add-account
-// form, the dashed empty state and the foot-of-stack "+ Add account".
+// summary block: the stacking-ban notice, the in-place attach
+// panel, the dashed empty state and the foot-of-stack
+// "+ Attach account" (attach redesign: the ONLY element when a
+// vendor has zero accounts).
 function AddAccountTail({
-  block, spec, usedKeyRefs, name, onChanged,
+  block, spec, name, onChanged,
 }: {
   block: VendorBlockView;
   spec: SupportedVendorView | undefined;
-  usedKeyRefs: string[];
   name: string;
   onChanged: () => void;
 }) {
@@ -963,7 +989,7 @@ function AddAccountTail({
   if (adding) {
     return (
       <div className="mt-3">
-        <AddAccountForm block={block} spec={spec} usedKeyRefs={usedKeyRefs}
+        <AttachPanel vendorName={name} connectionType={block.connectionType} signinUrl={spec?.signinUrl ?? null}
           onClose={() => setAdding(false)} onDone={() => { setAdding(false); onChanged(); }} />
       </div>
     );
@@ -972,13 +998,13 @@ function AddAccountTail({
     return (
       <button onClick={() => setAdding(true)}
         className="mt-1 flex w-full items-center justify-center rounded-xl border border-dashed border-line bg-cream/50 px-4 py-5 text-sm font-semibold text-ink-soft hover:bg-cream">
-        + Add account — no {name} account yet
+        + Attach account
       </button>
     );
   }
   return (
     <button onClick={() => setAdding(true)} className="mt-3 text-xs font-semibold text-accent hover:underline">
-      + Add account
+      + Attach account
     </button>
   );
 }
@@ -1067,83 +1093,30 @@ function VendorSummaryBlock({
 
       {open && (
         <div className="space-y-5 px-4 pb-5 pt-1">
-          {/* 1 — Information */}
-          <div>
-            <p className={partLabel}>Information</p>
-            <div className="mt-1.5 space-y-1 text-sm text-ink-soft">
-              {block.does && <p className="text-ink">{block.does}</p>}
-              {summary.servicePrices.length > 0 && (
-                <p>Provides: {summary.servicePrices.map((sp) => sp.label).join(" · ")}</p>
-              )}
-              <p>
-                Connection: {block.connectionType === "session"
-                  ? "logged-in session, held on Mac 2 — no key exists"
-                  : "API key — only the key's name is stored here; the value stays in the Mac 2 key file"}
-              </p>
-              {block.multiAccountTerms === "banned" && (
-                <p className="font-medium text-amber-900">{block.multiAccountNote || `${name}'s terms do not allow more than one account — stacking is off for this vendor.`}</p>
-              )}
-              {block.multiAccountTerms === "allowed" && (
-                <p>{block.multiAccountNote || `Multiple accounts are allowed under ${name}'s terms.`}</p>
-              )}
-              {block.multiAccountTerms === "not_tracked" && block.multiAccountNote && <p>{block.multiAccountNote}</p>}
-              {summary.freePoolTerms && <p>Free pool (tracked terms): {summary.freePoolTerms}</p>}
-              {block.reason && <p className="font-medium">{block.reason}</p>}
+          {/* Expansion order (owner clarification 1 Dec ~16:48):
+              (1) SERVICES — the unit-price lines, once per vendor;
+              (2) ACCOUNTS — the stack below. */}
+          {summary.unitPrices.length > 0 && (
+            <div>
+              <p className={partLabel}>Services</p>
+              <div className="mt-1.5 space-y-1.5">
+                {summary.unitPrices.map((up) => (
+                  <p key={up.actionKey} className="text-sm">
+                    <span className="text-ink-soft">{up.label} · </span>
+                    <span className="font-medium text-ink">{up.line}</span>
+                    {up.costLabel && <span className="text-ink-soft"> · {up.costLabel}</span>}
+                  </p>
+                ))}
+              </div>
             </div>
-          </div>
-
-          {/* 2 — Prices */}
-          <div>
-            <p className={partLabel}>Prices</p>
-            {summary.servicePrices.length > 0 ? (
-              <div className="mt-1.5 space-y-0.5 text-xs text-ink-soft">
-                {summary.servicePrices.map((sp) => (
-                  <p key={sp.actionKey}>
-                    <span className="font-semibold text-ink">{sp.label}:</span>{" "}
-                    vendor cost {sp.costCredits != null ? <>{sp.costCreditsApprox ? "≈" : ""}{fmt(sp.costCredits)} credits</> : "—"}
-                    {" "}({sp.costNativeLabel} · tracked {sp.sourceDateLabel})
-                    {sp.sellCredits != null && <> · we charge {fmt(sp.sellCredits)} credit{sp.sellCredits === 1 ? "" : "s"}</>}
-                    {sp.margin != null && <> · margin {sp.margin}%</>}
-                  </p>
-                ))}
-              </div>
-            ) : (
-              <p className="mt-1.5 text-xs text-ink-soft">No tracked prices for this vendor yet.</p>
-            )}
-          </div>
-
-          {/* 3 — Credits */}
-          <div>
-            <p className={partLabel}>Credits</p>
-            <p className="mt-1.5 text-sm">
-              {block.pooledOurCredits != null ? (
-                <>
-                  <span className="text-xl font-semibold">{fmt(block.pooledOurCredits)}</span>
-                  <span className="ml-1.5 text-xs font-medium text-ink-soft">
-                    BeeBlast credits pooled across {block.accountCount} account{block.accountCount === 1 ? "" : "s"}
-                  </span>
-                </>
-              ) : (
-                <span className="text-ink-soft">No balances recorded yet for this vendor.</span>
-              )}
+          )}
+          {block.multiAccountTerms === "banned" && (
+            <p className="rounded-xl bg-amber-50 px-4 py-3 text-xs font-medium text-amber-900 ring-1 ring-amber-200">
+              {block.multiAccountNote || `${name}'s terms do not allow more than one account — stacking is off for this vendor.`}
             </p>
-            {block.accounts.length > 0 && (
-              <div className="mt-1.5 space-y-0.5 text-xs text-ink-soft">
-                {block.accounts.map((a) => (
-                  <p key={a.accountKey}>
-                    <span className="font-medium text-ink">{a.label}:</span>{" "}
-                    {a.paidOurCredits != null || a.freeCountedOurCredits != null
-                      ? <>{fmt((a.paidOurCredits ?? 0) + (a.freeCountedOurCredits ?? 0))} BeeBlast credits left{a.freeExpired ? " (free pool expired — not counted)" : ""}</>
-                      : a.freeExpired
-                        ? "free pool expired — not counted"
-                        : "no balance recorded"}
-                  </p>
-                ))}
-              </div>
-            )}
-          </div>
+          )}
 
-          {/* 4 — Accounts */}
+          {/* 2 — Accounts */}
           <div>
             <p className={partLabel}>Accounts</p>
             <div className="divide-y divide-line">
@@ -1152,7 +1125,7 @@ function VendorSummaryBlock({
                   onChanged={onChanged} collapsible bare />
               ))}
             </div>
-            <AddAccountTail block={block} spec={spec} usedKeyRefs={usedKeyRefs} name={name} onChanged={onChanged} />
+            <AddAccountTail block={block} spec={spec} name={name} onChanged={onChanged} />
           </div>
         </div>
       )}
@@ -1343,6 +1316,18 @@ export default function AdminVendors({
   const router = useRouter();
   const specs = new Map(supportedVendors.map((v) => [v.vendor, v]));
   const refresh = () => router.refresh();
+
+  // Attach redesign: while any account is mid-hand-off (a pasted key
+  // waiting for the worker, a session waiting for sign-in), keep the
+  // page live — the card must flip to Connected by itself when the
+  // worker confirms, with no manual reload.
+  const anyWaiting = [...vendors, ...notRouted, ...sections.flatMap((s) => s.steps)]
+    .some((b) => b.accounts.some((a) => a.pickupPending || a.sessionWaiting));
+  useEffect(() => {
+    if (!anyWaiting) return;
+    const t = setInterval(() => router.refresh(), 8000);
+    return () => clearInterval(t);
+  }, [anyWaiting, router]);
   // AUD-279: the vendor-first view is the default — one block per
   // vendor, its accounts once each, credit bars up front. Routing is
   // one toggle away, same page, same data.

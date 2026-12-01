@@ -33,6 +33,9 @@
 //      and the router skips the account), per-(account x action)
 //      health, fallback order by priority, DB chains as the single
 //      source of truth, and trial steps serving samples only (§H)
+//  S19 Vertex endpoint construction + defaults pinned (the retired
+//      gemini-2.5-flash default 404'd both live AI features; the
+//      shared lib/vertex-endpoint.ts builder is asserted exactly)
 //
 // Run:  DATABASE_URL="file:/tmp/router-harness.db" npm run harness:router
 // (the npm script regenerates the Prisma client and compiles first).
@@ -866,6 +869,42 @@ async function main() {
   check("table delivery: row without a company is skipped in the column", delivered2?.status === "skipped", JSON.stringify(delivered2).slice(0, 160));
   delete process.env.ROUTER_AI_DOUBLE;
 
+  // ---- S19: Vertex endpoint + defaults (live 404 regression pin) ---------------------------
+  // Rev beeblast-00016-sml shipped both AI features dead: the adapters'
+  // default model gemini-2.5-flash was retired on Vertex on
+  // 20 Oct 2026 (retired model IDs return 404), and no current Flash
+  // model is served from the europe-west4 regional endpoint at all.
+  // The scratch walks never caught it — they run the test double.
+  // These checks pin the shared builder (lib/vertex-endpoint.ts) that
+  // BOTH adapters now use, so the URL/model cannot silently regress.
+  console.log("== S19 vertex endpoint construction ==");
+  {
+    const { resolveVertexConfig, buildVertexUrl, vertexHost, DEFAULT_VERTEX_LOCATION, DEFAULT_VERTEX_MODEL } =
+      await import("../lib/vertex-endpoint");
+    const dflt = resolveVertexConfig({});
+    check("vertex default location is the eu multi-region", dflt.location === "eu" && DEFAULT_VERTEX_LOCATION === "eu", `location=${dflt.location}`);
+    check("vertex default model is gemini-3.8-flash (2.5-flash retired 20 Oct 2026)", dflt.model === "gemini-3.8-flash" && DEFAULT_VERTEX_MODEL === "gemini-3.8-flash", `model=${dflt.model}`);
+    check("defaults + a project build the exact live URL",
+      buildVertexUrl(resolveVertexConfig({ VERTEX_PROJECT_ID: "p-123" })) ===
+        "https://aiplatform.eu.rep.googleapis.com/v1/projects/p-123/locations/eu/publishers/google/models/gemini-3.8-flash:generateContent",
+      buildVertexUrl(resolveVertexConfig({ VERTEX_PROJECT_ID: "p-123" })));
+    check("eu multi-region URL uses the .rep host",
+      buildVertexUrl({ project: "p-123", location: "eu", model: "gemini-3.8-flash" }) ===
+        "https://aiplatform.eu.rep.googleapis.com/v1/projects/p-123/locations/eu/publishers/google/models/gemini-3.8-flash:generateContent",
+      buildVertexUrl({ project: "p-123", location: "eu", model: "gemini-3.8-flash" }));
+    check("global URL uses the bare host",
+      buildVertexUrl({ project: "p-123", location: "global", model: "m" }) ===
+        "https://aiplatform.googleapis.com/v1/projects/p-123/locations/global/publishers/google/models/m:generateContent");
+    check("regional URL uses the <region>- host",
+      buildVertexUrl({ project: "p-123", location: "europe-west4", model: "m" }) ===
+        "https://europe-west4-aiplatform.googleapis.com/v1/projects/p-123/locations/europe-west4/publishers/google/models/m:generateContent");
+    check("us multi-region host is the .rep host", vertexHost("us") === "aiplatform.us.rep.googleapis.com");
+    const ovr = resolveVertexConfig({ VERTEX_PROJECT_ID: "p-9", VERTEX_LOCATION: "us-central1", VERTEX_MODEL: "custom-model" });
+    check("env overrides still win (project / location / model)",
+      ovr.project === "p-9" && ovr.location === "us-central1" && ovr.model === "custom-model",
+      JSON.stringify(ovr));
+  }
+
   // ---- S14: ledger reconciliation ---------------------------------------------------------
   console.log("== S14 ledger reconciliation ==");
   const totalCharged = (await prisma.routerJobRow.aggregate({ where: { job: { workspaceId: ws.id } }, _sum: { customerCharge: true } }))._sum.customerCharge ?? 0;
@@ -873,6 +912,74 @@ async function main() {
   check("balance == 500 grant - total row charges", round2(finalBalance) === round2(500 - totalCharged), `balance=${finalBalance} charged=${totalCharged}`);
   const lastEntry = await prisma.creditLedger.findFirst({ where: { workspaceId: ws.id }, orderBy: [{ createdAt: "desc" }, { id: "desc" }] });
   check("ledger tail matches the balance", lastEntry?.balanceAfter === finalBalance);
+
+  // ------------------------------------------------------------ S18
+  // Attach redesign: the key pickup queue — the platform half of
+  // the attach hand-off, exercised through the REAL route handlers
+  // and the lib the admin route uses. Worker auth (503 unconfigured,
+  // 401 wrong token), claim-once (the value leaves exactly once),
+  // delete-on-confirm, and expiry (an unclaimed value is deleted
+  // and the account tombstoned, so its card offers Sign in again
+  // instead of waiting forever).
+  {
+    const { POST: keyPickupsPOST } = await import("../app/api/worker/key-pickups/route");
+    const { POST: keyPickupConfirmPOST } = await import("../app/api/worker/key-pickups/confirm/route");
+    const { queueKeyPickup, claimKeyPickups, expireStalePickups, hasPendingPickup } = await import("../lib/router/key-pickup");
+    const savedToken = process.env.WORKER_TOKEN;
+    const acct = await prisma.vendorAccount.create({
+      data: { vendor: "Icypeas", label: "Account 9", accountKey: "s18-icypeas", apiKeyRef: "ICYPEAS_API_KEY_S18", connectionType: "api_key" },
+    });
+    const wreq = (token?: string) => new Request("http://test/api/worker/key-pickups", {
+      method: "POST",
+      headers: token ? { authorization: `Bearer ${token}`, "content-type": "application/json" } : { "content-type": "application/json" },
+      body: JSON.stringify({ workerId: "s18-worker" }),
+    });
+
+    delete process.env.WORKER_TOKEN;
+    let res = await keyPickupsPOST(wreq());
+    check("S18 pickup endpoint 503 when WORKER_TOKEN unset", res.status === 503);
+    process.env.WORKER_TOKEN = "s18-token";
+    res = await keyPickupsPOST(wreq("nope"));
+    check("S18 pickup endpoint 401 on a wrong token", res.status === 401);
+    res = await keyPickupsPOST(wreq("s18-token"));
+    let body = (await res.json()) as { pickups: unknown[] };
+    check("S18 claim with an empty queue returns no pickups", res.status === 200 && body.pickups.length === 0);
+
+    await queueKeyPickup({ accountId: acct.id, accountKey: "s18-icypeas", vendor: "Icypeas", apiKeyRef: "ICYPEAS_API_KEY_S18", keyValue: "s18-secret-value" });
+    check("S18 a queued pickup is pending", await hasPendingPickup(acct.id));
+    const row = await prisma.vendorKeyPickup.findFirst({ where: { accountId: acct.id } });
+    check("S18 the queued row carries the account's key name", row?.apiKeyRef === "ICYPEAS_API_KEY_S18");
+
+    res = await keyPickupsPOST(wreq("s18-token"));
+    const claimBody = (await res.json()) as { pickups: Array<{ apiKeyRef: string; keyValue: string }> };
+    check("S18 the worker claim returns the queued value once",
+      claimBody.pickups.length === 1 && claimBody.pickups[0].keyValue === "s18-secret-value" && claimBody.pickups[0].apiKeyRef === "ICYPEAS_API_KEY_S18");
+    res = await keyPickupsPOST(wreq("s18-token"));
+    body = (await res.json()) as { pickups: unknown[] };
+    check("S18 a second claim returns nothing (claim-once)", body.pickups.length === 0);
+
+    const claimed = await prisma.vendorKeyPickup.findFirst({ where: { accountId: acct.id } });
+    const cres = await keyPickupConfirmPOST(new Request("http://test/api/worker/key-pickups/confirm", {
+      method: "POST",
+      headers: { authorization: "Bearer s18-token", "content-type": "application/json" },
+      body: JSON.stringify({ workerId: "s18-worker", pickupId: claimed?.id }),
+    }));
+    check("S18 confirm answers ok", cres.status === 200);
+    check("S18 confirm deletes the pickup row", (await prisma.vendorKeyPickup.count({ where: { accountId: acct.id } })) === 0);
+
+    await queueKeyPickup({ accountId: acct.id, accountKey: "s18-icypeas", vendor: "Icypeas", apiKeyRef: "ICYPEAS_API_KEY_S18", keyValue: "s18-expiring-value" });
+    await prisma.vendorKeyPickup.updateMany({ where: { accountId: acct.id }, data: { expiresAt: new Date(Date.now() - 1000) } });
+    const swept = await expireStalePickups();
+    check("S18 the expiry sweep reports the dead pickup", swept.expired >= 1);
+    check("S18 the expired value is gone", (await prisma.vendorKeyPickup.count({ where: { accountId: acct.id } })) === 0);
+    const after = await prisma.vendorAccount.findUnique({ where: { id: acct.id } });
+    check("S18 expiry stamps the account's hand-off tombstone", after?.keyHandoffExpiredAt != null);
+    const claims = await claimKeyPickups("s18-worker");
+    check("S18 an expired pickup can never be claimed", claims.length === 0);
+
+    if (savedToken === undefined) delete process.env.WORKER_TOKEN; else process.env.WORKER_TOKEN = savedToken;
+    await prisma.vendorAccount.delete({ where: { id: acct.id } });
+  }
 
   console.log(`\n== HARNESS RESULT: ${passed} passed, ${failed} failed ==`);
   if (failures.length) console.log(`failed checks: ${failures.join(" | ")}`);
