@@ -15,5 +15,8 @@ export default async function ImportPage() {
     orderBy: { updatedAt: "desc" },
     select: { id: true, name: true, sourceType: true, _count: { select: { rows: true } } },
   });
-  return <ImportData initialTables={tables} />;
+  const hubspotCount = await prisma.connection.count({
+    where: { workspaceId: ctx.workspace.id, provider: "hubspot" },
+  });
+  return <ImportData initialTables={tables} hubspotConnected={hubspotCount > 0} />;
 }

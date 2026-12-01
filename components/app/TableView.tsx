@@ -113,7 +113,10 @@ function parseColumnState(raw: unknown): ColumnState {
 export default function TableView({
   table, initialRows, initialColumns, initialColumnState,
 }: {
-  table: { id: string; name: string; sourceType: string; sandboxOf?: string };
+  table: {
+    id: string; name: string; sourceType: string; sandboxOf?: string;
+    hubspot?: { listName: string; lastSyncAt: string | null; lastSyncUpdated: number | null };
+  };
   initialRows: RowData[];
   initialColumns: ColDef[];
   initialColumnState?: unknown;
@@ -162,6 +165,27 @@ export default function TableView({
   const [sandbox, setSandbox] = useState(isSandboxCopy);
   const [sandboxWelcome, setSandboxWelcome] = useState(false);
   const [sandboxBusy, setSandboxBusy] = useState(false);
+  // HubSpot sync-back state (only for tables imported from HubSpot).
+  const [hsSyncBusy, setHsSyncBusy] = useState(false);
+  const [hsLastSync, setHsLastSync] = useState<{ at: string; updated: number } | null>(
+    table.hubspot?.lastSyncAt
+      ? { at: table.hubspot.lastSyncAt, updated: table.hubspot.lastSyncUpdated ?? 0 }
+      : null,
+  );
+
+  async function syncToHubSpot() {
+    setHsSyncBusy(true);
+    const res = await fetch(`/api/tables/${table.id}/hubspot-sync`, { method: "POST" });
+    const j = await res.json().catch(() => ({}));
+    setHsSyncBusy(false);
+    if (!res.ok) { push("HubSpot sync failed", j.error || ""); return; }
+    setHsLastSync({ at: j.syncedAt, updated: j.updated });
+    const parts = [`${j.updated} contact${j.updated === 1 ? "" : "s"} updated in HubSpot.`];
+    if (j.unmatched) parts.push(`${j.unmatched} not found in HubSpot.`);
+    if (j.noResult) parts.push(`${j.noResult} row${j.noResult === 1 ? "" : "s"} had no result to sync yet.`);
+    if (j.errors?.length) parts.push(`${j.errors.length} could not be updated.`);
+    push("Results synced to HubSpot", parts.join(" "));
+  }
   const [reviewOpen, setReviewOpen] = useState(false);
   const [reviewChanges, setReviewChanges] = useState<Array<{ kind: string; summary: string }> | null>(null);
   // Toolbar (F7): filter / sort / search + Sculptor + bottom-bar tabs + gear.
@@ -971,7 +995,7 @@ export default function TableView({
         </span>
         {table.sourceType === "demo" && <span className="tag-beta">Sample data</span>}
         {isSandboxCopy && <span className="tag-beta">SANDBOX</span>}
-        <span className="ml-auto flex gap-2">
+        <span className="ml-auto flex flex-wrap justify-end gap-2">
           {isSandboxCopy ? (
             <>
               <button onClick={openReview} className="rounded-md border border-line bg-white px-2.5 py-1 text-xs font-medium hover:bg-[#f7f7f5]">Review changes</button>
@@ -986,6 +1010,23 @@ export default function TableView({
             >
               Sandbox Mode
             </button>
+          )}
+          {table.hubspot && !isSandboxCopy && (
+            <>
+              <button
+                onClick={syncToHubSpot}
+                disabled={hsSyncBusy}
+                title={table.hubspot.listName ? `Imported from the HubSpot list “${table.hubspot.listName}”` : "Imported from HubSpot"}
+                className="rounded-md bg-[#e8590c] px-2.5 py-1 text-xs font-medium text-white hover:bg-[#d9480f] disabled:opacity-50"
+              >
+                {hsSyncBusy ? "Syncing…" : "Sync results to HubSpot"}
+              </button>
+              {hsLastSync && (
+                <span className="hidden self-center text-xs text-ink-soft md:inline">
+                  Last synced {new Date(hsLastSync.at).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })} · {hsLastSync.updated} updated
+                </span>
+              )}
+            </>
           )}
           <button onClick={() => setSculptorOpen(true)} className="rounded-md border border-line bg-white px-2.5 py-1 text-xs font-medium hover:bg-[#f7f7f5]">Sculptor</button>
           <button onClick={() => setToolsOpen(true)} className="rounded-md bg-accent px-2.5 py-1 text-xs font-medium text-white hover:bg-accent-dark">Tools</button>

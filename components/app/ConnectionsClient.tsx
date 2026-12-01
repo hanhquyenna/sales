@@ -113,6 +113,7 @@ function RowActions({
   openEdit,
   openConnect,
   setPickerOpen,
+  onTest,
 }: {
   provider: ProviderDef;
   connection: ConnectionView | null;
@@ -122,6 +123,7 @@ function RowActions({
   openEdit: (c: ConnectionView, p: ProviderDef) => void;
   openConnect: (p: ProviderDef) => void;
   setPickerOpen: (v: boolean) => void;
+  onTest?: (c: ConnectionView) => void;
 }) {
   const menuId = connection ? connection.id : `new-${provider.key}`;
   return (
@@ -137,6 +139,12 @@ function RowActions({
         <div className="animate-pop absolute right-0 top-full z-50 mt-1 w-44 menu-panel">
           {connection ? (
             <>
+              {provider.key === "hubspot" && onTest && (
+                <button onClick={() => { setOpenMenu(null); onTest(connection); }} className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-[13px] hover:bg-cream">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" aria-hidden className="shrink-0 text-ink-soft"><path d="M3 12h4l2.5-6 4 12L16 12h5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
+                  Test connection
+                </button>
+              )}
               <button onClick={() => rowAction(connection, "default")} className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-[13px] hover:bg-cream">
                 <svg width="13" height="13" viewBox="0 0 24 24" fill="none" aria-hidden className="shrink-0 text-ink-soft"><circle cx="12" cy="12" r="9" stroke="currentColor" strokeWidth="1.8" /><path d="m8.5 12.2 2.4 2.4 4.6-4.8" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg>
                 Set as default
@@ -184,6 +192,42 @@ export default function ConnectionsClient({ initial, autoConnect }: { initial: C
   // it opens this confirm first, mirroring the Team revoke pattern.
   const [disconnectFor, setDisconnectFor] = useState<ConnectionView | null>(null);
   const [disconnecting, setDisconnecting] = useState(false);
+  // Live connection test (HubSpot): the result of calling the provider's
+  // API with the stored key, keyed by connection id. Saving a key alone
+  // no longer claims more than it proves - the test shows the truth.
+  const [testState, setTestState] = useState<Record<string, { busy: boolean; ok?: boolean; text?: string }>>({});
+
+  async function testConnection(c: ConnectionView) {
+    setTestState((prev) => ({ ...prev, [c.id]: { busy: true } }));
+    try {
+      const res = await fetch(`/api/settings/connections/${c.id}/test`, { method: "POST" });
+      const data = await res.json().catch(() => ({}));
+      if (data.ok) {
+        const bits = [`HubSpot account ${data.portalId}`];
+        if (data.accountType) bits.push(String(data.accountType).toLowerCase().replace(/_/g, " "));
+        if (data.dataHostingLocation) bits.push(String(data.dataHostingLocation).toUpperCase());
+        setTestState((prev) => ({ ...prev, [c.id]: { busy: false, ok: true, text: bits.join(" · ") } }));
+      } else {
+        setTestState((prev) => ({
+          ...prev,
+          [c.id]: { busy: false, ok: false, text: data.error ?? "Connection test failed." },
+        }));
+      }
+    } catch {
+      setTestState((prev) => ({ ...prev, [c.id]: { busy: false, ok: false, text: "Connection test failed." } }));
+    }
+  }
+
+  function testResultLine(c: ConnectionView) {
+    const t = testState[c.id];
+    if (!t) return null;
+    if (t.busy) return <span className="mt-1 block text-xs text-ink-soft">Testing connection…</span>;
+    return (
+      <span className={`mt-1 block text-xs ${t.ok ? "text-[#1a7f37]" : "text-red-700"}`}>
+        {t.ok ? `✓ ${t.text}` : `✕ ${t.text}`}
+      </span>
+    );
+  }
   // All dropdowns on this page (filter chips, Filters, row actions) share
   // the one openMenu state; give them the app-wide popover behaviour too:
   // Escape and outside clicks close an open menu instead of leaving it up.
@@ -484,6 +528,7 @@ export default function ConnectionsClient({ initial, autoConnect }: { initial: C
                   ) : (
                     <span className="pill pill-grey">● Disconnected</span>
                   )}
+                  {connection && testResultLine(connection)}
                 </td>
                 <td className="py-3 pr-3">
                   <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-md border border-line bg-[#f9f8f6] px-2 py-0.5 text-xs text-ink-soft">
@@ -506,6 +551,7 @@ export default function ConnectionsClient({ initial, autoConnect }: { initial: C
                     openEdit={openEdit}
                     openConnect={openConnect}
                     setPickerOpen={setPickerOpen}
+                    onTest={testConnection}
                   />
                 </td>
               </tr>
@@ -551,6 +597,7 @@ export default function ConnectionsClient({ initial, autoConnect }: { initial: C
                 openEdit={openEdit}
                 openConnect={openConnect}
                 setPickerOpen={setPickerOpen}
+                onTest={testConnection}
               />
             </div>
             <div className="mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-1.5 border-t border-line/60 pt-2.5 text-[13px] text-ink-soft">
@@ -564,6 +611,9 @@ export default function ConnectionsClient({ initial, autoConnect }: { initial: C
               </span>
               <span>Added by {connection ? connection.addedBy : "—"}</span>
             </div>
+            {connection && testState[connection.id] && (
+              <div className="mt-1.5">{testResultLine(connection)}</div>
+            )}
           </div>
         ))}
         {rows.length === 0 && (
