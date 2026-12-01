@@ -33,6 +33,23 @@
 // one corrective retry, and a claim that survives it is replaced by
 // a platform-written honest reply. Pure questions keep their
 // reply-only answers untouched.
+//
+// Round 2 (live rev 00023): the claim wording changed, the outcome
+// didn't — the model answered the same trim instruction with the
+// edited text presented IN the reply as a draft ("Here is a draft
+// of the Company Description trimmed by one sentence: …"), proposals
+// empty, no completion-claim wording at all. The guard fired, but
+// the corrective answer was the same draft with a trailing "Would
+// you like me to apply it?" — and the post-retry acceptance treated
+// ANY reply ending in "?" as a clarifying question, so the draft
+// sailed through. The acceptance is now structural: for an
+// edit-shaped instruction the only outcomes are >= 1 validated
+// proposal, a PURELY interrogative reply (isClarifyingQuestion —
+// every sentence a question; a draft wearing a trailing question
+// mark is an answer, not a question), or the platform honest reply.
+// The exchange also logs one structured line per chat (counts and
+// reason codes only — never message or section content) so the
+// next leak is diagnosable from the server log alone.
 
 import type { AiSection } from "./ai-context-draft";
 
@@ -92,31 +109,61 @@ export interface RefineProposal {
   body: string;
 }
 
-export function validateRefineProposals(rawProposals: unknown[], sections: AiSection[]): RefineProposal[] {
+export type RefineDropReason =
+  | "not_an_object"
+  | "unknown_section"
+  | "empty_body"
+  | "unknown_action"
+  | "missing_subsection_title"
+  | "subsection_limit"
+  | "unknown_subsection"
+  | "over_limit";
+
+// The detailed pass also reports WHY each raw proposal was dropped
+// (counts by reason code — the diagnosability the exchange log
+// below emits; the codes name shapes, never content). The validated
+// set is identical to validateRefineProposals: same checks, same
+// order, first failed check names the reason.
+export function validateRefineProposalsDetailed(
+  rawProposals: unknown[],
+  sections: AiSection[],
+): { proposals: RefineProposal[]; dropped: Partial<Record<RefineDropReason, number>> } {
   const proposals: RefineProposal[] = [];
-  for (const raw of rawProposals.slice(0, 5)) {
-    if (!raw || typeof raw !== "object") continue;
+  const dropped: Partial<Record<RefineDropReason, number>> = {};
+  const drop = (reason: RefineDropReason) => {
+    dropped[reason] = (dropped[reason] ?? 0) + 1;
+  };
+  rawProposals.forEach((raw, idx) => {
+    if (idx >= 5) return drop("over_limit");
+    if (!raw || typeof raw !== "object") return drop("not_an_object");
     const p = raw as Record<string, unknown>;
     const action = p.action;
     const sectionTitle = typeof p.section === "string" ? p.section : "";
     const section = sections.find((s) => s.title.toLowerCase() === sectionTitle.toLowerCase());
+    if (!section) return drop("unknown_section");
     const propBody = typeof p.body === "string" ? p.body.trim().slice(0, 5000) : "";
-    if (!section || !propBody) continue;
+    if (!propBody) return drop("empty_body");
     if (action === "replace_section") {
       proposals.push({ id: `prop-${proposals.length}-${Date.now()}`, action, sectionId: section.id, sectionTitle: section.title, body: propBody });
     } else if (action === "add_subsection") {
       const title = typeof p.title === "string" ? p.title.trim().slice(0, 100) : "";
-      if (!title) continue;
-      if ((section.subsections?.length ?? 0) >= 10) continue;
+      if (!title) return drop("missing_subsection_title");
+      if ((section.subsections?.length ?? 0) >= 10) return drop("subsection_limit");
       proposals.push({ id: `prop-${proposals.length}-${Date.now()}`, action, sectionId: section.id, sectionTitle: section.title, title, body: propBody });
     } else if (action === "replace_subsection") {
       const subTitle = typeof p.subsection === "string" ? p.subsection : "";
       const sub = (section.subsections ?? []).find((x) => x.title.toLowerCase() === subTitle.toLowerCase());
-      if (!sub) continue;
+      if (!sub) return drop("unknown_subsection");
       proposals.push({ id: `prop-${proposals.length}-${Date.now()}`, action, sectionId: section.id, sectionTitle: section.title, subsectionId: sub.id, subsectionTitle: sub.title, body: propBody });
+    } else {
+      return drop("unknown_action");
     }
-  }
-  return proposals;
+  });
+  return { proposals, dropped };
+}
+
+export function validateRefineProposals(rawProposals: unknown[], sections: AiSection[]): RefineProposal[] {
+  return validateRefineProposalsDetailed(rawProposals, sections).proposals;
 }
 
 // ---------------------------------------------------------------------------
@@ -147,11 +194,62 @@ export function claimsCompletedEdit(reply: string): boolean {
   return COMPLETED_EDIT_RE.test(reply ?? "");
 }
 
+// isClarifyingQuestion — the structural shape of a reply that asks
+// instead of answering: EVERY sentence in it is a question. This is
+// the only reply-only shape the guard accepts for an edit-shaped
+// instruction. A draft or statement followed by "shall I apply
+// it?" (the rev 00023 leak) contains declarative sentences, so it
+// is an answer wearing a question mark — not a clarifying question
+// — and never reaches the user. The test is the reply's shape, not
+// its wording: no phrase list to fall behind the model's phrasing.
+// Implementation: scan the sentence terminators — a [.!?] with any
+// closing quotes/brackets before the following whitespace or the
+// end of the text — and require every one of them to be a "?".
+// (Splitting naively on ". " misses the split when a quoted draft
+// ends `…serves." Would you…`, which is exactly the leak's shape.)
+export function isClarifyingQuestion(reply: string): boolean {
+  const t = (reply ?? "").trim();
+  if (!t || !t.endsWith("?")) return false;
+  const terminators = t.match(/[.!?](?=["'”’)\]]*(?:\s|$))/g);
+  return !!terminators && terminators.every((c) => c === "?");
+}
+
 // The platform-written honest answer used when an edit was asked for
 // but no concrete proposal could be produced: it says plainly that
 // nothing was changed — the opposite of the live defect's claim.
 export const REFINE_NO_EDIT_REPLY =
   "I couldn't turn that into a concrete edit this time — nothing was changed. Try rephrasing what you'd like changed, and I'll draft it here for your review.";
+
+// ---------------------------------------------------------------------------
+// Exchange diagnosability (round 2): the rev 00021/00023 leaks could
+// not be attributed because the model's raw output is never logged.
+// Every exchange now emits ONE server-side line — counts and reason
+// codes only: whether the instruction was edit-shaped, how many
+// generate calls ran, how many proposals were received / validated /
+// dropped (by RefineDropReason), the furthest guard stage reached,
+// whether the honest reply was substituted, and the outcome class.
+// No message text, no section titles or bodies, no user data — the
+// line is safe to keep in production logs.
+//   [refine] exchange {"edit":true,"calls":2,"received":1,"validated":0,"dropped":{"unknown_action":1},"stage":"guard_corrective","honest":true,"outcome":"honest_no_edit"}
+// ---------------------------------------------------------------------------
+
+export type RefineGuardStage = "initial" | "strict_retry" | "guard_corrective";
+export type RefineOutcome = "proposals" | "reply" | "clarifying" | "honest_no_edit" | "error_generate" | "error_unparseable";
+
+export interface RefineExchangeLog {
+  edit: boolean;
+  calls: number;
+  received: number;
+  validated: number;
+  dropped: Partial<Record<RefineDropReason, number>>;
+  stage: RefineGuardStage;
+  honest: boolean;
+  outcome: RefineOutcome;
+}
+
+export function logRefineExchange(log: RefineExchangeLog): void {
+  console.info(`[refine] exchange ${JSON.stringify(log)}`);
+}
 
 // ---------------------------------------------------------------------------
 // The guarded exchange the chat route runs. One generate → parse →
@@ -177,58 +275,103 @@ export async function answerRefineChat(deps: {
   sections: AiSection[];
 }): Promise<RefineChatResult> {
   const { generate, user, latestUserText, sections } = deps;
+  const editShaped = isEditInstruction(latestUserText);
 
-  const out = await generate(user, 0.4);
-  if (out.kind !== "hit") return { kind: "error", stage: "generate" };
+  // Per-exchange counters for the diagnosability line (counts only).
+  let calls = 0;
+  let received = 0;
+  let validated = 0;
+  const dropped: Partial<Record<RefineDropReason, number>> = {};
+  let stage: RefineGuardStage = "initial";
+  const gen = async (u: string, temperature: number): Promise<RefineGenerateOutcome> => {
+    calls += 1;
+    return generate(u, temperature);
+  };
+  const validateCounted = (raw: unknown[]): RefineProposal[] => {
+    received += raw.length;
+    const detail = validateRefineProposalsDetailed(raw, sections);
+    validated += detail.proposals.length;
+    for (const [reason, n] of Object.entries(detail.dropped)) {
+      const key = reason as RefineDropReason;
+      dropped[key] = (dropped[key] ?? 0) + (n ?? 0);
+    }
+    return detail.proposals;
+  };
+  const finish = (result: RefineChatResult, outcome: RefineOutcome, honest: boolean): RefineChatResult => {
+    logRefineExchange({ edit: editShaped, calls, received, validated, dropped, stage, honest, outcome });
+    return result;
+  };
+
+  const out = await gen(user, 0.4);
+  if (out.kind !== "hit") return finish({ kind: "error", stage: "generate" }, "error_generate", false);
 
   let parsed = parseRefineModelOutput(out.text);
   if (!parsed) {
-    const retry = await generate(
+    stage = "strict_retry";
+    const retry = await gen(
       `${user}\n\nIMPORTANT: your previous reply could not be read. Reply with ONLY the JSON object in the exact shape described — no prose before or after it, no markdown fences.`,
       0.2,
     );
     if (retry.kind === "hit") parsed = parseRefineModelOutput(retry.text);
-    if (!parsed) return { kind: "error", stage: "unparseable" };
+    if (!parsed) return finish({ kind: "error", stage: "unparseable" }, "error_unparseable", false);
   }
 
-  let proposals = validateRefineProposals(parsed.proposals, sections);
+  let proposals = validateCounted(parsed.proposals);
   let reply = parsed.reply;
+  let outcome: RefineOutcome = proposals.length > 0 ? "proposals" : "reply";
+  let honest = false;
 
   // False-success guard: the user asked for an edit, or the reply
   // claims one was made, and the validated proposal count is zero.
   // Either hole (reply-only JSON, or every proposal dropped in
   // validation) lands here — the claim must not reach the user.
-  if (proposals.length === 0 && (isEditInstruction(latestUserText) || claimsCompletedEdit(reply))) {
+  if (proposals.length === 0 && (editShaped || claimsCompletedEdit(reply))) {
+    stage = "guard_corrective";
     const sectionList = sections.map((s) => `"${s.title}"`).join(", ");
-    const corrective = await generate(
-      `${user}\n\nIMPORTANT: your previous answer proposed no usable edit, but the user asked for a change — and nothing in this chat is ever applied without a proposal the user reviews first. The hub sections are exactly: ${sectionList}. Answer again in the JSON shape: include at least one concrete proposal (the action, the exact section title from that list, and the full proposed body) that carries out the user's instruction. If you truly cannot make that edit, say so plainly in the reply — state that you could not make the edit and that nothing was changed — with an empty proposals array. Never claim in the reply that an edit has been made.`,
+    const corrective = await gen(
+      `${user}\n\nIMPORTANT: your previous answer proposed no usable edit, but the user asked for a change — and nothing in this chat is ever applied without a proposal the user reviews first. The hub sections are exactly: ${sectionList}. Answer again in the JSON shape: include at least one concrete proposal (the action, the exact section title from that list, and the full proposed body) that carries out the user's instruction. The edited text belongs INSIDE the proposal's "body" field for that section — never write the edited text, or a draft of it, into the "reply"; the reply is only a short note that the draft is ready for review below. If you truly cannot make that edit, say so plainly in the reply — state that you could not make the edit and that nothing was changed — with an empty proposals array. Never claim in the reply that an edit has been made.`,
       0.2,
     );
     let settled = false;
     if (corrective.kind === "hit") {
       const reparsed = parseRefineModelOutput(corrective.text);
       if (reparsed) {
-        const retryProposals = validateRefineProposals(reparsed.proposals, sections);
+        const retryProposals = validateCounted(reparsed.proposals);
         if (retryProposals.length > 0) {
           proposals = retryProposals;
           reply = reparsed.reply;
+          outcome = "proposals";
           settled = true;
-        } else if (!claimsCompletedEdit(reparsed.reply) && reparsed.reply.trim().endsWith("?")) {
-          // A genuine clarifying question is a legitimate answer to
-          // an edit instruction — it claims nothing and applies
-          // nothing.
+        } else if (!claimsCompletedEdit(reparsed.reply) && isClarifyingQuestion(reparsed.reply)) {
+          // A genuine clarifying question — purely interrogative,
+          // no draft or statement riding along — is a legitimate
+          // answer to an edit instruction: it claims nothing,
+          // presents no edit as done or drafted, and applies
+          // nothing. Any other reply-only shape (a draft presented
+          // in the reply, with or without a trailing question) is
+          // NOT accepted for an edit-shaped instruction: it falls
+          // through to the honest reply below.
           reply = reparsed.reply;
+          outcome = "clarifying";
           settled = true;
         }
       }
     }
-    if (!settled) reply = REFINE_NO_EDIT_REPLY;
+    if (!settled) {
+      reply = REFINE_NO_EDIT_REPLY;
+      outcome = "honest_no_edit";
+      honest = true;
+    }
   }
 
   if (!reply) {
     reply = proposals.length > 0
       ? "Here are the edits I drafted — review them below before applying anything."
       : REFINE_NO_EDIT_REPLY;
+    if (proposals.length === 0) {
+      outcome = "honest_no_edit";
+      honest = true;
+    }
   }
-  return { kind: "ok", reply, proposals };
+  return finish({ kind: "ok", reply, proposals }, outcome, honest);
 }

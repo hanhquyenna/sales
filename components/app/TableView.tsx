@@ -2754,8 +2754,8 @@ export default function TableView({
             </p>
             <p className="mt-2 rounded-lg bg-cream px-3 py-2 text-sm font-medium">
               {upgradeType === "call"
-                ? "Nothing is charged to place this order - credits are deducted when the call is booked (invitation sent and accepted). If your balance is below the order price then, top up first."
-                : "Nothing is charged to place this order - credits are deducted only when the meeting is held and qualifies. If your balance is below the order price then, top up first."}
+                ? "Nothing is charged to place this order - credits are deducted when the call is booked (invitation sent and accepted). If your balance is below the order price then, top up first. You can cancel within 20 minutes of placing the order."
+                : "Nothing is charged to place this order - credits are deducted only when the meeting is held and qualifies. If your balance is below the order price then, top up first. You can cancel within 20 minutes of placing the order."}
             </p>
             {/* SP-16: show the actual balance against the order price, and
                 warn plainly when the order cannot be paid. Placing is still

@@ -180,7 +180,9 @@ export interface HubSpotDraftEvidence {
 // populated it. A field a source does not support stays empty; no
 // value is ever invented to fill one. (The website supports none of
 // these reliably — its contribution stays in the prose.) Rendering
-// the prose FROM these fields and editing them is AUD-265.
+// the prose FROM these fields and editing them is AUD-265. The
+// hub-input registry (lib/standard-inputs.ts) extends the shape with
+// the remaining targeting fields, present-but-empty from the draft.
 
 export interface IcpFields {
   industries: string[];
@@ -188,7 +190,23 @@ export interface IcpFields {
   companySize: string; // exactly as the provider reports it (count or bracket)
   jobTitles: string[];
   seniorityLevels: string[];
+  // Standardized-registry extension (hub-input Slice 1): the remaining
+  // targeting fields (T6–T11 in lib/standard-inputs.ts). No draft source
+  // supports them today, so the draft writes them present-but-empty —
+  // the registry accessor reads one shape whether or not a draft ran,
+  // and a value is still never invented to fill one.
+  suppression: string[];
+  disqualifiers: string;
+  buyingSignals: string[];
+  businessModel: string;
+  revenueRange: string;
+  technologies: string[];
   fieldSources: Record<string, string[]>; // field name -> ["hubspot" | "company"]
+  // Per-field meta (brief §3.2), merged alongside fieldSources:
+  // fieldSources answers "where did the draft get this", fieldMeta
+  // answers "what is the current value's source and when did a human
+  // last stand behind it". Draft-written fields are never confirmed.
+  fieldMeta: Record<string, { source: string; updatedAt: string; confirmedAt: string | null }>;
   updatedAt: string;
 }
 
@@ -251,7 +269,20 @@ export function buildIcpFields(src: { hubspot?: HubSpotDraftEvidence | null; com
   );
   mark("seniorityLevels", "hubspot", seniorityLevels.length > 0);
 
-  return { industries, locations, companySize, jobTitles, seniorityLevels, fieldSources, updatedAt: new Date().toISOString() };
+  const now = new Date().toISOString();
+  const fieldMeta: IcpFields["fieldMeta"] = {};
+  for (const [field, sources] of Object.entries(fieldSources)) {
+    if (sources.length === 0) continue;
+    fieldMeta[field] = { source: sources[0], updatedAt: now, confirmedAt: null };
+  }
+
+  return {
+    industries, locations, companySize, jobTitles, seniorityLevels,
+    // T6–T11: present-but-empty — no source supports them (see above).
+    suppression: [], disqualifiers: "", buyingSignals: [],
+    businessModel: "", revenueRange: "", technologies: [],
+    fieldSources, fieldMeta, updatedAt: now,
+  };
 }
 
 export interface CompanyFacts {

@@ -5,6 +5,8 @@ import { fieldCls } from "@/components/ui/fields";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { filterPreviewRows, findTableName } from "@/lib/demo";
+import { identityKeys } from "@/lib/dedupe";
+import { canonicalRecord, storeKindForFind, storeNoun } from "@/lib/store-shared";
 import { creditWord, fmtCredits } from "@/lib/pricing";
 import {
   TEXT_OPERATORS, COUNTRY_OPERATORS, COUNT_OPERATORS, TENURES,
@@ -271,6 +273,16 @@ export default function FindForm({ kind, variant = "standard" }: { kind: "compan
   // (new / already there / total) before any credit moves.
   const [appendPreview, setAppendPreview] = useState<{ tableId: string; tableName: string; tableRows: number; total: number; added: number; skipped: number; perRow: number; charged: number; balance: number } | null>(null);
   const [previewingId, setPreviewingId] = useState<string | null>(null);
+  // AUD-287 Slice 1: the saved-store destination. `storeOwned` aligns
+  // with previewRows (true = already in People/Companies) and comes from
+  // POST /api/store/check whenever the preview set changes; null means
+  // "not checked" — the screen then shows no tags and claims nothing.
+  // `storePlan` is the save-preview the destination menu quotes (the
+  // same plan the save performs); null = not loaded or the call failed,
+  // in which case the menu item shows no counts and never guesses.
+  const [storeOwned, setStoreOwned] = useState<boolean[] | null>(null);
+  const [storePlan, setStorePlan] = useState<{ total: number; added: number; alreadyOwned: number; unkeyed: number } | null>(null);
+  const [storeSaving, setStoreSaving] = useState(false);
   const [criteriaOpen, setCriteriaOpen] = useState(true);
   const [criteriaBodyOpen, setCriteriaBodyOpen] = useState(true);
   const [suggestedHidden, setSuggestedHidden] = useState(false);
@@ -874,11 +886,100 @@ export default function FindForm({ kind, variant = "standard" }: { kind: "compan
     router.refresh();
   }
 
+  // AUD-287 Slice 1: already-owned check — fires when the preview rows
+  // load, BEFORE any save or run (Flow C2 step 1). The client posts the
+  // rows' canonical identity keys (the same computation the save
+  // performs server-side); a failed check clears the tags rather than
+  // claiming ownership it could not verify.
+  const storeKind = storeKindForFind(kind);
+  const shelfNoun = storeNoun(storeKind);
+  const storeRowsKey = useMemo(
+    () => JSON.stringify(previewRows.map((r) => identityKeys(canonicalRecord(storeKind, r)))),
+    [previewRows, storeKind],
+  );
+  useEffect(() => {
+    if (previewRows.length === 0) { setStoreOwned(null); return; }
+    let live = true;
+    const t = setTimeout(() => {
+      void (async () => {
+        try {
+          const res = await fetch("/api/store/check", {
+            method: "POST", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ kind, keySets: JSON.parse(storeRowsKey) as string[][] }),
+          });
+          const j = await res.json().catch(() => ({}));
+          if (live && res.ok && Array.isArray(j.owned)) setStoreOwned(j.owned as boolean[]);
+          else if (live) setStoreOwned(null);
+        } catch { if (live) setStoreOwned(null); }
+      })();
+    }, 250);
+    return () => { live = false; clearTimeout(t); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [storeRowsKey, kind]);
+  const storeOwnedCount = storeOwned ? storeOwned.filter(Boolean).length : 0;
+
+  // The destination menu quotes the save BEFORE it happens: the
+  // save-preview endpoint runs the same plan function as the save
+  // itself, so the quoted counts are the performed counts.
+  async function loadStorePlan() {
+    try {
+      const res = await fetch("/api/store/save-preview", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ kind, filters }),
+      });
+      const j = await res.json().catch(() => ({}));
+      if (res.ok) setStorePlan({ total: j.total, added: j.added, alreadyOwned: j.alreadyOwned, unkeyed: j.unkeyed });
+      else setStorePlan(null);
+    } catch { setStorePlan(null); }
+  }
+
+  // "Save to People" / "Save to Companies": the preview rows land in
+  // the saved store, deduped server-side, free. Saving is not a
+  // navigation — he stays on the Find screen (Flow C1 step 3). An
+  // all-owned save is a plain statement, never a silent no-op
+  // (Flow C2 step 3).
+  async function saveToStoreAction() {
+    const unit = storeKind === "person" ? "people" : "companies";
+    if (previewRows.length === 0) { push("Nothing to save", "Add filters to find rows first."); return; }
+    if (storePlan && storePlan.added === 0) {
+      setSaveDestOpen(false);
+      push(`All ${storePlan.total} already in ${shelfNoun}`, "Nothing new to save — and saving is free either way.");
+      return;
+    }
+    setStoreSaving(true);
+    try {
+      const res = await fetch("/api/store/save", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ kind, filters }),
+      });
+      const j = await res.json().catch(() => ({}));
+      if (!res.ok) { push("Could not save", j.message || j.error || "Try again."); return; }
+      setSaveDestOpen(false);
+      const unkeyedNote = j.unkeyed > 0
+        ? ` ${j.unkeyed} ${j.unkeyed === 1 ? "record has" : "records have"} no email, LinkedIn or company domain — they can't be recognised as duplicates later.`
+        : "";
+      if (j.added === 0) {
+        push(`All ${j.total} already in ${shelfNoun}`, "Nothing new to save — and saving is free either way." + unkeyedNote);
+      } else if (j.alreadyOwned > 0) {
+        push(`Saved to ${shelfNoun}`, `${j.added} saved to ${shelfNoun} · ${j.alreadyOwned} already in ${shelfNoun} — skipped, not charged.` + unkeyedNote);
+      } else {
+        push(`Saved to ${shelfNoun}`, `${j.added} ${unit} saved to ${shelfNoun} · Free.` + unkeyedNote);
+      }
+      // The saved rows are owned now: drop the stale plan and mark the
+      // preview owned in place; the check re-runs on the next change.
+      setStorePlan(null);
+      setStoreOwned(previewRows.map(() => true));
+    } finally {
+      setStoreSaving(false);
+    }
+  }
+
   // AUD-218: "Save to existing table" — Clay's People Continue offers
   // "Save to new table" / "Save to existing table" (plus "Save to People"
-  // and "Save to workflow", neither of which has a target in this app —
-  // no People table and no workflow feature — so the menu lists only the
-  // two buildable destinations). Appending reuses the decided import
+  // and "Save to workflow"). AUD-287 Slice 1 adds the store destination
+  // ("Save to People" / "Save to Companies", above); "Save to workflow"
+  // still has no target in this app — there is no workflow feature — so
+  // it is deliberately not listed. Appending reuses the decided import
   // dedup rule (lib/dedupe.ts) against the destination table.
   // SP-07: saving is free — no charge is quoted or made.
   async function loadTables() {
@@ -1732,7 +1833,7 @@ export default function FindForm({ kind, variant = "standard" }: { kind: "compan
                   kind === "companies" ? (
                     <tr key={i} className="border-b border-line/60 hover:bg-[#f9f8f6]">
                       <td className="whitespace-nowrap px-3 py-2 text-ink-soft">{i + 1}</td>
-                      <td className="max-w-[220px] truncate whitespace-nowrap px-3 py-2 font-medium">{r.company}</td>
+                      <td className="max-w-[220px] truncate whitespace-nowrap px-3 py-2 font-medium">{r.company}{storeOwned?.[i] && (<span className="ml-2 rounded border border-line bg-[#f9f8f6] px-1.5 py-0.5 align-middle text-[11px] font-medium text-ink-soft">In {shelfNoun}</span>)}</td>
                       <td className="max-w-[260px] truncate whitespace-nowrap px-3 py-2 text-ink-soft">{r.description}</td>
                       <td className="max-w-[180px] truncate whitespace-nowrap px-3 py-2">{r.industry}</td>
                       <td className="max-w-[120px] truncate whitespace-nowrap px-3 py-2">{r.size} employees</td>
@@ -1741,7 +1842,7 @@ export default function FindForm({ kind, variant = "standard" }: { kind: "compan
                   ) : (
                     <tr key={i} className="border-b border-line/60 hover:bg-[#f9f8f6]">
                       <td className="whitespace-nowrap px-3 py-2 text-ink-soft">{i + 1}</td>
-                      <td className="max-w-[220px] truncate whitespace-nowrap px-3 py-2 font-medium">{r.person}</td>
+                      <td className="max-w-[220px] truncate whitespace-nowrap px-3 py-2 font-medium">{r.person}{storeOwned?.[i] && (<span className="ml-2 rounded border border-line bg-[#f9f8f6] px-1.5 py-0.5 align-middle text-[11px] font-medium text-ink-soft">In {shelfNoun}</span>)}</td>
                       <td className="max-w-[260px] truncate whitespace-nowrap px-3 py-2">
                         {r.title} · {r.company}
                       </td>
@@ -1760,13 +1861,16 @@ export default function FindForm({ kind, variant = "standard" }: { kind: "compan
           <div className="mt-3 flex items-center gap-4 border-t border-line px-1 py-3 text-ink">
             <div>
               <div className="text-base font-semibold">{previewMatched} {previewMatched === 1 ? "match" : "matches"}</div>
-              <div className="text-xs text-ink-soft">Showing {previewRows.length} {previewRows.length === 1 ? "row" : "rows"} in the preview</div>
+              <div className="text-xs text-ink-soft">Showing {previewRows.length} {previewRows.length === 1 ? "row" : "rows"} in the preview{storeOwnedCount > 0 ? ` · ${storeOwnedCount} already in your ${shelfNoun}` : ""}</div>
             </div>
-            {/* AUD-218: Clay's Continue is a destination menu — "Save to
-                existing table" first, then "Save to new table" (Clay's
-                People menu also lists "Save to People" and "Save to
-                workflow"; neither has a target in this app, so they are
-                deliberately not listed).
+            {/* AUD-218: Clay's Continue is a destination menu. AUD-287
+                Slice 1: the store destination sits at the TOP — "Save to
+                People" / "Save to Companies" with Clay's sub-line
+                ("Excludes results already in People · N new · Free") —
+                then "Save to existing table", then "Save to new table"
+                (the AUD-218 relative order is preserved). "Save to
+                workflow" is not listed: there is no workflow feature to
+                save to.
                 AUD-243: the whole save control is disabled while the
                 preview has 0 rows, so opening the builder can never
                 persist an empty table or a +0 ledger entry.
@@ -1779,7 +1883,7 @@ export default function FindForm({ kind, variant = "standard" }: { kind: "compan
               <button onClick={createTable} disabled={creating || appendingId !== null || previewRows.length === 0} className="flex h-8 items-center rounded-l-md bg-accent px-4 text-sm font-medium text-white hover:bg-accent-dark disabled:opacity-50">
                 {creating ? "Creating…" : `Create table · ${previewRows.length} ${previewRows.length === 1 ? "row" : "rows"} · Free`}
               </button>
-              <button type="button" onClick={() => { setSaveDestView("menu"); setSaveDestOpen((v) => !v); if (!saveDestOpen) void loadTables(); }} disabled={creating || appendingId !== null || previewRows.length === 0} aria-expanded={saveDestOpen} aria-haspopup="menu" aria-label="More save options"
+              <button type="button" onClick={() => { setSaveDestView("menu"); setSaveDestOpen((v) => !v); if (!saveDestOpen) { void loadTables(); void loadStorePlan(); } }} disabled={creating || appendingId !== null || previewRows.length === 0} aria-expanded={saveDestOpen} aria-haspopup="menu" aria-label="More save options"
                 className="flex h-8 items-center rounded-r-md border-l border-white/30 bg-accent px-2 text-sm font-medium text-white hover:bg-accent-dark disabled:opacity-50">
                 ▾
               </button>
@@ -1788,6 +1892,17 @@ export default function FindForm({ kind, variant = "standard" }: { kind: "compan
                   <span role="menu" className="absolute bottom-full right-0 z-30 mb-1 w-80 rounded-lg border border-line bg-white py-1 text-sm shadow-lg">
                     {saveDestView === "menu" ? (
                       <>
+                        <button type="button" role="menuitem" disabled={storeSaving} onClick={() => void saveToStoreAction()}
+                          className="block w-full px-3 py-2 text-left hover:bg-[#f9f8f6] disabled:opacity-50">
+                          <span className="block font-medium">{storeSaving ? "Saving…" : `Save to ${shelfNoun}`}</span>
+                          <span className="mt-0.5 block text-xs text-ink-soft">
+                            {storePlan
+                              ? storePlan.added === 0
+                                ? `All ${storePlan.total} already in ${shelfNoun} · Free`
+                                : `Excludes results already in ${shelfNoun} · ${storePlan.added} new · Free`
+                              : `Excludes results already in ${shelfNoun} · Free`}
+                          </span>
+                        </button>
                         <button type="button" role="menuitem" onClick={() => { setSaveDestView("tables"); void loadTables(); }}
                           className="block w-full px-3 py-2 text-left hover:bg-[#f9f8f6]">
                           <span className="block font-medium">Save to existing table</span>

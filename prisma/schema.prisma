@@ -87,6 +87,14 @@ model Workspace {
   // actually supports; never invented. See lib/ai-context-draft.ts
   // (buildIcpFields). Rendering/editing from these fields is AUD-265.
   aiIcpFields    String?
+  // Standardized-input registry (hub-input system, Slice 1): the offer
+  // + booking-setup fields of lib/standard-inputs.ts live here as JSON:
+  // { fields: { <key>: { value, source, updatedAt, confirmedAt } },
+  //   approvals: [{ scope: 'criteria'|'copy', at, orderId? }],
+  //   dataDefaults: { verifyAcceptance?: { value, source, updatedAt,
+  //   confirmedAt } } }. Targeting fields stay in aiIcpFields; this blob
+  // is read/written ONLY through lib/standard-inputs.ts.
+  aiBookingSetup String?
   betaEnrolled   Boolean        @default(false)
   // Signup onboarding (AUD-126): Clay names the workspace and asks
   // segmentation questions before the app opens. Accounts created after
@@ -114,6 +122,7 @@ model Workspace {
   notificationReads NotificationRead[]
   billingProfile BillingProfile?
   savedSearches SavedSearch[]
+  storeRecords  StoreRecord[]
 }
 
 // Workspace team membership. The workspace owner is always an Admin member
@@ -240,6 +249,30 @@ model TableColumn {
   // "{}" = defaults for the column's action.
   config    String    @default("{}")
   createdAt DateTime  @default(now())
+}
+
+// AUD-287 (saved store): one canonical record per real-world entity the
+// workspace chose to keep, on two shelves — People (kind "person") and
+// Companies (kind "company"). Tables are working surfaces; the store is
+// the kept set. Identity is the AUD-258 rule (lib/dedupe.ts identityKeys:
+// email OR LinkedIn URL OR company domain + name), recomputed on EVERY
+// write and stored in identityKeys so saves can dedupe against the whole
+// shelf in memory. Saving is FREE (SP-07). See lib/store.ts — the one
+// door every save path runs through.
+model StoreRecord {
+  id           String    @id @default(cuid())
+  workspaceId  String
+  workspace    Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  kind         String // person | company
+  data         String    @default("{}") // JSON: canonical fields (brief §2.2) + results (§2.3)
+  identityKeys String    @default("[]") // JSON string[] — identityKeys() of the canonical shape
+  source       String // find | table
+  sourceLabel  String    @default("") // "Find People" · the table's name
+  hubspotId    String    @default("") // HubSpot object id once pushed; later pushes update
+  createdAt    DateTime  @default(now()) // rendered as "In People/Companies since <date>"
+  updatedAt    DateTime  @updatedAt
+
+  @@index([workspaceId, kind])
 }
 
 model LookupCache {
@@ -671,6 +704,13 @@ model VendorProfile {
   connectionAccount String   @default("") // account / order email used, or its status ("No account yet")
   connectionSource  String   @default("") // research citation for the connection fields
   connectionDate    DateTime? // date of that source
+  // Required inputs (tracking only, seeded from research — "" = inputs
+  // not documented, which the router reads as NOT ROUTABLE, never as
+  // "requires nothing"): the standardized field keys (lib/standard-inputs.ts)
+  // a booking must carry before it may route to this vendor, as JSON text.
+  requiredInputs       String   @default("") // JSON array of standard field keys
+  requiredInputsSource String   @default("") // research citation for the input set
+  requiredInputsDate   DateTime? // date of that source
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
 }

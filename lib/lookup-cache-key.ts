@@ -11,7 +11,7 @@
 // - enrich_company is keyed on domain/company.
 // - everything else is keyed on person name + domain (AUD-221: split the
 //   name with post-nominals stripped first).
-import { splitPersonName } from "@/lib/names";
+import { splitPersonName } from "./names";
 
 /** First email-valued cell in a row's data (another column's result). */
 export function findFirstEmail(data: Record<string, any>): string | undefined {

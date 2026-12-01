@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { creditWord, fmtCredits, isLowBalance, TOPUP_PACKS, UPGRADES } from "@/lib/pricing";
+import type { ShellNotification } from "@/lib/shell-data";
 import { GuideOverlay } from "./Guide";
 import { useToasts } from "./Toasts";
 import { usePopoverDismiss } from "./usePopoverDismiss";
@@ -17,7 +18,7 @@ export interface ShellData {
   balance: number;
   planName: string;
   monthlyGrant: number;
-  notifications: Array<{ id: string; title: string; body: string; at: string; read: boolean }>;
+  notifications: ShellNotification[];
   guideDismissed: boolean;
 }
 
@@ -548,7 +549,11 @@ export default function AppShell({ data, children }: { data: ShellData; children
                   {visibleNotifs.map((n) => (
                     <li key={n.id}>
                       <button
-                        onClick={() => { if (!n.read) void markRead([n.id]); }}
+                        // SP-17 (1 Dec 2026): a notification takes the user
+                        // where it points (order -> its order page,
+                        // low-balance / ledger -> Usage). Clicking one used
+                        // to only mark it read and go nowhere - a dead end.
+                        onClick={() => { if (!n.read) void markRead([n.id]); setPanel(null); router.push(n.href); }}
                         className="block w-full rounded-xl px-3 py-2.5 text-left hover:bg-cream dark:hover:bg-[#2c2c2b]"
                       >
                         <span className="flex items-start gap-2">

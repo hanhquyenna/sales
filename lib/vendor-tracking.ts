@@ -76,6 +76,17 @@ export interface TrackedVendor {
   connectionAccount?: string; // account / order email used, or its status ("No account yet")
   connectionSource?: string;
   connectionDate?: string; // ISO date
+  // Required inputs — the standardized field keys (lib/standard-inputs.ts)
+  // a booking must carry before it may route to this vendor. Same rule as
+  // prices and terms: copied from a research file with a source + date
+  // (requiredInputsSource/requiredInputsDate); a vendor with NO documented
+  // set leaves this UNSET, which the router reads as "inputs unknown —
+  // not routable yet", never as "requires nothing" (absent ≠ empty).
+  requiredInputs?: string[];
+  requiredInputsPartial?: boolean; // the source's itemised list is incomplete — do not treat the set as complete
+  requiredInputsNote?: string; // intake facts that are not themselves Hub fields (approvals, delivery switches, defaults)
+  requiredInputsSource?: string;
+  requiredInputsDate?: string; // ISO date
   prices: TrackedPrice[];
 }
 
@@ -83,6 +94,7 @@ const SWEEP = "api_mcp_sweep.csv (28 Nov 2026)";
 const BOOK = "credit-price-book.csv (29 Nov 2026)";
 const LICENCE = "licence-gap-closure.md (29 Nov 2026)";
 const FIT = "vendor-input-fit-20261130/report.md (sources captured 29 Nov 2026)";
+const INPUTS = "vendor-inputs-table-20261201.md §2 (supplier pages re-read 2026-11-29)";
 const FIELDS = "needed_data_fields.csv (29 Nov 2026)";
 const OUTREACH = "first-outreach-drafts.md (29 Nov 2026)";
 const D28 = "2026-11-28";
@@ -358,6 +370,9 @@ const SEED_VENDORS: TrackedVendor[] = [
     connectionSource: `${FIT} + ${FIELDS} + ${OUTREACH}`,
     connectionDate: D29,
     termsSource: `${FIT} + ${FIELDS} + ${OUTREACH}`, termsDate: D29,
+    requiredInputs: ["industries", "locations", "companySize", "jobTitles", "suppression", "buyingSignals", "calendarLink", "timingWindow"],
+    requiredInputsNote: "Launch also requires the client to approve the criteria, email copy and call script first — a status (registry S1 launchApproval), not an input field.",
+    requiredInputsSource: `${INPUTS} L57 + ${FIT} §5`, requiredInputsDate: D29,
     prices: [
       { actionKey: "meeting", service: "Held meeting", price: 100, pricingModel: "per attended meeting", priceNote: "Published partner band $100–500 per attended meeting; floor shown. UK rate not confirmed", source: "first-outreach-drafts.md + credit-price-book.csv (29 Nov 2026)", sourceDate: D29 },
     ],
@@ -382,6 +397,8 @@ const SEED_VENDORS: TrackedVendor[] = [
     connectionSource: `${FIT} + part5-outcome-suppliers.csv (28 Nov 2026) + ${OUTREACH}`,
     connectionDate: D29,
     termsSource: `${FIT} + part5-outcome-suppliers.csv (28 Nov 2026) + ${OUTREACH}`, termsDate: D29,
+    requiredInputs: ["industries", "locations", "companySize", "jobTitles", "seniorityLevels", "suppression", "buyingSignals", "businessModel", "revenueRange", "technologies", "whatYouSell", "problemSolved", "dealSize", "positioning", "proofPoints", "toneRules", "calendarLink", "hostNameTitle", "hostLinkedin"],
+    requiredInputsSource: `${INPUTS} L58 + ${FIT} §5`, requiredInputsDate: D29,
     prices: [
       { actionKey: "meeting", service: "Held meeting", price: 99, pricingModel: "per attended meeting", priceNote: "Published band $99–499; floor shown. Segment-risk case: if our segment prices at $299, full base cost rises to ≈$325 (us-base-cost.md)", source: "first-outreach-drafts.md + credit-price-book.csv (29 Nov 2026)", sourceDate: D29 },
       { actionKey: "", service: "White-label platform seat", price: 29, pricingModel: "per month", priceNote: "≈$29/mo per partner seat (Oct 2026 read)", source: "part5-outcome-suppliers.csv (28 Nov 2026)", sourceDate: D28 },
@@ -406,6 +423,9 @@ const SEED_VENDORS: TrackedVendor[] = [
     connectionSource: `${FIT} + ${FIELDS} + ${OUTREACH}`,
     connectionDate: D29,
     termsSource: `${FIT} + ${FIELDS} + ${OUTREACH}`, termsDate: D29,
+    requiredInputs: ["industries", "locations", "companySize", "jobTitles", "buyingSignals", "calendarLink"],
+    requiredInputsNote: "Meetings are delivered into the client's CRM — served by the registry's crmDelivery switch (B9), a default-off preference, never a blocker.",
+    requiredInputsSource: `${INPUTS} L59 + ${FIT} §5`, requiredInputsDate: D29,
     prices: [
       { actionKey: "meeting", service: "Held meeting", price: null, pricingModel: "per attended meeting", priceNote: "Price never published — call-quoted only. A fixed fee was asked for on 29 Nov 2026", source: "first-outreach-drafts.md (29 Nov 2026)", sourceDate: D29 },
     ],
@@ -428,6 +448,8 @@ const SEED_VENDORS: TrackedVendor[] = [
     connectionSource: `${FIT} + ${FIELDS} + ${OUTREACH}`,
     connectionDate: D29,
     termsSource: `${FIT} + ${FIELDS} + ${OUTREACH}`, termsDate: D29,
+    requiredInputs: ["industries", "companySize", "jobTitles", "seniorityLevels", "dealSize", "calendarLink", "salesTeamReady"],
+    requiredInputsSource: `${INPUTS} L60 + ${FIT} §5`, requiredInputsDate: D29,
     prices: [
       { actionKey: "meeting", service: "Held meeting", price: 100, pricingModel: "per meeting", priceNote: "Published band $100–300 per meeting; floor shown; billing trigger unconfirmed (see terms)", source: "first-outreach-drafts.md (29 Nov 2026)", sourceDate: D29 },
       { actionKey: "", service: "Infrastructure fee", price: 200, pricingModel: "per month", priceNote: "$200/month, runs regardless of meeting volume", source: "needed_data_fields.csv (29 Nov 2026)", sourceDate: D29 },
@@ -451,6 +473,8 @@ const SEED_VENDORS: TrackedVendor[] = [
     connectionSource: `${FIT} + ${FIELDS}`,
     connectionDate: D29,
     termsSource: `${FIT} + ${FIELDS}`, termsDate: D29,
+    requiredInputs: ["industries", "locations", "companySize", "suppression", "disqualifiers", "calendarLink"],
+    requiredInputsSource: `${INPUTS} L61 + ${FIT} §5`, requiredInputsDate: D29,
     prices: [
       { actionKey: "meeting", service: "Held meeting (US)", price: 200, pricingModel: "per attended meeting", priceNote: "US rate $200 per held meeting, first meeting free", source: "sync-design.md — re-verified on arbyn site (29 Nov 2026)", sourceDate: D29 },
       { actionKey: "meeting", service: "Held meeting (UK)", price: 150, currency: "GBP", usdEquivalent: 200, pricingModel: "per attended meeting", priceNote: "UK rate £150 per held meeting, first meeting free. Credits use the US rate for the same service ($200, credit-price-book.csv row 11) as the USD equivalent — no FX rate invented", source: "sync-design.md — re-verified on arbyn site (29 Nov 2026)", sourceDate: D29 },
@@ -473,6 +497,10 @@ const SEED_VENDORS: TrackedVendor[] = [
     connectionSource: `${FIT} + ${FIELDS}`,
     connectionDate: D29,
     termsSource: `${FIT} + ${FIELDS}`, termsDate: D29,
+    requiredInputs: ["industries", "locations", "companySize", "jobTitles", "seniorityLevels", "whatYouSell", "calendarLink"],
+    requiredInputsPartial: true,
+    requiredInputsNote: "The supplier's itemised intake list is not published — this set is assembled from its 'qualification criteria agreed before launch' plus 'what you sell / who buys it' (the targeting group), and is marked partial: do not treat it as complete.",
+    requiredInputsSource: `${INPUTS} L64 + ${FIT} §5`, requiredInputsDate: D29,
     prices: [
       { actionKey: "call", service: "Booked discovery call", price: 100, pricingModel: "per booked call", priceNote: "$100 per qualified booked meeting, Basic tier $0/mo base", source: "us-base-cost.md / suppliers.csv (28 Nov 2026)", sourceDate: D28 },
     ],
@@ -514,6 +542,9 @@ const SEED_VENDORS: TrackedVendor[] = [
     connectionSource: `${FIELDS} + ${FIT}`,
     connectionDate: D29,
     termsSource: `${FIELDS} + ${FIT}`, termsDate: D29,
+    requiredInputs: ["industries", "locations", "companySize", "jobTitles", "seniorityLevels", "whatYouSell", "calendarLink"],
+    requiredInputsNote: "Its written definition of a qualified meeting is the booking confirm screen's acceptance summary (the order snapshot), not a Hub field; launch also requires the client to approve the copy first — a status (registry S1 launchApproval).",
+    requiredInputsSource: `${INPUTS} L63 + ${FIT} §5`, requiredInputsDate: D29,
     prices: [
       { actionKey: "", service: "Setup fee", price: 750, pricingModel: "one-off", priceNote: "USD 750 setup plus the first month of managed infrastructure, invoiced at signing; 3-month initial term", source: "needed_data_fields.csv (29 Nov 2026)", sourceDate: D29 },
       { actionKey: "", service: "Managed infrastructure", price: 249, pricingModel: "per month", priceNote: "USD 249–999/month by tier; floor shown", source: "needed_data_fields.csv (29 Nov 2026)", sourceDate: D29 },
@@ -536,6 +567,29 @@ const SEED_VENDORS: TrackedVendor[] = [
 // disjoint by construction — the sweep file marks seed vendors
 // ALREADY-TRACKED and only NEW rows were imported.
 export const TRACKED_VENDORS: TrackedVendor[] = [...SEED_VENDORS, ...SWEEP_VENDORS];
+
+// Required-input sets for documented vendors that live in the GENERATED
+// sweep file (vendor-tracking-sweep.ts is regenerated from the price
+// sweep, never hand-edited): the sets are hand-maintained research data,
+// so they overlay here, at the one composition point. Same source rule
+// as every set above (hub-input brief §3.4).
+const REQUIRED_INPUTS_OVERLAY: Record<string, Pick<TrackedVendor, "requiredInputs" | "requiredInputsPartial" | "requiredInputsNote" | "requiredInputsSource" | "requiredInputsDate">> = {
+  "Archangel Group Marketing": {
+    requiredInputs: ["industries", "locations", "dealSize", "calendarLink", "meetingCap"],
+    requiredInputsNote: "Availability ('when the client is free to take calls') is served by timezoneHours (B6) — a defaulted field, never a blocker. Launch also requires the client to approve the customer profile and outreach messaging — a status (registry S1 launchApproval).",
+    requiredInputsSource: `${INPUTS} L62 + ${FIT} §5`, requiredInputsDate: D29,
+  },
+  "Business Lead Agency": {
+    // Data-side list delivery (not an outcome supplier): included so a
+    // future list-delivery route reads the same registry.
+    requiredInputs: ["industries", "locations", "companySize", "jobTitles"],
+    requiredInputsSource: `${INPUTS} L65`, requiredInputsDate: D29,
+  },
+};
+for (const v of TRACKED_VENDORS) {
+  const overlay = REQUIRED_INPUTS_OVERLAY[v.vendor];
+  if (overlay) Object.assign(v, overlay);
+}
 
 // ---- Connection status (§AUD-152) ----
 // A tracked vendor maps to a Settings > Connections provider key only
@@ -603,6 +657,9 @@ export async function ensureVendorTracking(): Promise<void> {
       connectionMethod: v.connectionMethod ?? "", connectionAccount: v.connectionAccount ?? "",
       connectionSource: v.connectionSource ?? "",
       connectionDate: v.connectionDate ? new Date(v.connectionDate) : null,
+      requiredInputs: v.requiredInputs ? JSON.stringify(v.requiredInputs) : "",
+      requiredInputsSource: v.requiredInputsSource ?? "",
+      requiredInputsDate: v.requiredInputsDate ? new Date(v.requiredInputsDate) : null,
     };
     const storedProfile = profileByVendor.get(v.vendor);
     const profileSame = storedProfile !== undefined
@@ -630,7 +687,10 @@ export async function ensureVendorTracking(): Promise<void> {
       && sameStr(storedProfile.connectionMethod, profileData.connectionMethod)
       && sameStr(storedProfile.connectionAccount, profileData.connectionAccount)
       && sameStr(storedProfile.connectionSource, profileData.connectionSource)
-      && sameDay(storedProfile.connectionDate, profileData.connectionDate);
+      && sameDay(storedProfile.connectionDate, profileData.connectionDate)
+      && sameStr(storedProfile.requiredInputs, profileData.requiredInputs)
+      && sameStr(storedProfile.requiredInputsSource, profileData.requiredInputsSource)
+      && sameDay(storedProfile.requiredInputsDate, profileData.requiredInputsDate);
     if (!profileSame) {
       await prisma.vendorProfile.upsert({
         where: { vendor: v.vendor },

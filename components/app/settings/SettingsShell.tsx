@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 
 // Settings shell, after Clay's settings chrome: pale blue-grey rail
@@ -77,6 +77,9 @@ export interface SettingsNotification {
   body: string;
   at: string;
   read: boolean;
+  // SP-17 (1 Dec 2026): same href as lib/shell-data ShellNotification -
+  // an order opens its order page, low-balance / ledger opens Usage.
+  href: string;
 }
 
 export default function SettingsShell({
@@ -87,6 +90,7 @@ export default function SettingsShell({
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
+  const router = useRouter();
   const [wsOpen, setWsOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
@@ -108,6 +112,20 @@ export default function SettingsShell({
       method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ ids }),
     }).catch(() => { /* resyncs on next load */ });
+  }
+  // SP-17 (1 Dec 2026): opening a notification marks it read AND takes
+  // the user where it points. The settings list used to render plain text
+  // that did nothing on click - a dead end, same as the app shell's.
+  async function openNotification(n: SettingsNotification) {
+    if (!n.read) {
+      setNotifs((prev) => prev.map((x) => (x.id === n.id ? { ...x, read: true } : x)));
+      await fetch("/api/notifications/read", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ids: [n.id] }),
+      }).catch(() => { /* resyncs on next load */ });
+    }
+    setNotifOpen(false);
+    router.push(n.href);
   }
   const wsRef = useRef<HTMLDivElement>(null);
   const helpRef = useRef<HTMLDivElement>(null);
@@ -293,10 +311,16 @@ export default function SettingsShell({
                     ) : (
                       <ul className="max-h-[50vh] space-y-1 overflow-y-auto">
                         {visibleNotifs.map((n) => (
-                          <li key={n.id} className="rounded-xl bg-[#f7f7f5] px-3 py-2.5 dark:bg-[#2c2c2b]">
-                            <div className={`text-sm ${n.read ? "font-medium" : "font-semibold"}`}>{n.title}</div>
-                            <div className="mt-0.5 text-xs text-[#73726c] dark:text-[#a3a29b]">{n.body}</div>
-                            <div className="mt-1 text-[11px] text-[#73726c] dark:text-[#a3a29b]">{n.at}</div>
+                          <li key={n.id}>
+                            <button
+                              type="button"
+                              onClick={() => void openNotification(n)}
+                              className="block w-full rounded-xl bg-[#f7f7f5] px-3 py-2.5 text-left hover:bg-[#efefec] dark:bg-[#2c2c2b] dark:hover:bg-[#343432]"
+                            >
+                              <div className={`text-sm ${n.read ? "font-medium" : "font-semibold"}`}>{n.title}</div>
+                              <div className="mt-0.5 text-xs text-[#73726c] dark:text-[#a3a29b]">{n.body}</div>
+                              <div className="mt-1 text-[11px] text-[#73726c] dark:text-[#a3a29b]">{n.at}</div>
+                            </button>
                           </li>
                         ))}
                       </ul>

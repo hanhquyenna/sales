@@ -66,6 +66,23 @@
 //      00021) triggers the corrective retry; a claim that survives
 //      it is replaced by the honest no-edit reply; a pure question's
 //      reply-only answer passes through untouched
+//  S23b refine guard round 2 (live rev 00023): the same edit
+//      instruction answered with the edited text presented IN the
+//      reply as a draft (no claim wording), the corrective answer
+//      the same draft plus a trailing "shall I apply it?" — round
+//      1's endsWith("?") acceptance let it through as a "clarifying
+//      question". Now: for an edit-shaped instruction a reply-only
+//      answer is accepted only when PURELY interrogative (every
+//      sentence a question); any other draft-in-reply ends in the
+//      honest no-edit reply; drop-reason accounting + the counts-
+//      only exchange log line are pinned too
+//  S24 saved store (AUD-287 Slice 1): saveToStore is the one door —
+//      the plan the menu quotes is the save that runs (counts equal),
+//      dedupe on the canonical shape (email OR LinkedIn OR
+//      domain+name), a re-save adds zero and refreshes (a found email
+//      ADDS the email: key), keyless records are saved but counted
+//      out loud, shelves never cross-match, and saving is FREE
+//      (balance and ledger untouched)
 //
 // Run:  DATABASE_URL="file:/tmp/router-harness.db" npm run harness:router
 // (the npm script regenerates the Prisma client and compiles first).
@@ -1447,6 +1464,106 @@ async function main() {
     check("guard: a first-call transport failure stays the generate error stage", r8.kind === "error" && r8.stage === "generate");
   }
 
+  // ---- S23b: refine guard round 2 (live rev 00023 — the draft-in-reply leak) ----------------
+  // Live evidence: the SAME trim instruction was answered with the
+  // edited text presented IN the reply as a draft — "Here is a draft
+  // of the Company Description trimmed by one sentence: …" — no
+  // completion-claim wording, proposals empty. Round 1's guard
+  // fired, but the corrective answer was the same draft plus a
+  // trailing "Would you like me to apply it?", and the post-retry
+  // acceptance treated any reply ending in "?" as a clarifying
+  // question. The acceptance is now structural: for an edit-shaped
+  // instruction a reply-only answer passes only when PURELY
+  // interrogative (isClarifyingQuestion — every sentence a
+  // question); anything else ends in the honest no-edit reply.
+  console.log("== S23b refine guard round 2 (draft-in-reply) ==");
+  {
+    const { answerRefineChat, isClarifyingQuestion, validateRefineProposalsDetailed, REFINE_NO_EDIT_REPLY } = await import("../lib/refine-parse");
+    const { parseSections } = await import("../lib/ai-context-draft");
+    const sections = parseSections(JSON.stringify([
+      { id: "company-description", title: "Company Description", body: "We could not reach your website to read it, so this draft starts from what you told us. Add a short description of what Your Company sells and who it serves.", source: "draft", updatedAt: "2026-12-01T00:00:00.000Z" },
+      { id: "ideal-customer-profile", title: "Ideal Customer Profile", body: "Offices with 10 to 50 staff.", source: "draft", updatedAt: "2026-12-01T00:00:00.000Z" },
+    ]));
+    const TRIM = "Trim the company description down by one sentence.";
+    const TRIMMED = "Add a short description of what Your Company sells and who it serves.";
+    // The live shapes, verbatim in structure: the edited text lives
+    // in the reply, proposals empty, no claim keywords anywhere.
+    const DRAFT_ONLY = `{"reply": "Here is a draft of the Company Description trimmed by one sentence: \\"${TRIMMED}\\"", "proposals": []}`;
+    const DRAFT_PLUS_QUESTION = `{"reply": "Here is a draft of the Company Description trimmed by one sentence: \\"${TRIMMED}\\" Would you like me to apply it?", "proposals": []}`;
+    const GOOD_PROPOSAL = `{"reply": "Here's a trimmed draft of the Company Description — review it below before applying anything.", "proposals": [{"action": "replace_section", "section": "Company Description", "body": "${TRIMMED}"}]}`;
+
+    const stubGen = (answers: Array<{ kind: "hit"; text: string } | { kind: "error"; message: string }>) => {
+      const state = { calls: [] as Array<{ user: string; temperature: number }> };
+      const generate = async (user: string, temperature: number) => {
+        state.calls.push({ user, temperature });
+        return answers[Math.min(state.calls.length - 1, answers.length - 1)];
+      };
+      return { generate, state };
+    };
+    const hit = (text: string) => ({ kind: "hit" as const, text });
+
+    // the shape test itself: purely interrogative passes, anything
+    // carrying a statement or a draft does not — including the
+    // quoted-draft shape whose period hides inside closing quotes
+    check("shape: a single genuine question is clarifying", isClarifyingQuestion("Which sentence should I remove — the first one, about the website, or a different one?") === true);
+    check("shape: two questions are clarifying", isClarifyingQuestion("Remove the first sentence? Or the one about the website?") === true);
+    check("shape: a quoted draft plus a trailing question is NOT clarifying", isClarifyingQuestion(`Here is a draft of the Company Description trimmed by one sentence: "${TRIMMED}" Would you like me to apply it?`) === false);
+    check("shape: a statement plus a trailing question is NOT clarifying", isClarifyingQuestion("I can trim that for you. Which sentence should I remove?") === false);
+    check("shape: a plain statement is NOT clarifying", isClarifyingQuestion("Here is the trimmed text.") === false);
+
+    // THE LEAK: draft-in-reply on the first attempt AND on the
+    // corrective retry (trailing question and all) -> the honest
+    // no-edit reply is substituted; the draft never reaches the
+    // user; zero proposals; nothing was written anywhere
+    const leak = stubGen([hit(DRAFT_ONLY), hit(DRAFT_PLUS_QUESTION)]);
+    const rl = await answerRefineChat({ generate: leak.generate, user: "PROMPT", latestUserText: TRIM, sections });
+    check("guard r2: the live draft-in-reply shape triggers the corrective retry", rl.kind === "ok" && leak.state.calls.length === 2, `calls=${leak.state.calls.length}`);
+    check("guard r2: a surviving draft-in-reply is replaced by the honest no-edit reply", rl.kind === "ok" && rl.reply === REFINE_NO_EDIT_REPLY && rl.proposals.length === 0 && !rl.reply.includes("Here is a draft"), rl.kind === "ok" ? rl.reply.slice(0, 120) : rl.stage);
+    check("guard r2: the corrective instruction puts the edited text in the proposal body, not the reply", leak.state.calls.length === 2 && leak.state.calls[1].user.includes(`proposal's "body" field`) && leak.state.calls[1].user.includes("never write the edited text"));
+
+    // the same draft without the trailing question was already
+    // substituted in round 1 — pin the draft shape explicitly
+    const bare = stubGen([hit(DRAFT_ONLY), hit(DRAFT_ONLY)]);
+    const rb = await answerRefineChat({ generate: bare.generate, user: "PROMPT", latestUserText: TRIM, sections });
+    check("guard r2: a bare draft-in-reply on both attempts is replaced by the honest reply", rb.kind === "ok" && rb.reply === REFINE_NO_EDIT_REPLY && rb.proposals.length === 0);
+
+    // draft first, proper proposal on the corrective retry -> the
+    // proposal is what renders, with the trimmed body intact
+    const recovers = stubGen([hit(DRAFT_ONLY), hit(GOOD_PROPOSAL)]);
+    const rr = await answerRefineChat({ generate: recovers.generate, user: "PROMPT", latestUserText: TRIM, sections });
+    check("guard r2: a draft first attempt followed by a real proposal renders the proposal", rr.kind === "ok" && rr.proposals.length === 1 && rr.proposals[0].action === "replace_section" && rr.proposals[0].body === TRIMMED && !rr.reply.includes("Here is a draft"), rr.kind === "ok" ? JSON.stringify(rr.proposals).slice(0, 160) : rr.stage);
+
+    // drop-reason accounting: the detailed validation names why
+    // each unusable proposal was dropped (counts only downstream)
+    const detail = validateRefineProposalsDetailed([
+      { action: "edit_section", section: "Company Description", body: TRIMMED },
+      { action: "replace_section", section: "No Such Section", body: TRIMMED },
+      { action: "replace_section", section: "Company Description", body: "   " },
+      { action: "replace_section", section: "Company Description", body: TRIMMED },
+    ], sections);
+    check("guard r2: drop reasons are counted by code", detail.proposals.length === 1 && detail.dropped.unknown_action === 1 && detail.dropped.unknown_section === 1 && detail.dropped.empty_body === 1, JSON.stringify(detail.dropped));
+
+    // the exchange log line: exactly one per exchange, counts and
+    // codes only — it must carry the numbers that attribute the
+    // exchange and NONE of the content (no draft text, no section
+    // titles, no user wording)
+    const logged: string[] = [];
+    const origInfo = console.info;
+    console.info = (...args: unknown[]) => { logged.push(args.map(String).join(" ")); };
+    try {
+      const loggedCase = stubGen([hit(DRAFT_ONLY), hit(DRAFT_PLUS_QUESTION)]);
+      await answerRefineChat({ generate: loggedCase.generate, user: "PROMPT", latestUserText: TRIM, sections });
+    } finally {
+      console.info = origInfo;
+    }
+    const line = logged.find((l) => l.startsWith("[refine] exchange "));
+    let logObj: Record<string, unknown> | null = null;
+    try { logObj = line ? JSON.parse(line.slice("[refine] exchange ".length)) : null; } catch { logObj = null; }
+    check("guard r2: one structured exchange log line is emitted", logged.length === 1 && !!logObj, `lines=${logged.length}`);
+    check("guard r2: the log line carries counts, stage and the honest flag", !!logObj && logObj.edit === true && logObj.calls === 2 && logObj.received === 0 && logObj.validated === 0 && logObj.stage === "guard_corrective" && logObj.honest === true && logObj.outcome === "honest_no_edit", line ?? "none");
+    check("guard r2: the log line contains no message or section content", !!line && !line.includes("Here is a draft") && !line.includes("Company Description") && !line.includes("Trim the company"), line ?? "none");
+  }
+
   // ---- S14: ledger reconciliation ---------------------------------------------------------
   console.log("== S14 ledger reconciliation ==");
   const totalCharged = (await prisma.routerJobRow.aggregate({ where: { job: { workspaceId: ws.id } }, _sum: { customerCharge: true } }))._sum.customerCharge ?? 0;
@@ -1521,6 +1638,89 @@ async function main() {
 
     if (savedToken === undefined) delete process.env.WORKER_TOKEN; else process.env.WORKER_TOKEN = savedToken;
     await prisma.vendorAccount.delete({ where: { id: acct.id } });
+  }
+
+  // ---- S24: saved store (AUD-287 Slice 1) --------------------------------
+  console.log("== S24 saved store: one door, canonical dedupe, free ==");
+  {
+    const { computeStoreSavePlan, saveToStore, checkStoreOwnership } = await import("../lib/store");
+    const { identityKeys } = await import("../lib/dedupe");
+    const { canonicalRecord } = await import("../lib/store-shared");
+
+    const s24user = await prisma.user.create({ data: { email: "s24@quarry-test.dev", name: "S24", passwordHash: "x" } });
+    const s24ws = await prisma.workspace.create({ data: { name: "S24 WS", ownerId: s24user.id } });
+    await prisma.$transaction((tx) => applyCredits(tx, s24ws.id, 150, SIGNUP_GRANT_REASON));
+    const ledgerBefore = await prisma.creditLedger.count({ where: { workspaceId: s24ws.id } });
+    const balBefore = await getBalance(s24ws.id);
+
+    // Find-preview-shaped people rows (flat base fields, as lib/demo
+    // produces them) plus one keyless record (bare name only).
+    const people = [
+      { person: "Sanne de Vries", title: "Hiring Manager", seniority: "Manager", company: "Van der Berg Hotels", domain: "vanderberghotels.nl", location: "Amsterdam, Netherlands", linkedin: "https://linkedin.com/in/sanne-de-vries" },
+      { person: "Bram Janssen", title: "Hiring Manager", seniority: "Founder", company: "Zuiderzee Stays Group", domain: "zuiderzeestays.nl", location: "Rotterdam, Netherlands", linkedin: "https://linkedin.com/in/bram-janssen" },
+      { person: "Keyless Person", title: "", seniority: "", company: "", domain: "", location: "", linkedin: "" },
+    ];
+
+    const plan1 = await computeStoreSavePlan(s24ws.id, "person", people);
+    check("S24 plan quotes 3 total / 3 new / 0 owned / 1 unkeyed, charged 0",
+      plan1.total === 3 && plan1.added === 3 && plan1.alreadyOwned === 0 && plan1.unkeyed === 1 && plan1.charged === 0,
+      JSON.stringify({ total: plan1.total, added: plan1.added, alreadyOwned: plan1.alreadyOwned, unkeyed: plan1.unkeyed }));
+    const save1 = await saveToStore(s24ws.id, "person", people, "find", "Find People");
+    check("S24 the performed save equals the quoted plan",
+      save1.added === plan1.added && save1.alreadyOwned === plan1.alreadyOwned && save1.unkeyed === plan1.unkeyed && save1.total === plan1.total);
+    check("S24 three records landed on the People shelf",
+      (await prisma.storeRecord.count({ where: { workspaceId: s24ws.id, kind: "person" } })) === 3);
+    const sanne = await prisma.storeRecord.findFirst({ where: { workspaceId: s24ws.id, kind: "person" }, orderBy: { createdAt: "asc" } });
+    const sanneKeys = JSON.parse(sanne?.identityKeys ?? "[]") as string[];
+    check("S24 the stored record carries linkedin + domain+name keys, source labelled",
+      sanneKeys.includes("linkedin:linkedin.com/in/sanne-de-vries") && sanneKeys.includes("domain+name:vanderberghotels.nl|sanne de vries") && sanne?.source === "find" && sanne?.sourceLabel === "Find People",
+      sanneKeys.join(","));
+
+    // Re-save of the same keyed people: zero new, both counted owned.
+    const keyed = people.slice(0, 2);
+    const plan2 = await computeStoreSavePlan(s24ws.id, "person", keyed);
+    check("S24 re-save plan: 0 new / 2 already owned",
+      plan2.added === 0 && plan2.alreadyOwned === 2, JSON.stringify({ added: plan2.added, alreadyOwned: plan2.alreadyOwned }));
+    const save2 = await saveToStore(s24ws.id, "person", keyed, "find", "Find People");
+    check("S24 re-save adds zero records",
+      save2.added === 0 && (await prisma.storeRecord.count({ where: { workspaceId: s24ws.id, kind: "person" } })) === 3);
+
+    // Refresh: the same person returns with a found email — the record
+    // is refreshed in place and GAINS the email: identity key.
+    const withEmail = [{ ...keyed[0], email: "sanne@vanderberghotels.nl", emailStatus: "verified" }];
+    const save3 = await saveToStore(s24ws.id, "person", withEmail, "find", "Find People");
+    const sanneAfter = await prisma.storeRecord.findFirst({ where: { workspaceId: s24ws.id, kind: "person" }, orderBy: { createdAt: "asc" } });
+    const sanneData = JSON.parse(sanneAfter?.data ?? "{}") as Record<string, any>;
+    const sanneKeysAfter = JSON.parse(sanneAfter?.identityKeys ?? "[]") as string[];
+    check("S24 refresh merges in place (no new record) and adds the email key",
+      save3.added === 0 && save3.refreshed === 1 && sanneData.email === "sanne@vanderberghotels.nl" && sanneKeysAfter.includes("email:sanne@vanderberghotels.nl"),
+      JSON.stringify({ refreshed: save3.refreshed, email: sanneData.email, keys: sanneKeysAfter.join(",") }));
+    check("S24 an empty incoming value never erases a held one",
+      sanneData.title === "Hiring Manager");
+
+    // Ownership check: saved rows owned, a stranger not; and the check
+    // is kind-scoped — the same keys on the Companies shelf say no.
+    const keySets = keyed.map((r) => identityKeys(canonicalRecord("person", r)));
+    const own = await checkStoreOwnership(s24ws.id, "person", [...keySets, identityKeys(canonicalRecord("person", { person: "Stranger", company: "Nowhere Ltd", domain: "nowhere.example", linkedin: "https://linkedin.com/in/stranger" }))]);
+    check("S24 ownership check: saved rows owned, stranger not",
+      own.owned.length === 3 && own.owned[0] && own.owned[1] && !own.owned[2] && own.ownedCount === 2,
+      JSON.stringify(own.owned));
+    const ownWrongKind = await checkStoreOwnership(s24ws.id, "company", keySets);
+    check("S24 shelves never cross-match (people keys vs Companies shelf)",
+      ownWrongKind.ownedCount === 0);
+
+    // Companies shelf: same door, same rule.
+    const companies = [
+      { company: "Van der Berg Hotels", domain: "vanderberghotels.nl", industry: "Accommodation Services", size: "51-200", location: "Amsterdam, Netherlands", type: "Private company", description: "Accommodation Services company based in Amsterdam, Netherlands." },
+    ];
+    const cSave1 = await saveToStore(s24ws.id, "company", companies, "find", "Find Companies");
+    const cSave2 = await saveToStore(s24ws.id, "company", companies, "find", "Find Companies");
+    check("S24 companies: first save adds 1, second adds 0",
+      cSave1.added === 1 && cSave2.added === 0 && (await prisma.storeRecord.count({ where: { workspaceId: s24ws.id, kind: "company" } })) === 1);
+
+    // Saving is FREE: balance and ledger exactly as before every save.
+    check("S24 saving never moves credits (balance + ledger untouched)",
+      (await getBalance(s24ws.id)) === balBefore && (await prisma.creditLedger.count({ where: { workspaceId: s24ws.id } })) === ledgerBefore);
   }
 
   console.log(`\n== HARNESS RESULT: ${passed} passed, ${failed} failed ==`);

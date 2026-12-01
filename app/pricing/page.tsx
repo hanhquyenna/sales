@@ -95,7 +95,11 @@ const COMPARE_ROWS: Array<{ label: string; values: [CmpVal, CmpVal, CmpVal, CmpV
   { label: "Find companies and people", values: [true, true, true, true] },
   { label: "Find and verify work emails", values: [true, true, true, true] },
   { label: "Exports and audiences", values: [false, true, true, true] },
-  { label: "Upgrade orders: calls and meetings", values: [false, false, true, true] },
+  // SP-18 (1 Dec 2026): upgrade orders are available on EVERY plan -
+  // they are paid per result from top-up credits (2,250 a booked call,
+  // 3,990 a held meeting), not gated behind Growth. A Free account placed
+  // one with 0 charged at placement; the table used to say otherwise.
+  { label: "Upgrade orders: calls and meetings", values: [true, true, true, true] },
   { label: "API and CLI access", values: [false, false, true, true] },
   { label: "Priority run queue", values: [false, false, true, true] },
   { label: "Custom dispute windows", values: [false, false, false, true] },

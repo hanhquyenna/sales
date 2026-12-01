@@ -255,7 +255,12 @@ export const PLANS: Record<PlanKey, PlanDef> = {
     icon: "/art/icon-plan-growth.webp",
     blurb: "For teams filling tables every week.",
     creditsLine: "5,500 credits every month", infoBox: "5,500 credits a month", plus: "Everything in Launch, plus:",
-    features: ["Upgrade orders: calls and meetings", "API and CLI access", "Priority run queue"],
+    // SP-18 (1 Dec 2026): upgrade orders are NOT a Growth-only feature.
+    // They are a pay-per-result purchase on every plan, paid from top-up
+    // credits (2,250 a booked call, 3,990 a held meeting, 0 at placement) -
+    // a Free account can place one. Listing them here implied they were
+    // gated behind Growth; the plan comparison table states the same truth.
+    features: ["API and CLI access", "Priority run queue"],
     cta: "Start free trial", dark: true, recommended: true,
   },
   Enterprise: {

@@ -7,12 +7,15 @@ import { getBalance } from "@/lib/credits";
 import { disputeEndsAt, parseHistory, statusLabel, upgradeStage } from "@/lib/monitor";
 import { parseDefinition } from "@/lib/guarantee";
 import ResolveButtons from "@/components/app/ResolveButtons";
+import CancelOrderButton from "@/components/app/CancelOrderButton";
+import { ORDER_CANCEL_WINDOW_MS } from "@/lib/order-cancel";
 
 export const dynamic = "force-dynamic";
 
 const PILL: Record<string, string> = {
   received: "pill-grey", in_progress: "pill-yellow", booked: "pill-yellow",
   held: "pill-green", no_show: "pill-red", refunded: "pill-grey", failed: "pill-red",
+  cancelled: "pill-grey",
 };
 
 export default async function OrderDetail({ params }: { params: Promise<{ id: string }> }) {
@@ -37,6 +40,11 @@ export default async function OrderDetail({ params }: { params: Promise<{ id: st
   const notYetCharged =
     (order.type === "call" && ["received", "in_progress"].includes(order.status)) ||
     (order.type === "meeting" && ["received", "in_progress", "booked"].includes(order.status));
+  // AUD-290: the 20-minute cancellation window (owner decision 1 Dec 2026
+  // ~15:17). While it runs the page shows the live countdown; once it has
+  // passed the order is locked and the page says so.
+  const cancelWindowOver =
+    order.status === "received" && Date.now() - order.createdAt.getTime() > ORDER_CANCEL_WINDOW_MS;
 
   return (
     <div className="mx-auto max-w-3xl">
@@ -58,6 +66,17 @@ export default async function OrderDetail({ params }: { params: Promise<{ id: st
         <div className="mt-5 rounded-[24px] border border-[#d9a514] bg-[#fdf3d7] p-5 ring-1 ring-[#d9a514]/40">
           <div className="font-bold">Your balance ({fmtCredits(balance)} credits) is below this order&apos;s price ({fmtCredits(order.credits)} credits)</div>
           <p className="mt-1 text-sm">This order can&apos;t be paid until you top up — top up before the {order.type === "call" ? "call is booked" : "meeting is held"}.</p>
+        </div>
+      )}
+
+      {order.status === "received" && !cancelWindowOver && (
+        <CancelOrderButton orderId={order.id} createdAt={order.createdAt.toISOString()} />
+      )}
+
+      {order.status === "received" && cancelWindowOver && (
+        <div className="mt-5 rounded-[24px] bg-white p-5 ring-1 ring-line">
+          <div className="font-bold">Cancellation window ended</div>
+          <p className="mt-1 text-sm text-ink-soft">The 20-minute cancellation window has ended - the booking team has started work, so this order can no longer be cancelled.</p>
         </div>
       )}
 

@@ -75,6 +75,7 @@ export function upgradeStage(status: string, resolution?: string | null): { labe
     case "held": return { label: "Held", pill: "pill-green" };
     case "no_show": return { label: "No-show", pill: "pill-red" };
     case "refunded": return { label: "Refunded", pill: "pill-grey" };
+    case "cancelled": return { label: "Cancelled", pill: "pill-grey" };
     case "failed": return { label: "Failed", pill: "pill-red" };
     default: return { label: status, pill: "pill-grey" };
   }
@@ -90,6 +91,7 @@ export function statusLabel(status: string): string {
     case "held": return "Held";
     case "no_show": return "No-show - choose a replacement or close the order";
     case "refunded": return "Closed - nothing was charged";
+    case "cancelled": return "Cancelled within 20 minutes - nothing was charged";
     case "delivered": return "Delivered";
     case "done": return "Done";
     case "failed": return "Failed";

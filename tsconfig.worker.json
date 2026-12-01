@@ -26,7 +26,13 @@
     "lib/credits.ts",
     "lib/pricing.ts",
     "lib/vendors.ts",
+    "lib/store.ts",
+    "lib/store-shared.ts",
+    "lib/dedupe.ts",
+    "lib/lookup-cache-key.ts",
+    "lib/names.ts",
     "app/api/worker/**/*.ts",
-    "lib/vendor-tracking.ts"
+    "lib/vendor-tracking.ts",
+    "lib/standard-inputs.ts"
   ]
 }

@@ -94,7 +94,10 @@ export async function POST(req: Request) {
   // validated against the workspace's real sections, and the
   // false-success guard (rev 00021: a reply claiming an edit with
   // zero proposals behind it) retries once with a corrective
-  // instruction before settling on an honest no-edit reply. This
+  // instruction before settling on an honest no-edit reply. Each
+  // exchange emits one "[refine] exchange {…}" server log line
+  // (counts and drop-reason codes only — no content), so a leaked
+  // or dropped answer is diagnosable from the log alone. This
   // route only maps the exchange's two error stages onto the
   // existing honest copy.
   const result = await answerRefineChat({

@@ -7,6 +7,11 @@ export interface ShellNotification {
   body: string;
   at: string;
   read: boolean;
+  // SP-17 (1 Dec 2026): where the notification takes the user. Clicking
+  // one used to do nothing but mark it read (a dead end). An order opens
+  // its order page; a low-balance or ledger entry opens Usage, where the
+  // balance and the top-up packs live.
+  href: string;
 }
 
 // The notification list shown by the app shell header and by the settings
@@ -35,6 +40,7 @@ export async function buildNotifications(workspaceId: string, balance: number): 
           title: "⚠ Low balance",
           body: `Balance is ${fmtCredits(balance)} ${creditWord(balance)} - under 10% of your plan's ${fmtCredits(monthlyGrant)} monthly credits. Top up from the wallet or the Usage page to avoid interrupted runs.`,
           at: new Date().toLocaleString("en-GB"),
+          href: "/app/usage",
         }]
       : []),
     ...orders.map((o) => ({
@@ -42,6 +48,7 @@ export async function buildNotifications(workspaceId: string, balance: number): 
       title: `${o.type === "call" ? "Book discovery call" : "Book held meeting"} - ${o.personName}`,
       body: `Status: ${o.status}. Credits: ${fmtCredits(o.credits)}.`,
       at: o.updatedAt.toLocaleString("en-GB"),
+      href: `/app/orders/${o.id}`,
     })),
     ...ledger.map((l) => ({
       id: "l" + l.id,
@@ -50,6 +57,7 @@ export async function buildNotifications(workspaceId: string, balance: number): 
         : `−${fmtCredits(-l.amount)} credit${Math.abs(l.amount) === 1 ? "" : "s"}`,
       body: l.reason,
       at: l.createdAt.toLocaleString("en-GB"),
+      href: "/app/usage",
     })),
   ].slice(0, 10);
   return items.map((n) => ({ ...n, read: readIds.has(n.id) }));

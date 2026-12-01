@@ -100,10 +100,12 @@ const SECTIONS: Array<{ h: string; body: React.ReactNode }> = [
           final only at Held.
         </p>
         <p>
-          Order statuses change only on confirmation, never automatically. If a booked meeting does not happen, you
-          choose between a replacement booking at no extra charge and a full refund of the order in credits. An order
-          that fails is refunded automatically. A dispute window of 7 days runs from the moment a meeting is marked
-          Held; during that window you can dispute the delivery from the order page, and after it closes the charge
+          Order statuses change only on confirmation, never automatically. You can cancel an order
+          within 20 minutes of placing it - after that the booking team has started work and the
+          order locks. If a booked meeting does not happen, you choose between a replacement booking
+          at no extra charge and a full refund of the order in credits. An order that fails is refunded
+          automatically. A dispute window of 7 days runs from the moment a meeting is marked Held; during
+          that window you can dispute the delivery from the order page, and after it closes the charge
           is final. Enterprise plans may agree custom dispute windows.
         </p>
       </>
