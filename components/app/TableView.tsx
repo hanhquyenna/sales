@@ -43,7 +43,7 @@ const MENU_ITEM = "menu-item"; /* FIX WAVE F: shared menu-item token (28px rows)
 const MENU_ITEM_DANGER = "menu-item text-[#b3261e]";
 const MENU_PANEL = "menu-panel"; /* FIX WAVE F: shared overlay shell token */
 
-function MenuIcon({ name }: { name: "rename" | "edit" | "run" | "left" | "right" | "duplicate" | "sortAsc" | "sortDesc" | "filter" | "pin" | "hide" | "delete" }) {
+function MenuIcon({ name }: { name: "rename" | "edit" | "run" | "left" | "right" | "duplicate" | "sortAsc" | "sortDesc" | "filter" | "pin" | "hide" | "delete" | "copy" | "cut" | "paste" | "insertRow" }) {
   const paths: Record<string, React.ReactNode> = {
     rename: (<><path d="M12 20h9" /><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z" /></>),
     run: (<path d="M8 5v14l11-7z" />),
@@ -57,6 +57,10 @@ function MenuIcon({ name }: { name: "rename" | "edit" | "run" | "left" | "right"
     pin: (<><path d="M12 21s-6.5-5.3-6.5-10.3a6.5 6.5 0 0 1 13 0C18.5 15.7 12 21 12 21z" /><circle cx="12" cy="10.6" r="2.3" /></>),
     hide: (<><path d="M2 12s3.5-6.5 10-6.5S22 12 22 12s-3.5 6.5-10 6.5S2 12 2 12z" /><circle cx="12" cy="12" r="2.6" /><path d="M3 3l18 18" /></>),
     delete: (<><path d="M3 6h18" /><path d="M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2" /><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" /></>),
+    copy: (<><rect x="9" y="9" width="12" height="12" rx="2" /><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" /></>),
+    cut: (<><circle cx="6" cy="6" r="3" /><circle cx="6" cy="18" r="3" /><path d="M20 4L8.12 15.88" /><path d="M14.47 14.48L20 20" /><path d="M8.12 8.12L12 12" /></>),
+    paste: (<><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2" /><rect x="8" y="2" width="8" height="4" rx="1" /></>),
+    insertRow: (<><path d="M3 5h18" /><path d="M3 10h18" /><path d="M12 13v6" /><path d="M9 16h6" /></>),
   };
   return (
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" className="h-3.5 w-3.5 shrink-0 text-ink-soft" aria-hidden="true">{paths[name]}</svg>
@@ -233,6 +237,7 @@ export default function TableView({
   function toggleMenu(m: TableMenu) {
     setRowMenuId(null);
     setColMenuId(null);
+    setCellMenu(null);
     setColVisOpen(false);
     setFilterOpen(false);
     setSearchOpen(false);
@@ -242,6 +247,7 @@ export default function TableView({
     setMenuState(null);
     setRowMenuId(null);
     setColMenuId(null);
+    setCellMenu(null);
     setColVisOpen(false);
     if (which === "filter") setFilterOpen((v) => !v);
     else setSearchOpen((v) => !v);
@@ -250,6 +256,7 @@ export default function TableView({
     setMenuState(null);
     setRowMenuId(null);
     setColMenuId(null);
+    setCellMenu(null);
     setColVisOpen(false);
     setFilterOpen(false);
     setSearchOpen(false);
@@ -259,7 +266,7 @@ export default function TableView({
   const [dragId, setDragId] = useState<string | null>(null);
   // Credit system (F11): live balance + cost-preview confirmation before a run.
   const [balance, setBalance] = useState<number | null>(null);
-  const [runConfirm, setRunConfirm] = useState<{ col: ColDef; pending: number; reruns: number; est: number; total: number; scope: string } | null>(null);
+  const [runConfirm, setRunConfirm] = useState<{ col: ColDef; pending: number; reruns: number; est: number; total: number; scope: string; singleRow?: RowData } | null>(null);
 
   async function refreshBalance() {
     try {
@@ -370,6 +377,9 @@ export default function TableView({
   const [editingCell, setEditingCell] = useState<{ rowId: string; key: string } | null>(null);
   const [editText, setEditText] = useState("");
   const [rowMenuId, setRowMenuId] = useState<string | null>(null);
+  // AUD-220: cell right-click menu (Clay's cell context menu) - the cell
+  // it was opened on plus the cursor position (clamped to the viewport).
+  const [cellMenu, setCellMenu] = useState<{ rowId: string; colId: string | null; baseKey: string | null; x: number; y: number } | null>(null);
 
   const renumber = (rs: RowData[]): RowData[] => rs.map((r, i) => ({ ...r, position: i }));
 
@@ -417,6 +427,130 @@ export default function TableView({
     setRows((rs) => renumber(rs.filter((r) => r.id !== row.id)));
     setSelected((s) => { const n = new Set(s); n.delete(row.id); return n; });
     push("Row deleted", label);
+  }
+
+  // AUD-220: cell context menu — Clay's cell right-click menu
+  // (40-cell-right-click-menu.jpg): Run 1 cell / Cut / Copy / Paste /
+  // Insert row / Delete 1 row. "Leave feedback" is deliberately NOT built:
+  // there is no feedback channel in the product, and a dead menu item
+  // would be worse than an absent one. Cut / Copy / Paste apply to base
+  // (editable) cells; action cells offer Run 1 cell + Copy of the result.
+  function openCellMenu(e: React.MouseEvent, row: RowData, colId: string | null, baseKey: string | null) {
+    e.preventDefault();
+    e.stopPropagation();
+    setMenuState(null);
+    setRowMenuId(null);
+    setColMenuId(null);
+    const w = 224, h = 200; // panel size upper bound; clamp inside the viewport
+    setCellMenu({
+      rowId: row.id, colId, baseKey,
+      x: Math.max(8, Math.min(e.clientX, window.innerWidth - w - 8)),
+      y: Math.max(8, Math.min(e.clientY, window.innerHeight - h - 8)),
+    });
+  }
+
+  function cellMenuText(row: RowData, colId: string | null, baseKey: string | null): string {
+    if (colId) {
+      const v = row.data[`col_${colId}`];
+      if (v?.value) return String(v.value);
+      if (!v) return "Not run";
+      return v.status === "found" ? "Found" : v.status === "verified" ? "Verified" : v.status === "done" ? "Enriched" : v.status === "invalid" ? "Invalid" : "Not found";
+    }
+    if (baseKey) return String(row.data[baseKey] ?? "");
+    return "";
+  }
+
+  async function copyCellText(text: string): Promise<boolean> {
+    try {
+      await navigator.clipboard.writeText(text);
+      push("Copied", text.length > 60 ? `${text.slice(0, 60)}…` : text || "Empty cell");
+      return true;
+    } catch {
+      push("Could not copy", "Your browser blocked clipboard access.");
+      return false;
+    }
+  }
+
+  async function patchCellValue(row: RowData, key: string, value: string): Promise<boolean> {
+    const res = await fetch(`/api/tables/${table.id}/rows`, {
+      method: "PATCH", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ rowId: row.id, data: { [key]: value } }),
+    });
+    const j = await res.json().catch(() => ({}));
+    if (!res.ok) { push("Could not save the edit", j.error || ""); return false; }
+    setRows((rs) => rs.map((r) => (r.id === row.id ? { ...r, data: j.row.data } : r)));
+    return true;
+  }
+
+  async function cutCell(row: RowData, key: string) {
+    const text = String(row.data[key] ?? "");
+    if (!text) return;
+    if (await copyCellText(text)) await patchCellValue(row, key, "");
+  }
+
+  async function pasteCell(row: RowData, key: string) {
+    let text: string;
+    try {
+      text = await navigator.clipboard.readText();
+    } catch {
+      push("Could not read the clipboard", "Your browser blocked clipboard access.");
+      return;
+    }
+    if (!text) return;
+    await patchCellValue(row, key, text);
+  }
+
+  async function insertRowBelow(row: RowData) {
+    const res = await fetch(`/api/tables/${table.id}/rows`, {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ data: {}, position: row.position + 1 }),
+    });
+    const j = await res.json().catch(() => ({}));
+    if (!res.ok || !j.row) { push("Could not add a row", j.error || ""); return; }
+    const newRow: RowData = { id: j.row.id, position: j.row.position, data: j.row.data };
+    setRows((rs) => { const next = [...rs]; next.splice(row.position + 1, 0, newRow); return renumber(next); });
+    if (baseKeys.length > 0) startEdit(newRow, baseKeys[0]);
+  }
+
+  // Run ONE cell through the same cost-preview modal and per-row route as
+  // a column run (AUD-154 scope rules, AUD-221 name split, cache + ledger
+  // all live in the route - a single cell is just a one-row scope).
+  function requestRunCell(col: ColDef, row: RowData) {
+    if (runningCol) return;
+    const def = ACTIONS[col.actionKey as ActionKey];
+    setRunConfirm({ col, pending: 1, reruns: 0, est: sandbox ? 0 : def.credits, total: 1, scope: "1 row", singleRow: row });
+  }
+
+  async function runSingleCell(col: ColDef, row: RowData) {
+    if (runningCol) return;
+    stopRef.current = false;
+    setRunningCol(col.id);
+    for (let p = 0; p <= 90; p += 30) {
+      setRunningCell({ col: col.id, row: row.id, progress: p });
+      await new Promise((r) => setTimeout(r, 60));
+    }
+    const res = await fetch(`/api/tables/${table.id}/run`, {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ columnId: col.id, rowId: row.id, sandbox }),
+    });
+    const j = await res.json().catch(() => ({}));
+    setRunningCell(null);
+    setRunningCol(null);
+    if (res.status === 402) {
+      push("Out of credits - stopped safely", "Only completed rows were charged; your balance never goes negative. Top up credits from the wallet in the left sidebar or the Usage page, then run again.");
+      refreshBalance();
+      return;
+    }
+    if (!res.ok) { push("Run failed", j.error || ""); return; }
+    setRows((rs) => rs.map((r) => r.id === row.id ? { ...r, data: { ...r.data, [`col_${col.id}`]: j.result } } : r));
+    refreshBalance();
+    push(
+      `Ran 1 cell in “${col.label}”`,
+      sandbox
+        ? "SANDBOX - no credits charged, cache not used."
+        : `Charged ${fmtCredits(j.charged ?? 0)} ${creditWord(j.charged ?? 0)}${j.result?.cached ? " · from CACHE" : ""}.`,
+    );
+    router.refresh();
   }
 
   async function renameTable() {
@@ -850,7 +984,7 @@ export default function TableView({
   // Shared menu behaviour: outside click / Escape closes whichever of the
   // dropdown menus, the row menu or the filter/search bar is open - they
   // are mutually exclusive, so exactly one group is active at a time.
-  const activeMenuGroup = menu ?? (colMenuId !== null ? "colmenu" : colVisOpen ? "colvis" : rowMenuId !== null ? "row" : filterOpen || searchOpen ? "toolbar" : null);
+  const activeMenuGroup = menu ?? (cellMenu !== null ? "cellmenu" : colMenuId !== null ? "colmenu" : colVisOpen ? "colvis" : rowMenuId !== null ? "row" : filterOpen || searchOpen ? "toolbar" : null);
   usePopoverDismiss(activeMenuGroup !== null, closeMenus, activeMenuGroup);
   // Escape closes the topmost panel/modal first, one per press.
   useEffect(() => {
@@ -1349,7 +1483,7 @@ export default function TableView({
                 {visibleCols.map((c) => {
                   if (c.kind === "action") {
                     return (
-                      <td key={c.id} className="whitespace-nowrap px-3 py-1.5">
+                      <td key={c.id} onContextMenu={(e) => openCellMenu(e, r, c.col!.id, null)} className="whitespace-nowrap px-3 py-1.5">
                         <StatusPill
                           result={r.data[`col_${c.col!.id}`]}
                           running={runningCell?.col === c.col!.id && runningCell?.row === r.id}
@@ -1379,7 +1513,7 @@ export default function TableView({
                       />
                     </td>
                   ) : (
-                    <td key={k} onDoubleClick={() => startEdit(r, k)} title="Double-click to edit"
+                    <td key={k} onDoubleClick={() => startEdit(r, k)} onContextMenu={(e) => openCellMenu(e, r, null, k)} title="Double-click to edit"
                       className="max-w-[220px] truncate px-3 py-1.5">{text}</td>
                   );
                 })}
@@ -1549,6 +1683,32 @@ export default function TableView({
         </div>
       )}
 
+      {/* AUD-220: cell right-click menu (Clay's cell context menu). Fixed
+          at the cursor, clamped to the viewport; outside click / Escape
+          dismisses it via the shared popover group "cellmenu". */}
+      {cellMenu && (() => {
+        const row = rows.find((r) => r.id === cellMenu.rowId);
+        if (!row) return null;
+        const col = cellMenu.colId ? columns.find((c) => c.id === cellMenu.colId) ?? null : null;
+        const needsRun = col ? cellNeedsRun(row, col.id) : false;
+        return (
+          <div data-popover="cellmenu" className={`fixed z-[90] w-56 ${MENU_PANEL}`} style={{ left: cellMenu.x, top: cellMenu.y }}>
+            {col && needsRun && (
+              <button onClick={() => { setCellMenu(null); requestRunCell(col, row); }} className={MENU_ITEM}><MenuIcon name="run" />Run 1 cell</button>
+            )}
+            {cellMenu.baseKey && (
+              <button onClick={() => { setCellMenu(null); void cutCell(row, cellMenu.baseKey!); }} className={MENU_ITEM}><MenuIcon name="cut" />Cut</button>
+            )}
+            <button onClick={() => { setCellMenu(null); void copyCellText(cellMenuText(row, cellMenu.colId, cellMenu.baseKey)); }} className={MENU_ITEM}><MenuIcon name="copy" />Copy</button>
+            {cellMenu.baseKey && (
+              <button onClick={() => { setCellMenu(null); void pasteCell(row, cellMenu.baseKey!); }} className={MENU_ITEM}><MenuIcon name="paste" />Paste</button>
+            )}
+            <button onClick={() => { setCellMenu(null); void insertRowBelow(row); }} className={MENU_ITEM}><MenuIcon name="insertRow" />Insert row</button>
+            <button onClick={() => { setCellMenu(null); void deleteRow(row); }} className={MENU_ITEM_DANGER}><MenuIcon name="delete" />Delete 1 row</button>
+          </div>
+        );
+      })()}
+
       {/* Cost preview - shown before any column run charges credits (F11) */}
       {runConfirm && (
         <div className="fixed inset-0 z-[80] flex items-center justify-center p-4">
@@ -1591,7 +1751,7 @@ export default function TableView({
                   )}
                   <div className="mt-5 flex gap-2">
                     <button
-                      onClick={() => { const col = runConfirm.col; setRunConfirm(null); runColumn(col); }}
+                      onClick={() => { const c = runConfirm; setRunConfirm(null); if (c.singleRow) runSingleCell(c.col, c.singleRow); else runColumn(c.col); }}
                       className="flex-1 rounded-md bg-accent px-4 py-2 font-medium text-white hover:bg-accent-dark"
                     >
                       {sandbox ? "Run (sandbox - free)" : `Run - ~${fmtCredits(runConfirm.est)} ${creditWord(runConfirm.est)}`}
