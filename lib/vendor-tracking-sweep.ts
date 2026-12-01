@@ -1,9 +1,9 @@
 // ---- Admin vendor TRACKING - sweep expansion (generated, do not hand-edit). ----
 // Generated 2026-12-01 from vendor-price-sweep-20261201.md (sections 1a/1b,
 // 2b, 4, 6) by parse_sweep.py (rules R1-R15) + generate_ts.py:
-// 474 NEW vendors (189 with at least one numeric price,
-// 285 unpriced, tracked as null rows), 261 numeric
-// prices (verified 2026-12-01, AUD-210 fix pass). Regenerate from the sweep
+// 474 NEW vendors (194 with at least one numeric price,
+// 280 unpriced, tracked as null rows), 278 numeric
+// prices (verified 2026-12-01, AUD-211 fix pass). Regenerate from the sweep
 // file rather than editing rows here; the AUD-210 fix script
 // (fix_sweep_errors_aud210_20261201.py) is the documented exception.
 // This replaces the 1 Dec 00:28 file whose "first amount stated" rule
@@ -361,7 +361,7 @@ export const SWEEP_VENDORS: TrackedVendor[] = [
   {
     "vendor": "Agency Y",
     "kind": "outcome",
-    "sells": "Plan / subscription pricing",
+    "sells": "Plan / subscription pricing; Interested lead (pay-per-lead cold calling and cold email)",
     "resale": "Not confirmed — no resale verdict in licence-gap-closure.md (29 Nov 2026)",
     "pipelineStatus": "researched",
     "notes": "Bulk-imported 1 Dec 2026 from vendor-price-sweep-20261201.md (normalized per-unit extraction, parse_sweep.py rules R1-R15). Terms and connection fields are not tracked for sweep vendors.",
@@ -373,6 +373,16 @@ export const SWEEP_VENDORS: TrackedVendor[] = [
         "currency": "USD",
         "priceNote": "Sourced price text: 105-120 USD per interested lead (cold calling); 90-110 USD per interested lead (cold email) / Own site published pricing, accessed 2026-11-29 / Interested lead (pay-per-lead cold calling and cold email)",
         "pricingModel": "not tracked",
+        "source": "global-supplier-sweep-20261128/new_suppliers.csv L3",
+        "sourceDate": "2026-11-29"
+      },
+      {
+        "actionKey": "",
+        "service": "Interested lead (pay-per-lead cold calling and cold email)",
+        "price": 90.0,
+        "currency": "USD",
+        "priceNote": "FIX 2026-12-01 (AUD-211): low end of the cold-email channel range (90-110); calling is 105-120 separately | Sourced: 105-120 USD per interested lead (cold calling); 90-110 USD per interested lead (cold email)",
+        "pricingModel": "per lead",
         "source": "global-supplier-sweep-20261128/new_suppliers.csv L3",
         "sourceDate": "2026-11-29"
       }
@@ -549,9 +559,9 @@ export const SWEEP_VENDORS: TrackedVendor[] = [
       {
         "actionKey": "find_email",
         "service": "Find work email",
-        "price": 1.1e-05,
+        "price": 0.011,
         "currency": "USD",
-        "priceNote": "per-1,000 price divided by 1,000 | Sourced: $0.0110 per lookup ($11.00 per 1,000) / Email finder from a LinkedIn profile URL only; returns deliverability, validation status, quality score; 36 endpoints",
+        "priceNote": "FIX 2026-12-01 (AUD-211): per-1,000 price was divided twice (1.1e-05); source states $0.0110 per lookup | per-1,000 price divided by 1,000 | Sourced: $0.0110 per lookup ($11.00 per 1,000) / Email finder from a LinkedIn profile URL only; returns deliverability, validation status, quality score; 36 endpoints",
         "pricingModel": "per lookup",
         "source": "global-supplier-sweep-round2-20261129/channels.csv L23",
         "sourceDate": "2026-11-22"
@@ -569,9 +579,9 @@ export const SWEEP_VENDORS: TrackedVendor[] = [
       {
         "actionKey": "find_email",
         "service": "Find work email",
-        "price": 4e-06,
+        "price": 0.003598,
         "currency": "USD",
-        "priceNote": "per-1,000 price divided by 1,000 | Sourced: $0.003598 per lookup ($3.60 per 1,000) — live catalog price read 22 Nov 2026 / Work-email lookup API (name + company domain); 119 endpoints listed",
+        "priceNote": "FIX 2026-12-01 (AUD-211): per-1,000 price was divided twice (4e-06); source states $0.003598 per lookup | per-1,000 price divided by 1,000 | Sourced: $0.003598 per lookup ($3.60 per 1,000) — live catalog price read 22 Nov 2026 / Work-email lookup API (name + company domain); 119 endpoints listed",
         "pricingModel": "per lookup",
         "source": "global-supplier-sweep-round2-20261129/channels.csv L19",
         "sourceDate": "2026-11-22"
@@ -700,9 +710,9 @@ export const SWEEP_VENDORS: TrackedVendor[] = [
       {
         "actionKey": "find_mobile",
         "service": "Find mobile number",
-        "price": 0.157,
+        "price": 0.1568,
         "currency": "USD",
-        "priceNote": "Sourced: 0.157 / 8 credits per phone reveal / mobile / monthly billing available at $65/seat",
+        "priceNote": "FIX 2026-12-01 (AUD-211): mobile is 8 of the 9 enrichment credits (1 is email/demographics); 8 x $0.0196 = $0.1568 | Sourced: 0.157 / 8 credits per phone reveal / mobile / monthly billing available at $65/seat",
         "pricingModel": "per unit",
         "source": "data-middleman-margin-20261128/vendor_wholesale_pricing.csv L5",
         "sourceDate": "2026-04-01"
@@ -1073,7 +1083,7 @@ export const SWEEP_VENDORS: TrackedVendor[] = [
   {
     "vendor": "Bark",
     "kind": "data",
-    "sells": "Vendor credit",
+    "sells": "Vendor credit; Lead",
     "resale": "Not confirmed — no resale verdict in licence-gap-closure.md (29 Nov 2026)",
     "pipelineStatus": "researched",
     "notes": "Bulk-imported 1 Dec 2026 from vendor-price-sweep-20261201.md (normalized per-unit extraction, parse_sweep.py rules R1-R15). Terms and connection fields are not tracked for sweep vendors.",
@@ -1097,6 +1107,16 @@ export const SWEEP_VENDORS: TrackedVendor[] = [
         "pricingModel": "not tracked",
         "source": "data-sources-exhaustive-20261128/cluster-D-vertical-marketplaces.csv L38",
         "sourceDate": "2026-09-01"
+      },
+      {
+        "actionKey": "",
+        "service": "Lead",
+        "price": 9.0,
+        "currency": "GBP",
+        "priceNote": "FIX 2026-12-01 (AUD-211): low end of 5-20+ credits at GBP 1.80/credit ex VAT | Sourced: GBP 1.80/credit ex VAT (official); Leads 5-20+ credits = ~GBP 9-36+ per lead",
+        "pricingModel": "per lead",
+        "source": "data-sources-exhaustive-20261128/cluster-D-vertical-marketplaces.csv L45",
+        "sourceDate": "2026-11-05"
       }
     ]
   },
@@ -1193,7 +1213,7 @@ export const SWEEP_VENDORS: TrackedVendor[] = [
   {
     "vendor": "BetterContact",
     "kind": "data",
-    "sells": "Find work email; Plan / subscription pricing; Find mobile number",
+    "sells": "Find work email; Plan / subscription pricing; Find mobile number; Find company; Enrich person",
     "resale": "Banned — licence-gap-closure.md (29 Nov 2026): internal business purposes only, non-sublicensable",
     "pipelineStatus": "researched",
     "notes": "Bulk-imported 1 Dec 2026 from vendor-price-sweep-20261201.md (normalized per-unit extraction, parse_sweep.py rules R1-R15). Terms and connection fields are not tracked for sweep vendors.",
@@ -1227,6 +1247,26 @@ export const SWEEP_VENDORS: TrackedVendor[] = [
         "pricingModel": "per mobile",
         "source": "data-sources-exhaustive-20261128/cluster-A-clay-providers.csv L11",
         "sourceDate": "2026-10-25"
+      },
+      {
+        "actionKey": "find_company",
+        "service": "Find company",
+        "price": 0.0075,
+        "currency": "USD",
+        "priceNote": "FIX 2026-12-01 (AUD-211): Company Finder 0.1 credit/company at $0.075/credit (Starter $15/200) | Sourced: Company Finder 0.1 credit/company; Starter $15/mo 200 credits (~$0.075/email)",
+        "pricingModel": "per company",
+        "source": "api-mcp-sweep-20261128/api_mcp_sweep.csv L35",
+        "sourceDate": "2026-11-28"
+      },
+      {
+        "actionKey": "enrich_person",
+        "service": "Enrich person",
+        "price": 0.0075,
+        "currency": "USD",
+        "priceNote": "FIX 2026-12-01 (AUD-211): lead profile enrich 0.1 credit at $0.075/credit | Sourced: lead profile enrich 0.1; Starter $15/mo 200 credits (~$0.075/email)",
+        "pricingModel": "per person",
+        "source": "api-mcp-sweep-20261128/api_mcp_sweep.csv L35",
+        "sourceDate": "2026-11-28"
       }
     ]
   },
@@ -2475,7 +2515,7 @@ export const SWEEP_VENDORS: TrackedVendor[] = [
   {
     "vendor": "Coresignal",
     "kind": "data",
-    "sells": "Plan / subscription pricing",
+    "sells": "Plan / subscription pricing; Find work email",
     "resale": "Raw resale banned, derivative works allowed — licence-gap-closure.md (29 Nov 2026)",
     "pipelineStatus": "researched",
     "notes": "Bulk-imported 1 Dec 2026 from vendor-price-sweep-20261201.md (normalized per-unit extraction, parse_sweep.py rules R1-R15). Terms and connection fields are not tracked for sweep vendors.",
@@ -2488,6 +2528,16 @@ export const SWEEP_VENDORS: TrackedVendor[] = [
         "priceNote": "Sourced price text: Full employee/company record 20 credits, core 10, first bundle +4, additional +3/+2, email contact enrichment 10 per email found, job posting 1, social post 1, agentic search fast 20 / reasoning 100, search free (IDs only); Sourced price text: full employee/company record 20 credits; email found 10 credits; job posting 1 credit; datasets from $1,000 / credit plans $49-$5,000/mo; datasets yearly contract / employee records, company records, job postings, datasets; Sourced price text: plans Mini $49/mo 2500 credits, Starter $199 12000, Pro $499 35000, Growth $1000 150000, Pre",
         "pricingModel": "not tracked",
         "source": "data-sources-exhaustive-20261128/cluster-B-longtail-vendors.csv L3",
+        "sourceDate": "2026-11-28"
+      },
+      {
+        "actionKey": "find_email",
+        "service": "Find work email",
+        "price": 0.196,
+        "currency": "USD",
+        "priceNote": "FIX 2026-12-01 (AUD-211): email contact enrichment 10 credits/email at $0.0196/credit (Mini $49/2500); regen used the 20-credit full-record figure | Sourced: email contact enrichment 10 per email found; Mini plan $49/2500 credits",
+        "pricingModel": "per email",
+        "source": "api-mcp-sweep-20261128/api_mcp_sweep.csv L16",
         "sourceDate": "2026-11-28"
       }
     ]
@@ -3415,9 +3465,9 @@ export const SWEEP_VENDORS: TrackedVendor[] = [
       {
         "actionKey": "find_email",
         "service": "Find work email",
-        "price": 1.5e-05,
+        "price": 0.0145,
         "currency": "USD",
-        "priceNote": "per-1,000 price divided by 1,000 | Sourced: $0.0145 per lookup ($14.50 per 1,000) / Email/contact lookup API",
+        "priceNote": "FIX 2026-12-01 (AUD-211): per-1,000 price was divided twice (1.5e-05); source states $0.0145 per lookup | per-1,000 price divided by 1,000 | Sourced: $0.0145 per lookup ($14.50 per 1,000) / Email/contact lookup API",
         "pricingModel": "per lookup",
         "source": "global-supplier-sweep-round2-20261129/channels.csv L24",
         "sourceDate": "2026-11-22"
@@ -3645,9 +3695,9 @@ export const SWEEP_VENDORS: TrackedVendor[] = [
       {
         "actionKey": "enrich_person",
         "service": "Enrich person",
-        "price": 0.016,
+        "price": 0.01905,
         "currency": "USD",
-        "priceNote": "per-1,000 price divided by 1,000; multiple sourced prices 0.016–0.1; low end used | Sourced: API subscription: Free console; Pro $20/mo with 2100 credits (~$19.05 per 1000 companies enriched); Max $200/mo with 25000 credits (~$16.00 per 1000); prepaid $100 pack at $20.00 per 1000 / n/a - single-provider API, no ",
+        "priceNote": "FIX 2026-12-01 (AUD-211) (d) (R23): entry plan Pro $19.05/1000 = $0.01905/company; Max $16.00/1000; prepaid $20.00/1000 | per-1,000 price divided by 1,000; multiple sourced prices 0.016–0.1; low end used | Sourced: API subscription: Free console; Pro $20/mo with 2100 credits (~$19.05 per 1000 companies enriched); Max $200/mo with 25000 credits (~$16.00 per 1000); prepaid $100 pack at $20.00 per 1000 / n/a - single-provider API, no ",
         "pricingModel": "per records",
         "source": "data-sources-exhaustive-20261128/cluster-C-marketplaces.csv L14",
         "sourceDate": "2026-11-23"
@@ -4017,9 +4067,9 @@ export const SWEEP_VENDORS: TrackedVendor[] = [
       {
         "actionKey": "find_email",
         "service": "Find work email",
-        "price": 6e-06,
+        "price": 0.00625,
         "currency": "USD",
-        "priceNote": "per-1,000 price divided by 1,000 | Sourced: $0.00625 per lookup ($6.25 per 1,000) / Email finder (name + domain); charges only on a found email, slightly more for confirmed catch-all",
+        "priceNote": "FIX 2026-12-01 (AUD-211): per-1,000 price was divided twice (6e-06); source states $0.00625 per lookup | per-1,000 price divided by 1,000 | Sourced: $0.00625 per lookup ($6.25 per 1,000) / Email finder (name + domain); charges only on a found email, slightly more for confirmed catch-all",
         "pricingModel": "per lookup",
         "source": "global-supplier-sweep-round2-20261129/channels.csv L21",
         "sourceDate": "2026-11-22"
@@ -4407,9 +4457,9 @@ export const SWEEP_VENDORS: TrackedVendor[] = [
       {
         "actionKey": "",
         "service": "Lead",
-        "price": 53.0,
+        "price": 30.0,
         "currency": "USD",
-        "priceNote": "Sourced: not_found / Avg ~$53/lead (Feb 2026 study of $6.72M spend); typical $30-80 / Per valid lead billing | source date month-only; day set to 01 by convention | Date note: source date month-only; day set to 01 by convention",
+        "priceNote": "FIX 2026-12-01 (AUD-211): low end of the stated $30-80 typical range (avg ~$53 recorded below); source Feb 2026, possibly outdated | Sourced: not_found / Avg ~$53/lead (Feb 2026 study of $6.72M spend); typical $30-80 / Per valid lead billing | source date month-only; day set to 01 by convention | Date note: source date month-only; day set to 01 by convention",
         "pricingModel": "per lead",
         "source": "data-sources-exhaustive-20261128/cluster-D-vertical-marketplaces.csv L39",
         "sourceDate": "2026-02-01"
@@ -5018,9 +5068,9 @@ export const SWEEP_VENDORS: TrackedVendor[] = [
       {
         "actionKey": "",
         "service": "Lead",
-        "price": 0.1,
+        "price": 0.05,
         "currency": "USD",
-        "priceNote": "Sourced: 0.10 / per-lead price 10 cents falling to 5 cents at volume; prepaid balance top-ups from $250 / intent_record_with_contacts / $250 top-up minimum",
+        "priceNote": "FIX 2026-12-01 (AUD-211): source states 5 cents per lead, not $5.00 | Sourced: 0.10 / per-lead price 10 cents falling to 5 cents at volume; prepaid balance top-ups from $250 / intent_record_with_contacts / $250 top-up minimum",
         "pricingModel": "per lead",
         "source": "data-middleman-margin-20261128/vendor_wholesale_pricing.csv L24",
         "sourceDate": "2026-11-27"
@@ -5419,9 +5469,9 @@ export const SWEEP_VENDORS: TrackedVendor[] = [
       {
         "actionKey": "",
         "service": "Lead",
-        "price": 60.0,
+        "price": 35.71,
         "currency": "USD",
-        "priceNote": "Sourced: Pilot Sprint $4,500 all-in one-time; delivered campaigns at $11.98 and $35.71 all-in cost per lead; contractual worst case $60/lead (own site, campaigns Feb-Apr 2026) / LinkedIn lead generation campaigns with a contractu",
+        "priceNote": "FIX 2026-12-01 (AUD-211) (a): $60 is the contractual worst-case cap, not a delivered price; delivered $35.71 (higher of $11.98/$35.71) | Sourced: Pilot Sprint $4,500 all-in one-time; delivered campaigns at $11.98 and $35.71 all-in cost per lead; contractual worst case $60/lead (own site, campaigns Feb-Apr 2026) / LinkedIn lead generation campaigns with a contractu",
         "pricingModel": "per lead",
         "source": "global-supplier-sweep-round2-20261129/regions.csv L4",
         "sourceDate": "2026-11-29"
@@ -6351,9 +6401,9 @@ export const SWEEP_VENDORS: TrackedVendor[] = [
       {
         "actionKey": "find_mobile",
         "service": "Find mobile number",
-        "price": 0.468,
+        "price": 0.468125,
         "currency": "USD",
-        "priceNote": "5 credits at $0.093625/credit (Starter $37.45/mo for 400 credits, data-middleman-margin-20261128/vendor_wholesale_pricing.csv L11) | Sourced: Email reveal 1 credit, phone 5, company profile via API 1, waterfall email 2 / phone 8 | FIX 2026-12-01: parser had used 1 credit for a phone reveal",
+        "priceNote": "FIX 2026-12-01 (AUD-211): exact value 5 x $0.093625 = $0.468125 (was rounded) | 5 credits at $0.093625/credit (Starter $37.45/mo for 400 credits, data-middleman-margin-20261128/vendor_wholesale_pricing.csv L11) | Sourced: Email reveal 1 credit, phone 5, company profile via API 1, waterfall email 2 / phone 8 | FIX 2026-12-01: parser had used 1 credit for a phone reveal",
         "pricingModel": "per mobile",
         "source": "api-mcp-sweep-20261128/api_mcp_sweep.csv L13",
         "sourceDate": "2026-11-28"
@@ -6361,9 +6411,9 @@ export const SWEEP_VENDORS: TrackedVendor[] = [
       {
         "actionKey": "find_email",
         "service": "Find work email",
-        "price": 0.094,
+        "price": 0.093625,
         "currency": "USD",
-        "priceNote": "Sourced: 0.094 / 1 credit; Starter $37.45/mo annual = 400 credits/mo / email / monthly plans available",
+        "priceNote": "FIX 2026-12-01 (AUD-211): exact value $0.093625 (was rounded) | Sourced: 0.094 / 1 credit; Starter $37.45/mo annual = 400 credits/mo / email / monthly plans available",
         "pricingModel": "per unit",
         "source": "data-middleman-margin-20261128/vendor_wholesale_pricing.csv L11",
         "sourceDate": "2026-10-01"
@@ -7894,9 +7944,9 @@ export const SWEEP_VENDORS: TrackedVendor[] = [
       {
         "actionKey": "",
         "service": "Pay-per-lead (exclusive lead)",
-        "price": 5.0,
+        "price": 30.0,
         "currency": "USD",
-        "priceNote": "multiple sourced prices 5–50; low end used | Sourced: 30-50 / USD per lead: $30/lead at 5+ leads/day; $50/lead under 5/day (own pricing page 2026-11-29) / Pay-per-lead (exclusive lead) | Also sourced at 5 USD (global-supplier-sweep-20261128/parts/startups-marketplaces.csv L9, 2026-11-29)",
+        "priceNote": "FIX 2026-12-01 (AUD-211): $5 was a mis-parse of 5+ leads/day; own pricing page states $30/lead at 5+ leads/day, $50 under 5/day | multiple sourced prices 5–50; low end used | Sourced: 30-50 / USD per lead: $30/lead at 5+ leads/day; $50/lead under 5/day (own pricing page 2026-11-29) / Pay-per-lead (exclusive lead) | Also sourced at 5 USD (global-supplier-sweep-20261128/parts/startups-marketplaces.csv L9, 2026-11-29)",
         "pricingModel": "per day",
         "source": "global-supplier-sweep-20261128/new_suppliers.csv L31",
         "sourceDate": "2026-11-29"
@@ -8054,9 +8104,9 @@ export const SWEEP_VENDORS: TrackedVendor[] = [
       {
         "actionKey": "find_email",
         "service": "Find work email",
-        "price": 5e-06,
+        "price": 0.00483,
         "currency": "USD",
-        "priceNote": "per-1,000 price divided by 1,000 | Sourced: $0.00483 per lookup ($4.83 per 1,000) / Email finder (LinkedIn URL or name + website), phone finder, domain search; charges only when an email is returned",
+        "priceNote": "FIX 2026-12-01 (AUD-211): per-1,000 price was divided twice (5e-06); source states $0.00483 per lookup | per-1,000 price divided by 1,000 | Sourced: $0.00483 per lookup ($4.83 per 1,000) / Email finder (LinkedIn URL or name + website), phone finder, domain search; charges only when an email is returned",
         "pricingModel": "per lookup",
         "source": "global-supplier-sweep-round2-20261129/channels.csv L20",
         "sourceDate": "2026-11-22"
@@ -8415,9 +8465,9 @@ export const SWEEP_VENDORS: TrackedVendor[] = [
       {
         "actionKey": "call",
         "service": "Booked discovery call",
-        "price": 250.0,
+        "price": null,
         "currency": "USD",
-        "priceNote": "range 250–450 as sourced; low end used | Sourced: 250-450 per solar appointment lead (via Gigabit solar guide); shared leads also reported 20-60 / Solar appointment-set lead",
+        "priceNote": "FIX 2026-12-01 (AUD-211) (e) (R21): per-LEAD price (250-450 per solar appointment lead), not a per-call price; source Jan 2026, possibly outdated | range 250–450 as sourced; low end used | Sourced: 250-450 per solar appointment lead (via Gigabit solar guide); shared leads also reported 20-60 / Solar appointment-set lead",
         "pricingModel": "per solar",
         "source": "us-market-pass-20261128/us_roster.csv L93",
         "sourceDate": "2026-01-22"
@@ -9067,7 +9117,7 @@ export const SWEEP_VENDORS: TrackedVendor[] = [
   {
     "vendor": "SignalHire",
     "kind": "data",
-    "sells": "Company lookup; Find mobile number",
+    "sells": "Company lookup; Find mobile number; Find work email",
     "resale": "Banned — licence-gap-closure.md (29 Nov 2026): re-sale to any third party prohibited",
     "pipelineStatus": "researched",
     "notes": "Bulk-imported 1 Dec 2026 from vendor-price-sweep-20261201.md (normalized per-unit extraction, parse_sweep.py rules R1-R15). Terms and connection fields are not tracked for sweep vendors.",
@@ -9083,11 +9133,11 @@ export const SWEEP_VENDORS: TrackedVendor[] = [
         "sourceDate": "2026-11-28"
       },
       {
-        "actionKey": "find_mobile",
-        "service": "Find mobile number (custom)",
+        "actionKey": "find_email",
+        "service": "Find work email",
         "price": 0.069,
         "currency": "USD",
-        "priceNote": "1 vendor credits at $0.069/credit (plan $69 per month for 1000 credits (per month) (api-mcp-sweep-20261128/api_mcp_sweep.csv L19)) | Sourced: 1 credit = 1 contact reveal charged only on hit; email ≈$0.069-0.082; phone ≈$0.159; plans $49-$99/mo; Scale = bulk database licensing (custom) / credits / contact reveal (email, phone) from profiles",
+        "priceNote": "FIX 2026-12-01 (AUD-211): this row carried the EMAIL rate ($0.069-0.082) under a mobile label; reclassified to Find work email at the low end $0.069 | 1 vendor credits at $0.069/credit (plan $69 per month for 1000 credits (per month) (api-mcp-sweep-20261128/api_mcp_sweep.csv L19)) | Sourced: 1 credit = 1 contact reveal charged only on hit; email ≈$0.069-0.082; phone ≈$0.159; plans $49-$99/mo; Scale = bulk database licensing (custom) / credits / contact reveal (email, phone) from profiles",
         "pricingModel": "per contact",
         "source": "data-sources-exhaustive-20261128/cluster-B-longtail-vendors.csv L13",
         "sourceDate": "2026-11-28"
@@ -9095,9 +9145,9 @@ export const SWEEP_VENDORS: TrackedVendor[] = [
       {
         "actionKey": "find_mobile",
         "service": "Find mobile number",
-        "price": null,
+        "price": 0.159,
         "currency": "USD",
-        "priceNote": "Sourced price text: 1 contact credit per successful reveal (email or phone, only on hit)",
+        "priceNote": "FIX 2026-12-01 (AUD-211): phone is priced at ~$0.159 per reveal (source); the $0.069 figure is the email rate | Sourced price text: 1 contact credit per successful reveal (email or phone, only on hit)",
         "pricingModel": "not tracked",
         "source": "api-mcp-sweep-20261128/api_mcp_sweep.csv L19",
         "sourceDate": "2026-11-28"
@@ -9157,7 +9207,7 @@ export const SWEEP_VENDORS: TrackedVendor[] = [
   {
     "vendor": "SMARTe",
     "kind": "data",
-    "sells": "Plan / subscription pricing",
+    "sells": "Plan / subscription pricing; Find work email",
     "resale": "Banned — licence-gap-closure.md (29 Nov 2026): no resell/distribute/derivative works from Output Data",
     "pipelineStatus": "researched",
     "notes": "Bulk-imported 1 Dec 2026 from vendor-price-sweep-20261201.md (normalized per-unit extraction, parse_sweep.py rules R1-R15). Terms and connection fields are not tracked for sweep vendors.",
@@ -9169,6 +9219,16 @@ export const SWEEP_VENDORS: TrackedVendor[] = [
         "currency": "USD",
         "priceNote": "Sourced price text: 1 credit/call for person/email endpoints per Datacircle from docs.smarte.pro); Sourced price text: Enterprise credits $0.30 falling to $0.20 at 1M; Sourced price text: Self-serve Pro $25/mo 1000 credits ($25/1000 calls; Sourced price text: enrichment sold enterprise from $15000/yr per vendor blog",
         "pricingModel": "not tracked",
+        "source": "api-mcp-sweep-20261128/api_mcp_sweep.csv L37",
+        "sourceDate": "2026-11-28"
+      },
+      {
+        "actionKey": "find_email",
+        "service": "Find work email",
+        "price": 0.025,
+        "currency": "USD",
+        "priceNote": "FIX 2026-12-01 (AUD-211): 1 credit/call at $25/1000 calls; Pro-tier API access disputed in source (CONFLICT flag) | Sourced: Self-serve Pro $25/mo 1000 credits ($25/1000 calls; 1 credit/call for person/email endpoints)",
+        "pricingModel": "per email",
         "source": "api-mcp-sweep-20261128/api_mcp_sweep.csv L37",
         "sourceDate": "2026-11-28"
       }
@@ -9237,7 +9297,7 @@ export const SWEEP_VENDORS: TrackedVendor[] = [
   {
     "vendor": "Snov.io",
     "kind": "data",
-    "sells": "Plan / subscription pricing",
+    "sells": "Plan / subscription pricing; Verify email",
     "resale": "Banned — licence-gap-closure.md (29 Nov 2026): reselling extracted information forbidden",
     "pipelineStatus": "researched",
     "notes": "Bulk-imported 1 Dec 2026 from vendor-price-sweep-20261201.md (normalized per-unit extraction, parse_sweep.py rules R1-R15). Terms and connection fields are not tracked for sweep vendors.",
@@ -9249,6 +9309,16 @@ export const SWEEP_VENDORS: TrackedVendor[] = [
         "currency": "USD",
         "priceNote": "Sourced price text: 1 credit per prospect/email found/verification, 0 for empty results (per API reference summary); Sourced price text: phones via separate tokens $0.02 each reported; Sourced price text: plans Starter $39/mo 1000 credits, Pro S $99 5000, Pro M $189 20000, Pro L $369 50000, Ultra $738 100000",
         "pricingModel": "not tracked",
+        "source": "api-mcp-sweep-20261128/api_mcp_sweep.csv L18",
+        "sourceDate": "2026-11-28"
+      },
+      {
+        "actionKey": "verify_email",
+        "service": "Verify email",
+        "price": 0.039,
+        "currency": "USD",
+        "priceNote": "FIX 2026-12-01 (AUD-211): 1 credit/verification at $39/1000 credits | Sourced: 1 credit per prospect/email found/verification; Starter $39/mo 1000 credits",
+        "pricingModel": "per verification",
         "source": "api-mcp-sweep-20261128/api_mcp_sweep.csv L18",
         "sourceDate": "2026-11-28"
       }
@@ -9317,7 +9387,7 @@ export const SWEEP_VENDORS: TrackedVendor[] = [
   {
     "vendor": "Solvari",
     "kind": "data",
-    "sells": "Vendor credit",
+    "sells": "Vendor credit; Lead",
     "resale": "Not confirmed — no resale verdict in licence-gap-closure.md (29 Nov 2026)",
     "pipelineStatus": "researched",
     "notes": "Bulk-imported 1 Dec 2026 from vendor-price-sweep-20261201.md (normalized per-unit extraction, parse_sweep.py rules R1-R15). Terms and connection fields are not tracked for sweep vendors.",
@@ -9329,6 +9399,16 @@ export const SWEEP_VENDORS: TrackedVendor[] = [
         "currency": "EUR",
         "priceNote": "FIX 2026-12-01 (AUD-210) (F4): $/credit rate, not a per-unit price. | multiple sourced prices 1–10; low end used | Sourced: ~EUR 1/credit (BE site) / 10-20 credits/lead (up to 40) = ~EUR 10-40/lead; plus EUR 49-249/mo package / Package EUR 49-249/mo | source date month-only; day set to 01 by convention | Date note: source date month-only; day set to 01 by convention",
         "pricingModel": "not tracked",
+        "source": "data-sources-exhaustive-20261128/cluster-D-vertical-marketplaces.csv L50",
+        "sourceDate": "2026-10-01"
+      },
+      {
+        "actionKey": "",
+        "service": "Lead",
+        "price": 10.0,
+        "currency": "EUR",
+        "priceNote": "FIX 2026-12-01 (AUD-211): low end of ~EUR 10-40/lead; BE-site rate may differ in NL | Sourced: 10-20 credits/lead (up to 40) = ~EUR 10-40/lead; plus EUR 49-249/mo package",
+        "pricingModel": "per lead",
         "source": "data-sources-exhaustive-20261128/cluster-D-vertical-marketplaces.csv L50",
         "sourceDate": "2026-10-01"
       }
@@ -9909,7 +9989,7 @@ export const SWEEP_VENDORS: TrackedVendor[] = [
   {
     "vendor": "TheirStack",
     "kind": "data",
-    "sells": "Record; Plan / subscription pricing",
+    "sells": "Record; Plan / subscription pricing; Company",
     "resale": "Allowed-partial (paid data only) — licence-gap-closure.md (29 Nov 2026): reselling partially through own platform; free-plan data is evaluation-only",
     "pipelineStatus": "researched",
     "notes": "Bulk-imported 1 Dec 2026 from vendor-price-sweep-20261201.md (normalized per-unit extraction, parse_sweep.py rules R1-R15). Terms and connection fields are not tracked for sweep vendors.",
@@ -9931,6 +10011,16 @@ export const SWEEP_VENDORS: TrackedVendor[] = [
         "currency": "USD",
         "priceNote": "Sourced price text: $155/50000; Sourced price text: $225/100000; Sourced price text: $45/5000; Sourced price text: $69/10000; Sourced price text: $85/20000; Sourced price text: 3 credits/company or tech stack; Sourced price text: API credits: 1 credit/job; Sourced price text: NEW prices Nov 2026: $19/mo 1500 credits",
         "pricingModel": "not tracked",
+        "source": "api-mcp-sweep-20261128/api_mcp_sweep.csv L30",
+        "sourceDate": "2026-11-28"
+      },
+      {
+        "actionKey": "",
+        "service": "Company",
+        "price": 0.038,
+        "currency": "USD",
+        "priceNote": "FIX 2026-12-01 (AUD-211): 3 credits/company at $19/1500 credits (Nov 2026 entry price, down from $49/mo) | Sourced: 3 credits/company or tech stack; NEW prices Nov 2026: $19/mo 1500 credits",
+        "pricingModel": "per company",
         "source": "api-mcp-sweep-20261128/api_mcp_sweep.csv L30",
         "sourceDate": "2026-11-28"
       }
@@ -10007,9 +10097,9 @@ export const SWEEP_VENDORS: TrackedVendor[] = [
       {
         "actionKey": "find_email",
         "service": "Find work email",
-        "price": 9e-06,
+        "price": 0.0089,
         "currency": "USD",
-        "priceNote": "per-1,000 price divided by 1,000 | Sourced: $0.0089 per lookup ($8.90 per 1,000) / Email finder + verifier (name + domain/company, or LinkedIn URL); returns score, verification status, sources",
+        "priceNote": "FIX 2026-12-01 (AUD-211): per-1,000 price was divided twice (9e-06); source states $0.0089 per lookup | per-1,000 price divided by 1,000 | Sourced: $0.0089 per lookup ($8.90 per 1,000) / Email finder + verifier (name + domain/company, or LinkedIn URL); returns score, verification status, sources",
         "pricingModel": "per lookup",
         "source": "global-supplier-sweep-round2-20261129/channels.csv L22",
         "sourceDate": "2026-11-22"
@@ -10831,7 +10921,7 @@ export const SWEEP_VENDORS: TrackedVendor[] = [
   {
     "vendor": "ZeroBounce",
     "kind": "data",
-    "sells": "Verify email; Plan / subscription pricing",
+    "sells": "Verify email; Plan / subscription pricing; Find work email",
     "resale": "Banned (standard) — licence-gap-closure.md (29 Nov 2026): no licence/sell/resell to any third party",
     "pipelineStatus": "researched",
     "notes": "Bulk-imported 1 Dec 2026 from vendor-price-sweep-20261201.md (normalized per-unit extraction, parse_sweep.py rules R1-R15). Terms and connection fields are not tracked for sweep vendors.",
@@ -10853,6 +10943,16 @@ export const SWEEP_VENDORS: TrackedVendor[] = [
         "currency": "USD",
         "priceNote": "Sourced price text: 1 credit/validation or AI scoring; Sourced price text: Email Finder 20 credits/successful query; Sourced price text: PAYG $39/2000 credits ($0.0195/validation); Sourced price text: ZeroBounce ONE from $99/mo 10000 credits",
         "pricingModel": "not tracked",
+        "source": "api-mcp-sweep-20261128/api_mcp_sweep.csv L23",
+        "sourceDate": "2026-11-28"
+      },
+      {
+        "actionKey": "find_email",
+        "service": "Find work email",
+        "price": 0.198,
+        "currency": "USD",
+        "priceNote": "FIX 2026-12-01 (AUD-211): Email Finder 20 credits/query at $0.0099/credit ($99/10000) | Sourced: Email Finder 20 credits/successful query; ZeroBounce ONE from $99/mo 10000 credits",
+        "pricingModel": "per email",
         "source": "api-mcp-sweep-20261128/api_mcp_sweep.csv L23",
         "sourceDate": "2026-11-28"
       }
@@ -10881,7 +10981,7 @@ export const SWEEP_VENDORS: TrackedVendor[] = [
   {
     "vendor": "ZoomInfo",
     "kind": "data",
-    "sells": "Find people; Plan / subscription pricing; Vendor credit",
+    "sells": "Find people; Plan / subscription pricing; Vendor credit; Enrich company",
     "resale": "Not confirmed — no resale verdict in licence-gap-closure.md (29 Nov 2026)",
     "pipelineStatus": "researched",
     "notes": "Bulk-imported 1 Dec 2026 from vendor-price-sweep-20261201.md (normalized per-unit extraction, parse_sweep.py rules R1-R15). Terms and connection fields are not tracked for sweep vendors.",
@@ -10911,10 +11011,20 @@ export const SWEEP_VENDORS: TrackedVendor[] = [
         "service": "Vendor credit",
         "price": 4.0,
         "currency": "USD",
-        "priceNote": "Sourced: 4.00 / ~5000 bulk credits bundled in $14995/yr Professional; fully loaded cost per exported contact $4-$6 / contact_export / annual contract from $14995/yr with 3-seat minimum",
+        "priceNote": "Sourced: 4.00 / ~5000 bulk credits bundled in $14995/yr Professional; fully loaded cost per exported contact $4-$6 / contact_export / annual contract from $14995/yr with 3-seat minimum | AUD-211 (c): $4 is the low end of the fully-loaded per-exported-contact cost ($4-$6), not a $/credit rate; kept as a cost reference, not routable",
         "pricingModel": "per credits",
         "source": "data-middleman-margin-20261128/vendor_wholesale_pricing.csv L8",
         "sourceDate": "2026-11-17"
+      },
+      {
+        "actionKey": "enrich_company",
+        "service": "Enrich company",
+        "price": 0.38,
+        "currency": "USD",
+        "priceNote": "FIX 2026-12-01 (AUD-211): enrich 1 data credit per new record at $0.38/credit ($1000 tier); regen multiplied by 12 credits | Sourced: enrich company/contact 1 data credit per new record; data credit $0.38 at $1000 tier",
+        "pricingModel": "per company",
+        "source": "api-mcp-sweep-20261128/api_mcp_sweep.csv L12",
+        "sourceDate": "2026-11-28"
       }
     ]
   },
