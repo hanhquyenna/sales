@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
 // Two layers on one page, deliberately kept apart:
 //  1) LIVE CONFIGURATION (top) — the operational VendorAccount table
 //     the router actually reads at run time: one card per account with
-//     its balance in native units AND Quarry credits, quota bar, key
+//     its balance in native units AND BeeBlast credits, quota bar, key
 //     env ref and status, plus the add-account flow.
 //  2) TRACKING (below, read-only) — what every vendor sells, their
 //     price per unit, terms, pipeline status, and how fresh each price
@@ -208,7 +208,7 @@ export default async function AdminVendorsPage() {
     <div>
       <h1 className="text-[28px] font-semibold leading-tight">Vendors</h1>
       <p className="mt-1 max-w-3xl text-sm text-ink-soft">
-        Accounts first: every vendor account the router can spend from, what its balance is worth in Quarry
+        Accounts first: every vendor account the router can spend from, what its balance is worth in BeeBlast
         credits, and how much is left. Tracking is below — what each vendor sells, their price per unit, their
         terms and where each price came from.
       </p>

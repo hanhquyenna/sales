@@ -149,7 +149,20 @@ export async function ensureVendorDefaults(): Promise<void> {
   }
   for (const v of DEFAULT_VENDORS) {
     const found = await prisma.vendorAccount.findUnique({ where: { accountKey: v.accountKey } });
-    if (found) continue;
+    if (found) {
+      // AUD-263 (1 Dec 2026): rows created before nativeToUsd existed on the
+      // seed keep a NULL price and render as "Free service" with no
+      // Record-balance button. Backfill from the tracked price book when the
+      // row has none and the seed has one; never overwrite an existing value
+      // (a NULL seed, e.g. Companies House, stays NULL = genuinely free).
+      if (found.nativeToUsd == null && v.nativeToUsd != null) {
+        await prisma.vendorAccount.update({
+          where: { accountKey: v.accountKey },
+          data: { nativeToUsd: v.nativeToUsd },
+        });
+      }
+      continue;
+    }
     await prisma.vendorAccount.create({
       data: {
         accountKey: v.accountKey,

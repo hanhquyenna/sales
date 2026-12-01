@@ -6,13 +6,13 @@ import { useToasts } from "./Toasts";
 // Live configuration — ACCOUNT level, 9Router-style cards (30 Nov 2026).
 // One card per vendor ACCOUNT (a vendor can have several): status at a
 // glance, a large quota bar, and the balance written out in BOTH the
-// vendor's native units and Quarry credits — with the conversion rate
+// vendor's native units and BeeBlast credits — with the conversion rate
 // printed on the card, so how a balance becomes our credits is never
 // hidden math. Balances are stored native and converted with the
-// tracked per-unit price (nativeToUsd ÷ $0.10 per Quarry credit).
+// tracked per-unit price (nativeToUsd ÷ $0.10 per BeeBlast credit).
 //
-// Keys: an account stores only the NAME of its key in the Mac 1 key
-// file (apiKeyRef). The key value lives in ~/quarry-keys/.env on Mac 1
+// Keys: an account stores only the NAME of its key in the Mac 2 key
+// file (apiKeyRef). The key value lives in ~/quarry-keys/.env on Mac 2
 // and is read by the worker in place — it never reaches this page, the
 // API, or the database.
 //
@@ -59,7 +59,7 @@ export interface AdminAccountView {
   freeBaselineOurCredits: number | null;
   paidBarPct: number | null;
   freeBarPct: number | null;
-  creditsPerNative: number | null; // Quarry credits per 1 native unit
+  creditsPerNative: number | null; // BeeBlast credits per 1 native unit
   usdPerNative: number | null; // tracked USD price of 1 native unit
   lastSyncedLabel: string | null;
   syncSource: string;
@@ -178,12 +178,12 @@ function RecordBalancePanel({ account, onDone }: { account: AdminAccountView; on
         <label className="block">
           <span className="text-xs font-medium text-ink-soft">Paid balance ({unit})</span>
           <input value={paid} onChange={(e) => setPaid(e.target.value)} inputMode="decimal" className={inputCls} placeholder="e.g. 1900" />
-          {paidCredits != null && <span className="mt-1 block text-xs text-ink-soft">= {fmt(paidCredits)} Quarry credits</span>}
+          {paidCredits != null && <span className="mt-1 block text-xs text-ink-soft">= {fmt(paidCredits)} BeeBlast credits</span>}
         </label>
         <label className="block">
           <span className="text-xs font-medium text-ink-soft">Free pool ({unit})</span>
           <input value={free} onChange={(e) => setFree(e.target.value)} inputMode="decimal" className={inputCls} placeholder="e.g. 50" />
-          {freeCredits != null && <span className="mt-1 block text-xs text-ink-soft">= {fmt(freeCredits)} Quarry credits</span>}
+          {freeCredits != null && <span className="mt-1 block text-xs text-ink-soft">= {fmt(freeCredits)} BeeBlast credits</span>}
         </label>
       </div>
       {error && <p className="mt-2 text-xs font-medium text-red-700">{error}</p>}
@@ -273,7 +273,7 @@ function SessionAccountCard({ account }: { account: AdminAccountView }) {
             <div>
               <div className="flex flex-wrap items-baseline justify-between gap-2">
                 <span className="text-lg font-semibold leading-tight">
-                  {fmt(account.balanceNative)} {unit} held = {fmt(account.paidOurCredits)} Quarry credits
+                  {fmt(account.balanceNative)} {unit} held = {fmt(account.paidOurCredits)} BeeBlast credits
                 </span>
                 {account.paidBaselineOurCredits != null && (
                   <span className="text-xs text-ink-soft">
@@ -284,7 +284,7 @@ function SessionAccountCard({ account }: { account: AdminAccountView }) {
               {account.paidBarPct != null && <div className="mt-2"><BigBar pct={account.paidBarPct} /></div>}
               <div className="mt-1.5 text-xs text-ink-soft">
                 Credits held in the {account.vendor} session, read at the last check
-                {account.creditsPerNative != null ? <> · 1 {account.vendor} {account.unitSingular} = {fmtRate(account.creditsPerNative)} Quarry credits</> : null}
+                {account.creditsPerNative != null ? <> · 1 {account.vendor} {account.unitSingular} = {fmtRate(account.creditsPerNative)} BeeBlast credits</> : null}
               </div>
             </div>
           ) : (
@@ -373,7 +373,7 @@ function ApiKeyAccountCard({ account }: { account: AdminAccountView }) {
       <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ink-soft">
         <code className="break-all rounded bg-cream px-1.5 py-0.5 ring-1 ring-line">{account.accountKey}</code>
         {account.apiKeyRef
-          ? <span>Key: <code className="break-all rounded bg-cream px-1.5 py-0.5 ring-1 ring-line">{account.apiKeyRef}</code> in the Mac 1 key file</span>
+          ? <span>Key: <code className="break-all rounded bg-cream px-1.5 py-0.5 ring-1 ring-line">{account.apiKeyRef}</code> in the Mac 2 key file</span>
           : <span>No key name registered</span>}
       </div>
       {account.status === "disabled" && account.statusReason && (
@@ -389,7 +389,7 @@ function ApiKeyAccountCard({ account }: { account: AdminAccountView }) {
         ) : !tracked ? (
           <p className="rounded-xl bg-cream px-4 py-3 text-sm text-ink-soft">
             <span className="font-semibold text-ink">Not synced yet</span> — no balance recorded. Record the balance
-            from the vendor dashboard and this card will show it in Quarry credits.
+            from the vendor dashboard and this card will show it in BeeBlast credits.
           </p>
         ) : (
           <div className="space-y-4">
@@ -397,7 +397,7 @@ function ApiKeyAccountCard({ account }: { account: AdminAccountView }) {
               <div>
                 <div className="flex flex-wrap items-baseline justify-between gap-2">
                   <span className="text-lg font-semibold leading-tight">
-                    {fmt(account.balanceNative)} {unit} = {fmt(account.paidOurCredits)} Quarry credits
+                    {fmt(account.balanceNative)} {unit} = {fmt(account.paidOurCredits)} BeeBlast credits
                   </span>
                   {account.paidBaselineOurCredits != null && (
                     <span className="text-xs text-ink-soft">
@@ -418,7 +418,7 @@ function ApiKeyAccountCard({ account }: { account: AdminAccountView }) {
               <div>
                 <div className="flex flex-wrap items-baseline justify-between gap-2">
                   <span className="text-sm font-semibold">
-                    Free pool: {fmt(account.freeBalanceNative)} {unit} = {fmt(account.freeOurCredits)} Quarry credits
+                    Free pool: {fmt(account.freeBalanceNative)} {unit} = {fmt(account.freeOurCredits)} BeeBlast credits
                   </span>
                   {account.freeBaselineOurCredits != null && (
                     <span className="text-xs text-ink-soft">
@@ -438,8 +438,8 @@ function ApiKeyAccountCard({ account }: { account: AdminAccountView }) {
         {/* conversion — printed on the card, never hidden math */}
         {!isFree && account.creditsPerNative != null && (
           <p className="mt-3 border-t border-line pt-3 text-xs text-ink-soft">
-            Conversion: <span className="font-semibold text-ink">1 {account.vendor} {account.unitSingular} = {fmtRate(account.creditsPerNative)} Quarry credits</span>
-            {account.usdPerNative != null ? <> · tracked price ${fmtRate(account.usdPerNative)} per {account.unitSingular}, and 1 Quarry credit = $0.10</> : null}
+            Conversion: <span className="font-semibold text-ink">1 {account.vendor} {account.unitSingular} = {fmtRate(account.creditsPerNative)} BeeBlast credits</span>
+            {account.usdPerNative != null ? <> · tracked price ${fmtRate(account.usdPerNative)} per {account.unitSingular}, and 1 BeeBlast credit = $0.10</> : null}
           </p>
         )}
 
@@ -638,8 +638,8 @@ function AddAccountPanel({ supportedVendors, usedKeyRefs, onClose, onCreated }: 
             <div className="mt-4 rounded-xl bg-cream px-4 py-3">
               <p className="text-sm">
                 Balances convert at the tracked rate:{" "}
-                <span className="font-semibold">1 {spec.vendor} {spec.unitSingular} = {fmtRate(spec.creditsPerNative)} Quarry credits</span>
-                <span className="text-ink-soft"> · tracked price ${fmtRate(spec.nativeToUsd ?? 0)} per {spec.unitSingular}, and 1 Quarry credit = $0.10. Balances appear on the card from the worker&apos;s session checks — nothing is typed in here.</span>
+                <span className="font-semibold">1 {spec.vendor} {spec.unitSingular} = {fmtRate(spec.creditsPerNative)} BeeBlast credits</span>
+                <span className="text-ink-soft"> · tracked price ${fmtRate(spec.nativeToUsd ?? 0)} per {spec.unitSingular}, and 1 BeeBlast credit = $0.10. Balances appear on the card from the worker&apos;s session checks — nothing is typed in here.</span>
               </p>
             </div>
           )}
@@ -654,22 +654,22 @@ function AddAccountPanel({ supportedVendors, usedKeyRefs, onClose, onCreated }: 
               <input value={label} onChange={(e) => setLabel(e.target.value)} className={inputCls} />
             </label>
             <label className="block">
-              <span className="text-xs font-medium text-ink-soft">Key name in the Mac 1 key file</span>
+              <span className="text-xs font-medium text-ink-soft">Key name in the Mac 2 key file</span>
               <input value={keyRef} onChange={(e) => setKeyRef(e.target.value)} className={`${inputCls} font-mono text-[13px]`} placeholder="e.g. ICYPEAS_API_KEY_2" />
             </label>
           </div>
           <p className="mt-2 text-xs text-ink-soft">
-            The key itself stays in the key file on Mac 1 (<code>~/quarry-keys/.env</code>) — this form never sees it.
-            It only registers the account and the key&apos;s name; the worker on Mac 1 reads the value from that file.
+            The key itself stays in the key file on Mac 2 (<code>~/quarry-keys/.env</code>) — this form never sees it.
+            It only registers the account and the key&apos;s name; the worker on Mac 2 reads the value from that file.
             Add a line with this name to the key file if it is not there yet.
           </p>
 
           <div className="mt-4 rounded-xl bg-cream px-4 py-3">
             {spec.creditsPerNative != null ? (
               <p className="text-sm">
-                How this account&apos;s balance becomes Quarry credits:{" "}
-                <span className="font-semibold">1 {spec.vendor} {spec.unitSingular} = {fmtRate(spec.creditsPerNative)} Quarry credits</span>
-                <span className="text-ink-soft"> · tracked price ${fmtRate(spec.nativeToUsd ?? 0)} per {spec.unitSingular}, and 1 Quarry credit = $0.10</span>
+                How this account&apos;s balance becomes BeeBlast credits:{" "}
+                <span className="font-semibold">1 {spec.vendor} {spec.unitSingular} = {fmtRate(spec.creditsPerNative)} BeeBlast credits</span>
+                <span className="text-ink-soft"> · tracked price ${fmtRate(spec.nativeToUsd ?? 0)} per {spec.unitSingular}, and 1 BeeBlast credit = $0.10</span>
               </p>
             ) : (
               <p className="text-sm">{spec.vendor} is free — no per-call charge, so this account has no balance and no conversion.</p>
@@ -682,12 +682,12 @@ function AddAccountPanel({ supportedVendors, usedKeyRefs, onClose, onCreated }: 
                 <label className="block">
                   <span className="text-xs font-medium text-ink-soft">Starting paid balance ({unit}) — optional</span>
                   <input value={paid} onChange={(e) => setPaid(e.target.value)} inputMode="decimal" className={inputCls} placeholder="Copy it from the vendor dashboard" />
-                  {paidCredits != null && <span className="mt-1 block text-xs text-ink-soft">= {fmt(paidCredits)} Quarry credits</span>}
+                  {paidCredits != null && <span className="mt-1 block text-xs text-ink-soft">= {fmt(paidCredits)} BeeBlast credits</span>}
                 </label>
                 <label className="block">
                   <span className="text-xs font-medium text-ink-soft">Starting free pool ({unit}) — optional</span>
                   <input value={free} onChange={(e) => setFree(e.target.value)} inputMode="decimal" className={inputCls} placeholder="Trial / free-tier amount, if any" />
-                  {freeCredits != null && <span className="mt-1 block text-xs text-ink-soft">= {fmt(freeCredits)} Quarry credits</span>}
+                  {freeCredits != null && <span className="mt-1 block text-xs text-ink-soft">= {fmt(freeCredits)} BeeBlast credits</span>}
                 </label>
               </div>
               <p className="mt-1.5 text-xs text-ink-soft">Leave both empty if you do not know the balance yet — the card will say “Not synced yet” until you record it.</p>
@@ -744,19 +744,19 @@ function AddAccountPanel({ supportedVendors, usedKeyRefs, onClose, onCreated }: 
             {created.spec.creditsPerNative != null ? (
               <>
                 <p>
-                  Conversion: <span className="font-semibold">1 {created.spec.vendor} {created.spec.unitSingular} = {fmtRate(created.spec.creditsPerNative)} Quarry credits</span>
-                  <span className="text-ink-soft"> · tracked price ${fmtRate(created.spec.nativeToUsd ?? 0)} per {created.spec.unitSingular}, and 1 Quarry credit = $0.10</span>
+                  Conversion: <span className="font-semibold">1 {created.spec.vendor} {created.spec.unitSingular} = {fmtRate(created.spec.creditsPerNative)} BeeBlast credits</span>
+                  <span className="text-ink-soft"> · tracked price ${fmtRate(created.spec.nativeToUsd ?? 0)} per {created.spec.unitSingular}, and 1 BeeBlast credit = $0.10</span>
                 </p>
                 {created.paidNative != null || created.freeNative != null ? (
                   <>
                     {created.paidNative != null && (
                       <p className="mt-1.5">
-                        Starting paid balance: <span className="font-semibold">{fmt(created.paidNative)} {unit} = {fmt(toCredits(created.paidNative, created.spec.creditsPerNative) ?? 0)} Quarry credits</span>
+                        Starting paid balance: <span className="font-semibold">{fmt(created.paidNative)} {unit} = {fmt(toCredits(created.paidNative, created.spec.creditsPerNative) ?? 0)} BeeBlast credits</span>
                       </p>
                     )}
                     {created.freeNative != null && (
                       <p className="mt-1.5">
-                        Starting free pool: <span className="font-semibold">{fmt(created.freeNative)} {unit} = {fmt(toCredits(created.freeNative, created.spec.creditsPerNative) ?? 0)} Quarry credits</span>
+                        Starting free pool: <span className="font-semibold">{fmt(created.freeNative)} {unit} = {fmt(toCredits(created.freeNative, created.spec.creditsPerNative) ?? 0)} BeeBlast credits</span>
                       </p>
                     )}
                     {(() => {
@@ -809,7 +809,7 @@ export default function AdminAccounts({ accounts, supportedVendors, usedKeyRefs 
       <div className="flex flex-wrap items-center gap-3">
         <p className="text-sm text-ink-soft">
           {accounts.length} account{accounts.length === 1 ? "" : "s"} · {connected} connected
-          {anyTracked && <> · ≈ {fmt(trackedCredits)} Quarry credits tracked across all accounts</>}
+          {anyTracked && <> · ≈ {fmt(trackedCredits)} BeeBlast credits tracked across all accounts</>}
         </p>
         <button onClick={() => setAddOpen(!addOpen)} className="ml-auto rounded-full bg-accent px-4 py-2 text-sm font-semibold text-white">
           {addOpen ? "Close" : "+ Add account"}
@@ -835,7 +835,7 @@ export default function AdminAccounts({ accounts, supportedVendors, usedKeyRefs 
         Balances are stored in each vendor&apos;s native units and converted with the tracked per-unit price. The
         router decrements the remaining side on every call, so the bars drain immediately; a bar&apos;s total moves
         only when a balance is recorded here from the vendor dashboard. API keys are referenced by name only — the
-        values live in the key file on Mac 1 and are never stored or displayed.
+        values live in the key file on Mac 2 and are never stored or displayed.
       </p>
     </div>
   );

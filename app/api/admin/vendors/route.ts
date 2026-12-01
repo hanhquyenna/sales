@@ -10,7 +10,7 @@ function slugifyKey(s: string): string {
 
 // Create a vendor account (admin "Add account" flow). The account stores
 // only the key's env-var NAME (apiKeyRef) — the key value itself lives
-// in ~/quarry-keys/.env on Mac 1 and is read by the worker in place; it
+// in ~/quarry-keys/.env on Mac 2 and is read by the worker in place; it
 // never reaches this API or the database. Balances start untracked
 // (null) unless the admin records a starting balance copied from the
 // vendor dashboard, which goes through recordSyncedBalance like any
