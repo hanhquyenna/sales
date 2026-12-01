@@ -266,7 +266,7 @@ export default function TableView({
   const [dragId, setDragId] = useState<string | null>(null);
   // Credit system (F11): live balance + cost-preview confirmation before a run.
   const [balance, setBalance] = useState<number | null>(null);
-  const [runConfirm, setRunConfirm] = useState<{ col: ColDef; pending: number; reruns: number; est: number; total: number; scope: string; singleRow?: RowData } | null>(null);
+  const [runConfirm, setRunConfirm] = useState<{ col: ColDef; pending: number; reruns: number; est: number; cached: number; total: number; scope: string; singleRow?: RowData } | null>(null);
 
   async function refreshBalance() {
     try {
@@ -512,13 +512,38 @@ export default function TableView({
     if (baseKeys.length > 0) startEdit(newRow, baseKeys[0]);
   }
 
+  // AUD-255: ask the preview endpoint how many of the rows about to run
+  // resolve from LookupCache, so the modal quotes the cached price for
+  // those rows instead of the full per-row price. Returns null when the
+  // action has no cached price or the preview fails — callers fall back
+  // to the full-price estimate (the old behaviour), never block the modal.
+  async function previewCache(col: ColDef, rowsToRun: RowData[]): Promise<{ cached: number; est: number } | null> {
+    const def = ACTIONS[col.actionKey as ActionKey];
+    if (def.cachedCredits === undefined) return null;
+    try {
+      const res = await fetch(`/api/tables/${table.id}/run-preview`, {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ columnId: col.id, rowIds: rowsToRun.map((r) => r.id) }),
+      });
+      const j = await res.json().catch(() => ({}));
+      if (!res.ok || typeof j.est !== "number") return null;
+      return { cached: j.cached ?? 0, est: j.est };
+    } catch { return null; }
+  }
+
   // Run ONE cell through the same cost-preview modal and per-row route as
   // a column run (AUD-154 scope rules, AUD-221 name split, cache + ledger
   // all live in the route - a single cell is just a one-row scope).
-  function requestRunCell(col: ColDef, row: RowData) {
+  async function requestRunCell(col: ColDef, row: RowData) {
     if (runningCol) return;
     const def = ACTIONS[col.actionKey as ActionKey];
-    setRunConfirm({ col, pending: 1, reruns: 0, est: sandbox ? 0 : def.credits, total: 1, scope: "1 row", singleRow: row });
+    let est = sandbox ? 0 : def.credits;
+    let cached = 0;
+    if (!sandbox) {
+      const p = await previewCache(col, [row]);
+      if (p) { est = p.est; cached = p.cached; }
+    }
+    setRunConfirm({ col, pending: 1, reruns: 0, est, cached, total: 1, scope: "1 row", singleRow: row });
   }
 
   async function runSingleCell(col: ColDef, row: RowData) {
@@ -915,16 +940,25 @@ export default function TableView({
   // Cost preview first (F11): per-row price + estimated total for the rows
   // that still need running, shown before anything is charged. AUD-154:
   // the counts cover the RUN SCOPE only (selected rows, else visible rows).
-  function requestRun(col: ColDef) {
+  // AUD-255: the estimate prices cached rows at the cached price (from the
+  // preview endpoint, same keys as the run route) instead of full price.
+  async function requestRun(col: ColDef) {
     if (runningCol) return;
-    const pending = runScopeRows.filter((r) => cellNeedsRun(r, col.id)).length;
+    const pendingRows = runScopeRows.filter((r) => cellNeedsRun(r, col.id));
+    const pending = pendingRows.length;
     if (pending === 0) {
       push("Column already complete", "Every row in scope already has a result - nothing left to run.");
       return;
     }
     const def = ACTIONS[col.actionKey as ActionKey];
     const reruns = runScopeRows.filter((r) => r.data[`col_${col.id}`]?.status === "not_found").length;
-    setRunConfirm({ col, pending, reruns, est: sandbox ? 0 : pending * def.credits, total: runScopeRows.length, scope: runScopeLabel });
+    let est = sandbox ? 0 : pending * def.credits;
+    let cached = 0;
+    if (!sandbox) {
+      const p = await previewCache(col, pendingRows);
+      if (p) { est = p.est; cached = p.cached; }
+    }
+    setRunConfirm({ col, pending, reruns, est, cached, total: runScopeRows.length, scope: runScopeLabel });
   }
 
   async function runColumn(col: ColDef) {
@@ -1732,6 +1766,8 @@ export default function TableView({
                     )}
                     {sandbox ? (
                       <div className="flex justify-between border-t border-line pt-2"><span className="text-ink-soft">Estimated total</span><b>0 {creditWord(0)}</b></div>
+                    ) : runConfirm.cached > 0 && def.cachedCredits !== undefined ? (
+                      <div className="flex justify-between border-t border-line pt-2"><span className="text-ink-soft">{runConfirm.pending - runConfirm.cached} × {fmtCredits(def.credits)} {creditWord(def.credits)} + {runConfirm.cached} × {fmtCredits(def.cachedCredits)} {creditWord(def.cachedCredits)} (cached)</span><b>~{fmtCredits(runConfirm.est)} {creditWord(runConfirm.est)}</b></div>
                     ) : (
                       <div className="flex justify-between border-t border-line pt-2"><span className="text-ink-soft">{runConfirm.pending} × {fmtCredits(def.credits)} {creditWord(def.credits)}</span><b>~{fmtCredits(runConfirm.est)} {creditWord(runConfirm.est)}</b></div>
                     )}
