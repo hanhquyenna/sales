@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { getCurrentWorkspace } from "@/lib/auth";
 import { fmtCredits } from "@/lib/pricing";
-import { disputeEndsAt, parseHistory, statusLabel } from "@/lib/monitor";
+import { disputeEndsAt, parseHistory, statusLabel, upgradeStage } from "@/lib/monitor";
 import { parseDefinition } from "@/lib/guarantee";
 import ResolveButtons from "@/components/app/ResolveButtons";
 
@@ -32,12 +32,12 @@ export default async function OrderDetail({ params }: { params: Promise<{ id: st
   return (
     <div className="mx-auto max-w-3xl">
       <div className="flex items-center gap-2 text-sm text-ink-soft">
-        <Link href="/app/orders" className="hover:underline">Upgrade orders</Link> <span>/</span>
+        <Link href="/app/orders" className="hover:underline">Meetings</Link> <span>/</span>
         <span className="font-semibold text-ink">{order.personName}</span>
       </div>
       <div className="mt-3 flex flex-wrap items-center gap-3">
         <h1 className="text-2xl font-bold">{order.type === "call" ? "Book discovery call" : "Book held meeting"} - {order.personName}</h1>
-        <span className={`pill ${PILL[order.status] ?? "pill-grey"}`}>{statusLabel(order.status)}</span>
+        <span className={`pill ${upgradeStage(order.status, order.resolution).pill}`}>{upgradeStage(order.status, order.resolution).label}</span>
       </div>
       <p className="mt-1 text-sm text-ink-soft">
         {order.companyName} · {fmtCredits(order.credits)} credits · from table{" "}
