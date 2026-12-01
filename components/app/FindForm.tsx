@@ -596,7 +596,7 @@ export default function FindForm({ kind, variant = "standard" }: { kind: "compan
           </button>
         )}
         <span className="text-ink-soft">
-          Preview · {previewRows.length} of {fmtUniverse(count)} (~{fmtUniverse(count)} found)
+          Preview · {fmtUniverse(count)} matches
         </span>
         <span className="ml-auto hidden text-xs text-ink-soft md:block">{fmtUniverse(count)} matches with the current filters</span>
       </div>
@@ -1050,7 +1050,7 @@ export default function FindForm({ kind, variant = "standard" }: { kind: "compan
                 {previewRows.length === 0 && (
                   <tr>
                     <td colSpan={kind === "companies" ? 6 : 5} className="px-4 py-12 text-center text-ink-soft">
-                      No sample rows match these filters - try removing a filter to see more.
+                      Preview shows a small sample — your table is built from all {fmtUniverse(count)} matches.
                     </td>
                   </tr>
                 )}
