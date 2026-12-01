@@ -22,6 +22,11 @@ export interface ChainStep {
   accountKey?: string; // pin this step to one account
   roundRobin?: boolean; // spread across the vendor's accounts
   asyncOnly?: boolean; // never on a synchronous path (keyless sources)
+  // §H confirmation ladder: absent/true = confirmed (smoke-tested on
+  // our segment — every step seeded from CHAINS below is production
+  // routing). false = trial: the step serves sample + internal jobs
+  // only; an admin marks it confirmed after a live smoke test.
+  confirmed?: boolean;
 }
 
 export const KEYLESS_VENDOR = "Keyless (Mac 2)";

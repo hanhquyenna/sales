@@ -22,6 +22,11 @@
 //  S15 session accounts (§L): worker discovery + status reports stamp
 //      liveness/balances honestly, the Clay snapshot classifier, and
 //      the guided-run package (AUD-253 field whitelist, endpoint gate)
+//  S16 API-key account sync (AUD-249a): worker discovery + status
+//      reports (validate-before-connected, failed sync -> unhealthy
+//      and the router skips the account), per-(account x action)
+//      health, fallback order by priority, DB chains as the single
+//      source of truth, and trial steps serving samples only (§H)
 //
 // Run:  DATABASE_URL="file:/tmp/router-harness.db" npm run harness:router
 // (the npm script regenerates the Prisma client and compiles first).
@@ -546,6 +551,156 @@ async function main() {
     { params: Promise.resolve({ id: apiJobId }) },
   );
   check("clay-package refused for a completed job (409)", pkgWrong.status === 409, `got ${pkgWrong.status}`);
+
+  // ---- S16: API-key account sync (AUD-249a) + DB chains + trial steps -------------------
+  console.log("== S16 account sync, health gates, chains ==");
+  const { POST: workerAccountsPOST } = await import("../app/api/worker/accounts/route");
+  const { POST: accountStatusPOST } = await import("../app/api/worker/account-status/route");
+  const { ensureActionChains, getChainSteps, setChainSteps } = await import("../lib/router/chain-store");
+  const { parseActionHealth } = await import("../lib/router/types");
+
+  // Two fresh Icypeas accounts, stacked behind the seeds by priority.
+  for (const [key, label, ref, prio] of [
+    ["icypeas-s16-a", "Icypeas S16 A", "S16_KEY_A", 10],
+    ["icypeas-s16-b", "Icypeas S16 B", "S16_KEY_B", 11],
+  ] as const) {
+    await prisma.vendorAccount.create({
+      data: {
+        accountKey: key, vendor: "Icypeas", label, apiKeyRef: ref,
+        balanceUnit: "credits", nativeToUsd: 0.007142857, priority: prio, status: "not_configured",
+      },
+    });
+  }
+  process.env.S16_KEY_A = "test-key";
+  process.env.S16_KEY_B = "test-key";
+  const a0 = await account("icypeas-s16-a");
+  check("new api-key account starts never-checked (no health claimed)", a0.healthState === "" && a0.healthCheckedAt === null && a0.status === "not_configured");
+
+  const accNoTok = await workerAccountsPOST(mkReq("http://x/api/worker/accounts", { workerId: "w" }));
+  check("worker accounts discovery without token -> 401", accNoTok.status === 401, `got ${accNoTok.status}`);
+  const accRes = await workerAccountsPOST(mkReq("http://x/api/worker/accounts", { workerId: "harness-worker" }, "harness-token"));
+  const accJson = await accRes.json() as { accounts?: Array<{ accountKey: string; connectionType: string }> };
+  check("discovery returns the api-key accounts", accRes.status === 200 && !!accJson.accounts?.some((x) => x.accountKey === "icypeas-s16-a"), `got ${accRes.status}`);
+  check("discovery excludes session accounts", !accJson.accounts?.some((x) => x.accountKey === "clay-mac2"));
+
+  const report = (reports: unknown) => accountStatusPOST(mkReq("http://x/api/worker/account-status", { workerId: "harness-worker", reports }, "harness-token"));
+
+  // Failed sync: key missing from the worker's key file.
+  const failRes = await report([{ accountKey: "icypeas-s16-a", keyPresent: false, keyCheck: "none", detail: "S16_KEY_A is not in the worker's key file" }]);
+  check("failed-sync report accepted", failRes.status === 200, `got ${failRes.status}`);
+  const a1 = await account("icypeas-s16-a");
+  check("failed sync marks the account unhealthy with the detail", a1.healthState === "unhealthy" && a1.healthDetail.includes("S16_KEY_A"), `health=${a1.healthState}`);
+  check("failed sync flags the account stale and stamps NO balance", a1.status === "stale" && a1.balanceNative === null && a1.lastSyncedAt === null);
+
+  // Passing sync with balances: validate-before-connected flips here.
+  const okRes = await report([{ accountKey: "icypeas-s16-b", keyPresent: true, keyCheck: "verified", detail: "Icypeas accepted the key", balanceNative: 10, freeResetsAt: "2027-01-01T00:00:00.000Z" }]);
+  check("passing-sync report accepted", okRes.status === 200, `got ${okRes.status}`);
+  const b1 = await account("icypeas-s16-b");
+  check("passing sync flips the account to healthy + connected", b1.healthState === "healthy" && b1.status === "connected", `health=${b1.healthState} status=${b1.status}`);
+  check("sync stamps balance, sync time, api source and the reset date",
+    b1.balanceNative === 10 && b1.balanceBaselineNative === 10 && b1.lastSyncedAt != null && b1.syncSource === "api" && b1.freeResetsAt?.toISOString() === "2027-01-01T00:00:00.000Z",
+    `bal=${b1.balanceNative} src=${b1.syncSource}`);
+
+  // Per-(account x action) health: one failing action, account stays up.
+  await report([{ accountKey: "icypeas-s16-b", keyPresent: true, keyCheck: "verified", actionChecks: [{ action: "verify_email", ok: false, detail: "verify endpoint returned 503" }] }]);
+  const b2 = await account("icypeas-s16-b");
+  const bHealth = parseActionHealth(b2.actionHealth);
+  check("action failure lands in actionHealth while the account stays healthy",
+    b2.healthState === "healthy" && bHealth.verify_email?.detail.includes("503"), JSON.stringify(bHealth));
+  await report([{ accountKey: "icypeas-s16-b", keyPresent: true, keyCheck: "verified", actionChecks: [{ action: "verify_email", ok: true, detail: "" }] }]);
+  const b3 = await account("icypeas-s16-b");
+  check("a passing action check clears the entry", parseActionHealth(b3.actionHealth).verify_email === undefined);
+
+  // Failover across the stack: at the tracked Icypeas price one
+  // find costs 2.66 native credits, so A (free 3, paid 0) affords
+  // exactly one call and B (paid 10) carries the rest.
+  await report([{ accountKey: "icypeas-s16-a", keyPresent: true, keyCheck: "verified", balanceNative: 0, freeBalanceNative: 3 }]);
+  let seq16 = 0;
+  async function runChained(actionKey: string, inputs: RowInputT[], chain: unknown, opts: { isSample?: boolean } = {}) {
+    const jobId = await createRoutedJob({
+      workspaceId: ws.id, actionKey: actionKey as never, isSample: opts.isSample ?? false,
+      rows: inputs.map((input, i) => ({ rowKey: `s16-${seq16++}-r${i}`, input })),
+    });
+    const dbRows = await rowsFor(jobId);
+    const result = await runRoutedJob(
+      { id: jobId, workspaceId: ws.id, actionKey: actionKey as never, isSample: opts.isSample ?? false, tableId: null, columnId: null },
+      dbRows.map((r) => ({ rowKey: r.rowKey, position: r.position, input: JSON.parse(r.input) as RowInputT })),
+      { store, adapters, keyResolver: envKeyResolver, concurrency: 8, chain: chain as never },
+    );
+    await finish(jobId, actionKey, result);
+    return { jobId, result };
+  }
+  const stackChain = [
+    { vendor: "Icypeas", pool: "any", accountKey: "icypeas-s16-a" },
+    { vendor: "Icypeas", pool: "any", accountKey: "icypeas-s16-b" },
+  ];
+  const fo = await runChained("find_email", [
+    { fullName: "Stack One", domain: "stack.example" },
+    { fullName: "Stack Two", domain: "stack.example" },
+    { fullName: "Stack Three", domain: "stack.example" },
+  ], stackChain);
+  check("stack job finds all 3 rows", fo.result.found === 3, `found=${fo.result.found}`);
+  const aAfter = await account("icypeas-s16-a");
+  const bAfter = await account("icypeas-s16-b");
+  check("first account paid for exactly the one call its free pool afforded (3 -> 2)", aAfter.freeBalanceNative === 2, `free=${aAfter.freeBalanceNative}`);
+  check("second account carried the overflow exactly (paid 10 -> 8)", bAfter.balanceNative === 8, `paid=${bAfter.balanceNative}`);
+
+  // Unhealthy accounts are skipped by the router.
+  await report([{ accountKey: "icypeas-s16-a", keyPresent: false, keyCheck: "none", detail: "S16_KEY_A is not in the worker's key file" }]);
+  const skipJob = await runChained("find_email", [{ fullName: "Skip Test", domain: "stack.example" }], stackChain);
+  check("job still completes on the healthy account", skipJob.result.found === 1, `found=${skipJob.result.found}`);
+  const skipLogs = await logsFor(skipJob.jobId);
+  check("routing log shows the unhealthy skip", skipLogs.some((l) => l.fallbackReason === "account_unhealthy" && l.accountKey === "icypeas-s16-a"), JSON.stringify(skipLogs.map((l) => l.fallbackReason)));
+  const bAfterSkip = await account("icypeas-s16-b");
+  check("the healthy account paid for the row (8 -> 7)", bAfterSkip.balanceNative === 7, `paid=${bAfterSkip.balanceNative}`);
+
+  // Action-level health: PDL blocked for enrich_person only.
+  await prisma.vendorAccount.update({
+    where: { accountKey: "people-data-labs-main" },
+    data: { actionHealth: JSON.stringify({ enrich_person: { detail: "person endpoint 503", at: new Date().toISOString() } }) },
+  });
+  const ep = await runJob("enrich_person", [{ fullName: "Enrich Me", domain: "enrich.example" }]);
+  const epRows = await rowsFor(ep.jobId);
+  check("enrich_person falls to Coresignal while PDL is action-unhealthy", ep.result.found === 1 && epRows[0]?.vendorUsed === "coresignal-main", `vendor=${epRows[0]?.vendorUsed}`);
+  const ec = await runJob("enrich_company", [{ company: "Enrich Co", domain: "enrich.example" }]);
+  const ecRows = await rowsFor(ec.jobId);
+  check("enrich_company is still served by PDL (health is per action)", ec.result.found === 1 && ecRows[0]?.vendorUsed === "people-data-labs-main", `vendor=${ecRows[0]?.vendorUsed}`);
+  await prisma.vendorAccount.update({ where: { accountKey: "people-data-labs-main" }, data: { actionHealth: "" } });
+
+  // Fallback order: listAccounts honours priority inside the vendor.
+  for (const [key, prio] of [["reoon-s16-a", 5], ["reoon-s16-b", 3]] as const) {
+    await prisma.vendorAccount.create({
+      data: { accountKey: key, vendor: "Reoon", label: key, apiKeyRef: "REOON_API_KEY", balanceUnit: "verifications", nativeToUsd: 0.0004, priority: prio, status: "not_configured" },
+    });
+  }
+  const reoonOrder = (await store.listAccounts("Reoon")).map((a) => a.accountKey);
+  check("accounts list in priority order (fallback order)", reoonOrder.indexOf("reoon-s16-b") < reoonOrder.indexOf("reoon-s16-a"), reoonOrder.join(","));
+
+  // DB chains: seeded from chains.ts, editable in one place, and the
+  // claim carries the stored order to the worker.
+  await ensureActionChains();
+  const seedChain = await getChainSteps("find_email");
+  check("stored chain is seeded from chains.ts", JSON.stringify(seedChain.map((s) => s.vendor)) === JSON.stringify(CHAINS.find_email.map((s) => s.vendor)), seedChain.map((s) => s.vendor).join(","));
+  const reordered = [...seedChain];
+  [reordered[0], reordered[1]] = [reordered[1], reordered[0]];
+  await setChainSteps("find_email", reordered);
+  const afterReorder = await getChainSteps("find_email");
+  check("an admin reorder is what the store returns", afterReorder[0]?.vendor === reordered[0]?.vendor && afterReorder[1]?.vendor === reordered[1]?.vendor);
+  await setChainSteps("find_email", seedChain);
+  await createRoutedJob({ workspaceId: ws.id, actionKey: "find_email", rows: [{ rowKey: "s16-claim", input: { fullName: "Claim Test", domain: "stack.example" } }] });
+  const claim16 = await claimNextJob("s16-worker");
+  const claimExpected = claim16 ? await getChainSteps(claim16.job.actionKey as never) : [];
+  check("the claim carries the stored chain for its action", !!claim16 && JSON.stringify((claim16.chain ?? []).map((s) => s.vendor)) === JSON.stringify(claimExpected.map((s) => s.vendor)), claim16 ? (claim16.chain ?? []).map((s) => s.vendor).join(",") : "no claim");
+  if (claim16) await prisma.routerJob.update({ where: { id: claim16.job.id }, data: { status: "done" } });
+
+  // Trial steps (§H): skipped for customer jobs, serve samples.
+  const trialChain = [{ vendor: "LeadMagic", pool: "any", confirmed: false }];
+  const trialCustomer = await runChained("find_email", [{ fullName: "Trial Cust", domain: "trial.example" }], trialChain);
+  const trialLogs = await logsFor(trialCustomer.jobId);
+  check("a trial step never serves a customer job", trialCustomer.result.found === 0 && trialLogs.some((l) => l.fallbackReason === "unconfirmed_trial_only"), `found=${trialCustomer.result.found}`);
+  await sync("leadmagic-main", undefined, 5);
+  const trialSample = await runChained("find_email", [{ fullName: "Trial Sample", domain: "trial.example" }], trialChain, { isSample: true });
+  check("the same trial step serves a sample job from its free pool", trialSample.result.found === 1, `found=${trialSample.result.found}`);
 
   // ---- S14: ledger reconciliation ---------------------------------------------------------
   console.log("== S14 ledger reconciliation ==");

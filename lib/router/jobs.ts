@@ -1,5 +1,6 @@
 import { prisma } from "../prisma";
-import { CHAINS } from "./chains";
+import { getChainSteps } from "./chain-store";
+import type { ChainStep } from "./chains";
 import { cacheKeyFor } from "./cache-key";
 import { splitPersonName } from "../names";
 import type { RouterActionKey, RoutedRow, RowInput } from "./types";
@@ -15,6 +16,7 @@ export async function createRoutedJob(data: {
   columnId?: string | null;
   actionKey: RouterActionKey;
   isSample?: boolean;
+  isInternal?: boolean;
   rows: Array<{ rowKey: string; input: RowInput }>;
 }): Promise<string> {
   const job = await prisma.routerJob.create({
@@ -24,6 +26,7 @@ export async function createRoutedJob(data: {
       columnId: data.columnId ?? null,
       actionKey: data.actionKey,
       isSample: data.isSample ?? false,
+      isInternal: data.isInternal ?? false,
       status: "queued",
       totalRows: data.rows.length,
     },
@@ -102,8 +105,10 @@ export interface ClaimedJob {
     columnId: string | null;
     actionKey: RouterActionKey;
     isSample: boolean;
+    isInternal: boolean;
   };
   rows: RoutedRow[];
+  chain: ChainStep[]; // the stored ActionChain for this job's action (single source of truth — the worker runs THIS order)
   accounts: any[]; // VendorAccount rows for every vendor in the chain (snapshot)
   prices: Array<{ vendor: string; actionKey: string; priceUsd: number }>;
   cache: Record<string, { payload: Record<string, unknown>; value?: string; supplier: string }>;
@@ -116,7 +121,8 @@ export interface ClaimedJob {
 export async function claimNextJob(workerId: string): Promise<ClaimedJob | null> {
   const candidate = await prisma.routerJob.findFirst({ where: { status: "queued" }, orderBy: { createdAt: "asc" } });
   if (!candidate) return null;
-  const chainVendors = [...new Set((CHAINS[candidate.actionKey as RouterActionKey] ?? []).map((s) => s.vendor))];
+  const chain = await getChainSteps(candidate.actionKey as RouterActionKey);
+  const chainVendors = [...new Set(chain.map((s) => s.vendor))];
   const now = new Date();
   const flipped = await prisma.routerJob.updateMany({
     where: { id: candidate.id, status: "queued" },
@@ -126,7 +132,7 @@ export async function claimNextJob(workerId: string): Promise<ClaimedJob | null>
 
   const [rows, accounts, prices, held, balanceRow] = await Promise.all([
     prisma.routerJobRow.findMany({ where: { jobId: candidate.id }, orderBy: { position: "asc" } }),
-    prisma.vendorAccount.findMany({ where: { vendor: { in: chainVendors } }, orderBy: { createdAt: "asc" } }),
+    prisma.vendorAccount.findMany({ where: { vendor: { in: chainVendors } }, orderBy: [{ priority: "asc" }, { createdAt: "asc" }] }),
     prisma.vendorPrice.findMany({ where: { price: { not: null } }, select: { vendor: true, actionKey: true, price: true, currency: true } }),
     prisma.jobReservation.findMany({ where: { state: "held" } }),
     prisma.creditLedger.findFirst({ where: { workspaceId: candidate.workspaceId }, orderBy: [{ createdAt: "desc" }, { id: "desc" }] }),
@@ -163,9 +169,19 @@ export async function claimNextJob(workerId: string): Promise<ClaimedJob | null>
       columnId: candidate.columnId,
       actionKey: candidate.actionKey as RouterActionKey,
       isSample: candidate.isSample,
+      isInternal: candidate.isInternal,
     },
+    chain,
     rows: rows.map((r) => ({ rowKey: r.rowKey, position: r.position, input: JSON.parse(r.input) as RowInput })),
-    accounts: accounts.map((a) => ({ ...a, lastSyncedAt: a.lastSyncedAt?.toISOString() ?? null })),
+    accounts: accounts.map((a) => ({
+      ...a,
+      lastSyncedAt: a.lastSyncedAt?.toISOString() ?? null,
+      healthCheckedAt: a.healthCheckedAt?.toISOString() ?? null,
+      sessionCheckedAt: a.sessionCheckedAt?.toISOString() ?? null,
+      createdAt: a.createdAt?.toISOString() ?? null,
+      updatedAt: a.updatedAt?.toISOString() ?? null,
+      freeResetsAt: a.freeResetsAt?.toISOString() ?? null,
+    })),
     prices: prices.filter((p) => p.currency === "USD" && p.price != null).map((p) => ({ vendor: p.vendor, actionKey: p.actionKey, priceUsd: p.price as number })),
     cache,
     heldByOthers,

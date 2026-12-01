@@ -61,6 +61,18 @@ model Workspace {
   // Interest Signals, End Market) plus up to 3 custom sections, as JSON:
   // [{id, title, body, source: 'draft'|'edited', custom, updatedAt}].
   aiSections     String?
+  // Knowledge Hub source state (JSON): which sources the saved sections
+  // were drafted from, and which late-arriving sources the user has
+  // dismissed an offer for. Shape: { used: { website?, hubspot?,
+  // companyJobId?, companyDomain? }, dismissed: { hubspot?, company? } }
+  // — see lib/ai-context-sources.ts.
+  aiSources      String?
+  // Structured ICP fields extracted from the Hub's folded-in sources
+  // (JSON): { industries, locations, companySize, jobTitles,
+  // seniorityLevels, fieldSources, updatedAt } — only fields a source
+  // actually supports; never invented. See lib/ai-context-draft.ts
+  // (buildIcpFields). Rendering/editing from these fields is AUD-265.
+  aiIcpFields    String?
   betaEnrolled   Boolean        @default(false)
   // Signup onboarding (AUD-126): Clay names the workspace and asks
   // segmentation questions before the app opens. Accounts created after
@@ -370,6 +382,21 @@ model VendorAccount {
   sessionCheckedAt DateTime? // when the worker last checked this session
   sessionDetail   String   @default("") // worker-reported one-liner (mechanism / sign-in identity / failure)
   monthlyCreditsBalance Int? // legacy admin-entered figure (pre-router); kept for history, not read by the router
+  // Fallback order WITHIN the vendor (AUD-249c, 9Router pattern): lower
+  // routes first; ties break by createdAt. New accounts append at
+  // MAX+1; the admin ↑/↓ controls renormalise the vendor's stack.
+  priority    Int      @default(0)
+  // Worker sync health (AUD-249a): written ONLY by worker account-status
+  // reports (POST /api/worker/account-status) — never seeded, never
+  // hand-edited. healthState "" means no sync report has ever landed,
+  // which Admin renders as the honest "Checking" state. "unhealthy"
+  // makes the router skip the account; actionHealth is a JSON map of
+  // actionKey -> { detail, at } for actions failing on THIS account
+  // while the account itself stays healthy (9Router per-model locks).
+  healthState     String   @default("") // "" (never reported) | healthy | unhealthy
+  healthDetail    String   @default("") // worker-reported one-liner for the current health state
+  healthCheckedAt DateTime? // when the last sync report for this account landed
+  actionHealth    String   @default("") // JSON: { [actionKey]: { detail: string, at: string } } — unhealthy actions only
   // Router account state (spec §C/§F of backend-automation-plan-20261130):
   balanceNative     Float? // paid balance in the vendor's native units; null = not tracked
   freeBalanceNative Float? // trial / free-tier pool remaining, native units; null = no free pool tracked
@@ -390,6 +417,22 @@ model VendorAccount {
   routingSteps RoutingLog[]
 
   @@index([vendor])
+}
+
+// The routing chain per action (AUD-249 amendment, 1 Dec 2026):
+// Admin Vendors renders and edits THIS table; the engine reads it
+// (via the claim payload for the worker, via chain-store in-process).
+// Seeded from lib/router/chains.ts CHAINS — the code constant is the
+// seed and the fallback, never a second live config. Steps are JSON
+// ChainStep[]; a step with confirmed=false is a trial step: it serves
+// sample + internal jobs only until an admin marks it confirmed
+// (backend plan §H confirmation ladder).
+model ActionChain {
+  id        String   @id @default(cuid())
+  actionKey String   @unique
+  steps     String   @default("[]") // JSON ChainStep[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 }
 
 model WaterfallConfig {
@@ -415,6 +458,7 @@ model RouterJob {
   columnId    String? // action column the results belong to
   actionKey   String // find_email | verify_email | enrich_person | enrich_company | find_company | find_people
   isSample    Boolean   @default(false) // free sample: free pools only, customer charge 0 (spec §F)
+  isInternal  Boolean   @default(false) // platform's own job (e.g. Knowledge Hub profile enrich): customer charge 0, pools NOT restricted — the vendor cost is ours
   status      String    @default("queued")
   workerId    String? // worker that claimed the job
   claimedAt   DateTime?

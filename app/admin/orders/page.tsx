@@ -7,11 +7,13 @@ export const dynamic = "force-dynamic";
 export default async function AdminOrdersPage() {
   const orders = await prisma.upgradeOrder.findMany({ orderBy: { createdAt: "desc" }, take: 200 });
   const wsIds = [...new Set(orders.map((o) => o.workspaceId))];
-  const workspaces = await prisma.workspace.findMany({ where: { id: { in: wsIds } }, select: { id: true, name: true } });
+  const workspaces = await prisma.workspace.findMany({ where: { id: { in: wsIds } }, select: { id: true, name: true, ownerId: true } });
   const wsName = new Map(workspaces.map((w) => [w.id, w.name]));
+  const wsOwner = new Map(workspaces.map((w) => [w.id, w.ownerId]));
   const rows: OrderRow[] = orders.map((o) => ({
     id: o.id, personName: o.personName, companyName: o.companyName, type: o.type, credits: o.credits,
     status: o.status, workspaceName: wsName.get(o.workspaceId) ?? o.workspaceId,
+    ownerId: wsOwner.get(o.workspaceId) ?? null,
     assignedTo: o.assignedTo, lastUpdateAt: o.lastUpdateAt.toISOString(),
     slaDueAt: o.slaDueAt?.toISOString() ?? null,
     stale: isStale(o.lastUpdateAt, o.status, o.slaDueAt),

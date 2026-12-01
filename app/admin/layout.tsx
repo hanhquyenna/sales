@@ -5,13 +5,16 @@ import { ToastProvider } from "@/components/app/Toasts";
 
 export const dynamic = "force-dynamic";
 
+// Vendors absorbed Waterfalls (1 Dec 2026): routing chains live on
+// the Vendors page, per action. Jobs stays reachable but demoted —
+// per-action live activity counts sit on the Vendors page, so the
+// Jobs list is rarely needed.
 const NAV: Array<[string, string]> = [
   ["/admin", "Overview"],
   ["/admin/vendors", "Vendors"],
-  ["/admin/waterfalls", "Waterfalls"],
-  ["/admin/jobs", "Jobs"],
   ["/admin/orders", "Orders"],
   ["/admin/users", "Users"],
+  ["/admin/jobs", "Jobs"],
 ];
 
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {

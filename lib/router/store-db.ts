@@ -2,6 +2,7 @@ import { prisma } from "../prisma";
 import { applyCredits, getBalance, roundCredits } from "../credits";
 import { CREDIT_USD } from "../pricing";
 import { cacheKeyFor } from "./cache-key";
+import { parseActionHealth } from "./types";
 import type { AccountState, RouterActionKey, RouterStore, RoutedJobInfo, RoutedRow, RowInput, StepRecord } from "./types";
 
 // Prisma-backed RouterStore: used by the platform (job creation, worker
@@ -28,12 +29,18 @@ function toAccountState(a: any): AccountState {
     nativeToUsd: a.nativeToUsd,
     status: a.status,
     lastSyncedAt: a.lastSyncedAt,
+    healthState: a.healthState ?? "",
+    healthDetail: a.healthDetail ?? "",
+    actionHealth: parseActionHealth(a.actionHealth),
   };
 }
 
 export class DbStore implements RouterStore {
   async listAccounts(vendor: string): Promise<AccountState[]> {
-    const rows = await prisma.vendorAccount.findMany({ where: { vendor }, orderBy: { createdAt: "asc" } });
+    const rows = await prisma.vendorAccount.findMany({
+      where: { vendor },
+      orderBy: [{ priority: "asc" }, { createdAt: "asc" }],
+    });
     return rows.map(toAccountState);
   }
 

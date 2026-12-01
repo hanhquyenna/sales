@@ -1,4 +1,5 @@
 import { cacheKeyFor } from "./cache-key";
+import { parseActionHealth } from "./types";
 import type { ClaimedJob } from "./jobs";
 import type {
   AccountState,
@@ -73,6 +74,9 @@ export class MemoryStore implements RouterStore {
       nativeToUsd: a.nativeToUsd,
       status: a.status,
       lastSyncedAt: a.lastSyncedAt ? new Date(a.lastSyncedAt) : null,
+      healthState: a.healthState ?? "",
+      healthDetail: a.healthDetail ?? "",
+      actionHealth: parseActionHealth(typeof a.actionHealth === "string" ? a.actionHealth : JSON.stringify(a.actionHealth ?? {})),
     }));
     this.prices = new Map(claim.prices.map((p) => [`${p.vendor}|${p.actionKey}`, p.priceUsd]));
     this.cacheSnapshot = claim.cache;
@@ -94,6 +98,26 @@ export class MemoryStore implements RouterStore {
       cacheWrites: [],
       reservations: [],
     };
+  }
+
+  // AUD-249a: after the worker's pre-job sync pass, the platform's
+  // account rows are fresher than the claim snapshot (health stamps
+  // and synced balances landed after the claim was built). Merge the
+  // fresh state into the snapshot so THIS job already routes on it —
+  // the §J rule is a fresh check of the account before it is used.
+  applyAccountSync(rows: Array<Record<string, any>>): void {
+    for (const row of rows) {
+      const acc = this.accounts.find((a) => a.id === row.id);
+      if (!acc) continue;
+      acc.healthState = row.healthState ?? acc.healthState;
+      acc.healthDetail = row.healthDetail ?? acc.healthDetail;
+      acc.actionHealth = parseActionHealth(typeof row.actionHealth === "string" ? row.actionHealth : JSON.stringify(row.actionHealth ?? {}));
+      if (row.balanceNative !== undefined) acc.balanceNative = row.balanceNative;
+      if (row.freeBalanceNative !== undefined) acc.freeBalanceNative = row.freeBalanceNative;
+      if (row.status !== undefined) acc.status = row.status;
+      if (row.enabled !== undefined) acc.enabled = row.enabled;
+      acc.lastSyncedAt = row.lastSyncedAt ? new Date(row.lastSyncedAt) : acc.lastSyncedAt;
+    }
   }
 
   async listAccounts(vendor: string): Promise<AccountState[]> {

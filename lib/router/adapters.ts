@@ -55,6 +55,25 @@ export const CompaniesHouseAdapter: VendorAdapter = {
   shape: "documented",
   requiresKey: true,
   supports: (a) => a === "find_company" || a === "enrich_company",
+  // Sync key check: the documented company search is free (600 req /
+  // 5 min), so the worker's sync can prove the key is accepted
+  // without spending anything. Companies House is free per call, so
+  // there is no balance to sync — presence + acceptance is the check.
+  async checkKey(key) {
+    try {
+      const auth = "Basic " + Buffer.from(`${key ?? ""}:`).toString("base64");
+      const res = await fetch("https://api.company-information.service.gov.uk/search/companies?q=a", {
+        headers: { Authorization: auth },
+      });
+      if (res.ok) return { ok: true };
+      if (res.status === 401 || res.status === 403) {
+        return { ok: false, kind: "key_invalid", detail: `Companies House rejected the key (HTTP ${res.status})` };
+      }
+      return { ok: false, kind: "error", detail: `Companies House key check answered HTTP ${res.status}` };
+    } catch {
+      return { ok: false, kind: "unreachable", detail: "Companies House could not be reached from the worker" };
+    }
+  },
   async run(action, input, key) {
     const auth = "Basic " + Buffer.from(`${key ?? ""}:`).toString("base64");
     try {
@@ -163,6 +182,30 @@ function doubleAdapter(vendor: string, actions: RouterActionKey[]): VendorAdapte
     requiresKey: true,
     supports: (a) => actions.includes(a),
     run: (action, input, key) => double(action, input, key),
+    // Simulated sync surface (AUD-249a verification): the key check
+    // mirrors the run double's convention (key "REVOKED" is rejected,
+    // anything else is accepted). Balances come ONLY from the
+    // ROUTER_DOUBLE_BALANCES env map, keyed by key VALUE:
+    //   {"<key>": {"balanceNative": 12, "freeBalanceNative": 3,
+    //              "freeResetsAt": "2026-12-08T00:00:00.000Z"}}
+    // A key absent from the map reports NO balance (null) — the sync
+    // then proves key acceptance only and never invents a number.
+    async checkKey(key) {
+      if (key === "REVOKED") return { ok: false, kind: "key_invalid" as const, detail: "Vendor rejected the key (401)" };
+      return { ok: true };
+    },
+    async syncBalance(key) {
+      if (!key) return null;
+      let map: Record<string, { balanceNative?: number | null; freeBalanceNative?: number | null; freeResetsAt?: string | null }> = {};
+      try { map = JSON.parse(process.env.ROUTER_DOUBLE_BALANCES ?? "{}"); } catch { map = {}; }
+      const entry = map[key];
+      if (!entry) return null;
+      return {
+        balanceNative: typeof entry.balanceNative === "number" ? entry.balanceNative : null,
+        freeBalanceNative: typeof entry.freeBalanceNative === "number" ? entry.freeBalanceNative : null,
+        freeResetsAt: typeof entry.freeResetsAt === "string" ? entry.freeResetsAt : null,
+      };
+    },
   };
 }
 

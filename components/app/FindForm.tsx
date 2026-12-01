@@ -258,9 +258,14 @@ export default function FindForm({ kind, variant = "standard" }: { kind: "compan
   // "Save to existing table", plus the table picker it opens.
   const [saveDestOpen, setSaveDestOpen] = useState(false);
   const [saveDestView, setSaveDestView] = useState<"menu" | "tables">("menu");
-  const [tablesList, setTablesList] = useState<Array<{ id: string; name: string; rows: number }>>([]);
+  const [tablesList, setTablesList] = useState<Array<{ id: string; name: string; rows: number; createdAt: string }>>([]);
   const [tablesLoaded, setTablesLoaded] = useState(false);
   const [appendingId, setAppendingId] = useState<string | null>(null);
+  // AUD-266 SP-06: the pre-charge confirm for "Save to existing table" —
+  // the picker only asks; the dialog below states the exact outcome
+  // (new / already there / total) before any credit moves.
+  const [appendPreview, setAppendPreview] = useState<{ tableId: string; tableName: string; tableRows: number; total: number; added: number; skipped: number; perRow: number; charged: number; balance: number } | null>(null);
+  const [previewingId, setPreviewingId] = useState<string | null>(null);
   const [criteriaOpen, setCriteriaOpen] = useState(true);
   const [criteriaBodyOpen, setCriteriaBodyOpen] = useState(true);
   const [suggestedHidden, setSuggestedHidden] = useState(false);
@@ -807,7 +812,7 @@ export default function FindForm({ kind, variant = "standard" }: { kind: "compan
     setCreating(false);
     if (res.status === 402) { push("Out of credits", "Your balance is not enough to create this table."); return; }
     if (!res.ok) { push("Could not create table", j.error || ""); return; }
-    push("Table created", `Charged ${fmtCredits(j.charged)} ${creditWord(j.charged)} (${fmtCredits(kind === "people" ? ACTIONS.find_people.credits : ACTIONS.find_company.credits)} credit/row).`);
+    push("Table created", `“${autoTableName}” · ${previewRows.length} ${previewRows.length === 1 ? "row" : "rows"} · Charged ${fmtCredits(j.charged)} ${creditWord(j.charged)} (${fmtCredits(kind === "people" ? ACTIONS.find_people.credits : ACTIONS.find_company.credits)} credit/row).`);
     router.push(`/app/tables/${j.tableId}`);
     // The find charged the workspace, but the shared app layout (which
     // owns the header/sidebar credit counter) is NOT refetched by a
@@ -828,12 +833,34 @@ export default function FindForm({ kind, variant = "standard" }: { kind: "compan
     const res = await fetch("/api/tables");
     const j = await res.json().catch(() => ({}));
     if (res.ok && Array.isArray(j.tables)) {
-      setTablesList(j.tables.map((t: { id: string; name: string; _count?: { rows?: number } }) => ({ id: t.id, name: t.name, rows: t._count?.rows ?? 0 })));
+      setTablesList(j.tables.map((t: { id: string; name: string; createdAt?: string; _count?: { rows?: number } }) => ({ id: t.id, name: t.name, rows: t._count?.rows ?? 0, createdAt: t.createdAt ?? "" })));
       setTablesLoaded(true);
+    }
+  }
+  // AUD-266 SP-06: the picker never charges. Clicking a table first asks
+  // the preview endpoint for the exact outcome — how many of these rows
+  // are new to that table, how many are already there, the exact total —
+  // and opens the confirm dialog. A failed check charges nothing and
+  // leaves the menu usable (no silent fallback to a blind append).
+  async function requestAppendPreview(tableId: string) {
+    if (previewRows.length === 0) { push("Nothing to save", "Add filters to find rows first."); return; }
+    setPreviewingId(tableId);
+    try {
+      const res = await fetch("/api/find/append-preview", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ kind, tableId, filters }),
+      });
+      const j = await res.json().catch(() => ({}));
+      if (!res.ok) { push("Could not check this table", j.message || j.error || "Try again."); return; }
+      setSaveDestOpen(false);
+      setAppendPreview({ tableId: j.tableId, tableName: j.tableName, tableRows: j.tableRows, total: j.total, added: j.added, skipped: j.skipped, perRow: j.perRow, charged: j.charged, balance: j.balance });
+    } finally {
+      setPreviewingId(null);
     }
   }
   async function appendToTable(tableId: string, tableName: string) {
     if (previewRows.length === 0) { push("Nothing to save", "Add filters to find rows first."); return; }
+    setAppendPreview(null);
     setAppendingId(tableId);
     const res = await fetch("/api/find/append", {
       method: "POST", headers: { "Content-Type": "application/json" },
@@ -1179,7 +1206,11 @@ export default function FindForm({ kind, variant = "standard" }: { kind: "compan
         <span className="text-ink-soft">
           Preview · {previewRows.length} of {previewMatched} (~{fmtUniverse(count)} found)
         </span>
-        <span className="ml-auto hidden text-xs text-ink-soft md:block">{fmtUniverse(count)} matches with the current filters</span>
+        {/* AUD-266 SP-05: one count, one wording — the matches figure is
+            stated in the header parenthetical above and once more in the
+            footer panel below; the third, differently-worded restatement
+            that used to sit here ("N matches with the current filters")
+            is gone, so the screen never shows the same number three ways. */}
       </div>
 
       {/* Clear search confirmation — Clay's verbatim text (AUD-138). */}
@@ -1216,6 +1247,47 @@ export default function FindForm({ kind, variant = "standard" }: { kind: "compan
               <button type="button" onClick={() => void saveCurrentSearch()} disabled={saveBusy} className="flex h-8 items-center rounded-md bg-accent px-4 text-sm font-medium text-white hover:bg-accent-dark disabled:opacity-50">
                 {saveBusy ? "Saving…" : "Save search"}
               </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* AUD-266 SP-06: save-to-existing confirm — the exact outcome
+          (new / already in the table / total) and the balance, BEFORE any
+          credit moves. Cancel is the safe default; the save runs only from
+          this dialog. When nothing is new there is nothing to save, so the
+          dialog offers only Close and no charge is possible. */}
+      {appendPreview && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 p-4" role="dialog" aria-modal="true" aria-label={`Save to ${appendPreview.tableName}`}>
+          <div className="w-full max-w-sm rounded-xl border border-line bg-white p-5 shadow-xl">
+            <div className="flex items-center justify-between">
+              <h2 className="text-base font-semibold">Save to “{appendPreview.tableName}”?</h2>
+              <button type="button" onClick={() => setAppendPreview(null)} aria-label="Close" className="flex h-7 w-7 items-center justify-center rounded-md text-lg leading-none text-ink-soft hover:bg-[#f9f8f6]">×</button>
+            </div>
+            <dl className="mt-4 space-y-2 text-sm">
+              <div className="flex justify-between"><dt className="text-ink-soft">Rows in this search</dt><dd className="font-medium">{appendPreview.total}</dd></div>
+              <div className="flex justify-between"><dt className="text-ink-soft">New to this table</dt><dd className="font-medium">{appendPreview.added}</dd></div>
+              {appendPreview.skipped > 0 && (
+                <div className="flex justify-between"><dt className="text-ink-soft">Already in this table</dt><dd className="font-medium">{appendPreview.skipped} (skipped, not charged)</dd></div>
+              )}
+              <div className="flex justify-between"><dt className="text-ink-soft">Charge</dt><dd className="font-medium">{fmtCredits(appendPreview.charged)} {creditWord(appendPreview.charged)} ({fmtCredits(appendPreview.perRow)} credit/row)</dd></div>
+              <div className="flex justify-between"><dt className="text-ink-soft">Your balance</dt><dd className="font-medium">{fmtCredits(appendPreview.balance)} {creditWord(appendPreview.balance)}</dd></div>
+            </dl>
+            {appendPreview.added === 0 && (
+              <p className="mt-4 rounded-lg bg-[#f9f8f6] px-3 py-2 text-sm text-ink-soft">All {appendPreview.total} {appendPreview.total === 1 ? "row is" : "rows are"} already in “{appendPreview.tableName}”. Nothing to save, no charge.</p>
+            )}
+            {appendPreview.added > 0 && appendPreview.charged > appendPreview.balance && (
+              <p className="mt-4 rounded-lg bg-[#fbe7e4] px-3 py-2 text-sm text-[#b3261e]">This costs {fmtCredits(appendPreview.charged)} {creditWord(appendPreview.charged)} but your balance is {fmtCredits(appendPreview.balance)}. Top up first — nothing is charged.</p>
+            )}
+            <div className="mt-5 flex justify-end gap-2">
+              <button type="button" onClick={() => setAppendPreview(null)} className="flex h-8 items-center rounded-md border border-line bg-white px-3.5 text-sm font-medium hover:bg-[#f9f8f6]">Cancel</button>
+              {appendPreview.added > 0 ? (
+                <button type="button" disabled={appendingId !== null || appendPreview.charged > appendPreview.balance} onClick={() => void appendToTable(appendPreview.tableId, appendPreview.tableName)} className="flex h-8 items-center rounded-md bg-accent px-4 text-sm font-medium text-white hover:bg-accent-dark disabled:opacity-50">
+                  {appendingId !== null ? "Saving…" : `Save ${appendPreview.added} ${appendPreview.added === 1 ? "row" : "rows"}`}
+                </button>
+              ) : (
+                <button type="button" onClick={() => setAppendPreview(null)} className="flex h-8 items-center rounded-md bg-accent px-4 text-sm font-medium text-white hover:bg-accent-dark">Close</button>
+              )}
             </div>
           </div>
         </div>
@@ -1611,7 +1683,7 @@ export default function FindForm({ kind, variant = "standard" }: { kind: "compan
           <div className="mt-3 flex items-center gap-4 border-t border-line px-1 py-3 text-ink">
             <div>
               <div className="text-base font-semibold">{fmtUniverse(count)} matches</div>
-              <div className="text-xs text-ink-soft">of {fmtUniverse(universe)} {kind === "companies" ? "companies" : "people"} in the universe · {previewRows.length} {previewRows.length === 1 ? "row" : "rows"} · {fmtCredits(perRow)} credit/row</div>
+              <div className="text-xs text-ink-soft">of {fmtUniverse(universe)} {kind === "companies" ? "companies" : "people"} in the universe · {previewRows.length} preview {previewRows.length === 1 ? "row" : "rows"} · {fmtCredits(perRow)} credit/row</div>
             </div>
             {/* AUD-218: Clay's Continue is a destination menu — "Save to new
                 table" / "Save to existing table" (Clay's People menu also
@@ -1654,13 +1726,19 @@ export default function FindForm({ kind, variant = "standard" }: { kind: "compan
                         {tablesList.length === 0 && tablesLoaded && (
                           <span className="block px-3 py-2 text-ink-soft">No tables yet.</span>
                         )}
-                        {tablesList.map((t) => (
-                          <button key={t.id} type="button" role="menuitem" disabled={appendingId !== null} onClick={() => void appendToTable(t.id, t.name)}
+                        {tablesList.map((t) => {
+                          const created = t.createdAt ? new Date(t.createdAt) : null;
+                          const createdLabel = created && !Number.isNaN(created.getTime())
+                            ? created.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })
+                            : "";
+                          return (
+                          <button key={t.id} type="button" role="menuitem" disabled={appendingId !== null || previewingId !== null} onClick={() => void requestAppendPreview(t.id)}
                             className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left hover:bg-[#f9f8f6] disabled:opacity-50">
                             <span className="min-w-0 truncate font-medium">{t.name}</span>
-                            <span className="shrink-0 text-xs text-ink-soft">{appendingId === t.id ? "Saving…" : `${t.rows} ${t.rows === 1 ? "row" : "rows"}`}</span>
+                            <span className="shrink-0 text-xs text-ink-soft">{appendingId === t.id ? "Saving…" : previewingId === t.id ? "Checking…" : `${t.rows} ${t.rows === 1 ? "row" : "rows"}${createdLabel ? ` · ${createdLabel}` : ""}`}</span>
                           </button>
-                        ))}
+                          );
+                        })}
                       </>
                     )}
                   </span>

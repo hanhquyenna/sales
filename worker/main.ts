@@ -7,6 +7,7 @@ import { buildClayJobPackage } from "../lib/router/clay-package";
 import { runRoutedJob } from "../lib/router/engine";
 import type { ClaimedJob } from "../lib/router/jobs";
 import { MemoryStore } from "../lib/router/store-memory";
+import { runAccountSync, type AccountSyncResult } from "./account-sync";
 import { runSessionSync, type SessionSyncResult } from "./session-sync";
 
 // Quarry headless router worker — NO UI, NO browser (9Router-style:
@@ -27,6 +28,8 @@ import { runSessionSync, type SessionSyncResult } from "./session-sync";
 //   POLL_MS             idle poll interval (default 3000)
 //   WORKER_ONCE         1 = process at most one job, then exit
 //   SESSION_SYNC_MS     session-account check interval (default 300000)
+//   ACCOUNT_SYNC_MS     API-key account sync interval (default 300000)
+//   ACCOUNT_SYNC        0 disables account sync entirely (test control)
 //   CLAY_PROFILE_DIR    the worker's dedicated Clay browser profile
 //                       (default ~/quarry-clay-profile) — see
 //                       worker/clay-session.ts for the mechanism
@@ -39,6 +42,8 @@ const CONCURRENCY = Number(process.env.ROUTER_CONCURRENCY ?? 8) || 8;
 const TEST_DOUBLES = process.env.ROUTER_TEST_DOUBLES === "1";
 const ONCE = process.env.WORKER_ONCE === "1";
 const SESSION_SYNC_MS = Number(process.env.SESSION_SYNC_MS ?? 300000) || 300000;
+const ACCOUNT_SYNC_MS = Number(process.env.ACCOUNT_SYNC_MS ?? 300000) || 300000;
+const ACCOUNT_SYNC_OFF = process.env.ACCOUNT_SYNC === "0";
 const CLAY_PROFILE_DIR = process.env.CLAY_PROFILE_DIR ?? join(process.env.HOME ?? "", "quarry-clay-profile");
 
 function log(msg: string): void {
@@ -100,6 +105,33 @@ async function sessionSyncPass(reason: string): Promise<void> {
   }
 }
 
+// ---- API-key accounts (AUD-249a): periodic sync + the fresh
+// re-check immediately before a job routes. A platform without the
+// account endpoints answers 404 — noted once, then account sync
+// stays off for this process (mirrors the session-sync pattern).
+let accountSyncUnsupported = false;
+let lastAccountSync: AccountSyncResult | null = null;
+let lastAccountSyncAt = 0;
+
+async function accountSyncPass(reason: string): Promise<void> {
+  if (ACCOUNT_SYNC_OFF || accountSyncUnsupported) return;
+  try {
+    const result = await runAccountSync({ api, workerId: WORKER_ID, testDoubles: TEST_DOUBLES, log });
+    if (result === "unsupported") {
+      accountSyncUnsupported = true;
+      log("Account sync: the platform has no account-sync endpoints (older build) — account sync disabled for this run.");
+      return;
+    }
+    if (result) {
+      lastAccountSync = result;
+      lastAccountSyncAt = Date.now();
+      if (result.accounts.length > 0) log(`Account sync (${reason}): ${result.reports} account(s) reported.`);
+    }
+  } catch (e: any) {
+    log(`Account sync (${reason}) errored: ${e?.message ?? e} — continuing without it.`);
+  }
+}
+
 // When a job ends waiting_external, the Clay session route was its
 // last resort: assemble the guided-run package (AUD-253 — whitelisted
 // fields only, ephemeral job-named table, harvest + delete steps) and
@@ -136,12 +168,24 @@ async function processOne(): Promise<boolean> {
   }
   const claim = json as ClaimedJob;
   const job = claim.job;
-  log(`Claimed job ${job.id} (${job.actionKey}, ${claim.rows.length} rows${job.isSample ? ", free sample" : ""}).`);
+  log(`Claimed job ${job.id} (${job.actionKey}, ${claim.rows.length} rows${job.isSample ? ", free sample" : ""}${job.isInternal ? ", internal" : ""}).`);
 
   // §L: a job whose chain can reach the session route gets a FRESH
   // session check of the specific account before anything routes.
-  if ((CHAINS[job.actionKey] ?? []).some((s) => s.asyncOnly)) {
+  // The chain is the claim's stored ActionChain (single source of
+  // truth); CHAINS is only the fallback for an older platform.
+  const jobChain = claim.chain ?? CHAINS[job.actionKey] ?? [];
+  if (jobChain.some((s) => s.asyncOnly)) {
     await sessionSyncPass("pre-job fresh check");
+  }
+
+  // AUD-249a / §J: a fresh account sync immediately before the job
+  // routes (skipped when a pass ran in the last 30s — the startup or
+  // interval pass already covered it). The fresh rows are merged
+  // into the job's store below, so health + balances from THIS pass
+  // are what the engine routes on.
+  if (Date.now() - lastAccountSyncAt > 30000) {
+    await accountSyncPass("pre-job fresh check");
   }
 
   const heartbeat = setInterval(() => {
@@ -151,11 +195,12 @@ async function processOne(): Promise<boolean> {
 
   try {
     const store = new MemoryStore(claim, WORKER_ID);
+    if (lastAccountSync) store.applyAccountSync(lastAccountSync.accounts as Array<Record<string, any>>);
     const adapters = buildAdapters(TEST_DOUBLES);
     const result = await runRoutedJob(
-      { id: job.id, workspaceId: job.workspaceId, actionKey: job.actionKey, isSample: job.isSample, tableId: job.tableId, columnId: job.columnId },
+      { id: job.id, workspaceId: job.workspaceId, actionKey: job.actionKey, isSample: job.isSample, isInternal: job.isInternal, tableId: job.tableId, columnId: job.columnId },
       claim.rows,
-      { adapters, store, concurrency: CONCURRENCY },
+      { adapters, store, concurrency: CONCURRENCY, chain: jobChain },
     );
     const report = store.finish(result);
     const posted = await api(`/api/worker/jobs/${job.id}/report`, report);
@@ -187,6 +232,13 @@ async function main(): Promise<void> {
   await sessionSyncPass("startup");
   if (!ONCE) {
     const timer = setInterval(() => { void sessionSyncPass("interval"); }, SESSION_SYNC_MS);
+    timer.unref?.();
+  }
+  // API-key accounts (AUD-249a): same cadence — startup, interval,
+  // and a fresh pass inside processOne before a job routes.
+  await accountSyncPass("startup");
+  if (!ONCE) {
+    const timer = setInterval(() => { void accountSyncPass("interval"); }, ACCOUNT_SYNC_MS);
     timer.unref?.();
   }
   // Node's fetch (undici) pools and reuses connections per origin by

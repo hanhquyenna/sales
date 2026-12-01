@@ -43,7 +43,7 @@ export async function PATCH(req: Request) {
       .filter((s): s is { id: string; title: string; body: string; source: string; custom?: boolean; updatedAt?: string } =>
         !!s && typeof s === "object" && typeof (s as { title?: unknown }).title === "string" && typeof (s as { body?: unknown }).body === "string")
       .slice(0, 8)
-      .map((s) => ({ id: typeof s.id === "string" && s.id ? s.id.slice(0, 100) : s.title.toLowerCase().replace(/[^a-z0-9]+/g, "-"), title: s.title.slice(0, 100), body: s.body.slice(0, 5000), source: s.source === "edited" ? "edited" : "draft", custom: s.custom === true, updatedAt: typeof s.updatedAt === "string" ? s.updatedAt : new Date().toISOString() }));
+      .map((s) => ({ id: typeof s.id === "string" && s.id ? s.id.slice(0, 100) : s.title.toLowerCase().replace(/[^a-z0-9]+/g, "-"), title: s.title.slice(0, 100), body: s.body.slice(0, 5000), source: s.source === "edited" ? "edited" : s.source === "empty" ? "empty" : "draft", custom: s.custom === true, updatedAt: typeof s.updatedAt === "string" ? s.updatedAt : new Date().toISOString() }));
     data.aiSections = sections.length ? JSON.stringify(sections) : null;
   }
   const ws = await prisma.workspace.update({ where: { id: ctx.workspace.id }, data });

@@ -341,3 +341,118 @@ export async function updateContact(
     body: JSON.stringify({ properties }),
   });
 }
+
+// ---- Knowledge Hub evidence ----
+//
+// The Hub draft can learn from the customer's own CRM: who their
+// contacts are (companies, job titles, industries) is the strongest
+// ICP / persona evidence there is. The pull rides the same lists ->
+// memberships -> batch/read path as the import, capped so a huge
+// portal cannot stall a draft.
+
+export interface HubSpotEvidence {
+  contactCount: number;
+  companies: { name: string; domain: string; industry: string; location: string }[];
+  titles: { title: string; count: number }[];
+  industries: string[];
+  locations: string[];
+}
+
+const EVIDENCE_CONTACT_CAP = 200;
+
+// Total contacts across the account's contact lists, from the list
+// sizes alone (one search call) — the cheap "is there anything to
+// fold in?" check behind the Knowledge Hub source offer.
+export async function hubSpotContactTotal(token: string): Promise<number> {
+  const lists = await listContactLists(token);
+  let total = 0;
+  for (const l of lists) total += l.size ?? 0;
+  return total;
+}
+
+// Distilled ICP/persona evidence from the account's contacts, or null
+// when the account holds no contacts at all (an empty HubSpot
+// contributes nothing and the Hub must not claim it did).
+export async function fetchHubSpotEvidence(token: string): Promise<HubSpotEvidence | null> {
+  const lists = await listContactLists(token);
+  const ids: string[] = [];
+  const seen = new Set<string>();
+  for (const l of lists) {
+    if (ids.length >= EVIDENCE_CONTACT_CAP) break;
+    const memberIds = await listMembershipIds(token, l.listId, EVIDENCE_CONTACT_CAP - ids.length);
+    for (const id of memberIds) {
+      if (!seen.has(id)) { seen.add(id); ids.push(id); }
+    }
+  }
+  if (ids.length === 0) return null;
+
+  const raw: { props: Record<string, string>; companyId?: string }[] = [];
+  const companyIds = new Set<string>();
+  for (const part of chunk(ids, PAGE)) {
+    const json = await hsFetch<{ results?: any[] }>(token, "/crm/v3/objects/contacts/batch/read", {
+      method: "POST",
+      body: JSON.stringify({
+        inputs: part.map((id) => ({ id })),
+        properties: CONTACT_PROPERTIES,
+        associations: ["companies"],
+      }),
+    });
+    for (const r of json.results ?? []) {
+      const companyId = r.associations?.companies?.results?.[0]?.id;
+      if (companyId) companyIds.add(String(companyId));
+      raw.push({ props: r.properties ?? {}, companyId: companyId ? String(companyId) : undefined });
+    }
+  }
+  if (raw.length === 0) return null;
+
+  const companiesById = new Map<string, { name: string; domain: string; industry: string; location: string }>();
+  for (const part of chunk([...companyIds], PAGE)) {
+    const json = await hsFetch<{ results?: any[] }>(token, "/crm/v3/objects/companies/batch/read", {
+      method: "POST",
+      body: JSON.stringify({ inputs: part.map((id) => ({ id })), properties: ["domain", "name", "industry", "city", "country"] }),
+    });
+    for (const r of json.results ?? []) {
+      const city = String(r.properties?.city ?? "").trim();
+      const country = String(r.properties?.country ?? "").trim();
+      companiesById.set(String(r.id), {
+        name: String(r.properties?.name ?? ""),
+        domain: String(r.properties?.domain ?? ""),
+        industry: String(r.properties?.industry ?? ""),
+        location: [city, country].filter(Boolean).join(", "),
+      });
+    }
+  }
+
+  const companyMap = new Map<string, { name: string; domain: string; industry: string; location: string }>();
+  const titleMap = new Map<string, number>();
+  for (const r of raw) {
+    const assoc = r.companyId ? companiesById.get(r.companyId) : undefined;
+    const name = r.props.company || assoc?.name || "";
+    const domain = assoc?.domain ?? "";
+    const industry = assoc?.industry ?? "";
+    const location = assoc?.location ?? "";
+    if (name || domain) {
+      const key = (domain || name).toLowerCase();
+      const prev = companyMap.get(key);
+      companyMap.set(key, {
+        name: prev?.name || name,
+        domain: prev?.domain || domain,
+        industry: prev?.industry || industry,
+        location: prev?.location || location,
+      });
+    }
+    const title = (r.props.jobtitle ?? "").trim();
+    if (title) titleMap.set(title, (titleMap.get(title) ?? 0) + 1);
+  }
+
+  const companies = [...companyMap.values()]
+    .sort((a, b) => a.name.localeCompare(b.name))
+    .slice(0, 12);
+  const titles = [...titleMap.entries()]
+    .map(([title, count]) => ({ title, count }))
+    .sort((a, b) => b.count - a.count || a.title.localeCompare(b.title))
+    .slice(0, 10);
+  const industries = [...new Set(companies.map((c) => c.industry).filter(Boolean))].slice(0, 8);
+  const locations = [...new Set(companies.map((c) => c.location).filter(Boolean))].slice(0, 8);
+  return { contactCount: raw.length, companies, titles, industries, locations };
+}

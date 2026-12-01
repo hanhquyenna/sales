@@ -54,7 +54,13 @@ export interface VendorAdapter {
   requiresKey: boolean;
   supports(action: RouterActionKey): boolean;
   run(action: RouterActionKey, input: RowInput, key: string | undefined): Promise<AdapterOutcome>;
-  syncBalance?(key: string): Promise<{ balanceNative: number | null; freeBalanceNative: number | null } | null>;
+  syncBalance?(key: string): Promise<{ balanceNative: number | null; freeBalanceNative: number | null; freeResetsAt?: string | null } | null>;
+  // Worker sync key check (AUD-249a): a DOCUMENTED, non-charging call
+  // that proves the vendor accepts this key. Adapters implement it
+  // only where the research files document such a call (Companies
+  // House's free search). Absent = the worker can confirm presence in
+  // the key file only, and reports exactly that.
+  checkKey?(key: string): Promise<{ ok: true } | { ok: false; kind: "key_invalid" | "unreachable" | "error"; detail: string }>;
 }
 
 // The engine's view of one vendor account (one route stop).
@@ -79,6 +85,15 @@ export interface AccountState {
   nativeToUsd: number | null;
   status: string; // connected | not_configured | disabled | stale
   lastSyncedAt: Date | null;
+  // Worker sync health (AUD-249a): "" = no sync report yet (the router
+  // still tries the account — health is unknown, not bad); "unhealthy"
+  // = the last sync FAILED (key missing/rejected, vendor unreachable)
+  // and the router skips the account until a sync reports it healthy.
+  healthState: string; // "" | healthy | unhealthy
+  healthDetail: string;
+  // Per-action health: only UNHEALTHY actions are present; the router
+  // skips this account for those actions and uses it for the rest.
+  actionHealth: Record<string, { detail: string; at: string }>;
 }
 
 export interface RoutedJobInfo {
@@ -86,6 +101,10 @@ export interface RoutedJobInfo {
   workspaceId: string;
   actionKey: RouterActionKey;
   isSample: boolean;
+  // Internal platform job (Knowledge Hub profile enrich): the customer
+  // is never charged, but routing is NOT restricted to free pools the
+  // way a sample is — the vendor cost is the platform's own.
+  isInternal?: boolean;
   tableId: string | null;
   columnId: string | null;
 }
@@ -131,6 +150,23 @@ export interface RouterStore {
   chargeCustomer(job: RoutedJobInfo, row: RoutedRow, amountCredits: number, reason: string): Promise<void>;
   customerBalance(workspaceId: string): Promise<number>;
   saveRowResult(jobId: string, row: RoutedRow, r: { status: "found" | "not_found" | "cached"; result: Record<string, unknown>; vendorUsed: string | null; customerCharge: number }): Promise<void>;
+}
+
+// Parse the VendorAccount.actionHealth JSON column: a map of
+// actionKey -> { detail, at } holding only UNHEALTHY actions. Shared
+// by both stores; kept dependency-free so the worker bundle can use it.
+export function parseActionHealth(raw: string | null | undefined): Record<string, { detail: string; at: string }> {
+  if (!raw) return {};
+  try {
+    const parsed = JSON.parse(raw) as Record<string, { detail?: unknown; at?: unknown }>;
+    const out: Record<string, { detail: string; at: string }> = {};
+    for (const [k, v] of Object.entries(parsed ?? {})) {
+      if (v && typeof v === "object") out[k] = { detail: String(v.detail ?? ""), at: String(v.at ?? "") };
+    }
+    return out;
+  } catch {
+    return {};
+  }
 }
 
 export type KeyResolver = (account: AccountState) => string | undefined;

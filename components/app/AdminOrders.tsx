@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { useMemo, useState } from "react";
 import { EmptyLine } from "@/components/ui/EmptyState";
 import { useRouter } from "next/navigation";
@@ -7,7 +8,7 @@ import { useToasts } from "./Toasts";
 
 export interface OrderRow {
   id: string; personName: string; companyName: string; type: string; credits: number; status: string;
-  workspaceName: string; assignedTo: string | null; lastUpdateAt: string; slaDueAt: string | null; stale: boolean;
+  workspaceName: string; ownerId: string | null; assignedTo: string | null; lastUpdateAt: string; slaDueAt: string | null; stale: boolean;
 }
 
 const PILL: Record<string, string> = {
@@ -105,7 +106,13 @@ export default function AdminOrders({ orders }: { orders: OrderRow[] }) {
               {visible.map((o) => (
                 <tr key={o.id} className={`border-b border-line/60 ${o.stale || o.status === "failed" || o.status === "no_show" ? "bg-red-50" : ""}`}>
                   <td className="px-5 py-3 font-medium">{o.personName}<span className="block text-xs font-normal text-ink-soft">{o.companyName}</span></td>
-                  <td className="px-5 py-3">{o.workspaceName}</td>
+                  <td className="px-5 py-3">
+                    {o.ownerId ? (
+                      <Link href={`/admin/users/${o.ownerId}`} className="hover:underline">{o.workspaceName}</Link>
+                    ) : (
+                      o.workspaceName
+                    )}
+                  </td>
                   <td className="px-5 py-3">{o.type === "call" ? "Call" : "Meeting"}</td>
                   <td className="px-5 py-3">
                     <span className={`pill ${PILL[o.status] ?? "pill-grey"}`}>{o.status}</span>

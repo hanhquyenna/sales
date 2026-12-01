@@ -44,6 +44,9 @@ export async function POST(req: Request) {
   for (let n = 2; await prisma.vendorAccount.findUnique({ where: { accountKey } }); n++) {
     accountKey = `${base}-${n}`;
   }
+  // Fallback order (AUD-249c): a new account APPENDS to the end of
+  // the vendor's stack (9Router MAX+1) — it never jumps the queue.
+  const stackSize = await prisma.vendorAccount.count({ where: { vendor: spec.vendor } });
   const account = await prisma.vendorAccount.create({
     data: {
       accountKey,
@@ -56,6 +59,7 @@ export async function POST(req: Request) {
       nativeToUsd: spec.nativeToUsd,
       enabled: true,
       status: "not_configured",
+      priority: stackSize,
     },
   });
   const start: { balanceNative?: number; freeBalanceNative?: number } = {};
@@ -90,6 +94,30 @@ export async function PATCH(req: Request) {
   await ensureVendorDefaults();
   const body = await req.json().catch(() => ({}));
   const { vendor, accountKey, enabled, monthlyCreditsBalance, label, balanceNative, freeBalanceNative } = body ?? {};
+
+  // Fallback-order move (AUD-249c, 9Router ↑/↓ pattern): swap the
+  // account with its neighbour inside the VENDOR's stack. The whole
+  // stack is renormalised to 0..n-1 in current display order first,
+  // so legacy rows (all priority 0) get a stable order from the swap.
+  if ((body?.move === "up" || body?.move === "down") && accountKey) {
+    const target = await prisma.vendorAccount.findUnique({ where: { accountKey } });
+    if (!target) return NextResponse.json({ error: "account not found" }, { status: 404 });
+    const stack = await prisma.vendorAccount.findMany({
+      where: { vendor: target.vendor },
+      orderBy: [{ priority: "asc" }, { createdAt: "asc" }],
+    });
+    const idx = stack.findIndex((a) => a.id === target.id);
+    const swapIdx = body.move === "up" ? idx - 1 : idx + 1;
+    if (idx === -1 || swapIdx < 0 || swapIdx >= stack.length) {
+      return NextResponse.json({ ok: true, unchanged: true });
+    }
+    const reordered = [...stack];
+    [reordered[idx], reordered[swapIdx]] = [reordered[swapIdx], reordered[idx]];
+    await prisma.$transaction(
+      reordered.map((a, i) => prisma.vendorAccount.update({ where: { id: a.id }, data: { priority: i } })),
+    );
+    return NextResponse.json({ ok: true });
+  }
   // Accounts are first-class (router core): patch by accountKey. A
   // vendor-only patch falls back to that vendor's first account so the
   // legacy admin client keeps working.
@@ -129,6 +157,11 @@ export async function PATCH(req: Request) {
     where: { id: account.id },
     data: {
       ...(typeof enabled === "boolean" ? { enabled } : {}),
+      ...(body?.freeResetsAt === null
+        ? { freeResetsAt: null }
+        : typeof body?.freeResetsAt === "string" && body.freeResetsAt
+          ? { freeResetsAt: new Date(body.freeResetsAt) }
+          : {}),
       ...(reenable ? { status: reenableStatus, statusReason: reenableStatus === "stale" ? account.statusReason : "" } : {}),
       ...(monthlyCreditsBalance === null || typeof monthlyCreditsBalance === "number" ? { monthlyCreditsBalance } : {}),
       ...(label ? { label: String(label) } : {}),

@@ -59,6 +59,28 @@ export interface SupportedAccountVendor {
   // "api_key" vendors register a key NAME; "session" vendors (Clay)
   // register a held browser session instead — no key exists.
   connectionType: "api_key" | "session";
+  // The doors the Add-account panel offers for this vendor (AUD-249b).
+  // "oauth" is a real door TYPE in the panel + registry, but as of
+  // 1 Dec 2026 NO router vendor offers OAuth API access (every routed
+  // vendor is API-key; Clay is a held session; HubSpot's sign-in door
+  // belongs to the customer Connections surface, not router accounts),
+  // so no vendor lists it yet. Attaching it later is one registry
+  // line plus the vendor's OAuth endpoints — the flow is never faked.
+  doors: Array<"api_key" | "oauth" | "session">;
+  // Whether the worker can pull this vendor's balance itself
+  // (adapter syncBalance with a documented endpoint). False for every
+  // vendor today: no routed vendor documents a balance endpoint in
+  // the research files, so balances arrive by dashboard recording
+  // while the worker's sync proves the key. The flag drives whether
+  // Admin offers "Record balance" for the vendor's accounts.
+  balanceSync: boolean;
+  // Whether the vendor's terms allow more than one account
+  // (backend plan §J registry flag). "not_tracked" = the research
+  // files state nothing either way — stacking stays available and
+  // the UI shows no claim. "banned" disables Add account with the
+  // reason shown. No vendor is sourced as banned today.
+  multiAccountTerms: "allowed" | "banned" | "not_tracked";
+  multiAccountNote: string;
 }
 
 const VENDOR_PICKER_LINES: Record<string, string> = {
@@ -90,6 +112,10 @@ export const SUPPORTED_ACCOUNT_VENDORS: SupportedAccountVendor[] = [
     balanceUnit: d.balanceUnit,
     nativeToUsd: d.nativeToUsd,
     connectionType: "api_key" as const,
+    doors: ["api_key" as const],
+    balanceSync: false,
+    multiAccountTerms: "not_tracked" as const,
+    multiAccountNote: "",
   };
 });
 
@@ -112,6 +138,10 @@ export const SESSION_ACCOUNT_VENDORS: SupportedAccountVendor[] = [
     balanceUnit: "credits",
     nativeToUsd: 0.05,
     connectionType: "session",
+    doors: ["session" as const],
+    balanceSync: false,
+    multiAccountTerms: "not_tracked" as const,
+    multiAccountNote: "",
   },
 ];
 SUPPORTED_ACCOUNT_VENDORS.push(...SESSION_ACCOUNT_VENDORS);

@@ -30,6 +30,10 @@ import { envKeyResolver } from "./types";
 export interface EngineOptions {
   adapters: Record<string, VendorAdapter>;
   store: RouterStore;
+  // The chain to run (AUD-249 amendment): the worker passes the
+  // claim's chain (read from the ActionChain table by the platform);
+  // in-process callers may omit it and get the chains.ts seed.
+  chain?: ChainStep[];
   keyResolver?: KeyResolver;
   concurrency?: number; // parallel rows (default 8)
   timeoutMs?: number;
@@ -119,7 +123,11 @@ export async function runRoutedJob(
   const clock = opts.now ?? Date.now;
 
   const action = job.actionKey;
-  const chain = CHAINS[action];
+  // Samples and internal platform jobs never charge the customer.
+  // Only samples are restricted to free pools; an internal job routes
+  // like a normal job and the vendor cost stays with the platform.
+  const freeForCustomer = job.isSample || job.isInternal === true;
+  const chain = opts.chain ?? CHAINS[action];
   if (!chain || chain.length === 0) {
     throw new Error(`action_not_sellable: ${action} has no routing chain`);
   }
@@ -193,7 +201,7 @@ export async function runRoutedJob(
     // ---- Step 0: prior-result cache ----
     const cached = await store.getCache(job.workspaceId, action, row.input);
     if (cached) {
-      const price = job.isSample ? 0 : (def.cachedCredits ?? def.credits);
+      const price = freeForCustomer ? 0 : (def.cachedCredits ?? def.credits);
       if (await tryCharge(row, price, `${def.label} (cache) - row ${row.position + 1}`)) {
         await log(0, "Cache", null, 0, "hit", "", 0);
         await write(() => store.saveRowResult(job.id, row, {
@@ -220,7 +228,7 @@ export async function runRoutedJob(
         if (adapter) {
           const out = await attemptAdapter(adapter, row.input, undefined);
           if (out.kind === "hit") {
-            const price = job.isSample ? 0 : def.credits;
+            const price = freeForCustomer ? 0 : def.credits;
             if (await tryCharge(row, price, `${def.label} - row ${row.position + 1}`)) {
               await log(stepNo, step.vendor, null, 2, "hit", reachedReason, out.chargedNative);
               await write(() => store.saveRowResult(job.id, row, {
@@ -246,6 +254,14 @@ export async function runRoutedJob(
         reachedReason = "not_configured";
         continue;
       }
+      // §H trial steps: a claimed-only vendor serves sample +
+      // internal (trial) traffic only until it is marked confirmed;
+      // its results never back a paying customer's row before that.
+      if (step.confirmed === false && !job.isSample && job.isInternal !== true) {
+        await log(stepNo, step.vendor, null, tierFor(step.vendor, "paid"), "skipped", "unconfirmed_trial_only", 0);
+        reachedReason = "unconfirmed_trial_only";
+        continue;
+      }
       if (job.isSample && step.pool === "paid") {
         await log(stepNo, step.vendor, null, tierFor(step.vendor, "paid"), "skipped", "sample_free_only", 0);
         reachedReason = "sample_free_only";
@@ -267,6 +283,23 @@ export async function runRoutedJob(
 
       for (const account of accounts) {
         if (delivered) break;
+        // AUD-249a health gates: the worker's sync is the authority.
+        // An account whose last sync failed is skipped entirely; an
+        // account failing ONE action is skipped for that action only
+        // (9Router per-model locks). Health "" (never reported) does
+        // NOT skip — unknown is not bad; the job's own outcome still
+        // disables a rejected key via disableAccount below.
+        if (account.healthState === "unhealthy") {
+          await log(stepNo, step.vendor, account, tierFor(step.vendor, "paid"), "skipped", "account_unhealthy", 0);
+          reachedReason = "account_unhealthy";
+          continue;
+        }
+        const actionProblem = account.actionHealth?.[action];
+        if (actionProblem) {
+          await log(stepNo, step.vendor, account, tierFor(step.vendor, "paid"), "skipped", "action_unhealthy", 0);
+          reachedReason = "action_unhealthy";
+          continue;
+        }
         if (!adapter.supports(action)) {
           await log(stepNo, step.vendor, account, tierFor(step.vendor, "paid"), "skipped", "unsupported_shape", 0);
           reachedReason = "unsupported_shape";
@@ -384,7 +417,7 @@ export async function runRoutedJob(
               reachedReason = "low_confidence";
               continue;
             }
-            const price = job.isSample ? 0 : def.credits;
+            const price = freeForCustomer ? 0 : def.credits;
             if (!(await tryCharge(row, price, `${def.label} - row ${row.position + 1}`))) {
               reachedReason = "insufficient_balance";
               continue;

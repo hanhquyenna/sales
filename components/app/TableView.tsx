@@ -227,7 +227,7 @@ export default function TableView({
   // the others by construction. usePopoverDismiss (below, once all state
   // exists) adds Escape + outside-click close for the menus, the row menu
   // and the filter/search bar.
-  type TableMenu = "wb" | "name" | "sort" | "switch" | "gear";
+  type TableMenu = "wb" | "name" | "sort" | "switch" | "gear" | "runmode";
   const [menu, setMenuState] = useState<TableMenu | null>(null);
   const wbOpen = menu === "wb";
   const switchOpen = menu === "switch";
@@ -266,7 +266,40 @@ export default function TableView({
   const [dragId, setDragId] = useState<string | null>(null);
   // Credit system (F11): live balance + cost-preview confirmation before a run.
   const [balance, setBalance] = useState<number | null>(null);
-  const [runConfirm, setRunConfirm] = useState<{ col: ColDef; pending: number; reruns: number; est: number; cached: number; total: number; scope: string; singleRow?: RowData } | null>(null);
+  const [runConfirm, setRunConfirm] = useState<{ col: ColDef; pending: number; reruns: number; est: number; cached: number; total: number; scope: string; singleRow?: RowData; rowRun?: { row: RowData; items: Array<{ col: ColDef; est: number; cached: number }> } } | null>(null);
+  // SP-01: in-app dialogs for Delete column / Delete row / Delete table /
+  // Rename table. The old handlers called the browser's native
+  // confirm()/prompt(), which embedded and automated browsing contexts
+  // silently dismiss - the menu closed, nothing happened, and the
+  // controls read as dead. The dialogs below follow the run-confirm
+  // shell and the Delete-account modal's shape instead.
+  type TableDialog =
+    | { kind: "delete-column"; col: UniCol }
+    | { kind: "delete-row"; row: RowData }
+    | { kind: "delete-table" }
+    | { kind: "rename-table" }
+    | null;
+  const [tableDialog, setTableDialog] = useState<TableDialog>(null);
+  const [tableDialogBusy, setTableDialogBusy] = useState(false);
+  const [deleteTableName, setDeleteTableName] = useState("");
+  const [renameDraft, setRenameDraft] = useState("");
+  // The busy STATE above drives the buttons' disabled look, but state
+  // updates land after the current task - two confirm clicks dispatched
+  // back-to-back would both read busy=false and fire twice (the second
+  // delete then 404s and shows a spurious error next to the success
+  // toast). This ref is the synchronous in-flight guard; the performers
+  // below take it before their first await.
+  const tableDialogBusyRef = useRef(false);
+  function beginTableDialogAction(): boolean {
+    if (tableDialogBusyRef.current) return false;
+    tableDialogBusyRef.current = true;
+    setTableDialogBusy(true);
+    return true;
+  }
+  function endTableDialogAction() {
+    tableDialogBusyRef.current = false;
+    setTableDialogBusy(false);
+  }
 
   async function refreshBalance() {
     try {
@@ -415,18 +448,32 @@ export default function TableView({
     if (baseKeys.length > 0) startEdit(newRow, baseKeys[0]);
   }
 
-  async function deleteRow(row: RowData) {
+  // SP-01: the row menu and the cell menu open the in-app confirm
+  // dialog; this performer runs only after the user confirms there.
+  // The busy guard makes a double-click on Confirm fire one DELETE.
+  function requestDeleteRow(row: RowData) {
     setRowMenuId(null);
+    setTableDialog({ kind: "delete-row", row });
+  }
+
+  async function deleteRow(row: RowData) {
+    if (!beginTableDialogAction()) return;
     const label = row.data.person || row.data.company || `Row ${row.position + 1}`;
-    if (!confirm(`Delete this row (${label})? This cannot be undone.`)) return;
-    const res = await fetch(`/api/tables/${table.id}/rows`, {
-      method: "DELETE", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ rowId: row.id }),
-    });
-    if (!res.ok) { const j = await res.json().catch(() => ({})); push("Could not delete the row", j.error || ""); return; }
-    setRows((rs) => renumber(rs.filter((r) => r.id !== row.id)));
-    setSelected((s) => { const n = new Set(s); n.delete(row.id); return n; });
-    push("Row deleted", label);
+    try {
+      const res = await fetch(`/api/tables/${table.id}/rows`, {
+        method: "DELETE", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ rowId: row.id }),
+      });
+      if (!res.ok) { const j = await res.json().catch(() => ({})); push("Could not delete the row", j.error || ""); return; }
+      setTableDialog(null);
+      setRows((rs) => renumber(rs.filter((r) => r.id !== row.id)));
+      setSelected((s) => { const n = new Set(s); n.delete(row.id); return n; });
+      push("Row deleted", label);
+    } catch {
+      push("Could not delete the row", "");
+    } finally {
+      endTableDialogAction();
+    }
   }
 
   // AUD-220: cell context menu — Clay's cell right-click menu
@@ -578,16 +625,74 @@ export default function TableView({
     router.refresh();
   }
 
-  async function renameTable() {
+  // AUD-266 SP-09b: run every action cell in ONE row that still needs a
+  // run, behind a single confirm dialog with one total (same per-cell
+  // prices, cache preview and ledger as a single-cell run). One pending
+  // cell reuses the single-cell dialog; zero pending cells is a toast.
+  async function requestRunRow(row: RowData) {
+    if (runningCol) return;
+    const pendingCols = columns.filter((col) => cellNeedsRun(row, col.id));
+    if (pendingCols.length === 0) {
+      push("Row already complete", "Every action cell in this row already has a result - nothing left to run.");
+      return;
+    }
+    if (pendingCols.length === 1) { await requestRunCell(pendingCols[0], row); return; }
+    const items: Array<{ col: ColDef; est: number; cached: number }> = [];
+    for (const col of pendingCols) {
+      const def = ACTIONS[col.actionKey as ActionKey];
+      let est = sandbox ? 0 : def.credits;
+      let cached = 0;
+      if (!sandbox) {
+        const p = await previewCache(col, [row]);
+        if (p) { est = p.est; cached = p.cached; }
+      }
+      items.push({ col, est, cached });
+    }
+    const totalEst = items.reduce((s, i) => s + i.est, 0);
+    const totalCached = items.reduce((s, i) => s + i.cached, 0);
+    setRunConfirm({ col: items[0].col, pending: items.length, reruns: 0, est: totalEst, cached: totalCached, total: items.length, scope: "1 row", rowRun: { row, items } });
+  }
+
+  async function runRowCells(row: RowData, cols: ColDef[]) {
+    // Runs the row's pending cells one by one through the per-cell route
+    // (same price, cache and ledger per cell); runSingleCell toasts per
+    // cell, and the balance refreshes at the end.
+    for (const col of cols) {
+      if (stopRef.current) break;
+      await runSingleCell(col, row);
+    }
+    refreshBalance();
+  }
+
+  // SP-01: both Rename entry points (table-name menu + Table settings)
+  // open the in-app rename dialog with the current name prefilled; the
+  // old window.prompt() was silently dismissed in embedded contexts
+  // and read as a dead control.
+  function requestRenameTable() {
     setMenuState(null);
-    const name = prompt("Rename table", table.name);
-    if (!name || name === table.name) return;
-    const res = await fetch(`/api/tables/${table.id}`, {
-      method: "PATCH", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ name }),
-    });
-    if (res.ok) { push("Table renamed", name); router.refresh(); }
-    else push("Rename failed", "");
+    setRenameDraft(table.name);
+    setTableDialog({ kind: "rename-table" });
+  }
+
+  async function renameTable() {
+    const name = renameDraft.trim();
+    if (!name || name === table.name) { setTableDialog(null); return; }
+    if (!beginTableDialogAction()) return;
+    try {
+      const res = await fetch(`/api/tables/${table.id}`, {
+        method: "PATCH", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name }),
+      });
+      if (!res.ok) { const j = await res.json().catch(() => ({})); push("Could not rename the table", j.error || ""); return; }
+      setTablesList((ts) => ts.map((t) => (t.id === table.id ? { ...t, name } : t)));
+      setTableDialog(null);
+      push("Table renamed", name);
+      router.refresh();
+    } catch {
+      push("Could not rename the table", "");
+    } finally {
+      endTableDialogAction();
+    }
   }
 
   async function toggleTableFavorite() {
@@ -602,12 +707,29 @@ export default function TableView({
     push(next ? "Added to Favorites" : "Removed from Favorites", table.name);
   }
 
-  async function deleteTable() {
+  // SP-01: Delete table opens the strongest confirm (type the table
+  // name, the Delete-account pattern); this performer runs only from
+  // that dialog, after the typed name matches.
+  function requestDeleteTable() {
     setMenuState(null);
-    if (!confirm(`Delete “${table.name}”? The table and its rows will be deleted.`)) return;
-    const res = await fetch(`/api/tables/${table.id}`, { method: "DELETE" });
-    if (res.ok) { push("Table deleted", table.name); router.push("/app"); router.refresh(); }
-    else push("Delete failed", "");
+    setDeleteTableName("");
+    setTableDialog({ kind: "delete-table" });
+  }
+
+  async function deleteTable() {
+    if (!beginTableDialogAction()) return;
+    try {
+      const res = await fetch(`/api/tables/${table.id}`, { method: "DELETE" });
+      if (!res.ok) { const j = await res.json().catch(() => ({})); push("Could not delete the table", j.error || ""); return; }
+      setTableDialog(null);
+      push("Table deleted", table.name);
+      router.push("/app");
+      router.refresh();
+    } catch {
+      push("Could not delete the table", "");
+    } finally {
+      endTableDialogAction();
+    }
   }
 
   async function addTable() {
@@ -775,27 +897,41 @@ export default function TableView({
     push("Column duplicated", c.label);
   }
 
-  async function deleteColumn(c: UniCol) {
+  // SP-01: the column menu opens the in-app confirm dialog; this
+  // performer runs only after the user confirms there. The busy guard
+  // makes a double-click on Confirm fire one DELETE.
+  function requestDeleteColumn(c: UniCol) {
     setColMenuId(null);
-    if (!confirm(`Delete the “${c.label}” column? Its values will be removed from every row.`)) return;
-    const res = await fetch(`/api/tables/${table.id}/columns`, {
-      method: "DELETE", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(c.kind === "action" ? { columnId: c.col!.id } : { baseKey: c.baseKey }),
-    });
-    if (!res.ok) { push("Delete failed", ""); return; }
-    const st = explicitState();
-    st.order = st.order.filter((x) => x !== c.id);
-    st.hidden = st.hidden.filter((x) => x !== c.id);
-    st.pinned = st.pinned.filter((x) => x !== c.id);
-    if (c.kind === "action") {
-      setColumns((cs) => cs.filter((x) => x.id !== c.col!.id));
-      setRows((rs) => rs.map((r) => { const d = { ...r.data }; delete d[`col_${c.col!.id}`]; return { ...r, data: d }; }));
-    } else {
-      st.base = st.base!.filter((b) => b.key !== c.baseKey);
-      setRows((rs) => rs.map((r) => { const d = { ...r.data }; delete d[c.baseKey!]; return { ...r, data: d }; }));
+    setTableDialog({ kind: "delete-column", col: c });
+  }
+
+  async function deleteColumn(c: UniCol) {
+    if (!beginTableDialogAction()) return;
+    try {
+      const res = await fetch(`/api/tables/${table.id}/columns`, {
+        method: "DELETE", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(c.kind === "action" ? { columnId: c.col!.id } : { baseKey: c.baseKey }),
+      });
+      if (!res.ok) { const j = await res.json().catch(() => ({})); push("Could not delete the column", j.error || ""); return; }
+      const st = explicitState();
+      st.order = st.order.filter((x) => x !== c.id);
+      st.hidden = st.hidden.filter((x) => x !== c.id);
+      st.pinned = st.pinned.filter((x) => x !== c.id);
+      if (c.kind === "action") {
+        setColumns((cs) => cs.filter((x) => x.id !== c.col!.id));
+        setRows((rs) => rs.map((r) => { const d = { ...r.data }; delete d[`col_${c.col!.id}`]; return { ...r, data: d }; }));
+      } else {
+        st.base = st.base!.filter((b) => b.key !== c.baseKey);
+        setRows((rs) => rs.map((r) => { const d = { ...r.data }; delete d[c.baseKey!]; return { ...r, data: d }; }));
+      }
+      await saveColState(st);
+      setTableDialog(null);
+      push("Column deleted", c.label);
+    } catch {
+      push("Could not delete the column", "");
+    } finally {
+      endTableDialogAction();
     }
-    await saveColState(st);
-    push("Column deleted", c.label);
   }
 
   async function togglePinColumn(c: UniCol) {
@@ -1014,6 +1150,11 @@ export default function TableView({
     setSelected((s) => { const n = new Set(s); n.has(id) ? n.delete(id) : n.add(id); return n; });
   }
 
+  // SP-14: in-flight guard — the Place button must die while the order POST
+  // is out, or a double-click places the same order twice before the first
+  // response closes the dialog. Cancel/backdrop/Escape are locked too while
+  // placing, so the dialog cannot be dismissed mid-flight.
+  const [placingUpgrade, setPlacingUpgrade] = useState(false);
   const [upgradeType, setUpgradeType] = useState<"call" | "meeting" | null>(null);
   // Shared menu behaviour: outside click / Escape closes whichever of the
   // dropdown menus, the row menu or the filter/search bar is open - they
@@ -1024,8 +1165,9 @@ export default function TableView({
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return;
-      if (runConfirm) setRunConfirm(null);
-      else if (upgradeType) setUpgradeType(null);
+      if (tableDialog) { if (!tableDialogBusy) setTableDialog(null); }
+      else if (runConfirm) setRunConfirm(null);
+      else if (upgradeType && !placingUpgrade) setUpgradeType(null);
       else if (sandboxWelcome) setSandboxWelcome(false);
       else if (reviewOpen) setReviewOpen(false);
       else if (toolsOpen) setToolsOpen(false);
@@ -1034,7 +1176,7 @@ export default function TableView({
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, [runConfirm, upgradeType, toolsOpen, sculptorOpen, historyOpen, sandboxWelcome, reviewOpen]);
+  }, [tableDialog, tableDialogBusy, runConfirm, upgradeType, placingUpgrade, toolsOpen, sculptorOpen, historyOpen, sandboxWelcome, reviewOpen]);
   const [defForm, setDefForm] = useState({ titles: "", seniority: [] as string[], companySize: "", industry: "", geography: "", exclusions: "", calendarLink: "" });
   const [rejections, setRejections] = useState<Array<{ person: string; reason: string }>>([]);
 
@@ -1058,7 +1200,9 @@ export default function TableView({
   }
 
   async function submitUpgrade() {
-    if (!upgradeType) return;
+    if (!upgradeType || placingUpgrade) return;
+    setPlacingUpgrade(true);
+    try {
     const def = UPGRADES[upgradeType];
     const definition = {
       titles: defForm.titles.split(",").map((s) => s.trim()).filter(Boolean),
@@ -1090,6 +1234,9 @@ export default function TableView({
     );
     setRejections(j.rejected ?? []);
     if (made > 0) { setSelected(new Set()); setUpgradeType(null); router.refresh(); }
+    } finally {
+      setPlacingUpgrade(false);
+    }
   }
 
   function sculptorSend() {
@@ -1175,9 +1322,9 @@ export default function TableView({
           </button>
           {nameMenuOpen && (
             <span className="absolute left-0 top-7 z-50 block w-48 rounded-3xl bg-white p-1.5 shadow-2xl ring-1 ring-line">
-              <button onClick={renameTable} className="block w-full rounded-md px-3 py-2 text-left text-sm hover:bg-cream">Rename table</button>
+              <button onClick={requestRenameTable} className="block w-full rounded-md px-3 py-2 text-left text-sm hover:bg-cream">Rename table</button>
               <button onClick={toggleTableFavorite} className="block w-full rounded-md px-3 py-2 text-left text-sm hover:bg-cream">Toggle favorite</button>
-              <button onClick={deleteTable} className="block w-full rounded-md px-3 py-2 text-left text-sm text-[#b3261e] hover:bg-cream">Delete table</button>
+              <button onClick={requestDeleteTable} className="block w-full rounded-md px-3 py-2 text-left text-sm text-[#b3261e] hover:bg-cream">Delete table</button>
             </span>
           )}
         </span>
@@ -1223,7 +1370,28 @@ export default function TableView({
 
       {/* Toolbar - Clay shot 02 */}
       <div className="relative mt-3 flex flex-wrap items-center gap-2 text-sm">
-        <span className="rounded-md border border-line bg-white px-2.5 py-1">↻ Manual ▾</span>
+        <span className="relative" data-popover="runmode">
+          <button
+            onClick={() => toggleMenu("runmode")}
+            title="Run mode - columns run only when you press ▶"
+            className="rounded-md border border-line bg-white px-2.5 py-1 hover:bg-[#f7f7f5]"
+          >↻ Manual ▾</button>
+          {menu === "runmode" && (
+            <span className={`absolute left-0 top-9 z-50 block w-72 ${MENU_PANEL}`}>
+              <button onClick={() => setMenuState(null)} className="block w-full rounded-md px-3 py-2 text-left text-sm hover:bg-cream">
+                ✓ Manual
+                <span className="block text-xs font-normal text-ink-soft">Runs only when you press ▶</span>
+              </button>
+              <button disabled title="Automatic runs are not available yet" className="block w-full cursor-not-allowed rounded-md px-3 py-2 text-left text-sm opacity-50">
+                Automatic
+                <span className="block text-xs font-normal text-ink-soft">Not available yet - new rows are not run automatically</span>
+              </button>
+            </span>
+          )}
+        </span>
+        {(selected.size > 0 || displayRows.length < rows.length) && (
+          <span title="Pressing ▶ on a column runs only these rows" className="rounded-md border border-line bg-white px-2.5 py-1 text-xs text-ink-soft">▶ runs: {runScopeLabel}</span>
+        )}
         <span className="rounded-md border border-line bg-white px-2.5 py-1">Default view</span>
         <span className="relative" data-popover="colvis">
           <button
@@ -1430,7 +1598,7 @@ export default function TableView({
                         <button
                           onClick={() => requestRun(c.col!)}
                           disabled={runningCol === c.col!.id}
-                          title={`Run column · ${fmtCredits(ACTIONS[c.col!.actionKey as ActionKey]?.credits ?? 0)} ${creditWord(ACTIONS[c.col!.actionKey as ActionKey]?.credits ?? 0)} / row`}
+                          title={`Run column · ${fmtCredits(ACTIONS[c.col!.actionKey as ActionKey]?.credits ?? 0)} ${creditWord(ACTIONS[c.col!.actionKey as ActionKey]?.credits ?? 0)} / row · ${runScopeLabel}`}
                           className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-accent text-[10px] text-white disabled:opacity-50"
                         >▶</button>
                       )}
@@ -1441,7 +1609,7 @@ export default function TableView({
                       <button onClick={() => startRenameCol(c)} className={MENU_ITEM}><MenuIcon name="rename" />Rename column</button>
                       <button onClick={() => { setColMenuId(null); setEditColId(c.id); setEditColText(c.label); }} className={MENU_ITEM}><MenuIcon name="edit" />Edit column</button>
                       {c.kind === "action" && (
-                        <button onClick={() => { setColMenuId(null); requestRun(c.col!); }} className={MENU_ITEM}>
+                        <button onClick={() => { setColMenuId(null); requestRun(c.col!); }} title={`Runs ${runScopeLabel}`} className={MENU_ITEM}>
                           <MenuIcon name="run" />Run column
                           <span className="ml-auto text-xs text-ink-soft">{fmtCredits(ACTIONS[c.col!.actionKey as ActionKey]?.credits ?? 0)} {creditWord(ACTIONS[c.col!.actionKey as ActionKey]?.credits ?? 0)} / row</span>
                         </button>
@@ -1454,7 +1622,7 @@ export default function TableView({
                       <button onClick={() => filterByColumn(c)} className={MENU_ITEM}><MenuIcon name="filter" />Filter on this column</button>
                       <button onClick={() => togglePinColumn(c)} className={MENU_ITEM}><MenuIcon name="pin" />{colState.pinned.includes(c.id) ? "Unpin" : "Pin"}</button>
                       <button onClick={() => hideColumn(c)} className={MENU_ITEM}><MenuIcon name="hide" />Hide</button>
-                      <button onClick={() => deleteColumn(c)} className={MENU_ITEM_DANGER}><MenuIcon name="delete" />Delete</button>
+                      <button onClick={() => requestDeleteColumn(c)} className={MENU_ITEM_DANGER}><MenuIcon name="delete" />Delete</button>
                     </span>
                   )}
                 </th>
@@ -1508,7 +1676,19 @@ export default function TableView({
                       <span data-popover="row" className={`absolute left-8 z-50 block w-44 ${MENU_PANEL} ${rowIdx >= displayRows.length - 2 ? "bottom-6" : "top-6"}`}>
                         <button onClick={() => { setRowMenuId(null); if (baseKeys.length > 0) startEdit(r, baseKeys[0]); }}
                           className={MENU_ITEM}><MenuIcon name="edit" />Edit row</button>
-                        <button onClick={() => deleteRow(r)}
+                        {(() => {
+                          // AUD-266 SP-09b: run every action cell in this row
+                          // that still needs one - one confirm, one total.
+                          const pendingCols = columns.filter((col) => cellNeedsRun(r, col.id));
+                          if (pendingCols.length === 0) return null;
+                          return (
+                            <button onClick={() => { setRowMenuId(null); void requestRunRow(r); }} className={MENU_ITEM}>
+                              <MenuIcon name="run" />Run this row
+                              <span className="ml-auto text-xs text-ink-soft">{pendingCols.length} {pendingCols.length === 1 ? "cell" : "cells"}</span>
+                            </button>
+                          );
+                        })()}
+                        <button onClick={() => requestDeleteRow(r)}
                           className={MENU_ITEM_DANGER}><MenuIcon name="delete" />Delete row</button>
                       </span>
                     )}
@@ -1516,13 +1696,27 @@ export default function TableView({
                 </td>
                 {visibleCols.map((c) => {
                   if (c.kind === "action") {
+                    // AUD-266 SP-09a: a cell that still needs a run is itself
+                    // the run button - clicking "Not run" opens the same
+                    // cost-preview dialog as the right-click "Run 1 cell".
+                    // Finished cells stay plain text (nothing to run).
+                    const needsRun = cellNeedsRun(r, c.col!.id);
+                    const pill = (
+                      <StatusPill
+                        result={r.data[`col_${c.col!.id}`]}
+                        running={runningCell?.col === c.col!.id && runningCell?.row === r.id}
+                        progress={runningCell?.progress}
+                      />
+                    );
                     return (
                       <td key={c.id} onContextMenu={(e) => openCellMenu(e, r, c.col!.id, null)} className="whitespace-nowrap px-3 py-1.5">
-                        <StatusPill
-                          result={r.data[`col_${c.col!.id}`]}
-                          running={runningCell?.col === c.col!.id && runningCell?.row === r.id}
-                          progress={runningCell?.progress}
-                        />
+                        {needsRun ? (
+                          <button
+                            onClick={() => void requestRunCell(c.col!, r)}
+                            title={`Run this cell · ${fmtCredits(ACTIONS[c.col!.actionKey as ActionKey]?.credits ?? 0)} ${creditWord(ACTIONS[c.col!.actionKey as ActionKey]?.credits ?? 0)}`}
+                            className="cursor-pointer rounded-md hover:ring-1 hover:ring-accent"
+                          >{pill}</button>
+                        ) : pill}
                       </td>
                     );
                   }
@@ -1608,7 +1802,7 @@ export default function TableView({
             {gearOpen && (
               <span className="absolute bottom-10 right-0 z-50 block w-52 rounded-3xl bg-white p-1.5 shadow-2xl ring-1 ring-line">
                 <span className="block px-3 py-1.5 text-xs font-bold uppercase tracking-wider text-ink-soft">Table settings</span>
-                <button onClick={renameTable} className="block w-full rounded-md px-3 py-2 text-left text-sm hover:bg-cream">Rename table</button>
+                <button onClick={requestRenameTable} className="block w-full rounded-md px-3 py-2 text-left text-sm hover:bg-cream">Rename table</button>
                 <button onClick={toggleTableFavorite} className="block w-full rounded-md px-3 py-2 text-left text-sm hover:bg-cream">
                   {tablesList.find((t) => t.id === table.id)?.favorite ? "Remove from favorites" : "Add to favorites"}
                 </button>
@@ -1617,7 +1811,7 @@ export default function TableView({
                     Sandbox Mode
                   </button>
                 )}
-                <button onClick={deleteTable} className="block w-full rounded-md px-3 py-2 text-left text-sm text-[#b3261e] hover:bg-cream">Delete table</button>
+                <button onClick={requestDeleteTable} className="block w-full rounded-md px-3 py-2 text-left text-sm text-[#b3261e] hover:bg-cream">Delete table</button>
               </span>
             )}
           </span>
@@ -1738,20 +1932,138 @@ export default function TableView({
               <button onClick={() => { setCellMenu(null); void pasteCell(row, cellMenu.baseKey!); }} className={MENU_ITEM}><MenuIcon name="paste" />Paste</button>
             )}
             <button onClick={() => { setCellMenu(null); void insertRowBelow(row); }} className={MENU_ITEM}><MenuIcon name="insertRow" />Insert row</button>
-            <button onClick={() => { setCellMenu(null); void deleteRow(row); }} className={MENU_ITEM_DANGER}><MenuIcon name="delete" />Delete 1 row</button>
+            <button onClick={() => { setCellMenu(null); requestDeleteRow(row); }} className={MENU_ITEM_DANGER}><MenuIcon name="delete" />Delete 1 row</button>
           </div>
         );
       })()}
+
+      {/* SP-01: in-app dialogs for Delete column / Delete row / Delete
+          table / Rename table - same shell as the run-confirm below;
+          the destructive ones follow the Delete-account modal (plain
+          wording, red confirm, busy state) with Cancel carrying the
+          focus, except Delete table, where the deliberate act is
+          typing the table's name. They replace the native
+          confirm()/prompt() calls that read as dead controls. */}
+      {tableDialog && (
+        <div className="fixed inset-0 z-[80] flex items-center justify-center p-4">
+          <div className="absolute inset-0 bg-ink/40" onClick={() => { if (!tableDialogBusy) setTableDialog(null); }} />
+          <div className="relative w-full max-w-md rounded-2xl bg-white p-5 shadow-2xl">
+            {tableDialog.kind === "delete-column" && (
+              <>
+                <div className="text-lg font-bold">Delete the “{tableDialog.col.label}” column?</div>
+                <p className="mt-2 text-sm text-ink-soft">Its values will be removed from every row. This cannot be undone.</p>
+                <div className="mt-5 flex gap-2">
+                  <button onClick={() => void deleteColumn(tableDialog.col)} disabled={tableDialogBusy} className="flex-1 rounded-md bg-[#e0245e] px-4 py-2 font-medium text-white hover:bg-[#c81e52] disabled:opacity-50">
+                    {tableDialogBusy ? "Deleting…" : "Delete column"}
+                  </button>
+                  <button autoFocus onClick={() => setTableDialog(null)} disabled={tableDialogBusy} className="rounded-md border border-line bg-white px-4 py-2 font-medium">Cancel</button>
+                </div>
+              </>
+            )}
+            {tableDialog.kind === "delete-row" && (
+              <>
+                <div className="text-lg font-bold">Delete this row?</div>
+                <p className="mt-2 text-sm text-ink-soft">“{tableDialog.row.data.person || tableDialog.row.data.company || `Row ${tableDialog.row.position + 1}`}” will be removed from the table. This cannot be undone.</p>
+                <div className="mt-5 flex gap-2">
+                  <button onClick={() => void deleteRow(tableDialog.row)} disabled={tableDialogBusy} className="flex-1 rounded-md bg-[#e0245e] px-4 py-2 font-medium text-white hover:bg-[#c81e52] disabled:opacity-50">
+                    {tableDialogBusy ? "Deleting…" : "Delete row"}
+                  </button>
+                  <button autoFocus onClick={() => setTableDialog(null)} disabled={tableDialogBusy} className="rounded-md border border-line bg-white px-4 py-2 font-medium">Cancel</button>
+                </div>
+              </>
+            )}
+            {tableDialog.kind === "delete-table" && (
+              <>
+                <div className="text-lg font-bold">Delete “{table.name}”?</div>
+                <p className="mt-2 text-sm text-ink-soft">
+                  This permanently deletes the table and its {rows.length} {rows.length === 1 ? "row" : "rows"}. This cannot be undone.
+                </p>
+                <label className="mt-4 block text-sm">
+                  <span className="font-semibold">Type the table name to confirm</span>
+                  <input autoFocus value={deleteTableName} onChange={(e) => setDeleteTableName(e.target.value)}
+                    onKeyDown={(e) => { if (e.key === "Enter" && deleteTableName.trim().toLowerCase() === table.name.toLowerCase()) void deleteTable(); }}
+                    placeholder={table.name}
+                    className="mt-1 w-full rounded-md border border-line bg-white px-2.5 py-1.5 outline-none" />
+                </label>
+                <div className="mt-5 flex gap-2">
+                  <button onClick={() => void deleteTable()} disabled={tableDialogBusy || deleteTableName.trim().toLowerCase() !== table.name.toLowerCase()} className="flex-1 rounded-md bg-[#e0245e] px-4 py-2 font-medium text-white hover:bg-[#c81e52] disabled:cursor-not-allowed disabled:opacity-40">
+                    {tableDialogBusy ? "Deleting…" : "Delete table"}
+                  </button>
+                  <button onClick={() => setTableDialog(null)} disabled={tableDialogBusy} className="rounded-md border border-line bg-white px-4 py-2 font-medium">Cancel</button>
+                </div>
+              </>
+            )}
+            {tableDialog.kind === "rename-table" && (
+              <>
+                <div className="text-lg font-bold">Rename table</div>
+                <label className="mt-4 block text-sm">
+                  <span className="font-semibold">Table name</span>
+                  <input autoFocus onFocus={(e) => e.target.select()} value={renameDraft} onChange={(e) => setRenameDraft(e.target.value)}
+                    onKeyDown={(e) => { if (e.key === "Enter") void renameTable(); }}
+                    className="mt-1 w-full rounded-md border border-line bg-white px-2.5 py-1.5 outline-none" />
+                </label>
+                <div className="mt-5 flex gap-2">
+                  <button onClick={() => void renameTable()} disabled={tableDialogBusy || !renameDraft.trim() || renameDraft.trim() === table.name} className="flex-1 rounded-md bg-accent px-4 py-2 font-medium text-white hover:bg-accent-dark disabled:opacity-50">
+                    {tableDialogBusy ? "Saving…" : "Save"}
+                  </button>
+                  <button onClick={() => setTableDialog(null)} disabled={tableDialogBusy} className="rounded-md border border-line bg-white px-4 py-2 font-medium">Cancel</button>
+                </div>
+              </>
+            )}
+          </div>
+        </div>
+      )}
 
       {/* Cost preview - shown before any column run charges credits (F11) */}
       {runConfirm && (
         <div className="fixed inset-0 z-[80] flex items-center justify-center p-4">
           <div className="absolute inset-0 bg-ink/40" onClick={() => setRunConfirm(null)} />
           <div className="relative w-full max-w-md rounded-2xl bg-white p-5 shadow-2xl">
-            <div className="text-lg font-bold">Run “{runConfirm.col.label}”?</div>
+            <div className="text-lg font-bold">{runConfirm.rowRun ? "Run this row?" : <>Run “{runConfirm.col.label}”?</>}</div>
             {(() => {
               const def = ACTIONS[runConfirm.col.actionKey as ActionKey];
               const overBalance = !sandbox && balance !== null && runConfirm.est > balance;
+              // AUD-266 SP-09b: one row, several pending cells - one dialog
+              // listing each column at its decided per-row price, one total.
+              if (runConfirm.rowRun) {
+                const items = runConfirm.rowRun.items;
+                return (
+                  <>
+                    <div className="mt-4 space-y-2 text-sm">
+                      {items.map(({ col }) => {
+                        const d = ACTIONS[col.actionKey as ActionKey];
+                        return (
+                          <div key={col.id} className="flex justify-between"><span className="text-ink-soft">{col.label}</span><b>{fmtCredits(d.credits)} {creditWord(d.credits)}</b></div>
+                        );
+                      })}
+                      <div className="flex justify-between"><span className="text-ink-soft">Scope</span><b>{runConfirm.scope}</b></div>
+                      <div className="flex justify-between border-t border-line pt-2"><span className="text-ink-soft">Estimated total</span><b>~{fmtCredits(runConfirm.est)} {creditWord(runConfirm.est)}</b></div>
+                      <div className="flex justify-between"><span className="text-ink-soft">Your balance</span><b>{balance === null ? "…" : `${fmtCredits(balance)} ${creditWord(balance)}`}</b></div>
+                    </div>
+                    {sandbox && (
+                      <div className="mt-3 rounded-lg border border-[#d9a514] bg-[#fdf3d7] px-3.5 py-2.5 text-sm">
+                        SANDBOX MODE is on - this run is free, bypasses the cache, and results are marked SANDBOX.
+                      </div>
+                    )}
+                    {overBalance && (
+                      <div className="mt-3 rounded-lg border border-[#d9a514] bg-[#fdf3d7] px-3.5 py-2.5 text-sm">
+                        ⚠ The estimate exceeds your balance. The run will <b>stop gracefully</b> when credits run out -
+                        you are only charged for completed rows and the balance never goes negative.
+                        Top up from the wallet (left sidebar) or the Usage page to run everything.
+                      </div>
+                    )}
+                    <div className="mt-5 flex gap-2">
+                      <button
+                        onClick={() => { const c = runConfirm; setRunConfirm(null); if (c.rowRun) void runRowCells(c.rowRun.row, c.rowRun.items.map((i) => i.col)); }}
+                        className="flex-1 rounded-md bg-accent px-4 py-2 font-medium text-white hover:bg-accent-dark"
+                      >
+                        {sandbox ? "Run (sandbox - free)" : `Run - ~${fmtCredits(runConfirm.est)} ${creditWord(runConfirm.est)}`}
+                      </button>
+                      <button onClick={() => setRunConfirm(null)} className="rounded-md border border-line bg-white px-4 py-2 font-medium">Cancel</button>
+                    </div>
+                  </>
+                );
+              }
               return (
                 <>
                   <div className="mt-4 space-y-2 text-sm">
@@ -1804,7 +2116,7 @@ export default function TableView({
       {/* Upgrade intake modal - the booking brief: who counts, in the customer's words */}
       {upgradeType && (
         <div className="fixed inset-0 z-[80] flex items-center justify-center p-4">
-          <div className="absolute inset-0 bg-ink/40" onClick={() => setUpgradeType(null)} />
+          <div className="absolute inset-0 bg-ink/40" onClick={() => { if (!placingUpgrade) setUpgradeType(null); }} />
           <div className="relative max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl bg-white p-5 shadow-2xl">
             <div className="text-lg font-bold">{UPGRADES[upgradeType].label}</div>
             <p className="mt-1 text-sm text-ink-soft">
@@ -1864,10 +2176,10 @@ export default function TableView({
               </div>
             )}
             <div className="mt-5 flex gap-2">
-              <button onClick={submitUpgrade} className="flex-1 rounded-md bg-accent px-4 py-2 font-medium text-white hover:bg-accent-dark">
-                Place {UPGRADES[upgradeType].label} - {fmtCredits(UPGRADES[upgradeType].credits * selected.size)} credits
+              <button onClick={submitUpgrade} disabled={placingUpgrade} className="flex-1 rounded-md bg-accent px-4 py-2 font-medium text-white hover:bg-accent-dark disabled:opacity-50">
+                {placingUpgrade ? "Placing…" : <>Place {UPGRADES[upgradeType].label} - {fmtCredits(UPGRADES[upgradeType].credits * selected.size)} credits</>}
               </button>
-              <button onClick={() => setUpgradeType(null)} className="rounded-md border border-line bg-white px-4 py-2 font-medium">Cancel</button>
+              <button onClick={() => setUpgradeType(null)} disabled={placingUpgrade} className="rounded-md border border-line bg-white px-4 py-2 font-medium disabled:opacity-50">Cancel</button>
             </div>
           </div>
         </div>

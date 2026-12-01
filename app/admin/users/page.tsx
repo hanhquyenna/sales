@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { prisma } from "@/lib/prisma";
 import { EmptyLine } from "@/components/ui/EmptyState";
 import { getBalance } from "@/lib/credits";
@@ -25,7 +26,10 @@ export default async function AdminUsersPage() {
             <tbody>
               {rows.map(({ user, balances }) => (
                 <tr key={user.id} className="border-b border-line/60">
-                  <td className="px-5 py-3 font-medium">{user.name}<span className="block text-xs font-normal text-ink-soft">{user.email}</span></td>
+                  <td className="px-5 py-3 font-medium">
+                    <Link href={`/admin/users/${user.id}`} className="hover:underline">{user.name}</Link>
+                    <span className="block text-xs font-normal text-ink-soft">{user.email}</span>
+                  </td>
                   <td className="px-5 py-3">{user.role}</td>
                   <td className="px-5 py-3">{user.workspaces.map((w) => w.name).join(", ") || "-"}</td>
                   <td className="px-5 py-3">{balances.map((b) => fmtCredits(b)).join(", ") || "-"}</td>
