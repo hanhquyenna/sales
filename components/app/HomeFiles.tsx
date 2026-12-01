@@ -39,7 +39,7 @@ const CARDS: Array<[CardIconName, string, string, string]> = [
   ["export", "Export a table", "Download any table as a CSV file.", "/app/exports"],
 ];
 
-export default function HomeFiles({ firstName, files, folders, showCreditStrip }: { firstName: string | null; files: FileRow[]; folders: FolderRow[]; showCreditStrip?: boolean }) {
+export default function HomeFiles({ firstName, files, folders, showCreditStrip, hubSkipped = false, hubEmpty = false }: { firstName: string | null; files: FileRow[]; folders: FolderRow[]; showCreditStrip?: boolean; hubSkipped?: boolean; hubEmpty?: boolean }) {
   const router = useRouter();
   const { push } = useToasts();
   const [showLess, setShowLess] = useState(false);
@@ -369,6 +369,17 @@ export default function HomeFiles({ firstName, files, folders, showCreditStrip }
             />
             <button onClick={submitAsk} title="Search people with this job title" className="flex h-7 w-7 items-center justify-center rounded-full bg-ink text-sm text-white dark:bg-[#f2f1ec] dark:text-[#141413]">↑</button>
           </div>
+          {/* Hub-first first run (hub-input Slice 2, brief §2 H1 step
+              2): after Skip, Home states the consequence in one line —
+              bookings will ask a few questions until the Hub is set
+              up — with the way back. Shown only while the Hub is
+              still empty; it disappears the moment a draft runs. */}
+          {hubSkipped && hubEmpty && (
+            <Link href="/app/settings/ai-context" className="mt-4 flex max-w-xl items-center justify-between gap-3 rounded-lg border border-[#bcd8c3] bg-[#f2f8f1] px-4 py-3 text-sm dark:border-[#2c4a34] dark:bg-[#16241a]">
+              <span>Your Knowledge Hub is empty — bookings will ask a few questions until it&apos;s set up</span>
+              <span className="shrink-0 font-medium text-[#0a7a44] underline">Set up</span>
+            </Link>
+          )}
           <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             {CARDS.map(([icon, title, body, href]) => (
               <Link key={title} href={href} className="rounded-lg border border-line bg-[#f9f8f6] p-4 transition hover:border-accent dark:bg-[#222221] dark:border-[#2c2c2b] dark:hover:border-[#4cc38a]">

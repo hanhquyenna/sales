@@ -83,6 +83,14 @@
 //      ADDS the email: key), keyless records are saved but counted
 //      out loud, shelves never cross-match, and saving is FREE
 //      (balance and ledger untouched)
+//  S25 hub-input Slice 2: standard-field validation, the hub-first
+//      done-enough rule, hubIntro's aiSources round-trip, and the
+//      standard-inputs accessor round-trip (value + source +
+//      confirmedAt; machine drafts start unconfirmed)
+//  S26 store → table send (AUD-287 Slice 2): the send plan equals
+//      the send that runs, same-kind shelves only, unknown ids are
+//      errors, rows carry their _storeRecordId link (internal "_"
+//      key — never a visible column, AUD-297), sending is FREE
 //
 // Run:  DATABASE_URL="file:/tmp/router-harness.db" npm run harness:router
 // (the npm script regenerates the Prisma client and compiles first).
@@ -1721,6 +1729,131 @@ async function main() {
     // Saving is FREE: balance and ledger exactly as before every save.
     check("S24 saving never moves credits (balance + ledger untouched)",
       (await getBalance(s24ws.id)) === balBefore && (await prisma.creditLedger.count({ where: { workspaceId: s24ws.id } })) === ledgerBefore);
+  }
+
+  // ---- S25: hub-input Slice 2 — field validation, hub-first state, accessor round-trip ----
+  console.log("== S25 hub inputs: validation, done-enough, accessor ==");
+  {
+    const defs = await import("../lib/standard-input-defs");
+    const { validateStandardFieldValue, isStandardFieldEmpty, STANDARD_FIELDS_BY_KEY } = defs;
+    const sources = await import("../lib/ai-context-sources");
+    const { parseAiSources, isHubDoneEnough } = sources;
+    const { getStandardInputs, setStandardField, confirmStandardFields } = await import("../lib/standard-inputs");
+
+    const b1 = STANDARD_FIELDS_BY_KEY.calendarLink;
+    check("S25 a booking link accepts an https Calendly URL",
+      validateStandardFieldValue(b1, "https://calendly.com/acme/intro") === null);
+    check("S25 a booking link rejects a bare domain (not a link)",
+      validateStandardFieldValue(b1, "calendly.com/acme") !== null);
+    check("S25 a booking link rejects a non-https URL",
+      validateStandardFieldValue(b1, "ftp://calendly.com/acme") !== null);
+    check("S25 an empty booking link is not a validation error (emptiness is the matcher's job)",
+      validateStandardFieldValue(b1, "") === null);
+    const b5 = STANDARD_FIELDS_BY_KEY.meetingLength;
+    check("S25 meeting length accepts 30, rejects a negative",
+      validateStandardFieldValue(b5, 30) === null && validateStandardFieldValue(b5, -5) !== null);
+    const b8 = STANDARD_FIELDS_BY_KEY.salesTeamReady;
+    check("S25 the readiness attestation needs a real boolean",
+      validateStandardFieldValue(b8, true) === null && validateStandardFieldValue(b8, "yes") !== null);
+    check("S25 emptiness: empty list, false attestation, blank text and null minutes are all empty",
+      isStandardFieldEmpty(STANDARD_FIELDS_BY_KEY.industries, []) &&
+      isStandardFieldEmpty(b8, false) &&
+      isStandardFieldEmpty(STANDARD_FIELDS_BY_KEY.whatYouSell, "   ") &&
+      isStandardFieldEmpty(b5, null));
+
+    const fresh = parseAiSources(null);
+    check("S25 done-enough is false for a brand-new workspace (no draft, no website, no skip)",
+      isHubDoneEnough(fresh, false, false) === false);
+    check("S25 done-enough is true after Skip, after a draft, with sections, or with a website",
+      isHubDoneEnough(parseAiSources(JSON.stringify({ used: {}, dismissed: {}, hubIntro: { skippedAt: "2026-12-01T00:00:00.000Z" } })), false, false) === true &&
+      isHubDoneEnough(parseAiSources(JSON.stringify({ used: {}, dismissed: {}, hubIntro: { draftedAt: "2026-12-01T00:00:00.000Z" } })), false, false) === true &&
+      isHubDoneEnough(fresh, true, false) === true &&
+      isHubDoneEnough(fresh, false, true) === true);
+    const roundTripped = parseAiSources(JSON.stringify({
+      used: { website: "acme.com" }, dismissed: { hubspot: "2026-12-01T00:00:00.000Z" },
+      hubIntro: { skippedAt: "2026-12-01T00:00:00.000Z" },
+    }));
+    check("S25 hubIntro survives the aiSources round-trip alongside used/dismissed",
+      roundTripped.hubIntro?.skippedAt === "2026-12-01T00:00:00.000Z" && roundTripped.used.website === "acme.com");
+
+    const s25user = await prisma.user.create({ data: { email: "s25@quarry-test.dev", name: "S25", passwordHash: "x" } });
+    const s25ws = await prisma.workspace.create({ data: { name: "S25 WS", ownerId: s25user.id } });
+    await setStandardField(s25ws.id, "calendarLink", "https://calendly.com/acme/intro", "user");
+    await setStandardField(s25ws.id, "industries", ["Engineering", "Construction"], "user");
+    await setStandardField(s25ws.id, "meetingLength", 45, "user");
+    let read = getStandardInputs((await prisma.workspace.findUnique({
+      where: { id: s25ws.id }, select: { aiIcpFields: true, aiBookingSetup: true, aiWebsite: true },
+    }))!);
+    check("S25 the accessor round-trips a URL, a list and minutes with source user + confirmed",
+      read.fields.calendarLink.value === "https://calendly.com/acme/intro" &&
+      read.fields.calendarLink.source === "user" && !!read.fields.calendarLink.confirmedAt &&
+      JSON.stringify(read.fields.industries.value) === JSON.stringify(["Engineering", "Construction"]) &&
+      read.fields.meetingLength.value === 45);
+    check("S25 the meeting-length default is 30 before the user touches it",
+      getStandardInputs({ aiIcpFields: null, aiBookingSetup: null, aiWebsite: null }).fields.meetingLength.value === 30);
+    await setStandardField(s25ws.id, "whatYouSell", "B2B lead data for recruiters", "website");
+    await confirmStandardFields(s25ws.id, ["whatYouSell"]);
+    read = getStandardInputs((await prisma.workspace.findUnique({
+      where: { id: s25ws.id }, select: { aiIcpFields: true, aiBookingSetup: true, aiWebsite: true },
+    }))!);
+    check("S25 a machine-drafted value starts unconfirmed; confirming bumps confirmedAt without touching the value",
+      read.fields.whatYouSell.value === "B2B lead data for recruiters" && !!read.fields.whatYouSell.confirmedAt);
+  }
+
+  // ---- S26: store → table send (AUD-287 Slice 2) ---------------------------
+  console.log("== S26 store send: plan==perform, same-kind only, free ==");
+  {
+    const { saveToStore, computeStoreSendPlan, sendRecordsToTable } = await import("../lib/store");
+
+    const s26user = await prisma.user.create({ data: { email: "s26@quarry-test.dev", name: "S26", passwordHash: "x" } });
+    const s26ws = await prisma.workspace.create({ data: { name: "S26 WS", ownerId: s26user.id } });
+    await prisma.$transaction((tx) => applyCredits(tx, s26ws.id, 150, SIGNUP_GRANT_REASON));
+    const balBefore = await getBalance(s26ws.id);
+
+    const people = [
+      { person: "Sanne de Vries", title: "Hiring Manager", company: "Van der Berg Hotels", domain: "vanderberghotels.nl", linkedin: "https://linkedin.com/in/sanne-de-vries", email: "sanne@vanderberghotels.nl", emailStatus: "verified" },
+      { person: "Bram Janssen", title: "Hiring Manager", company: "Zuiderzee Stays Group", domain: "zuiderzeestays.nl", linkedin: "https://linkedin.com/in/bram-janssen" },
+    ];
+    await saveToStore(s26ws.id, "person", people, "find", "Find People");
+    const recs = await prisma.storeRecord.findMany({ where: { workspaceId: s26ws.id, kind: "person" }, orderBy: { createdAt: "asc" } });
+    const ids = recs.map((r) => r.id);
+
+    // New-table plan: auto-name from the shared origin, both records new.
+    const planNew = await computeStoreSendPlan(s26ws.id, "person", ids, null);
+    check("S26 new-table plan: 2 new / 0 skipped, charged 0, named from the shared origin",
+      planNew.ok === true && planNew.added === 2 && planNew.skipped === 0 && planNew.charged === 0 && planNew.tableName.startsWith("People — Find People · "),
+      planNew.ok ? planNew.tableName : JSON.stringify(planNew));
+    const sent1 = await sendRecordsToTable(s26ws.id, "person", ids, null);
+    const table1 = await prisma.dataTable.findFirst({ where: { id: sent1.tableId }, include: { rows: true } });
+    const rowData1 = table1!.rows.map((r) => JSON.parse(r.data) as Record<string, any>);
+    check("S26 send creates a people table holding both records, rows linked by _storeRecordId",
+      table1!.sourceType === "people" && table1!.rows.length === 2 && rowData1.every((d) => typeof d._storeRecordId === "string" && ids.includes(d._storeRecordId)) && rowData1[0].email === "sanne@vanderberghotels.nl",
+      JSON.stringify({ sourceType: table1!.sourceType, rows: table1!.rows.length }));
+
+    // Sending the same records to the SAME table: plan says 0 new, send adds 0.
+    const planAgain = await computeStoreSendPlan(s26ws.id, "person", ids, sent1.tableId);
+    check("S26 re-send plan to the same table: 0 new / 2 already in it",
+      planAgain.ok === true && planAgain.added === 0 && planAgain.skipped === 2,
+      planAgain.ok ? JSON.stringify({ added: planAgain.added, skipped: planAgain.skipped }) : JSON.stringify(planAgain));
+    const sent2 = await sendRecordsToTable(s26ws.id, "person", ids, sent1.tableId);
+    check("S26 re-send adds zero rows",
+      sent2.added === 0 && sent2.skipped === 2 && (await prisma.tableRow.count({ where: { tableId: sent1.tableId } })) === 2);
+
+    // Same-kind rule: a people shelf may not send to a companies table.
+    const compTable = await prisma.dataTable.create({ data: { workspaceId: s26ws.id, name: "Companies table", sourceType: "companies", filters: "{}" } });
+    const planWrong = await computeStoreSendPlan(s26ws.id, "person", ids, compTable.id);
+    check("S26 people → companies table is refused (wrong_kind)",
+      planWrong.ok === false && (planWrong as { error: string }).error === "wrong_kind",
+      JSON.stringify(planWrong));
+
+    // Unknown record ids and unknown tables are errors, never silent.
+    const planMissing = await computeStoreSendPlan(s26ws.id, "person", ["nope"], null);
+    check("S26 unknown record ids are refused (records_not_found)",
+      planMissing.ok === false && (planMissing as { error: string }).error === "records_not_found");
+
+    // Sending never moves credits.
+    check("S26 sending never moves credits",
+      (await getBalance(s26ws.id)) === balBefore);
   }
 
   console.log(`\n== HARNESS RESULT: ${passed} passed, ${failed} failed ==`);

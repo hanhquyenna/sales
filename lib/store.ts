@@ -15,7 +15,7 @@
 // (lib/store-shared.ts canonicalRecord) and recomputed on every write.
 import { prisma } from "./prisma";
 import { getBalance } from "./credits";
-import { identityKeys } from "./dedupe";
+import { identityKeys, dedupeRecords, recordsIdentityKeys } from "./dedupe";
 import { canonicalRecord, type StoreKind } from "./store-shared";
 
 export type { StoreKind };
@@ -199,6 +199,145 @@ export async function saveToStore(
     unkeyed: plan.unkeyed,
     total: plan.total,
   };
+}
+
+export function storeKindForFindKind(kind: StoreKind): "people" | "companies" {
+  return kind === "person" ? "people" : "companies";
+}
+
+// ---- Store → table (AUD-287 Slice 2, brief §3.3 + Flow C3 step 3) --------
+// Send saved records to a table: a NEW table (created here, auto-named
+// from the records' shared origin — C1 step 7) or an EXISTING table of
+// the SAME kind (AUD-258: destinations are same-kind only; a people
+// record never lands in a companies table). The SP-06 pattern again:
+// computeStoreSendPlan decides without writing; sendRecordsToTable
+// performs THAT plan, so the confirm's "N new · M already in it" can
+// never drift from the act. Sending is FREE — moving records the user
+// already owns costs nothing, on either destination.
+
+export interface StoreSendPlan {
+  ok: true;
+  kind: StoreKind;
+  mode: "new" | "existing";
+  total: number; // selected records
+  added: number; // rows that will land in the table
+  skipped: number; // already in the destination table
+  tableName: string;
+  tableId: string | null; // null for a new table (created on perform)
+  charged: 0;
+}
+
+function sendTableName(kind: StoreKind, sourceLabels: string[]): string {
+  const noun = kind === "person" ? "People" : "Companies";
+  const labels = [...new Set(sourceLabels.map((l) => String(l ?? "").trim()).filter(Boolean))];
+  const date = new Date().toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+  return labels.length === 1 ? `${noun} — ${labels[0]} · ${date}` : `${noun} store · ${date}`;
+}
+
+export async function computeStoreSendPlan(
+  wsId: string,
+  kind: StoreKind,
+  recordIds: string[],
+  targetTableId: string | null,
+): Promise<StoreSendPlan | { ok: false; error: string }> {
+  if (!Array.isArray(recordIds) || recordIds.length === 0) {
+    return { ok: false, error: "no_records" };
+  }
+  const records = await prisma.storeRecord.findMany({
+    where: { workspaceId: wsId, kind, id: { in: recordIds } },
+  });
+  if (records.length !== recordIds.length) {
+    return { ok: false, error: "records_not_found" };
+  }
+  const data = records.map((r) => parseJson(r.data));
+  if (!targetTableId) {
+    return {
+      ok: true,
+      kind,
+      mode: "new",
+      total: records.length,
+      added: records.length,
+      skipped: 0,
+      tableName: sendTableName(kind, records.map((r) => r.sourceLabel)),
+      tableId: null,
+      charged: 0,
+    };
+  }
+  const target = await prisma.dataTable.findFirst({
+    where: { id: targetTableId, workspaceId: wsId },
+    include: { rows: true },
+  });
+  if (!target) return { ok: false, error: "table_not_found" };
+  // Same-kind only: a people shelf sends to people tables, a companies
+  // shelf to companies tables — never across (AUD-258 rule).
+  if (target.sourceType !== storeKindForFindKind(kind)) {
+    return { ok: false, error: "wrong_kind" };
+  }
+  const existingKeys = recordsIdentityKeys(target.rows.map((r) => parseJson(r.data)));
+  const { kept, skipped } = dedupeRecords(data, existingKeys);
+  return {
+    ok: true,
+    kind,
+    mode: "existing",
+    total: records.length,
+    added: kept.length,
+    skipped,
+    tableName: target.name,
+    tableId: target.id,
+    charged: 0,
+  };
+}
+
+// Perform the plan. Rows land as the record's canonical data — the same
+// base-field names table rows already carry — plus _storeRecordId, the
+// link Slice 3's write-back reads (§2.6: a row sent from the store is a
+// linked row from the moment it lands). AUD-297: the key carries the
+// "_" internal prefix — TableView (and ai-write) never render "_"-keys
+// as columns, so the linkage stays in the data, invisible in the UI.
+export async function sendRecordsToTable(
+  wsId: string,
+  kind: StoreKind,
+  recordIds: string[],
+  targetTableId: string | null,
+): Promise<{ tableId: string; tableName: string; added: number; skipped: number; charged: 0 }> {
+  const plan = await computeStoreSendPlan(wsId, kind, recordIds, targetTableId);
+  if (!plan.ok) throw new Error(`store_send_${plan.error}`);
+  const records = await prisma.storeRecord.findMany({
+    where: { workspaceId: wsId, kind, id: { in: recordIds } },
+  });
+  const rows = records.map((r) => ({ ...parseJson(r.data), _storeRecordId: r.id }));
+  if (plan.mode === "new") {
+    const table = await prisma.$transaction(async (tx) => {
+      const t = await tx.dataTable.create({
+        data: {
+          workspaceId: wsId,
+          name: plan.tableName,
+          sourceType: storeKindForFindKind(kind),
+          filters: "{}",
+        },
+      });
+      await tx.tableRow.createMany({
+        data: rows.map((row, i) => ({ tableId: t.id, position: i, data: JSON.stringify(row) })),
+      });
+      return t;
+    });
+    return { tableId: table.id, tableName: table.name, added: rows.length, skipped: 0, charged: 0 };
+  }
+  // Existing table: the plan already deduped against the destination.
+  const target = await prisma.dataTable.findFirst({
+    where: { id: plan.tableId!, workspaceId: wsId },
+    include: { rows: { orderBy: { position: "asc" } } },
+  });
+  if (!target) throw new Error("store_send_table_not_found");
+  const existingKeys = recordsIdentityKeys(target.rows.map((r) => parseJson(r.data)));
+  const { kept } = dedupeRecords(rows, existingKeys);
+  const maxPos = target.rows.length > 0 ? Math.max(...target.rows.map((r) => r.position)) : -1;
+  if (kept.length > 0) {
+    await prisma.tableRow.createMany({
+      data: kept.map((row, i) => ({ tableId: target.id, position: maxPos + 1 + i, data: JSON.stringify(row) })),
+    });
+  }
+  return { tableId: target.id, tableName: target.name, added: kept.length, skipped: rows.length - kept.length, charged: 0 };
 }
 
 // Which of the given identity-key sets are already in the store

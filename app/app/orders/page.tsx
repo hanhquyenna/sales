@@ -4,7 +4,10 @@ import { getCurrentWorkspace } from "@/lib/auth";
 import { fmtCredits } from "@/lib/pricing";
 import { upgradeStage } from "@/lib/monitor";
 import { parseDefinition } from "@/lib/guarantee";
+import { getStandardInputs } from "@/lib/standard-inputs";
+import { getHubSpotConnection } from "@/lib/hubspot";
 import AppPageHeader from "@/components/ui/AppPageHeader";
+import BookingSetupPanel from "@/components/app/BookingSetupPanel";
 
 export const dynamic = "force-dynamic";
 
@@ -35,13 +38,23 @@ function scheduledLabel(evidence: string): string | null {
 export default async function OrdersPage() {
   const ctx = await getCurrentWorkspace();
   if (!ctx) return null;
-  const orders = await prisma.upgradeOrder.findMany({
-    where: { workspaceId: ctx.workspace.id },
-    orderBy: { createdAt: "desc" },
-  });
+  const [orders, hubspotConn] = await Promise.all([
+    prisma.upgradeOrder.findMany({
+      where: { workspaceId: ctx.workspace.id },
+      orderBy: { createdAt: "desc" },
+    }),
+    getHubSpotConnection(ctx.workspace.id).catch(() => null),
+  ]);
+  // Booking setup lives in the Meetings part (owner structure
+  // correction, 1 Dec 21:52) — the panel edits the registry's booking
+  // fields through the one standardized-input accessor.
+  const bookingInputs = getStandardInputs(ctx.workspace).fields;
   return (
     <div>
       <AppPageHeader title="Meetings" />
+      <div className="mt-5">
+        <BookingSetupPanel initialInputs={bookingInputs} hubspotConnected={!!hubspotConn} />
+      </div>
       <div className="mt-5 overflow-hidden rounded-[24px] bg-white ring-1 ring-line">
         {orders.length === 0 ? (
           <div className="px-6 py-10 text-center">

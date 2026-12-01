@@ -1,5 +1,7 @@
 import { getSettingsContext } from "@/lib/settings";
-import { getSourceStatus } from "@/lib/ai-context-sources";
+import { getSourceStatus, parseAiSources, isHubDoneEnough } from "@/lib/ai-context-sources";
+import { getStandardInputs } from "@/lib/standard-inputs";
+import { parseSections } from "@/lib/ai-context-draft";
 import AiContextForm from "@/components/app/settings/AiContextForm";
 
 export const dynamic = "force-dynamic";
@@ -11,6 +13,15 @@ export default async function AiContextSettingsPage() {
   // data that landed later) are detected server-side; a detection
   // failure must never break the Hub, so it degrades to "no offers".
   const status = await getSourceStatus(ctx.workspace.id, ctx.workspace.aiSources, ctx.workspace.aiSections).catch(() => null);
+  // Hub-first first run (hub-input Slice 2, brief §2 H1): the
+  // first-run screen shows only while "done enough" is false — no
+  // draft has run, no website saved, and the user never pressed Skip.
+  const hasSections = parseSections(ctx.workspace.aiSections).length > 0;
+  const firstRun = !isHubDoneEnough(
+    parseAiSources(ctx.workspace.aiSources),
+    hasSections,
+    !!ctx.workspace.aiWebsite?.trim(),
+  );
   return (
     <AiContextForm
       website={ctx.workspace.aiWebsite ?? ""}
@@ -24,6 +35,8 @@ export default async function AiContextSettingsPage() {
         companyAvailable: status?.companyAvailable ?? null,
         companyPending: status?.companyPending ?? false,
       })}
+      standardInputs={JSON.stringify(getStandardInputs(ctx.workspace).fields)}
+      firstRun={firstRun}
     />
   );
 }

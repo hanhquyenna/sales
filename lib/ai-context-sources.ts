@@ -27,6 +27,14 @@ export interface AiSourcesState {
     hubspot?: string; // ISO date of dismissal
     company?: string;
   };
+  // Hub-first first run (hub-input Slice 2, brief §6 Q6): the
+  // first-run screen shows only while neither is set. "Done enough"
+  // (brief §2 H1) is: a draft has run, the user saved a website, or
+  // the user pressed Skip — see isHubDoneEnough below.
+  hubIntro?: {
+    skippedAt?: string; // ISO date the user pressed "Skip for now"
+    draftedAt?: string; // ISO date a draft last ran successfully
+  };
 }
 
 export function parseAiSources(raw: string | null | undefined): AiSourcesState {
@@ -36,6 +44,7 @@ export function parseAiSources(raw: string | null | undefined): AiSourcesState {
     if (!v || typeof v !== "object") return empty;
     const used = (v.used ?? {}) as AiSourcesState["used"];
     const dismissed = (v.dismissed ?? {}) as AiSourcesState["dismissed"];
+    const intro = (v.hubIntro ?? {}) as AiSourcesState["hubIntro"];
     return {
       used: {
         website: typeof used.website === "string" ? used.website : undefined,
@@ -47,8 +56,43 @@ export function parseAiSources(raw: string | null | undefined): AiSourcesState {
         hubspot: typeof dismissed.hubspot === "string" ? dismissed.hubspot : undefined,
         company: typeof dismissed.company === "string" ? dismissed.company : undefined,
       },
+      hubIntro: {
+        skippedAt: typeof intro?.skippedAt === "string" ? intro.skippedAt : undefined,
+        draftedAt: typeof intro?.draftedAt === "string" ? intro.draftedAt : undefined,
+      },
     };
   } catch { return empty; }
+}
+
+// "Done enough" (brief §2 H1): the first-run Hub-first screen shows
+// only while NONE of these is true — a draft has run (sections exist),
+// the user saved a website, or the user pressed Skip. Booking
+// completeness is a separate, stricter test that lives at booking.
+export function isHubDoneEnough(
+  state: AiSourcesState,
+  hasSections: boolean,
+  hasWebsite: boolean,
+): boolean {
+  return !!state.hubIntro?.skippedAt || !!state.hubIntro?.draftedAt || hasSections || hasWebsite;
+}
+
+// Record one first-run event into the aiSources blob (the only writer
+// of hubIntro besides the draft route, which stamps draftedAt on a
+// successful draft). A "start over" clear resets the whole blob, so a
+// cleared Hub is first-run again — intended.
+export async function recordHubIntro(
+  workspaceId: string,
+  action: "skip" | "drafted",
+): Promise<AiSourcesState> {
+  const ws = await prisma.workspace.findUnique({ where: { id: workspaceId }, select: { aiSources: true } });
+  const state = parseAiSources(ws?.aiSources ?? null);
+  const now = new Date().toISOString();
+  state.hubIntro = {
+    ...state.hubIntro,
+    ...(action === "skip" ? { skippedAt: now } : { draftedAt: now }),
+  };
+  await prisma.workspace.update({ where: { id: workspaceId }, data: { aiSources: JSON.stringify(state) } });
+  return state;
 }
 
 export interface SourceStatus {

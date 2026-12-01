@@ -109,6 +109,10 @@ export async function POST(req: Request) {
     companyPending = !!job && (job.status === "queued" || job.status === "claimed" || job.status === "running");
   }
 
+  // A successful draft counts toward "done enough" (brief §2 H1):
+  // the first-run screen never re-imposes itself after a draft ran.
+  state.hubIntro = { ...state.hubIntro, draftedAt: new Date().toISOString() };
+
   const data: { aiSections?: string; aiWebsite?: string | null; aiContext?: string | null; aiSources?: string; aiIcpFields?: string } = {
     aiSections: JSON.stringify(sections),
     aiSources: JSON.stringify(state),

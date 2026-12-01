@@ -8,6 +8,12 @@
     ],
     "module": "commonjs",
     "moduleResolution": "node",
+    "baseUrl": ".",
+    "paths": {
+      "@/*": [
+        "./*"
+      ]
+    },
     "outDir": ".worker-build",
     "resolveJsonModule": true,
     "rootDir": ".",

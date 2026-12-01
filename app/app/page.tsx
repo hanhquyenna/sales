@@ -1,5 +1,8 @@
+import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { getCurrentWorkspace } from "@/lib/auth";
+import { parseAiSources, isHubDoneEnough } from "@/lib/ai-context-sources";
+import { parseSections } from "@/lib/ai-context-draft";
 import HomeFiles, { type FileRow, type FolderRow } from "@/components/app/HomeFiles";
 
 export const dynamic = "force-dynamic";
@@ -8,6 +11,15 @@ export default async function AppHome() {
   const ctx = await getCurrentWorkspace();
   if (!ctx) return null;
   const { user, workspace } = ctx;
+  // Hub-first first run (hub-input Slice 2, brief §2 H1): a workspace
+  // whose Hub is not "done enough" lands in the Hub setup, not on a
+  // generic home. Done-enough is: a draft ran, a website was saved,
+  // or the user pressed Skip — after any of those, Home is Home.
+  const srcState = parseAiSources(workspace.aiSources);
+  const hasSections = parseSections(workspace.aiSections).length > 0;
+  if (!isHubDoneEnough(srcState, hasSections, !!workspace.aiWebsite?.trim())) {
+    redirect("/app/settings/ai-context");
+  }
   const [tables, folders] = await Promise.all([
     prisma.dataTable.findMany({
       where: { workspaceId: workspace.id },
@@ -45,5 +57,17 @@ export default async function AppHome() {
   try { skipped = JSON.parse(workspace.onboardingAnswers ?? "null")?.skipped === true; } catch { skipped = false; }
   const hasRealTable = tables.some((t) => t.sourceType !== "demo");
   const showCreditStrip = skipped && !hasRealTable;
-  return <HomeFiles firstName={firstName} files={files} folders={folderRows} showCreditStrip={showCreditStrip} />;
+  // Post-skip consequence card (brief §2 H1 step 2): after Skip, Home
+  // states in one line what skipping costs — bookings ask a few
+  // questions until the Hub is set up — and offers the way back.
+  return (
+    <HomeFiles
+      firstName={firstName}
+      files={files}
+      folders={folderRows}
+      showCreditStrip={showCreditStrip}
+      hubSkipped={!!srcState.hubIntro?.skippedAt}
+      hubEmpty={!hasSections}
+    />
+  );
 }

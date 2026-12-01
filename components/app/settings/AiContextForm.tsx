@@ -3,6 +3,13 @@ import { useEffect, useRef, useState } from "react";
 import { CLAY_BLUE, inputCls } from "./controls";
 import { useToasts } from "../Toasts";
 import { parseSections, sectionAttribution, MAX_SUBSECTIONS, type AiSection, type AiSubsection } from "@/lib/ai-context-draft";
+import {
+  STANDARD_FIELDS,
+  STANDARD_FIELDS_BY_KEY,
+  isStandardFieldEmpty,
+  type StandardFieldState,
+} from "@/lib/standard-input-defs";
+import { FieldEditor, stateFor, parseStandardInputs, fmtDate } from "./StandardFieldEditors";
 
 // Settings > AI context (Clay's Knowledge Hub surface, adapted).
 // AUD-208: the empty-state card (website + "or add context" divider +
@@ -98,12 +105,6 @@ function fmtSize(n: number): string {
   return `${(n / (1024 * 1024)).toFixed(1)} MB`;
 }
 
-function fmtDate(iso: string): string {
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return "";
-  return d.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
-}
-
 // The edit modal lives at module level on purpose: defined inside the
 // form component it gets a new identity on every render, React remounts
 // it on each keystroke, and the textarea loses focus after one character
@@ -165,6 +166,54 @@ function SubsectionModal({ mode, sectionTitle, subTitle, title, setTitle, body, 
   );
 }
 
+// Offer fields (O1–O6) under the Company Description section (brief
+// §1.2): the same fields-first pattern as the ICP — the prose stays
+// the reading view, the fields are what booking partners consume.
+function OfferFields({ inputs, onSave }: { inputs: Record<string, StandardFieldState>; onSave: (key: string, value: unknown) => void }) {
+  const defs = STANDARD_FIELDS.filter((d) => d.group === "offer");
+  return (
+    <div className="mt-4 border-t border-[#f0f0ed] pt-3 dark:border-[#2c2c2a]">
+      <p className="text-sm font-semibold">Your offer — the details booking partners ask for</p>
+      <p className="mt-0.5 text-xs text-[#73726c] dark:text-[#a3a29b]">Every booking partner asks for these, so they live here with your company description instead of being re-typed at every booking.</p>
+      <div className="mt-3 space-y-4">
+        {defs.map((def) => (
+          <FieldEditor key={def.key} def={def} state={stateFor(inputs, def)} onSave={onSave} />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+// Targeting fields (T1–T11) under the Ideal Customer Profile section
+// (brief §1.1): the minimal AUD-265-style field editor — AUD-265
+// Slice B has not landed, so this slice ships the editor itself and
+// does NOT re-render the paragraph from the fields (that stays Slice
+// B's job). Suppression + hard rules sit together as one "Never
+// contact" editor, list first, rules line second.
+function TargetingFields({ inputs, onSave }: { inputs: Record<string, StandardFieldState>; onSave: (key: string, value: unknown) => void }) {
+  const defs = STANDARD_FIELDS.filter((d) => d.group === "targeting");
+  const byKey = (k: string) => STANDARD_FIELDS_BY_KEY[k];
+  return (
+    <div className="mt-4 border-t border-[#f0f0ed] pt-3 dark:border-[#2c2c2a]">
+      <p className="text-sm font-semibold">Targeting — the fields behind this section</p>
+      <p className="mt-0.5 text-xs text-[#73726c] dark:text-[#a3a29b]">The same values your searches and bookings use — change one here and every search and booking sees it.</p>
+      <div className="mt-3 space-y-4">
+        {defs.filter((d) => !["suppression", "disqualifiers"].includes(d.key)).map((def) => (
+          <FieldEditor key={def.key} def={def} state={stateFor(inputs, def)} onSave={onSave} />
+        ))}
+        <div className="rounded-lg border border-[#e5e5e2] px-3 py-3 dark:border-[#2c2c2a]">
+          <p className="text-sm font-semibold">Never contact</p>
+          <p className="mt-0.5 text-xs text-[#73726c] dark:text-[#a3a29b]">Existing customers, open deals and competitors are never contacted. The list holds names; the rules line holds the kinds of business that never count.</p>
+          <div className="mt-3 space-y-4">
+            <FieldEditor def={byKey("suppression")} state={stateFor(inputs, byKey("suppression"))} onSave={onSave} />
+            <FieldEditor def={byKey("disqualifiers")} state={stateFor(inputs, byKey("disqualifiers"))} onSave={onSave} />
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 // AUD-277: a refine-chat proposal as the client tracks it (the chat
 // route returns the same shape minus `status`).
 type ChatProposalCard = {
@@ -185,7 +234,7 @@ function domainOf(site: string): string {
   try { return new URL(/^https?:\/\//i.test(site) ? site : `https://${site}`).hostname.replace(/^www\./, ""); } catch { return site.replace(/^https?:\/\//, "").replace(/^www\./, "").split("/")[0]; }
 }
 
-export default function AiContextForm({ website, context, files, sections: sectionsRaw, sourcesState, sourceStatus }: { website: string; context: string; files: string; sections: string; sourcesState: string; sourceStatus: string }) {
+export default function AiContextForm({ website, context, files, sections: sectionsRaw, sourcesState, sourceStatus, standardInputs, firstRun }: { website: string; context: string; files: string; sections: string; sourcesState: string; sourceStatus: string; standardInputs: string; firstRun: boolean }) {
   const { push } = useToasts();
   const [site, setSite] = useState(website);
   const [text, setText] = useState(context);
@@ -241,8 +290,51 @@ export default function AiContextForm({ website, context, files, sections: secti
   const [chatAttachBusy, setChatAttachBusy] = useState(false);
   const chatFileRef = useRef<HTMLInputElement>(null);
   const chatScrollRef = useRef<HTMLDivElement>(null);
+  // Hub-input Slice 2: the standardized fields, read once from the
+  // server prop and refreshed from every save response. Saving is
+  // free, always — a field save never touches the credit balance.
+  const [inputs, setInputs] = useState<Record<string, StandardFieldState>>(() => parseStandardInputs(standardInputs));
+  const [fieldSave, setFieldSave] = useState<"idle" | "saving" | "saved" | "error">("idle");
+  const [fieldError, setFieldError] = useState<string | null>(null);
+
+  async function saveStandardFields(patch: Record<string, unknown>) {
+    setFieldSave("saving");
+    setFieldError(null);
+    try {
+      const res = await fetch("/api/settings/ai-context", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ fields: patch }),
+      });
+      const j = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(j.error || "Save failed");
+      if (j.fields) setInputs(j.fields as Record<string, StandardFieldState>);
+      setFieldSave("saved");
+    } catch (e) {
+      setFieldSave("error");
+      setFieldError(e instanceof Error ? e.message : "Save failed");
+    }
+  }
+
+  // Hub-first first run (brief §2 H1): Skip is a real choice, not a
+  // trap — recording it means the first-run screen never re-imposes
+  // itself, and Home states the consequence in one line instead.
+  async function skipFirstRun() {
+    try {
+      await fetch("/api/settings/ai-context", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ intro: "skip" }),
+      });
+    } catch { /* the record is a courtesy — the exit must not depend on it */ }
+    window.location.href = "/app";
+  }
 
   const customCount = sections.filter((s) => s.custom).length;
+  // Hub-first "done enough", stated on the Hub itself (brief §2 H1
+  // step 6): what is now true, in one line — never a claim the Hub
+  // cannot back up.
+  const targetingDone = ["industries", "locations", "companySize", "jobTitles", "seniorityLevels"].every(
+    (k) => !isStandardFieldEmpty(STANDARD_FIELDS_BY_KEY[k], inputs[k]?.value),
+  );
   const dirty =
     site.trim() !== website ||
     text.trim() !== context ||
@@ -384,6 +476,12 @@ export default function AiContextForm({ website, context, files, sections: secti
       setCompanyPending(!!j.companyPending);
       if (j.reachable === false && site.trim()) setDraftNote(`We couldn't reach ${domainOf(site)}, so this draft is based on what you told us — review it carefully.`);
       setPhase("ready");
+      // The draft writes the targeting fields server-side (T1–T5 from
+      // the sources) — refresh the editors so they show the new values.
+      fetch("/api/settings/ai-context")
+        .then((r) => r.json())
+        .then((fj) => { if (fj.fields) setInputs(fj.fields as Record<string, StandardFieldState>); })
+        .catch(() => { /* editors keep their pre-draft values until reload */ });
     } catch (e) {
       setPhase(sections.length > 0 ? "filled" : "empty");
       push("Draft failed", e instanceof Error ? e.message : "Try again.");
@@ -942,6 +1040,9 @@ export default function AiContextForm({ website, context, files, sections: secti
             <p className="mt-1 text-sm text-[#73726c] dark:text-[#a3a29b]">
               This is the business context saved for your workspace. It shapes every new draft, and sections you edit are never overwritten — keep it accurate.
             </p>
+            <p className="mt-1 text-sm text-[#73726c] dark:text-[#a3a29b]">
+              Hub status: sections drafted ✓ · targeting fields {targetingDone ? "filled ✓" : "partly filled"}.
+            </p>
             {sourcesLine && <p className="mt-1 text-sm text-[#73726c] dark:text-[#a3a29b]">{sourcesLine}</p>}
             {companyPending && !companyAvailable && <p className="mt-1 text-sm text-[#73726c] dark:text-[#a3a29b]">Company data is still being gathered for {domainOf(site) || "your website"}. When it arrives, you can choose which sections it improves.</p>}
             {showHubspotOffer && offerCard("hubspot", "New source available — HubSpot", "Your HubSpot contacts can sharpen this hub — your real customers beat guesses. Choose the sections it may re-draft.")}
@@ -1004,6 +1105,12 @@ export default function AiContextForm({ website, context, files, sections: secti
                   ) : (
                     <p className="mt-2 text-sm italic text-[#a3a29b]">This section is empty. Save &amp; draft again to fill it from your sources.</p>
                   ))}
+                  {s.title === "Company Description" && (
+                    <OfferFields inputs={inputs} onSave={(k, v) => saveStandardFields({ [k]: v })} />
+                  )}
+                  {s.title === "Ideal Customer Profile" && (
+                    <TargetingFields inputs={inputs} onSave={(k, v) => saveStandardFields({ [k]: v })} />
+                  )}
                   {subs.length > 0 && (
                     <div className="mt-3 flex flex-wrap items-center gap-1.5">
                       <button
@@ -1067,6 +1174,11 @@ export default function AiContextForm({ website, context, files, sections: secti
                 );
               })}
             </div>
+            {fieldSave !== "idle" && (
+              <p className="mt-2 text-xs text-[#73726c] dark:text-[#a3a29b]" role="status">
+                {fieldSave === "saving" ? "Saving…" : fieldSave === "saved" ? "Saved ✓ — free, always." : `Couldn't save: ${fieldError ?? "try again."}`}
+              </p>
+            )}
             <details className="mt-6 rounded-xl border border-[#e5e5e2] bg-white px-5 py-4 dark:border-[#2c2c2a] dark:bg-[#1a1a19]">
               <summary className="cursor-pointer text-sm font-medium">Website &amp; files — change the source and draft again</summary>
               <div className="mt-4">
@@ -1259,15 +1371,21 @@ export default function AiContextForm({ website, context, files, sections: secti
   }
 
   // ---- Empty state (AUD-208 card; Continue now drafts) ----
+  // First run (hub-input Slice 2, brief §2 H1): the two doors have
+  // equal weight — "Set up from my website" and "Skip for now" — and
+  // Skip is recorded, so this screen never re-imposes itself. A
+  // returning empty Hub (after Start over) shows the same screen.
   return (
     <div className="mx-auto max-w-[460px] pt-6">
       <div className="rounded-xl border border-[#e5e5e2] bg-white px-6 py-7 text-center dark:border-[#2c2c2a] dark:bg-[#1a1a19]">
         <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[#eef4ea] text-[#0a7a44] dark:bg-[#1d2b1d]">
           <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round"><path d="M12 3l1.8 4.7L18.5 9l-4.7 1.8L12 15.5l-1.8-4.7L5.5 9l4.7-1.3L12 3z" /><path d="M19 15.5l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8.8-2.2z" /></svg>
         </div>
-        <h1 className="mt-4 text-[22px] font-semibold tracking-tight">BeeBlast works better when it knows your business</h1>
+        <h1 className="mt-4 text-[22px] font-semibold tracking-tight">{firstRun ? "First, teach BeeBlast about your business" : "BeeBlast works better when it knows your business"}</h1>
         <p className="mx-auto mt-2 max-w-[400px] text-sm text-[#73726c] dark:text-[#a3a29b]">
-          Give BeeBlast your website and a line about what you sell, and it drafts your company profile, ideal customer and buyer personas for you — yours to review, edit and refine here instead of starting from a blank page.
+          {firstRun
+            ? "It fills in your searches and your bookings, so you don't re-type the same answers."
+            : "Give BeeBlast your website and a line about what you sell, and it drafts your company profile, ideal customer and buyer personas for you — yours to review, edit and refine here instead of starting from a blank page."}
         </p>
         <div className="mt-6 text-left">
           {websiteField}
@@ -1282,17 +1400,26 @@ export default function AiContextForm({ website, context, files, sections: secti
             type="button" onClick={runDraft} disabled={busy}
             className={`mt-5 w-full rounded-lg px-4 py-2.5 text-sm font-medium text-white ${CLAY_BLUE} disabled:cursor-not-allowed disabled:opacity-50`}
           >
-            {busy ? "Drafting…" : "Continue →"}
+            {busy ? "Drafting…" : firstRun ? "Set up from my website →" : "Continue →"}
           </button>
           <p className="mt-2 text-center text-xs text-[#73726c] dark:text-[#a3a29b]">Continue drafts your Knowledge Hub from what you add here — you review and edit every section.</p>
           {/* BF-05: nobody is trapped here. Skipping changes nothing —
               the Hub stays in Settings, fillable at any time. */}
-          <a
-            href="/app"
-            className="mt-3 block text-center text-sm font-medium text-[#73726c] underline hover:text-black dark:text-[#a3a29b] dark:hover:text-white"
-          >
-            Skip for now
-          </a>
+          {firstRun ? (
+            <button
+              type="button" onClick={skipFirstRun}
+              className="mt-3 w-full rounded-lg border border-[#d9d9d6] px-4 py-2.5 text-sm font-medium hover:border-[#0a7a44] dark:border-[#3a3a38]"
+            >
+              Skip for now
+            </button>
+          ) : (
+            <a
+              href="/app"
+              className="mt-3 block text-center text-sm font-medium text-[#73726c] underline hover:text-black dark:text-[#a3a29b] dark:hover:text-white"
+            >
+              Skip for now
+            </a>
+          )}
         </div>
       </div>
       {editing && (
