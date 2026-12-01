@@ -272,7 +272,14 @@ export default function FindForm({ kind, variant = "standard" }: { kind: "compan
   // --- grouped criteria helpers (people) ---------------------------------
   const pruneEmpty = (gs: MatchGroup[]) => gs.filter((g) => g.chips.length > 0);
   function upsertChip(field: ChipField, value: string, operator?: TextOperator) {
-    const v = value.trim();
+    // AUD-218: do NOT trim the value here. SingleTypeahead is controlled by
+    // the chip value, so trimming on every keystroke stripped the space
+    // between words as it was typed ("HR Director" -> "HRDirector").
+    // Matching trims at match time (matchText / termsOf in lib/demo), so a
+    // stored trailing space while typing is harmless; only a whitespace-only
+    // value counts as empty.
+    const v = value;
+    const empty = v.trim() === "";
     setGroups((prev) => {
       const base = prev.length > 0 ? prev : [newGroup()];
       const g0 = base[0];
@@ -280,10 +287,10 @@ export default function FindForm({ kind, variant = "standard" }: { kind: "compan
       if (field === "seniority") {
         // Seniority is multi-value: one chip per selected value.
         chips = g0.chips.filter((c) => !(c.field === "seniority" && c.value === v));
-        if (v !== "") chips = [...chips, { id: newId(), field, operator: "is", value: v, disabled: false }];
+        if (!empty) chips = [...chips, { id: newId(), field, operator: "is", value: v, disabled: false }];
       } else {
         chips = g0.chips.filter((c) => c.field !== field);
-        if (v !== "") {
+        if (!empty) {
           const existing = g0.chips.find((c) => c.field === field);
           chips = [...chips, {
             id: existing?.id ?? newId(), field,
@@ -473,12 +480,13 @@ export default function FindForm({ kind, variant = "standard" }: { kind: "compan
     () => filterPreviewRows(kind, filters, Number.MAX_SAFE_INTEGER).length,
     [kind, filters],
   );
-  // A created table starts with up to 12 rows (the filterPreviewRows cap
-  // in lib/demo - the same call /api/find makes) at the per-row find
-  // price; the footer states that total up front (AUD-202).
+  // A created table starts with the preview rows (filterPreviewRows, capped
+  // at 12 — the same call /api/find makes) at the per-row find price; the
+  // footer states that total up front (AUD-202). It used to state a fixed
+  // 12 rows / 1.2 credits even for a 1-row or empty preview (AUD-225);
+  // the total now follows the preview exactly.
   const perRow = kind === "people" ? ACTIONS.find_people.credits : ACTIONS.find_company.credits;
-  const STARTER_ROWS = 12;
-  const starterTotal = STARTER_ROWS * perRow;
+  const starterTotal = previewRows.length * perRow;
   // The </> view: the real query for this tab - the search kind plus every
   // criterion currently in effect (blank fields are not part of the query).
   const query = useMemo(() => {
@@ -1101,7 +1109,7 @@ export default function FindForm({ kind, variant = "standard" }: { kind: "compan
           <div className="mt-3 flex items-center gap-4 border-t border-line px-1 py-3 text-ink">
             <div>
               <div className="text-base font-semibold">{fmtUniverse(count)} matches</div>
-              <div className="text-xs text-ink-soft">of {fmtUniverse(universe)} {kind === "companies" ? "companies" : "people"} in the universe · {STARTER_ROWS} rows · {fmtCredits(perRow)} credit/row</div>
+              <div className="text-xs text-ink-soft">of {fmtUniverse(universe)} {kind === "companies" ? "companies" : "people"} in the universe · {previewRows.length} {previewRows.length === 1 ? "row" : "rows"} · {fmtCredits(perRow)} credit/row</div>
             </div>
             <button onClick={createTable} disabled={creating} className="ml-auto flex h-8 items-center rounded-md bg-accent px-4 text-sm font-medium text-white hover:bg-accent-dark disabled:opacity-50">
               {creating ? "Creating…" : `Create table - ${fmtCredits(starterTotal)} ${creditWord(starterTotal)}`}
