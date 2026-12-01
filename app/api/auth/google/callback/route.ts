@@ -10,6 +10,7 @@ import {
   googleConfigured,
   verifyGoogleIdToken,
 } from "@/lib/google";
+import { requestOrigin } from "@/lib/origin";
 
 // Google sign-in callback. Every failure lands back on /login with a plain
 // error flag — never a stack trace or internal wording.
@@ -18,7 +19,7 @@ function fail(origin: string, error: string) {
 }
 
 export async function GET(req: NextRequest) {
-  const origin = req.nextUrl.origin;
+  const origin = requestOrigin(req);
   if (!googleConfigured()) return fail(origin, "google");
   try {
     const code = req.nextUrl.searchParams.get("code");

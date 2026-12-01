@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { getSettingsContext } from "@/lib/settings";
 import { SIGNUP_GRANT, REFERRAL_REWARD, REFERRAL_REWARD_REASON, fmtCredits } from "@/lib/pricing";
 import ReferralsClient, { type ReferredRow } from "./ReferralsClient";
+import { originFromHeaders } from "@/lib/origin";
 
 export const dynamic = "force-dynamic";
 
@@ -51,9 +52,7 @@ export default async function ReferralsSettingsPage() {
   const code = await ensureReferralCode(ws.id, ws.referralCode);
 
   const h = await headers();
-  const host = h.get("x-forwarded-host") ?? h.get("host") ?? "localhost";
-  const proto = h.get("x-forwarded-proto") ?? "http";
-  const link = `${proto}://${host}/signup?ref=${code}`;
+  const link = `${originFromHeaders(h, process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost")}/signup?ref=${code}`;
 
   const referred = await prisma.workspace.findMany({
     where: { referredByCode: code },

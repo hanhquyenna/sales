@@ -8,6 +8,7 @@ import {
   getStripe,
   stripeConfigured,
 } from "@/lib/stripe";
+import { originFromHeaders } from "@/lib/origin";
 
 // Creates a Stripe Checkout Session for a Launch/Growth subscription.
 // The plan switch itself happens in the webhook (checkout.session.completed
@@ -36,7 +37,7 @@ export async function POST(req: Request) {
   try {
     const customer = await ensureStripeCustomer(ctx.workspace.id);
     const price = await findPriceIdByLookupKey(LOOKUP_KEYS.plan(plan, period));
-    const origin = req.headers.get("origin") ?? new URL(req.url).origin;
+    const origin = originFromHeaders(req.headers, new URL(req.url).origin);
     const meta = { workspaceId: ctx.workspace.id, kind: "subscription", plan, period };
     const session = await getStripe().checkout.sessions.create({
       mode: "subscription",
