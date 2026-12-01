@@ -31,9 +31,11 @@ const INITIAL_CONTACTS = {
 // pristine copy for /__reset to restore.
 let contacts = structuredClone(INITIAL_CONTACTS);
 
+// Faithful to the real Lists API shapes: search hits carry the size in
+// additionalProperties.hs_list_size (a string); there is no bare "size".
 const lists = [
-  { listId: "101", name: "UK hiring managers", objectTypeId: "0-1", processingType: "MANUAL", size: 4 },
-  { listId: "102", name: "Target companies", objectTypeId: "0-2", processingType: "DYNAMIC", size: 9 },
+  { listId: "101", name: "UK hiring managers", objectTypeId: "0-1", processingType: "MANUAL", additionalProperties: { hs_list_size: "4" } },
+  { listId: "102", name: "Target companies", objectTypeId: "0-2", processingType: "DYNAMIC", additionalProperties: { hs_list_size: "9" } },
 ];
 const memberships = { 101: ["1", "2", "3", "4"], 102: [] };
 
@@ -87,11 +89,28 @@ const server = http.createServer(async (req, res) => {
   if (req.method === "GET" && path === "/crm/v3/lists") {
     return send(res, 200, { lists });
   }
+  if (req.method === "POST" && path === "/crm/v3/lists/search") {
+    const body = await readBody(req);
+    const q = String(body.query ?? "").toLowerCase();
+    const filtered = lists.filter((l) =>
+      (!body.objectTypeId || l.objectTypeId === body.objectTypeId) &&
+      (!q || l.name.toLowerCase().includes(q)));
+    const offset = Number(body.offset ?? 0);
+    const count = Number(body.count ?? 20);
+    const pageRows = filtered.slice(offset, offset + count);
+    const nextOffset = offset + pageRows.length;
+    return send(res, 200, {
+      lists: pageRows,
+      hasMore: nextOffset < filtered.length,
+      offset: nextOffset,
+      total: filtered.length,
+    });
+  }
   const listMatch = path.match(/^\/crm\/v3\/lists\/(\d+)$/);
   if (req.method === "GET" && listMatch) {
     const list = lists.find((l) => l.listId === listMatch[1]);
     if (!list) return send(res, 404, { status: "error", message: "List not found" });
-    return send(res, 200, list);
+    return send(res, 200, { list }); // real API wraps the list
   }
   const memberMatch = path.match(/^\/crm\/v3\/lists\/(\d+)\/memberships$/);
   if (req.method === "GET" && memberMatch) {

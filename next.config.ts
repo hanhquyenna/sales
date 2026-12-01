@@ -1,6 +1,15 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  // Natural URLs people type or bookmark land on the real pages instead of
+  // the marketing 404 (AUD-242 / AUD-246, live gate 1 Dec 2026).
+  async redirects() {
+    return [
+      { source: "/app/meetings", destination: "/app/orders", permanent: false },
+      { source: "/app/billing", destination: "/app/settings/billing", permanent: false },
+      { source: "/app/find", destination: "/app/find/companies", permanent: false },
+    ];
+  },
   // Self-hosted container build (k3s/GHCR): emit a standalone server bundle
   // (.next/standalone/server.js) so the runner image needs no full install.
   // Vercel ignores this setting; local `next dev`/`next start` are unaffected.

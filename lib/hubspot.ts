@@ -15,9 +15,14 @@
 //      -> { portalId, accountType, timeZone, companyCurrency,
 //           dataHostingLocation } - needs no CRM scopes, so it proves the
 //      token itself is valid even before scopes are granted.
-//  - Lists:         GET  /crm/v3/lists  -> { lists: [...] }
-//      (the v3 Lists API's multi-list fetch; contact lists are the ones
-//      with objectTypeId "0-1").
+//  - Lists:         POST /crm/v3/lists/search { query: "", objectTypeId }
+//      -> { lists: [...], hasMore, offset, total } - HubSpot's documented
+//      way to enumerate every list. The plain multi-list GET returned an
+//      empty array against the live portal (148505369) although the portal
+//      has lists (AUD-247, 1 Dec 2026), so it is NOT used. Search hits
+//      carry the size in additionalProperties.hs_list_size.
+//  - One list:      GET  /crm/v3/lists/{listId} -> { list: {...} }
+//      (the response WRAPS the list; it is not the list itself).
 //  - Memberships:   GET  /crm/v3/lists/{listId}/memberships?limit&after
 //      -> { results: [{ recordId }], paging: { next: { after } } }
 //  - Contacts:      POST /crm/v3/objects/contacts/batch/read
@@ -104,32 +109,59 @@ export interface HubSpotList {
   size?: number;
 }
 
-// All CONTACT lists in the account (the Lists API returns every object
-// type's lists; imports only make sense for contacts, objectTypeId 0-1).
+function listSize(l: any): number | undefined {
+  const hs = l?.additionalProperties?.hs_list_size;
+  if (hs !== undefined && hs !== null && hs !== "") {
+    const n = Number(hs);
+    if (Number.isFinite(n)) return n;
+  }
+  if (typeof l?.objectCount === "number") return l.objectCount;
+  if (typeof l?.size === "number") return l.size;
+  return undefined;
+}
+
+function toHubSpotList(l: any): HubSpotList {
+  return {
+    listId: String(l.listId),
+    name: String(l.name ?? ""),
+    objectTypeId: String(l.objectTypeId ?? ""),
+    processingType: l.processingType ? String(l.processingType) : undefined,
+    size: listSize(l),
+  };
+}
+
+// All CONTACT lists in the account, via the Lists search endpoint with an
+// empty query (imports only make sense for contacts, objectTypeId 0-1;
+// the client-side filter stays as a second guard).
 export async function listContactLists(token: string): Promise<HubSpotList[]> {
-  const json = await hsFetch<{ lists?: any[] }>(token, "/crm/v3/lists");
-  return (json.lists ?? [])
-    .filter((l) => String(l.objectTypeId) === CONTACT_OBJECT_TYPE)
-    .map((l) => ({
-      listId: String(l.listId),
-      name: String(l.name ?? ""),
-      objectTypeId: String(l.objectTypeId),
-      processingType: l.processingType ? String(l.processingType) : undefined,
-      size: typeof l.size === "number" ? l.size : undefined,
-    }));
+  const out: HubSpotList[] = [];
+  let offset = 0;
+  for (let page = 0; page < 20; page++) {
+    const json = await hsFetch<{ lists?: any[]; hasMore?: boolean; offset?: number }>(
+      token,
+      "/crm/v3/lists/search",
+      {
+        method: "POST",
+        body: JSON.stringify({ query: "", count: 500, offset, objectTypeId: CONTACT_OBJECT_TYPE }),
+      },
+    );
+    const rows = json.lists ?? [];
+    for (const l of rows) {
+      if (String(l.objectTypeId) !== CONTACT_OBJECT_TYPE) continue;
+      out.push(toHubSpotList(l));
+    }
+    if (!json.hasMore || rows.length === 0) break;
+    offset = typeof json.offset === "number" ? json.offset : offset + rows.length;
+  }
+  return out;
 }
 
 export async function getList(token: string, listId: string): Promise<HubSpotList | null> {
   try {
-    const l = await hsFetch<any>(token, `/crm/v3/lists/${encodeURIComponent(listId)}`);
+    const json = await hsFetch<any>(token, `/crm/v3/lists/${encodeURIComponent(listId)}`);
+    const l = json?.list ?? json; // real API wraps: { list: {...} }
     if (!l) return null;
-    return {
-      listId: String(l.listId ?? listId),
-      name: String(l.name ?? ""),
-      objectTypeId: String(l.objectTypeId ?? ""),
-      processingType: l.processingType ? String(l.processingType) : undefined,
-      size: typeof l.size === "number" ? l.size : undefined,
-    };
+    return { ...toHubSpotList(l), listId: String(l.listId ?? listId) };
   } catch {
     return null;
   }

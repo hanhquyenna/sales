@@ -6,8 +6,8 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { previewCount, fmtUniverse, filterPreviewRows } from "@/lib/demo";
 import {
-  TEXT_OPERATORS, COUNT_OPERATORS, TENURES,
-  type TextOperator, type CountOperator, type Tenure, type MatchGroupFilter,
+  TEXT_OPERATORS, COUNTRY_OPERATORS, COUNT_OPERATORS, TENURES,
+  type TextOperator, type CountOperator, type Tenure, type MatchGroupFilter, type TitleChip,
 } from "@/lib/demo";
 import { ACTIONS, creditWord, fmtCredits } from "@/lib/pricing";
 import { useToasts } from "./Toasts";
@@ -15,8 +15,11 @@ import { MultiTypeahead, SingleTypeahead } from "./Typeahead";
 import { COUNTRIES, INDUSTRIES, JOB_TITLES, CITIES, REVENUE_RANGES, FOUNDED_OPTIONS } from "@/lib/find-fields";
 
 // Clay field-map (29 Nov 2026): the 11 confirmed Seniority values, in
-// Clay's recorded order. "Director" was NOT observed in Clay's list.
-const SENIORITY = ["Founder", "Owner", "Board member", "Partner", "C-suite", "VP", "Head", "Manager", "Senior", "Mid-level", "Entry"];
+// Clay's recorded order — plus "Director", confirmed by the live Clay
+// workflow trace (1 Dec 2026, AUD-216): the trial search accepted VP and
+// Director as seniority values. Positioned after VP, before Head, per the
+// trace's live order.
+const SENIORITY = ["Founder", "Owner", "Board member", "Partner", "C-suite", "VP", "Director", "Head", "Manager", "Senior", "Mid-level", "Entry"];
 const LOCATION_TYPES = ["City", "Country", "Metro area", "Postal code", "Region", "State or province"];
 
 export type FindVariant = "standard" | "jobs" | "local" | "lookalikes";
@@ -71,8 +74,13 @@ function ChipIcon({ name }: { name: "industry" | "country" | "size" | "descripti
   return (<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" className={common} aria-hidden="true"><path d="M5 6h14M12 6v13" /></svg>);
 }
 
-function QuickChip({ label, target, icon }: { label: string; target: string; icon?: "industry" | "country" | "size" | "description" }) {
+function QuickChip({ label, target, icon, onAdd }: { label: string; target: string; icon?: "industry" | "country" | "size" | "description"; onAdd?: () => void }) {
   function go() {
+    // AUD-232: on Find People a chip click ADDS A NEW row of that field
+    // (AND semantics) instead of scrolling to + refocusing the flat field;
+    // clicking again adds another row. The companies chips keep the old
+    // scroll-and-focus behaviour (no row model there).
+    if (onAdd) { onAdd(); return; }
     const el = document.getElementById(`f-${target}`);
     if (!el) return;
     el.scrollIntoView({ behavior: "smooth", block: "center" });
@@ -113,8 +121,22 @@ function Chevron({ open }: { open: boolean }) {
 // Groups combine with AND (ASSUMPTION — the capture did not record how
 // two groups combine). Only Find People is grouped: the capture is
 // People-only, so Find Companies keeps the flat form.
-type ChipField = "title" | "seniority" | "country";
-const CHIP_LABEL: Record<ChipField, string> = { title: "Job title", seniority: "Seniority", country: "Country" };
+//
+// AUD-234/235/236/237 (1 Dec 2026): the Country operator list WAS captured
+// (is / is not / is empty / isn't empty), and Country rows sit at the TOP
+// level of "People match", OUTSIDE the experience group — so country chips
+// live in their own top-level state, not in a group. Company industry is
+// its own experience-style group ("Company: Industry" chips) with its own
+// count/tenure qualifier. Both are still evaluated by filterPreviewRows
+// via the same matchGroups shape (see lib/demo).
+type ChipField = "title" | "seniority" | "country" | "industry";
+const CHIP_LABEL: Record<ChipField, string> = { title: "Job title", seniority: "Seniority", country: "Country", industry: "Company: Industry" };
+// Target companies radio group (AUD-238, Clay's 3 values; reuses Tenure).
+const TARGET_MODES: Array<{ value: Tenure; label: string }> = [
+  { value: "current", label: "Currently work at" },
+  { value: "past", label: "Previously worked at" },
+  { value: "current or past", label: "Currently or previously worked at" },
+];
 interface Chip { id: string; field: ChipField; operator: TextOperator; value: string; disabled: boolean }
 interface MatchGroup { id: string; op: CountOperator; count: number; tenure: Tenure; disabled: boolean; chips: Chip[] }
 const newId = () => `c${Date.now().toString(36)}${Math.floor(Math.random() * 1e6).toString(36)}`;
@@ -213,9 +235,24 @@ export default function FindForm({ kind, variant = "standard" }: { kind: "compan
   const { push } = useToasts();
   const [f, setF] = useState<Record<string, string>>({});
   // Grouped criteria (AUD-138, people only): the primary group (groups[0])
-  // is the source of truth for Job title / Seniority / Country — the flat
+  // is the source of truth for Job title / Seniority — the flat
   // inputs below read their values back from it and write into it.
   const [groups, setGroups] = useState<MatchGroup[]>([]);
+  // Country chips live at the TOP level of "People match", OUTSIDE the
+  // experience group (AUD-235, Clay field-map). Industry chips live in
+  // their own experience-style group (AUD-237, "Company: Industry").
+  const [topCountry, setTopCountry] = useState<Chip[]>([]);
+  const [industryGroups, setIndustryGroups] = useState<MatchGroup[]>([]);
+  // Target companies radio (AUD-238): Currently work at (default) /
+  // Previously worked at / Currently or previously worked at.
+  const [targetMode, setTargetMode] = useState<Tenure>("current");
+  // Provider combobox (AUD-231): only "Clay" in this workspace; more
+  // appear when providers connect (no provider surface exists yet).
+  const [provider, setProvider] = useState("Clay");
+  // Excluded people "+ Add" input (AUD-239): opened by the button inside
+  // the collapsible row; the comma-separated value still excludes.
+  const [excludedAddOpen, setExcludedAddOpen] = useState(false);
+  const [excludedAddText, setExcludedAddText] = useState("");
   const [creating, setCreating] = useState(false);
   const [criteriaOpen, setCriteriaOpen] = useState(true);
   const [criteriaBodyOpen, setCriteriaBodyOpen] = useState(true);
@@ -278,8 +315,40 @@ export default function FindForm({ kind, variant = "standard" }: { kind: "compan
     // Matching trims at match time (matchText / termsOf in lib/demo), so a
     // stored trailing space while typing is harmless; only a whitespace-only
     // value counts as empty.
+    //
+    // AUD-232 (row model): the flat field edits the MOST RECENTLY ADDED
+    // row of that field, never the first chip. A suggested-filter chip
+    // click adds a new row; re-typing then fills that row while earlier
+    // rows keep their values. (Country / industry have their own
+    // top-level / group state — see setCountryValues / setIndustryValues.)
     const v = value;
     const empty = v.trim() === "";
+    if (field === "country") {
+      setTopCountry((prev) => {
+        if (empty) return [];
+        const existing = prev.find((c) => c.value === v);
+        if (existing) return prev;
+        return [{ id: newId(), field: "country", operator: operator ?? "is", value: v, disabled: false }];
+      });
+      return;
+    }
+    if (field === "industry") {
+      setIndustryGroups((prev) => {
+        const base = prev.length > 0 ? prev : [newGroup()];
+        const g0 = base[0];
+        const chips = g0.chips.filter((c) => c.field !== "industry");
+        if (!empty) {
+          const last = [...g0.chips].reverse().find((c) => c.field === "industry");
+          chips.push({
+            id: last?.id ?? newId(), field: "industry",
+            operator: operator ?? last?.operator ?? "is",
+            value: v, disabled: last?.disabled ?? false,
+          });
+        }
+        return pruneEmpty([{ ...g0, chips }, ...base.slice(1)]);
+      });
+      return;
+    }
     setGroups((prev) => {
       const base = prev.length > 0 ? prev : [newGroup()];
       const g0 = base[0];
@@ -289,13 +358,17 @@ export default function FindForm({ kind, variant = "standard" }: { kind: "compan
         chips = g0.chips.filter((c) => !(c.field === "seniority" && c.value === v));
         if (!empty) chips = [...chips, { id: newId(), field, operator: "is", value: v, disabled: false }];
       } else {
-        chips = g0.chips.filter((c) => c.field !== field);
+        // Title: patch the LAST title row (the one the flat field edits);
+        // clearing it removes that row only, never the first chip.
+        const others = g0.chips.filter((c) => c.field !== "title");
+        const titles = g0.chips.filter((c) => c.field === "title");
+        const last = titles[titles.length - 1];
+        chips = [...others, ...titles.slice(0, -1)];
         if (!empty) {
-          const existing = g0.chips.find((c) => c.field === field);
           chips = [...chips, {
-            id: existing?.id ?? newId(), field,
-            operator: operator ?? existing?.operator ?? (field === "title" ? "is similar to" : "is"),
-            value: v, disabled: existing?.disabled ?? false,
+            id: last?.id ?? newId(), field,
+            operator: operator ?? last?.operator ?? "is similar to",
+            value: v, disabled: last?.disabled ?? false,
           }];
         }
       }
@@ -303,31 +376,138 @@ export default function FindForm({ kind, variant = "standard" }: { kind: "compan
     });
   }
   function toggleSeniority(value: string) {
-    const has = (groups[0]?.chips ?? []).some((c) => c.field === "seniority" && c.value === value);
+    const chips0 = groups[0]?.chips ?? [];
+    const has = chips0.some((c) => c.field === "seniority" && c.value === value);
     if (has) {
       setGroups((prev) => pruneEmpty(prev.map((g, i) => (i === 0 ? { ...g, chips: g.chips.filter((c) => !(c.field === "seniority" && c.value === value)) } : g))));
     } else {
-      upsertChip("seniority", value);
+      // AUD-232: a chip click may have added an empty seniority row —
+      // fill it instead of adding a second row for the same value.
+      const emptyChip = chips0.find((c) => c.field === "seniority" && c.value.trim() === "");
+      if (emptyChip && groups[0]) patchChip(groups[0].id, emptyChip.id, { value });
+      else upsertChip("seniority", value);
     }
   }
-  const primaryChips = (field: ChipField) => (groups[0]?.chips ?? []).filter((c) => c.field === field);
-  const flatValue = (field: ChipField) => primaryChips(field)[0]?.value ?? "";
-  const flatSeniority = () => primaryChips("seniority").map((c) => c.value);
-  // Country is a multi-select in Clay (typeahead over the full country
-  // list): the flat field edits ALL country chips of the primary group,
-  // keeping chips that are already there (and their disabled state).
-  const countryValues = () => primaryChips("country").map((c) => c.value);
-  function setCountryValues(next: string[]) {
+  // AUD-232: a suggested-filter chip click ADDS A NEW row of that field
+  // (AND semantics). Select-type rows auto-fill Clay's observed starter
+  // value (AUD-236 Country → "France", AUD-237 Industry → "Accounting");
+  // Job title / Seniority rows start empty for the user to fill.
+  function addChipRow(field: ChipField) {
+    if (field === "country") {
+      setTopCountry((prev) => [...prev, { id: newId(), field: "country", operator: "is", value: "France", disabled: false }]);
+      return;
+    }
+    if (field === "industry") {
+      setIndustryGroups((prev) => {
+        const base = prev.length > 0 ? prev : [newGroup()];
+        const g0 = base[0];
+        return [{ ...g0, chips: [...g0.chips, { id: newId(), field: "industry", operator: "is", value: "Accounting", disabled: false }] }, ...base.slice(1)];
+      });
+      return;
+    }
     setGroups((prev) => {
       const base = prev.length > 0 ? prev : [newGroup()];
       const g0 = base[0];
-      const existing = new Map(g0.chips.filter((c) => c.field === "country").map((c) => [c.value, c]));
+      const chip: Chip = field === "title"
+        ? { id: newId(), field, operator: "is similar to", value: "", disabled: false }
+        : { id: newId(), field, operator: "is", value: "", disabled: false };
+      return [{ ...g0, chips: [...g0.chips, chip] }, ...base.slice(1)];
+    });
+  }
+  const primaryChips = (field: ChipField) => (groups[0]?.chips ?? []).filter((c) => c.field === field);
+  // AUD-232: the flat field shows/edits the LAST row of its field (the
+  // most recently added), not the first.
+  const flatValue = (field: ChipField) => {
+    const cs = primaryChips(field);
+    return cs[cs.length - 1]?.value ?? "";
+  };
+  const flatSeniority = () => primaryChips("seniority").map((c) => c.value);
+  // Country is a multi-select in Clay (typeahead over the full country
+  // list): the flat field edits ALL top-level country chips (AUD-235),
+  // keeping chips that are already there (and their disabled state).
+  const countryValues = () => topCountry.map((c) => c.value);
+  function setCountryValues(next: string[]) {
+    setTopCountry((prev) => {
+      const existing = new Map(prev.map((c) => [c.value, c]));
+      return next.map((v) => existing.get(v) ?? { id: newId(), field: "country" as const, operator: "is" as TextOperator, value: v, disabled: false });
+    });
+  }
+  function patchTopCountry(chipId: string, patch: Partial<Chip>) {
+    setTopCountry((prev) => prev.map((c) => (c.id === chipId ? { ...c, ...patch } : c)));
+  }
+  function removeTopCountry(chipId: string) {
+    setTopCountry((prev) => prev.filter((c) => c.id !== chipId));
+  }
+  // Company industry (AUD-237): the flat typeahead edits ALL industry
+  // chips of the industry group, keeping chips already there.
+  const industryValues = () => (industryGroups[0]?.chips ?? []).filter((c) => c.field === "industry").map((c) => c.value);
+  function setIndustryValues(next: string[]) {
+    setIndustryGroups((prev) => {
+      const base = prev.length > 0 ? prev : [newGroup()];
+      const g0 = base[0];
+      const existing = new Map(g0.chips.filter((c) => c.field === "industry").map((c) => [c.value, c]));
       const chips = [
-        ...g0.chips.filter((c) => c.field !== "country"),
-        ...next.map((v) => existing.get(v) ?? { id: newId(), field: "country" as const, operator: "is" as TextOperator, value: v, disabled: false }),
+        ...g0.chips.filter((c) => c.field !== "industry"),
+        ...next.map((v) => existing.get(v) ?? { id: newId(), field: "industry" as const, operator: "is" as TextOperator, value: v, disabled: false }),
       ];
       return pruneEmpty([{ ...g0, chips }, ...base.slice(1)]);
     });
+  }
+  function patchIndustryGroup(groupId: string, patch: Partial<MatchGroup>) {
+    setIndustryGroups((prev) => prev.map((g) => (g.id === groupId ? { ...g, ...patch } : g)));
+  }
+  function patchIndustryChip(groupId: string, chipId: string, patch: Partial<Chip>) {
+    setIndustryGroups((prev) => prev.map((g) => (g.id === groupId ? { ...g, chips: g.chips.map((c) => (c.id === chipId ? { ...c, ...patch } : c)) } : g)));
+  }
+  function removeIndustryChip(groupId: string, chipId: string) {
+    setIndustryGroups((prev) => pruneEmpty(prev.map((g) => (g.id === groupId ? { ...g, chips: g.chips.filter((c) => c.id !== chipId) } : g))));
+  }
+  function duplicateIndustryChip(groupId: string, chipId: string) {
+    setIndustryGroups((prev) => prev.map((g) => {
+      if (g.id !== groupId) return g;
+      const chip = g.chips.find((c) => c.id === chipId);
+      if (!chip) return g;
+      return { ...g, chips: [...g.chips, { ...chip, id: newId() }] };
+    }));
+  }
+  function moveIndustryChipToNewGroup(groupId: string, chipId: string) {
+    setIndustryGroups((prev) => {
+      const src = prev.find((g) => g.id === groupId);
+      const chip = src?.chips.find((c) => c.id === chipId);
+      if (!src || !chip) return prev;
+      const rest = pruneEmpty(prev.map((g) => (g.id === groupId ? { ...g, chips: g.chips.filter((c) => c.id !== chipId) } : g)));
+      return [...rest, newGroup([{ ...chip }])];
+    });
+  }
+  function duplicateIndustryGroup(groupId: string) {
+    setIndustryGroups((prev) => {
+      const src = prev.find((g) => g.id === groupId);
+      if (!src) return prev;
+      return [...prev, { ...src, id: newId(), chips: src.chips.map((c) => ({ ...c, id: newId() })) }];
+    });
+  }
+  function removeIndustryGroup(groupId: string) {
+    setIndustryGroups((prev) => prev.filter((g) => g.id !== groupId));
+  }
+  // Target companies (AUD-238): the Company URLs card's remove-list.
+  function removeTargetUrl(v: string) {
+    setF((prev) => ({ ...prev, targetCompanies: csvValues(prev.targetCompanies).filter((x) => x !== v).join(", ") }));
+  }
+  // Excluded people (AUD-239): commit the "+ Add" input into the
+  // comma-separated exclusion value (the value itself still excludes).
+  function commitExcludedAdd() {
+    const vals = excludedAddText.split(",").map((x) => x.trim()).filter(Boolean);
+    if (vals.length > 0) {
+      setF((prev) => {
+        const cur = csvValues(prev.excludedPeople);
+        const next = [...cur, ...vals.filter((v) => !cur.includes(v))];
+        return { ...prev, excludedPeople: next.join(", ") };
+      });
+    }
+    setExcludedAddText("");
+  }
+  function removeExcludedPerson(v: string) {
+    setF((prev) => ({ ...prev, excludedPeople: csvValues(prev.excludedPeople).filter((x) => x !== v).join(", ") }));
   }
   function patchGroup(groupId: string, patch: Partial<MatchGroup>) {
     setGroups((prev) => prev.map((g) => (g.id === groupId ? { ...g, ...patch } : g)));
@@ -367,6 +547,11 @@ export default function FindForm({ kind, variant = "standard" }: { kind: "compan
   }
   function clearAll() {
     setGroups([]);
+    setTopCountry([]);
+    setIndustryGroups([]);
+    setTargetMode("current");
+    setExcludedAddOpen(false);
+    setExcludedAddText("");
     setF({});
     setClearConfirmOpen(false);
   }
@@ -381,24 +566,68 @@ export default function FindForm({ kind, variant = "standard" }: { kind: "compan
       const saved = JSON.parse(row.filters) as Record<string, unknown>;
       const mg = Array.isArray(saved.matchGroups) ? (saved.matchGroups as unknown as MatchGroupFilter[]) : null;
       let next: MatchGroup[] = [];
+      let nextIndustry: MatchGroup[] = [];
+      let nextTop: Chip[] = [];
       if (mg && mg.length > 0) {
-        next = mg.map((g) => ({
-          id: newId(), op: g.op, count: g.count, tenure: g.tenure, disabled: false,
-          chips: [
+        // Country chips live at the TOP level of "People match" (AUD-235)
+        // and industry chips in their own group (AUD-237) — restore each
+        // to its own state, not back inside the experience group.
+        const people: MatchGroup[] = [];
+        const industry: MatchGroup[] = [];
+        const top: Chip[] = [];
+        const pushCountry = (c: unknown) => {
+          if (typeof c === "string" && c.trim()) top.push({ id: newId(), field: "country", operator: "is", value: c.trim(), disabled: false });
+          else if (c && typeof c === "object" && typeof (c as TitleChip).value === "string" && (c as TitleChip).value.trim()) {
+            top.push({ id: newId(), field: "country", operator: (c as TitleChip).operator ?? "is", value: (c as TitleChip).value, disabled: false });
+          }
+        };
+        mg.forEach((g) => {
+          const chips: Chip[] = [
             ...(g.titleChips ?? []).map((c) => ({ id: newId(), field: "title" as const, operator: c.operator, value: c.value, disabled: false })),
             ...(g.seniority ?? []).map((v) => ({ id: newId(), field: "seniority" as const, operator: "is" as TextOperator, value: v, disabled: false })),
-            ...(g.countryChips ?? []).map((v) => ({ id: newId(), field: "country" as const, operator: "is" as TextOperator, value: v, disabled: false })),
-          ],
-        }));
+          ];
+          if (chips.length > 0) people.push({ id: newId(), op: g.op, count: g.count, tenure: g.tenure, disabled: false, chips });
+          (g.countryChips ?? []).forEach(pushCountry);
+          const ic = (g as unknown as { industryChips?: unknown }).industryChips;
+          if (Array.isArray(ic) && ic.length > 0) {
+            const ichips: Chip[] = ic.map((c) => {
+              if (typeof c === "string") return { id: newId(), field: "industry" as const, operator: "is" as TextOperator, value: c, disabled: false };
+              return { id: newId(), field: "industry" as const, operator: (c as TitleChip).operator ?? "is", value: (c as TitleChip).value, disabled: false };
+            });
+            industry.push({ id: newId(), op: g.op, count: g.count, tenure: g.tenure, disabled: false, chips: ichips });
+          }
+        });
+        // Top-level country chips saved outside the groups.
+        if (Array.isArray(saved.countryChips)) (saved.countryChips as unknown[]).forEach(pushCountry);
+        if (typeof saved.targetCompaniesMode === "string" && (TENURES as string[]).includes(saved.targetCompaniesMode)) {
+          setTargetMode(saved.targetCompaniesMode as Tenure);
+        }
+        next = people;
+        nextIndustry = industry;
+        nextTop = top;
       } else {
         const chips: Chip[] = [];
         if (typeof saved.title === "string" && saved.title.trim()) chips.push({ id: newId(), field: "title", operator: "is similar to", value: saved.title.trim(), disabled: false });
         if (Array.isArray(saved.seniority)) (saved.seniority as string[]).forEach((v) => chips.push({ id: newId(), field: "seniority", operator: "is", value: v, disabled: false }));
-        if (typeof saved.country === "string" && saved.country.trim()) chips.push({ id: newId(), field: "country", operator: "is", value: saved.country.trim(), disabled: false });
+        const top: Chip[] = [];
+        if (typeof saved.country === "string" && saved.country.trim()) {
+          saved.country.split(",").map((x) => x.trim()).filter(Boolean).forEach((v) => top.push({ id: newId(), field: "country", operator: "is", value: v, disabled: false }));
+        }
+        if (Array.isArray(saved.countryChips)) (saved.countryChips as unknown[]).forEach((c) => {
+          if (typeof c === "string" && c.trim()) top.push({ id: newId(), field: "country", operator: "is", value: c.trim(), disabled: false });
+          else if (c && typeof c === "object" && typeof (c as TitleChip).value === "string") top.push({ id: newId(), field: "country", operator: (c as TitleChip).operator ?? "is", value: (c as TitleChip).value, disabled: false });
+        });
+        if (typeof saved.targetCompaniesMode === "string" && (TENURES as string[]).includes(saved.targetCompaniesMode)) {
+          setTargetMode(saved.targetCompaniesMode as Tenure);
+        }
         if (chips.length > 0) next = [newGroup(chips)];
+        nextIndustry = [];
+        nextTop = top;
       }
-      const { matchGroups: _mg, titleChips: _tc, countryChips: _cc, seniority: _s, title: _t, country: _c, ...rest } = saved;
+      const { matchGroups: _mg, titleChips: _tc, countryChips: _cc, seniority: _s, title: _t, country: _c, targetCompaniesMode: _tcm, ...rest } = saved;
       setGroups(next);
+      setIndustryGroups(nextIndustry);
+      setTopCountry(nextTop);
       setF(Object.fromEntries(Object.entries(rest).filter(([, v]) => typeof v === "string")) as Record<string, string>);
       setSaveMenuOpen(false);
       push("Search loaded", "The saved filters are back in the Criteria panel.");
@@ -436,20 +665,38 @@ export default function FindForm({ kind, variant = "standard" }: { kind: "compan
     const base = { ...rest, ...(variant !== "standard" ? { variant } : {}) };
     if (kind !== "people") return { ...f, ...(variant !== "standard" ? { variant } : {}) };
     const enabled = groups.filter((g) => !g.disabled);
-    const matchGroups: MatchGroupFilter[] = enabled
-      .map((g) => ({
+    const enabledIndustry = industryGroups.filter((g) => !g.disabled);
+    // Empty-value chips are no-ops: a row added by a chip click (AUD-232)
+    // has no value until the user fills it, and must not filter anything
+    // out (notably an empty seniority chip would otherwise match nothing).
+    const live = (c: Chip) => c.value.trim() !== "" && !c.disabled;
+    const matchGroups: MatchGroupFilter[] = [
+      ...enabled.map((g) => ({
         op: g.op, count: g.count, tenure: g.tenure,
-        titleChips: g.chips.filter((c) => c.field === "title" && !c.disabled).map((c) => ({ operator: c.operator, value: c.value })),
-        seniority: g.chips.filter((c) => c.field === "seniority" && !c.disabled).map((c) => c.value),
-        countryChips: g.chips.filter((c) => c.field === "country" && !c.disabled).map((c) => c.value),
-      }))
-      .filter((g) => g.titleChips.length + g.seniority.length + g.countryChips.length > 0);
+        titleChips: g.chips.filter((c) => c.field === "title" && live(c)).map((c) => ({ operator: c.operator, value: c.value })),
+        seniority: g.chips.filter((c) => c.field === "seniority" && live(c)).map((c) => c.value),
+        countryChips: [] as string[],
+        industryChips: [] as TitleChip[],
+      })),
+      ...enabledIndustry.map((g) => ({
+        op: g.op, count: g.count, tenure: g.tenure,
+        titleChips: [],
+        seniority: [],
+        countryChips: [] as string[],
+        industryChips: g.chips.filter((c) => c.field === "industry" && live(c)).map((c) => ({ operator: c.operator, value: c.value })),
+      })),
+    ]
+      .filter((g) => g.titleChips.length + g.seniority.length + g.countryChips.length + g.industryChips.length > 0);
+    // Top-level country rows (AUD-235): operator + value per chip.
+    const topCountryChips: TitleChip[] = topCountry.filter((c) => live(c)).map((c) => ({ operator: c.operator, value: c.value }));
     return {
       ...base,
-      seniority: enabled.flatMap((g) => g.chips.filter((c) => c.field === "seniority" && !c.disabled).map((c) => c.value)),
+      seniority: enabled.flatMap((g) => g.chips.filter((c) => c.field === "seniority" && live(c)).map((c) => c.value)),
       ...(matchGroups.length > 0 ? { matchGroups } : {}),
+      ...(topCountryChips.length > 0 ? { countryChips: topCountryChips } : {}),
+      ...(f.targetCompanies?.trim() ? { targetCompaniesMode: targetMode } : {}),
     };
-  }, [f, groups, kind, variant]);
+  }, [f, groups, industryGroups, topCountry, targetMode, kind, variant]);
   const seed = useMemo(() => JSON.stringify(filters), [filters]);
   // One counting model: every count surface below reads `count` (matches)
   // and `universe` from these two values only. No filters in effect means
@@ -458,12 +705,16 @@ export default function FindForm({ kind, variant = "standard" }: { kind: "compan
     if (kind === "people") {
       // Effective filters only: a disabled chip (or a disabled group)
       // does not count — otherwise the count would stay reduced while
-      // the preview rows ignore the filter.
-      return groups.some((g) => !g.disabled && g.chips.some((c) => !c.disabled)) ||
+      // the preview rows ignore the filter. An empty-value chip (a row
+      // just added by a chip click, AUD-232) does not count either.
+      const live = (c: Chip) => !c.disabled && c.value.trim() !== "";
+      return groups.some((g) => !g.disabled && g.chips.some(live)) ||
+        industryGroups.some((g) => !g.disabled && g.chips.some(live)) ||
+        topCountry.some(live) ||
         ["languages", "targetCompanies", "excludedPeople"].some((k) => (f[k] ?? "").trim() !== "");
     }
     return Object.entries(f).some(([, v]) => typeof v === "string" && v.trim() !== "");
-  }, [f, groups, kind]);
+  }, [f, groups, industryGroups, topCountry, kind]);
   const count = useMemo(() => previewCount(seed, universe, hasFilters), [seed, universe, hasFilters]);
   // Preview rows are the sample dataset filtered by the selected criteria -
   // the visible subset changes as filters change (and can be empty).
@@ -520,6 +771,233 @@ export default function FindForm({ kind, variant = "standard" }: { kind: "compan
     // client-side push alone - without this refresh the counter keeps
     // showing the pre-run balance until a manual reload.
     router.refresh();
+  }
+
+  // ---- "People match:" rendering (AUD-138 + AUD-232/234/235/237) --------
+  // One chip row: field button + operator control + value editor + ⋯ menu.
+  // ctx selects which state the chip lives in: a people experience group,
+  // an industry experience group, or the top-level country rows (AUD-235).
+  // Plain functions returning JSX (not components) so they share this
+  // component's state directly.
+  type ChipCtx =
+    | { scope: "people"; groupId: string }
+    | { scope: "industry"; groupId: string }
+    | { scope: "country" };
+  function chipHandlers(ctx: ChipCtx, chip: Chip) {
+    const groupId = ctx.scope === "country" ? "" : ctx.groupId;
+    return {
+      groupId,
+      patch: (p: Partial<Chip>) => {
+        if (ctx.scope === "country") patchTopCountry(chip.id, p);
+        else if (ctx.scope === "industry") patchIndustryChip(groupId, chip.id, p);
+        else patchChip(groupId, chip.id, p);
+      },
+      remove: () => {
+        if (ctx.scope === "country") removeTopCountry(chip.id);
+        else if (ctx.scope === "industry") removeIndustryChip(groupId, chip.id);
+        else removeChip(groupId, chip.id);
+      },
+      duplicate: () => {
+        if (ctx.scope === "country") {
+          setTopCountry((prev) => [...prev, { ...chip, id: newId() }]);
+        } else if (ctx.scope === "industry") duplicateIndustryChip(groupId, chip.id);
+        else duplicateChip(groupId, chip.id);
+      },
+      moveToNewGroup: () => {
+        if (ctx.scope === "industry") moveIndustryChipToNewGroup(groupId, chip.id);
+        else if (ctx.scope === "people") moveChipToNewGroup(groupId, chip.id);
+        // Country chips stay top-level (AUD-235): no Group action.
+      },
+    };
+  }
+  function renderChipRow(chip: Chip, ctx: ChipCtx) {
+    const h = chipHandlers(ctx, chip);
+    const groupChips = ctx.scope === "people"
+      ? groups.find((g) => g.id === ctx.groupId)?.chips ?? []
+      : ctx.scope === "industry"
+        ? industryGroups.find((g) => g.id === ctx.groupId)?.chips ?? []
+        : topCountry;
+    const emptyHint = chip.field === "title" ? "Enter a job title" : chip.field === "country" ? "Select a country" : "Select seniority";
+    return (
+      <div key={chip.id} className={`flex flex-wrap items-center gap-1.5 text-sm ${chip.disabled ? "opacity-50" : ""}`}>
+        <GripIcon />
+        <button type="button" onClick={() => scrollToField(chip.field)} title="Edit this filter"
+          className="flex h-8 items-center rounded-md border border-line bg-white px-2.5 font-medium hover:bg-[#f9f8f6]">
+          {CHIP_LABEL[chip.field]}
+        </button>
+        {chip.field === "title" ? (
+          <Menu id={`op-${chip.id}`} openId={openMenu} onToggle={toggleMenu}
+            button={<>{chip.operator} ▾</>}>
+            {TEXT_OPERATORS.map((op) => (
+              <MenuItem key={op} label={op} onClick={() => { h.patch({ operator: op }); setOpenMenu(null); }} />
+            ))}
+          </Menu>
+        ) : chip.field === "country" || chip.field === "industry" ? (
+          // AUD-234: the 4-option select-type operator menu (is / is not /
+          // is empty / isn't empty), captured from Clay's Country row.
+          <Menu id={`op-${chip.id}`} openId={openMenu} onToggle={toggleMenu}
+            button={<>{chip.operator} ▾</>}>
+            {COUNTRY_OPERATORS.map((op) => (
+              <MenuItem key={op} label={op} onClick={() => { h.patch({ operator: op }); setOpenMenu(null); }} />
+            ))}
+          </Menu>
+        ) : (
+          <span className="flex h-8 items-center rounded-md border border-line bg-[#f9f8f6] px-2.5 text-ink-soft" title="Operator list for this field was not captured in Clay">is</span>
+        )}
+        {editingChip?.groupId === h.groupId && editingChip?.chipId === chip.id ? (
+          <InlineEdit value={chip.value}
+            onCommit={(v) => {
+              setEditingChip(null);
+              if (v.trim() === "") h.remove();
+              else h.patch({ value: v.trim() });
+            }} />
+        ) : chip.field === "seniority" ? (
+          <Menu id={`val-${chip.id}`} openId={openMenu} onToggle={toggleMenu}
+            button={<>{chip.value || emptyHint} ▾</>}>
+            {SENIORITY.map((s) => (
+              <MenuItem key={s} label={s} onClick={() => {
+                setOpenMenu(null);
+                if (groupChips.some((c) => c.field === "seniority" && c.value === s && c.id !== chip.id)) h.remove();
+                else h.patch({ value: s });
+              }} />
+            ))}
+          </Menu>
+        ) : chip.field === "industry" ? (
+          <SingleTypeahead options={INDUSTRIES} value={chip.value} onChange={(v) => h.patch({ value: v })} placeholder="e.g. Accounting" ariaLabel="Company industry" className="w-48" />
+        ) : (
+          <button type="button" onClick={() => setEditingChip({ groupId: h.groupId, chipId: chip.id })} title="Click to edit"
+            className={`flex h-8 max-w-[180px] items-center truncate rounded-md border border-line bg-white px-2.5 font-medium hover:bg-[#f9f8f6] ${chip.value ? "" : "text-ink-soft"}`}>
+            {chip.value || emptyHint}
+          </button>
+        )}
+        <Menu id={`cmenu-${chip.id}`} openId={openMenu} onToggle={toggleMenu} button={<>⋯</>}>
+          {ctx.scope !== "country" && (
+            <MenuItem label="Group" onClick={() => { h.moveToNewGroup(); setOpenMenu(null); }} />
+          )}
+          <MenuItem label="Duplicate" onClick={() => { h.duplicate(); setOpenMenu(null); }} />
+          <MenuItem label={chip.disabled ? "Enable" : "Disable"} onClick={() => { h.patch({ disabled: !chip.disabled }); setOpenMenu(null); }} />
+          <MenuItem label="Delete" danger onClick={() => { h.remove(); setOpenMenu(null); }} />
+        </Menu>
+      </div>
+    );
+  }
+  function renderGroup(g: MatchGroup, scope: "people" | "industry") {
+    const patchG = scope === "people" ? patchGroup : patchIndustryGroup;
+    const dupG = scope === "people" ? duplicateGroup : duplicateIndustryGroup;
+    const rmG = scope === "people" ? removeGroup : removeIndustryGroup;
+    return (
+      <div key={g.id} className={`mt-1.5 ${g.disabled ? "opacity-50" : ""}`}>
+        <div className="flex flex-wrap items-center gap-1.5 text-sm">
+          <GripIcon />
+          <Menu id={`countop-${g.id}`} openId={openMenu} onToggle={toggleMenu}
+            button={<>{g.op} ▾</>}>
+            {COUNT_OPERATORS.map((op) => (
+              <MenuItem key={op} label={op} onClick={() => { patchG(g.id, { op }); setOpenMenu(null); }} />
+            ))}
+          </Menu>
+          {editingCount === g.id ? (
+            <InlineEdit value={String(g.count)} type="number" className="w-16"
+              onCommit={(v) => { const n = Math.max(0, Math.min(99, parseInt(v, 10) || 0)); patchG(g.id, { count: n }); setEditingCount(null); }} />
+          ) : (
+            <button type="button" onClick={() => setEditingCount(g.id)} title={`Count value: ${g.count}. Click to edit`}
+              className="flex h-8 items-center rounded-md border border-line bg-white px-2.5 text-sm font-medium hover:bg-[#f9f8f6]">
+              {g.count}
+            </button>
+          )}
+          <Menu id={`tenure-${g.id}`} openId={openMenu} onToggle={toggleMenu}
+            button={<>{g.tenure} ▾</>}>
+            {TENURES.map((t) => (
+              <MenuItem key={t} label={t.charAt(0).toUpperCase() + t.slice(1)} onClick={() => { patchG(g.id, { tenure: t }); setOpenMenu(null); }} />
+            ))}
+          </Menu>
+          <span className="text-sm">experience is:</span>
+          <Menu id={`gmenu-${g.id}`} openId={openMenu} onToggle={toggleMenu} button={<>⋯</>}>
+            <MenuItem label="Add filter" onClick={() => { setOpenMenu(null); criteriaSearchRef.current?.focus(); criteriaSearchRef.current?.scrollIntoView({ behavior: "smooth", block: "center" }); }} />
+            <MenuItem label="Duplicate" onClick={() => { dupG(g.id); setOpenMenu(null); }} />
+            <MenuItem label={g.disabled ? "Enable" : "Disable"} onClick={() => { patchG(g.id, { disabled: !g.disabled }); setOpenMenu(null); }} />
+            <MenuItem label="Delete" danger onClick={() => { rmG(g.id); setOpenMenu(null); }} />
+          </Menu>
+        </div>
+        <div className="ml-5 mt-1.5 space-y-1.5">
+          {g.chips.map((chip) => renderChipRow(chip, { scope, groupId: g.id }))}
+        </div>
+      </div>
+    );
+  }
+  // Target companies (AUD-238) and Excluded people (AUD-239) sections,
+  // rendered in Filters mode and in Query mode alike (Clay keeps both
+  // below the editor in either mode).
+  function renderTargetCompanies() {
+    return (
+      <div id="f-targetCompanies" className="scroll-mt-4">
+        <span className="text-sm font-medium">Target companies</span>
+        <div className="mt-1 space-y-2">
+          <div role="radiogroup" aria-label="Target companies" className="space-y-1.5">
+            {TARGET_MODES.map((m) => (
+              <label key={m.value} className="flex cursor-pointer items-center gap-2 text-sm">
+                <input type="radio" name="target-companies-mode" checked={targetMode === m.value}
+                  onChange={() => setTargetMode(m.value)} className="h-3.5 w-3.5 accent-[#1a7f37]" />
+                {m.label}
+              </label>
+            ))}
+          </div>
+          <div className="rounded-lg border border-line bg-white p-2.5">
+            <span className="text-sm font-medium">Company URLs</span>
+            {csvValues(f.targetCompanies).length > 0 && (
+              <div className="mt-1.5 flex flex-wrap gap-1.5">
+                {csvValues(f.targetCompanies).map((v) => (
+                  <span key={v} className="flex items-center gap-1 rounded bg-[#f4f4f2] py-0.5 pl-2 pr-1 text-xs font-medium">
+                    {v}
+                    <button type="button" aria-label={`Remove ${v}`} onClick={() => removeTargetUrl(v)}
+                      className="flex h-4 w-4 items-center justify-center rounded text-ink-soft hover:bg-[#e8e6e1] hover:text-ink">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.4} strokeLinecap="round" className="h-2.5 w-2.5" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+                    </button>
+                  </span>
+                ))}
+              </div>
+            )}
+            <input aria-label="Company URLs" value={f.targetCompanies ?? ""} onChange={set("targetCompanies")}
+              placeholder="clay.com, www.linkedin.com/company/google" className={`${inputCls} mt-1.5`} />
+          </div>
+        </div>
+      </div>
+    );
+  }
+  function renderExcludedPeople() {
+    return (
+      <div id="f-excludedPeople" className="scroll-mt-4">
+        <FilterGroup title="Excluded people" pill>
+          {csvValues(f.excludedPeople).length > 0 && (
+            <div className="flex flex-wrap gap-1.5">
+              {csvValues(f.excludedPeople).map((v) => (
+                <span key={v} className="flex items-center gap-1 rounded bg-[#f4f4f2] py-0.5 pl-2 pr-1 text-xs font-medium">
+                  {v}
+                  <button type="button" aria-label={`Remove ${v}`} onClick={() => removeExcludedPerson(v)}
+                    className="flex h-4 w-4 items-center justify-center rounded text-ink-soft hover:bg-[#e8e6e1] hover:text-ink">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.4} strokeLinecap="round" className="h-2.5 w-2.5" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+                  </button>
+                </span>
+              ))}
+            </div>
+          )}
+          {!excludedAddOpen ? (
+            <button type="button" onClick={() => { setExcludedAddOpen(true); }}
+              className="flex h-8 items-center rounded-md border border-line bg-white px-3 text-sm font-medium hover:bg-[#f9f8f6]">
+              + Add
+            </button>
+          ) : (
+            <input autoFocus aria-label="Add a person to exclude" value={excludedAddText}
+              onChange={(e) => setExcludedAddText(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") { e.preventDefault(); commitExcludedAdd(); }
+                if (e.key === "Escape") { e.preventDefault(); setExcludedAddText(""); setExcludedAddOpen(false); }
+              }}
+              onBlur={() => { commitExcludedAdd(); setExcludedAddOpen(false); }}
+              placeholder="e.g. Jane Smith" className={inputCls} />
+          )}
+        </FilterGroup>
+      </div>
+    );
   }
 
   return (
@@ -707,8 +1185,8 @@ export default function FindForm({ kind, variant = "standard" }: { kind: "compan
                 </div>
                 <p className="mt-2 text-xs leading-relaxed text-ink-soft">Query mode is read-only here — build criteria in Filters mode. The criteria below still apply.</p>
                 <div className="mt-4 space-y-3">
-                  {showField("Target companies") && <Field id="targetCompanies" label="Target companies"><input value={f.targetCompanies ?? ""} onChange={set("targetCompanies")} placeholder="Company names or domains, comma-separated" className={inputCls} /></Field>}
-                  {showField("Excluded people") && <Field id="excludedPeople" label="Excluded people"><input value={f.excludedPeople ?? ""} onChange={set("excludedPeople")} placeholder="People to leave out, comma-separated" className={inputCls} /></Field>}
+                  {showField("Target companies") && renderTargetCompanies()}
+                  {showField("Excluded people") && renderExcludedPeople()}
                 </div>
               </>
             ) : (
@@ -751,110 +1229,49 @@ export default function FindForm({ kind, variant = "standard" }: { kind: "compan
             )}
             {kind === "people" && (
               <>
+                {/* Provider combobox (AUD-231, Clay field-map): only "Clay"
+                    in this workspace ("Clay's database of people and
+                    companies", Recommended); more appear when providers
+                    connect. */}
+                <div className="mt-3">
+                  <span className="text-sm font-medium">Provider</span>
+                  <div className="mt-1">
+                    <Menu id="provider" openId={openMenu} onToggle={toggleMenu} wide
+                      button={<><span>{provider}</span><span className="rounded bg-[#e8f5e9] px-1.5 py-0.5 text-[11px] font-semibold text-[#1a7f37]">Recommended</span> ▾</>}>
+                      <button type="button" role="menuitem" onClick={() => { setProvider("Clay"); setOpenMenu(null); }}
+                        className="block w-full px-3 py-2 text-left hover:bg-[#f9f8f6]">
+                        <span className="flex items-center gap-2 font-medium">Clay <span className="rounded bg-[#e8f5e9] px-1.5 py-0.5 text-[11px] font-semibold text-[#1a7f37]">Recommended</span></span>
+                        <span className="mt-0.5 block text-xs text-ink-soft">Clay's database of people and companies</span>
+                      </button>
+                    </Menu>
+                  </div>
+                </div>
                 <div className="mt-3.5 text-xs font-medium text-ink-soft">Quick filters</div>
                 <div className="mt-2 flex flex-wrap gap-1.5">
-                  <QuickChip label="Job title" target="title" />
-                  <QuickChip label="Seniority" target="seniority" />
-                  <QuickChip label="Country" target="country" />
-                </div>
-                <div className="mt-2 flex flex-wrap gap-1.5">
-                  <GatedChip label="Company industry" />
+                  <QuickChip label="Job title" target="title" onAdd={() => addChipRow("title")} />
+                  <QuickChip label="Seniority" target="seniority" onAdd={() => addChipRow("seniority")} />
+                  <QuickChip label="Country" target="country" onAdd={() => addChipRow("country")} />
+                  <QuickChip label="Company industry" target="industry" icon="industry" onAdd={() => addChipRow("industry")} />
                 </div>
               </>
             )}
 
             {/* "People match:" groups (AUD-138). One group appears once a
                 filter exists; the qualifier row reads "≥ 1 current experience
-                is:" and the chips below it are field / operator / value. */}
-            {kind === "people" && editorMode === "filters" && groups.length > 0 && (
+                is:" and the chips below it are field / operator / value.
+                Country rows sit at the TOP level, OUTSIDE the experience
+                group (AUD-235); industry has its own experience-style group
+                (AUD-237). */}
+            {kind === "people" && editorMode === "filters" && (groups.length > 0 || industryGroups.length > 0 || topCountry.length > 0) && (
               <div className="mt-4">
                 <div className="text-xs font-semibold">People match:</div>
-                {groups.map((g) => (
-                  <div key={g.id} className={`mt-1.5 ${g.disabled ? "opacity-50" : ""}`}>
-                    <div className="flex flex-wrap items-center gap-1.5 text-sm">
-                      <GripIcon />
-                      <Menu id={`countop-${g.id}`} openId={openMenu} onToggle={toggleMenu}
-                        button={<>{g.op} ▾</>}>
-                        {COUNT_OPERATORS.map((op) => (
-                          <MenuItem key={op} label={op} onClick={() => { patchGroup(g.id, { op }); setOpenMenu(null); }} />
-                        ))}
-                      </Menu>
-                      {editingCount === g.id ? (
-                        <InlineEdit value={String(g.count)} type="number" className="w-16"
-                          onCommit={(v) => { const n = Math.max(0, Math.min(99, parseInt(v, 10) || 0)); patchGroup(g.id, { count: n }); setEditingCount(null); }} />
-                      ) : (
-                        <button type="button" onClick={() => setEditingCount(g.id)} title={`Count value: ${g.count}. Click to edit`}
-                          className="flex h-8 items-center rounded-md border border-line bg-white px-2.5 text-sm font-medium hover:bg-[#f9f8f6]">
-                          {g.count}
-                        </button>
-                      )}
-                      <Menu id={`tenure-${g.id}`} openId={openMenu} onToggle={toggleMenu}
-                        button={<>{g.tenure} ▾</>}>
-                        {TENURES.map((t) => (
-                          <MenuItem key={t} label={t.charAt(0).toUpperCase() + t.slice(1)} onClick={() => { patchGroup(g.id, { tenure: t }); setOpenMenu(null); }} />
-                        ))}
-                      </Menu>
-                      <span className="text-sm">experience is:</span>
-                      <Menu id={`gmenu-${g.id}`} openId={openMenu} onToggle={toggleMenu} button={<>⋯</>}>
-                        <MenuItem label="Add filter" onClick={() => { setOpenMenu(null); criteriaSearchRef.current?.focus(); criteriaSearchRef.current?.scrollIntoView({ behavior: "smooth", block: "center" }); }} />
-                        <MenuItem label="Duplicate" onClick={() => { duplicateGroup(g.id); setOpenMenu(null); }} />
-                        <MenuItem label={g.disabled ? "Enable" : "Disable"} onClick={() => { patchGroup(g.id, { disabled: !g.disabled }); setOpenMenu(null); }} />
-                        <MenuItem label="Delete" danger onClick={() => { removeGroup(g.id); setOpenMenu(null); }} />
-                      </Menu>
-                    </div>
-                    <div className="ml-5 mt-1.5 space-y-1.5">
-                      {g.chips.map((chip) => (
-                        <div key={chip.id} className={`flex flex-wrap items-center gap-1.5 text-sm ${chip.disabled ? "opacity-50" : ""}`}>
-                          <GripIcon />
-                          <button type="button" onClick={() => scrollToField(chip.field)} title="Edit this filter"
-                            className="flex h-8 items-center rounded-md border border-line bg-white px-2.5 font-medium hover:bg-[#f9f8f6]">
-                            {CHIP_LABEL[chip.field]}
-                          </button>
-                          {chip.field === "title" ? (
-                            <Menu id={`op-${chip.id}`} openId={openMenu} onToggle={toggleMenu}
-                              button={<>{chip.operator} ▾</>}>
-                              {TEXT_OPERATORS.map((op) => (
-                                <MenuItem key={op} label={op} onClick={() => { patchChip(g.id, chip.id, { operator: op }); setOpenMenu(null); }} />
-                              ))}
-                            </Menu>
-                          ) : (
-                            <span className="flex h-8 items-center rounded-md border border-line bg-[#f9f8f6] px-2.5 text-ink-soft" title="Operator list for this field was not captured in Clay">is</span>
-                          )}
-                          {editingChip?.groupId === g.id && editingChip?.chipId === chip.id ? (
-                            <InlineEdit value={chip.value}
-                              onCommit={(v) => {
-                                setEditingChip(null);
-                                if (v.trim() === "") removeChip(g.id, chip.id);
-                                else patchChip(g.id, chip.id, { value: v.trim() });
-                              }} />
-                          ) : chip.field === "seniority" ? (
-                            <Menu id={`val-${chip.id}`} openId={openMenu} onToggle={toggleMenu}
-                              button={<>{chip.value} ▾</>}>
-                              {SENIORITY.map((s) => (
-                                <MenuItem key={s} label={s} onClick={() => {
-                                  setOpenMenu(null);
-                                  if (g.chips.some((c) => c.field === "seniority" && c.value === s && c.id !== chip.id)) removeChip(g.id, chip.id);
-                                  else patchChip(g.id, chip.id, { value: s });
-                                }} />
-                              ))}
-                            </Menu>
-                          ) : (
-                            <button type="button" onClick={() => setEditingChip({ groupId: g.id, chipId: chip.id })} title="Click to edit"
-                              className="flex h-8 max-w-[180px] items-center truncate rounded-md border border-line bg-white px-2.5 font-medium hover:bg-[#f9f8f6]">
-                              {chip.value}
-                            </button>
-                          )}
-                          <Menu id={`cmenu-${chip.id}`} openId={openMenu} onToggle={toggleMenu} button={<>⋯</>}>
-                            <MenuItem label="Group" onClick={() => { moveChipToNewGroup(g.id, chip.id); setOpenMenu(null); }} />
-                            <MenuItem label="Duplicate" onClick={() => { duplicateChip(g.id, chip.id); setOpenMenu(null); }} />
-                            <MenuItem label={chip.disabled ? "Enable" : "Disable"} onClick={() => { patchChip(g.id, chip.id, { disabled: !chip.disabled }); setOpenMenu(null); }} />
-                            <MenuItem label="Delete" danger onClick={() => { removeChip(g.id, chip.id); setOpenMenu(null); }} />
-                          </Menu>
-                        </div>
-                      ))}
-                    </div>
+                {groups.map((g) => renderGroup(g, "people"))}
+                {industryGroups.map((g) => renderGroup(g, "industry"))}
+                {topCountry.length > 0 && (
+                  <div className="mt-1.5 space-y-1.5">
+                    {topCountry.map((chip) => renderChipRow(chip, { scope: "country" }))}
                   </div>
-                ))}
+                )}
               </div>
             )}
 
@@ -1008,9 +1425,14 @@ export default function FindForm({ kind, variant = "standard" }: { kind: "compan
                       <MultiTypeahead options={COUNTRIES} values={countryValues()} onChange={setCountryValues} placeholder="Search countries" ariaLabel="Country" />
                     </FieldDiv>
                   )}
+                  {showField("Company: Industry") && (
+                    <FieldDiv id="industry" label="Company: Industry">
+                      <MultiTypeahead options={INDUSTRIES} values={industryValues()} onChange={setIndustryValues} placeholder="Search industries" ariaLabel="Company industry" />
+                    </FieldDiv>
+                  )}
                   {showField("Languages") && <Field id="languages" label="Languages"><input value={f.languages ?? ""} onChange={set("languages")} placeholder="e.g. English" className={inputCls} /></Field>}
-                  {showField("Target companies") && <Field id="targetCompanies" label="Target companies"><input value={f.targetCompanies ?? ""} onChange={set("targetCompanies")} placeholder="Company names or domains, comma-separated" className={inputCls} /></Field>}
-                  {showField("Excluded people") && <Field id="excludedPeople" label="Excluded people"><input value={f.excludedPeople ?? ""} onChange={set("excludedPeople")} placeholder="People to leave out, comma-separated" className={inputCls} /></Field>}
+                  {showField("Target companies") && renderTargetCompanies()}
+                  {showField("Excluded people") && renderExcludedPeople()}
                 </>
               )}
             </div>

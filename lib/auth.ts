@@ -40,6 +40,19 @@ export async function destroySession(): Promise<void> {
   store.delete(SESSION_COOKIE);
 }
 
+// ADMIN_EMAIL may hold ONE address or a comma-separated list. An address
+// on the list is an admin: at account creation (lib/accounts.ts stores the
+// role) and at request time here, so an account created before its address
+// was listed is promoted without a database edit (owner request 1 Dec 2026:
+// admin@quarry-test.dev + the owner's own Google address).
+export function isAdminEmail(email: string): boolean {
+  const list = (process.env.ADMIN_EMAIL ?? "")
+    .split(",")
+    .map((s) => s.trim().toLowerCase())
+    .filter(Boolean);
+  return list.includes(email.toLowerCase());
+}
+
 export async function getCurrentUser() {
   const store = await cookies();
   const token = store.get(SESSION_COOKIE)?.value;
@@ -49,7 +62,11 @@ export async function getCurrentUser() {
     include: { user: true },
   });
   if (!session || session.expiresAt < new Date()) return null;
-  return session.user;
+  const user = session.user;
+  if (user.role !== "admin" && isAdminEmail(user.email)) {
+    return { ...user, role: "admin" };
+  }
+  return user;
 }
 
 export async function getCurrentWorkspace() {
