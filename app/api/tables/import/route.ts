@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { getCurrentWorkspace } from "@/lib/auth";
 import { createJob, finishJob } from "@/lib/vendors";
 import { parseCsv } from "@/lib/csv";
+import { dedupeRecords, identityKeys } from "@/lib/dedupe";
 import {
   getHubSpotConnection,
   getList,
@@ -37,37 +38,6 @@ function headerKey(h: string): string {
 
 const MAX_ROWS = 1000;
 
-// ---- Import dedupe (Ivy's rule, 29 Nov 2026) ----
-// A row is never imported twice: before insert, every record is checked
-// against the rows already in the workspace and against the rows accepted
-// earlier from the same file. A record counts as a duplicate when it
-// matches on email, on LinkedIn URL, or on company domain + name (the
-// no-email/no-LinkedIn case). Matching is normalised: case, "www.",
-// scheme and trailing slashes are ignored.
-function normEmail(v: unknown): string {
-  const s = String(v ?? "").trim().toLowerCase();
-  return s.includes("@") ? s : "";
-}
-function normDomain(v: unknown): string {
-  return String(v ?? "").trim().toLowerCase()
-    .replace(/^https?:\/\//, "").replace(/^www\./, "").split("/")[0] ?? "";
-}
-function normLinkedin(v: unknown): string {
-  return String(v ?? "").trim().toLowerCase()
-    .replace(/^https?:\/\//, "").replace(/^www\./, "").replace(/\/+$/, "");
-}
-function identityKeys(rec: Record<string, any>): string[] {
-  const keys: string[] = [];
-  const email = normEmail(rec.email);
-  if (email) keys.push(`email:${email}`);
-  const linkedin = normLinkedin(rec.linkedin);
-  if (linkedin) keys.push(`linkedin:${linkedin}`);
-  const domain = normDomain(rec.domain);
-  const name = String(rec.person ?? rec.company ?? "").trim().toLowerCase();
-  if (domain && name) keys.push(`domain+name:${domain}|${name}`);
-  return keys;
-}
-
 // Identity keys of every row already stored in the workspace (optionally
 // excluding one table - the copy source, whose rows are the input).
 async function workspaceIdentityKeys(wsId: string, excludeTableId?: string): Promise<Set<string>> {
@@ -85,20 +55,8 @@ async function workspaceIdentityKeys(wsId: string, excludeTableId?: string): Pro
   return keys;
 }
 
-// Split records into the ones to insert and the duplicate count, checking
-// each record against `existing` plus the records accepted before it.
-function dedupeRecords<T extends Record<string, any>>(records: T[], existing: Set<string>): { kept: T[]; skipped: number } {
-  const seen = new Set(existing);
-  const kept: T[] = [];
-  let skipped = 0;
-  for (const rec of records) {
-    const keys = identityKeys(rec);
-    if (keys.length > 0 && keys.some((k) => seen.has(k))) { skipped++; continue; }
-    for (const k of keys) seen.add(k);
-    kept.push(rec);
-  }
-  return { kept, skipped };
-}
+// Split records into the ones to insert and the duplicate count —
+// dedupeRecords lives in lib/dedupe.ts (shared with Find append, AUD-218).
 
 export async function POST(req: Request) {
   const ctx = await getCurrentWorkspace();

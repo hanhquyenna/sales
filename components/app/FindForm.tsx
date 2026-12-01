@@ -254,6 +254,13 @@ export default function FindForm({ kind, variant = "standard" }: { kind: "compan
   const [excludedAddOpen, setExcludedAddOpen] = useState(false);
   const [excludedAddText, setExcludedAddText] = useState("");
   const [creating, setCreating] = useState(false);
+  // AUD-218: save-destination menu (footer) — "Save to new table" /
+  // "Save to existing table", plus the table picker it opens.
+  const [saveDestOpen, setSaveDestOpen] = useState(false);
+  const [saveDestView, setSaveDestView] = useState<"menu" | "tables">("menu");
+  const [tablesList, setTablesList] = useState<Array<{ id: string; name: string; rows: number }>>([]);
+  const [tablesLoaded, setTablesLoaded] = useState(false);
+  const [appendingId, setAppendingId] = useState<string | null>(null);
   const [criteriaOpen, setCriteriaOpen] = useState(true);
   const [criteriaBodyOpen, setCriteriaBodyOpen] = useState(true);
   const [suggestedHidden, setSuggestedHidden] = useState(false);
@@ -788,6 +795,9 @@ export default function FindForm({ kind, variant = "standard" }: { kind: "compan
   const showField = (label: string) => !criteriaQuery || label.toLowerCase().includes(criteriaQuery.toLowerCase());
 
   async function createTable() {
+    // AUD-243: no preview rows, no table — the footer control is disabled
+    // at 0 rows, and this guard covers any other path that reaches here.
+    if (previewRows.length === 0) { push("Nothing to save", "Add filters to find rows first."); return; }
     setCreating(true);
     const res = await fetch("/api/find", {
       method: "POST", headers: { "Content-Type": "application/json" },
@@ -803,6 +813,43 @@ export default function FindForm({ kind, variant = "standard" }: { kind: "compan
     // owns the header/sidebar credit counter) is NOT refetched by a
     // client-side push alone - without this refresh the counter keeps
     // showing the pre-run balance until a manual reload.
+    router.refresh();
+  }
+
+  // AUD-218: "Save to existing table" — Clay's People Continue offers
+  // "Save to new table" / "Save to existing table" (plus "Save to People"
+  // and "Save to workflow", neither of which has a target in this app —
+  // no People table and no workflow feature — so the menu lists only the
+  // two buildable destinations). Appending reuses the decided import
+  // dedup rule (lib/dedupe.ts) against the destination table; only
+  // appended rows are charged, at the decided per-row find price.
+  async function loadTables() {
+    if (tablesLoaded) return;
+    const res = await fetch("/api/tables");
+    const j = await res.json().catch(() => ({}));
+    if (res.ok && Array.isArray(j.tables)) {
+      setTablesList(j.tables.map((t: { id: string; name: string; _count?: { rows?: number } }) => ({ id: t.id, name: t.name, rows: t._count?.rows ?? 0 })));
+      setTablesLoaded(true);
+    }
+  }
+  async function appendToTable(tableId: string, tableName: string) {
+    if (previewRows.length === 0) { push("Nothing to save", "Add filters to find rows first."); return; }
+    setAppendingId(tableId);
+    const res = await fetch("/api/find/append", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ kind, tableId, filters }),
+    });
+    const j = await res.json().catch(() => ({}));
+    setAppendingId(null);
+    setSaveDestOpen(false);
+    if (res.status === 402) { push("Out of credits", "Your balance is not enough to save these rows."); return; }
+    if (!res.ok) { push("Could not save rows", j.error || ""); return; }
+    if (j.added === 0) {
+      push("Already in this table", `All ${j.skipped} ${j.skipped === 1 ? "row is" : "rows are"} already in “${tableName}”. No charge.`);
+    } else {
+      push("Rows saved", `Added ${j.added} ${j.added === 1 ? "row" : "rows"} to “${tableName}”${j.skipped > 0 ? ` (${j.skipped} duplicate ${j.skipped === 1 ? "row" : "rows"} skipped)` : ""}. Charged ${fmtCredits(j.charged)} ${creditWord(j.charged)}.`);
+    }
+    router.push(`/app/tables/${j.tableId}`);
     router.refresh();
   }
 
@@ -1566,9 +1613,60 @@ export default function FindForm({ kind, variant = "standard" }: { kind: "compan
               <div className="text-base font-semibold">{fmtUniverse(count)} matches</div>
               <div className="text-xs text-ink-soft">of {fmtUniverse(universe)} {kind === "companies" ? "companies" : "people"} in the universe · {previewRows.length} {previewRows.length === 1 ? "row" : "rows"} · {fmtCredits(perRow)} credit/row</div>
             </div>
-            <button onClick={createTable} disabled={creating} className="ml-auto flex h-8 items-center rounded-md bg-accent px-4 text-sm font-medium text-white hover:bg-accent-dark disabled:opacity-50">
-              {creating ? "Creating…" : `Create table - ${fmtCredits(starterTotal)} ${creditWord(starterTotal)}`}
-            </button>
+            {/* AUD-218: Clay's Continue is a destination menu — "Save to new
+                table" / "Save to existing table" (Clay's People menu also
+                lists "Save to People" and "Save to workflow"; neither has a
+                target in this app, so they are deliberately not listed).
+                AUD-243: the whole save control is disabled while the
+                preview has 0 rows, so opening the builder can never
+                persist an empty table or a +0 ledger entry. */}
+            <span className="relative ml-auto inline-flex">
+              <button onClick={createTable} disabled={creating || appendingId !== null || previewRows.length === 0} className="flex h-8 items-center rounded-l-md bg-accent px-4 text-sm font-medium text-white hover:bg-accent-dark disabled:opacity-50">
+                {creating ? "Creating…" : `Create table - ${fmtCredits(starterTotal)} ${creditWord(starterTotal)}`}
+              </button>
+              <button type="button" onClick={() => { setSaveDestView("menu"); setSaveDestOpen((v) => !v); if (!saveDestOpen) void loadTables(); }} disabled={creating || appendingId !== null || previewRows.length === 0} aria-expanded={saveDestOpen} aria-haspopup="menu" aria-label="More save options"
+                className="flex h-8 items-center rounded-r-md border-l border-white/30 bg-accent px-2 text-sm font-medium text-white hover:bg-accent-dark disabled:opacity-50">
+                ▾
+              </button>
+              {saveDestOpen && (
+                <>
+                  <span className="fixed inset-0 z-20" onClick={() => setSaveDestOpen(false)} aria-hidden />
+                  <span role="menu" className="absolute bottom-full right-0 z-30 mb-1 w-80 rounded-lg border border-line bg-white py-1 text-sm shadow-lg">
+                    {saveDestView === "menu" ? (
+                      <>
+                        <button type="button" role="menuitem" onClick={() => { setSaveDestOpen(false); void createTable(); }}
+                          className="block w-full px-3 py-2 text-left hover:bg-[#f9f8f6]">
+                          <span className="block font-medium">Save to new table</span>
+                          <span className="mt-0.5 block text-xs text-ink-soft">{fmtCredits(starterTotal)} {creditWord(starterTotal)} · {previewRows.length} {previewRows.length === 1 ? "row" : "rows"}</span>
+                        </button>
+                        <button type="button" role="menuitem" onClick={() => { setSaveDestView("tables"); void loadTables(); }}
+                          className="block w-full px-3 py-2 text-left hover:bg-[#f9f8f6]">
+                          <span className="block font-medium">Save to existing table</span>
+                          <span className="mt-0.5 block text-xs text-ink-soft">Appends the rows · skips rows already in the table · {fmtCredits(perRow)} credit/row</span>
+                        </button>
+                      </>
+                    ) : (
+                      <>
+                        <button type="button" onClick={() => setSaveDestView("menu")}
+                          className="flex w-full items-center gap-1 px-3 py-2 text-left font-medium hover:bg-[#f9f8f6]">
+                          ← Save to existing table
+                        </button>
+                        {tablesList.length === 0 && tablesLoaded && (
+                          <span className="block px-3 py-2 text-ink-soft">No tables yet.</span>
+                        )}
+                        {tablesList.map((t) => (
+                          <button key={t.id} type="button" role="menuitem" disabled={appendingId !== null} onClick={() => void appendToTable(t.id, t.name)}
+                            className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left hover:bg-[#f9f8f6] disabled:opacity-50">
+                            <span className="min-w-0 truncate font-medium">{t.name}</span>
+                            <span className="shrink-0 text-xs text-ink-soft">{appendingId === t.id ? "Saving…" : `${t.rows} ${t.rows === 1 ? "row" : "rows"}`}</span>
+                          </button>
+                        ))}
+                      </>
+                    )}
+                  </span>
+                </>
+              )}
+            </span>
           </div>
         </div>
       </div>

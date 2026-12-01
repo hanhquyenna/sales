@@ -301,7 +301,7 @@ export default function FindPeoplePage() {
                   <div className="text-[11px] font-bold uppercase tracking-[0.14em] text-lime">Pay per result</div>
                   <h2 className="mt-4 text-3xl font-semibold leading-[1.12] tracking-[-0.02em] md:text-4xl">People are cheap to list. Contact details are what you pay for.</h2>
                   <p className="mt-4 text-[16px] leading-relaxed text-white/80">
-                    1 credit = $0.10. Credits come with your plan or in top-up packs, they pay for data actions and upgrades, and a step that finds nothing is always free.
+                    1 credit = $0.10. Credits come with your plan or in top-up packs, they pay for data actions only, and a step that finds nothing is always free.
                   </p>
                   <Link href="/pricing" className="mt-7 inline-flex rounded-full bg-white px-6 py-3 text-[15px] font-semibold text-ink transition">
                     See full pricing <span aria-hidden className="ml-1">→</span>

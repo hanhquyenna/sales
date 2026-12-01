@@ -18,6 +18,12 @@ export async function POST(req: Request) {
   // otherwise filters change the preview count but are ignored by the table.
   // A filter set with no matches creates an empty table and charges 0.
   const rows = filterPreviewRows(kind === "people" ? "people" : "companies", (filters || {}) as Record<string, string | string[] | undefined>);
+  // AUD-243: a search with no matching rows must persist NOTHING — no
+  // empty table, no "+0" credit-history entry, no job. The builder stays
+  // client-side / draft-only until a Create press has rows to save.
+  if (rows.length === 0) {
+    return NextResponse.json({ error: "no_rows", message: "No rows match these filters." }, { status: 400 });
+  }
   const perRow = kind === "people" ? ACTIONS.find_people.credits : ACTIONS.find_company.credits;
   const total = perRow * rows.length;
   const balance = await getBalance(wsId);
