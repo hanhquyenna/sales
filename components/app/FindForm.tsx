@@ -464,6 +464,11 @@ export default function FindForm({ kind, variant = "standard" }: { kind: "compan
     () => filterPreviewRows(kind, filters),
     [kind, filters],
   );
+  // A created table starts with up to 12 rows (the filterPreviewRows cap
+  // in lib/demo - the same call /api/find makes) at the per-row find
+  // price; the footer states that total up front (AUD-202).
+  const perRow = kind === "people" ? ACTIONS.find_people.credits : ACTIONS.find_company.credits;
+  const STARTER_ROWS = 12;
   // The </> view: the real query for this tab - the search kind plus every
   // criterion currently in effect (blank fields are not part of the query).
   const query = useMemo(() => {
@@ -1086,10 +1091,10 @@ export default function FindForm({ kind, variant = "standard" }: { kind: "compan
           <div className="mt-3 flex items-center gap-4 border-t border-line px-1 py-3 text-ink">
             <div>
               <div className="text-base font-semibold">{fmtUniverse(count)} matches</div>
-              <div className="text-xs text-ink-soft">of {fmtUniverse(universe)} {kind === "companies" ? "companies" : "people"} in the universe · creating a table returns 12 rows</div>
+              <div className="text-xs text-ink-soft">of {fmtUniverse(universe)} {kind === "companies" ? "companies" : "people"} in the universe · a new table starts with {STARTER_ROWS} rows · {fmtCredits(STARTER_ROWS * perRow)} {creditWord(STARTER_ROWS * perRow)} total</div>
             </div>
             <button onClick={createTable} disabled={creating} className="ml-auto flex h-8 items-center rounded-md bg-accent px-4 text-sm font-medium text-white hover:bg-accent-dark disabled:opacity-50">
-              {creating ? "Creating…" : `Create table - ${fmtCredits(kind === "people" ? ACTIONS.find_people.credits : ACTIONS.find_company.credits)} credit / row`}
+              {creating ? "Creating…" : `Create table - ${fmtCredits(perRow)} credit / row`}
             </button>
           </div>
         </div>
