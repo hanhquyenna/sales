@@ -222,7 +222,9 @@ export async function runAiWriteJob(
     // takes the honest fallback path (brief-only generic, marked) or
     // fails plainly. Fragments are never saved, never cached, never
     // charged. Fabrication failures follow the same shape: strict
-    // regen once, then the marked generic fallback.
+    // regen once, then the marked generic fallback. The sign-off
+    // gate (rev 00021) extends "complete": a full email that stops
+    // after the body with no sign-off line takes the same path.
     const baseReq = {
       brief: config.brief, mode: config.mode, contextText, lead,
       websiteFacts, exampleEmail: config.exampleEmail || undefined,
@@ -230,27 +232,44 @@ export async function runAiWriteJob(
     const factSources = { lead, contextText, brief: config.brief, websiteFacts };
     const isTruncated = (o: AiWriteOutcome): boolean =>
       o.kind === "hit" && typeof o.finishReason === "string" && o.finishReason !== "STOP";
+    // Sign-off gate (live defect, rev 00021): in full-email mode a
+    // hit that ends after the body with no sign-off line is not a
+    // finished email — the live model returned subject + greeting +
+    // one body sentence and stopped, and the runner stored it as a
+    // completed write. The detection mirrors the acceptance gate's
+    // own completeness check (gate/run-gate.mjs, assessWritten): the
+    // same sign-off pattern, tested on the body after the Subject
+    // line is stripped. Treated exactly like a truncation: one
+    // regen, then the honest fallback path. Snippet mode is exempt —
+    // a snippet is not a full email and carries no sign-off.
+    const SIGNOFF_RE = /(best( regards)?|regards|thanks|thank you|cheers|talk soon|kind regards)/i;
+    const lacksSignoff = (o: AiWriteOutcome): boolean => {
+      if (config.mode !== "email" || o.kind !== "hit") return false;
+      const body = o.text.replace(/^subject:[^\n]*(\n+|$)/i, "").trim();
+      return !SIGNOFF_RE.test(body);
+    };
+    const isIncomplete = (o: AiWriteOutcome): boolean => isTruncated(o) || lacksSignoff(o);
 
     async function generateComplete(req: AiWriteRequest): Promise<AiWriteOutcome> {
       const first = await adapter.generate(req);
-      if (first.kind !== "hit" || !isTruncated(first)) return first;
-      await log(row, 2, AI_WRITE_VENDOR, "error", "truncated_response");
-      return adapter.generate({ ...req, boostBudget: true });
+      if (first.kind !== "hit" || !isIncomplete(first)) return first;
+      await log(row, 2, AI_WRITE_VENDOR, "error", isTruncated(first) ? "truncated_response" : "missing_signoff");
+      return adapter.generate({ ...req, boostBudget: true, ...(lacksSignoff(first) ? { signoffReminder: true } : {}) });
     }
 
     // The brief-only generic version, marked as fallback, charged 0,
     // never cached. Returns "saved" when it landed; otherwise the
-    // outcome that prevented it (an error, or a still-truncated hit).
-    async function saveGenericFallback(reason: "fabrication" | "truncated"): Promise<"saved" | AiWriteOutcome> {
+    // outcome that prevented it (an error, or a still-incomplete hit).
+    async function saveGenericFallback(reason: "fabrication" | "truncated" | "signoff"): Promise<"saved" | AiWriteOutcome> {
       const generic = await generateComplete({ brief: config.brief, mode: config.mode, contextText: "", lead: {}, genericOnly: true });
-      if (generic.kind !== "hit" || isTruncated(generic)) return generic;
-      await log(row, 3, AI_WRITE_VENDOR, "skipped", reason === "fabrication" ? "fabrication_fallback" : "truncated_fallback");
+      if (generic.kind !== "hit" || isIncomplete(generic)) return generic;
+      await log(row, 3, AI_WRITE_VENDOR, "skipped", reason === "fabrication" ? "fabrication_fallback" : reason === "truncated" ? "truncated_fallback" : "signoff_fallback");
       await save(row, {
         status: "not_found",
         result: {
           status: "fallback",
           value: generic.text,
-          payload: { fallback: true, ...(reason === "fabrication" ? { fabrication: true } : { truncated: true }), text: generic.text },
+          payload: { fallback: true, ...(reason === "fabrication" ? { fabrication: true } : reason === "truncated" ? { truncated: true } : { missingSignoff: true }), text: generic.text },
           supplier: AI_WRITE_VENDOR, demo: !!generic.demo, costUsd: 0,
         },
         customerCharge: 0,
@@ -259,20 +278,21 @@ export async function runAiWriteJob(
     }
 
     let outcome = await generateComplete(baseReq);
-    if (outcome.kind === "hit" && isTruncated(outcome)) {
-      const fb = await saveGenericFallback("truncated");
+    if (outcome.kind === "hit" && isIncomplete(outcome)) {
+      const reason = isTruncated(outcome) ? "truncated" : "signoff";
+      const fb = await saveGenericFallback(reason);
       if (fb === "saved") return;
       if (fb.kind === "error") {
         outcome = fb;
       } else {
-        await failRow(row, "ai_truncated", "truncated_response");
+        await failRow(row, reason === "truncated" ? "ai_truncated" : "ai_missing_signoff", reason === "truncated" ? "truncated_response" : "missing_signoff");
         return;
       }
     }
     if (outcome.kind === "hit" && !checkFabrication(outcome.text, factSources).ok) {
       await log(row, 2, AI_WRITE_VENDOR, "error", "fabrication_check");
       const retry = await generateComplete({ ...baseReq, strictMode: true });
-      if (retry.kind === "hit" && !isTruncated(retry) && checkFabrication(retry.text, factSources).ok) {
+      if (retry.kind === "hit" && !isIncomplete(retry) && checkFabrication(retry.text, factSources).ok) {
         outcome = retry;
       } else if (retry.kind === "error") {
         outcome = retry;
@@ -282,7 +302,7 @@ export async function runAiWriteJob(
         if (fb.kind === "error") {
           outcome = fb;
         } else {
-          await failRow(row, "ai_truncated", "truncated_response");
+          await failRow(row, isTruncated(fb) ? "ai_truncated" : "ai_missing_signoff", isTruncated(fb) ? "truncated_response" : "missing_signoff");
           return;
         }
       }

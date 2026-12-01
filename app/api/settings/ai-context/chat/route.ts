@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { getSettingsContext } from "@/lib/settings";
 import { parseSections, type AiSection } from "@/lib/ai-context-draft";
 import { buildPlatformAi } from "@/lib/ai-vertex";
-import { parseRefineModelOutput } from "@/lib/refine-parse";
+import { answerRefineChat } from "@/lib/refine-parse";
 
 // AUD-277 — "Refine your context" chat. POST { messages, attachment? }
 // -> { configured, reply?, proposals? }.
@@ -25,23 +25,13 @@ interface ChatMessage {
   text: string;
 }
 
-interface ChatProposal {
-  id: string;
-  action: "replace_section" | "add_subsection" | "replace_subsection";
-  sectionId: string;
-  sectionTitle: string;
-  subsectionId?: string;
-  subsectionTitle?: string;
-  title?: string; // for add_subsection: the new subsection's title
-  body: string;
-}
-
 const SYSTEM = [
   "You are the refine assistant inside BeeBlast's Knowledge Hub. You help the user sharpen the business context their workspace runs on.",
   "You may propose concrete edits to the hub sections listed in the prompt: replace a section's body, add a subsection to a section, or replace a subsection's body.",
   "Ground every proposal in what the user asked for, the attached document, and the existing hub content. Never invent facts about the business (no made-up numbers, customers, claims or dates).",
   "Respond with JSON only, in exactly this shape: {\"reply\": \"<short plain-language answer>\", \"proposals\": [{\"action\": \"replace_section\" | \"add_subsection\" | \"replace_subsection\", \"section\": \"<exact section title>\", \"subsection\": \"<exact subsection title, for replace_subsection>\", \"title\": \"<new subsection title, for add_subsection>\", \"body\": \"<the full proposed text>\"}]}",
   "Use an empty proposals array when the user is only asking a question. Keep the reply short.",
+  "Nothing is ever applied by you: when you propose edits, the reply must present them as drafts for the user's review — never say an edit has been made, applied or saved.",
 ].join("\n");
 
 function sectionsPrompt(sections: AiSection[]): string {
@@ -96,61 +86,31 @@ export async function POST(req: Request) {
     "\nRespond with JSON only, in the shape described in your instructions.",
   ].filter(Boolean).join("\n");
 
-  const out = await ai.generateText({ system: SYSTEM, user, maxOutputTokens: 2000, temperature: 0.4 });
-  if (out.kind !== "hit") {
-    return NextResponse.json({ error: "The refine assistant couldn't answer just now. Try again." }, { status: 502 });
-  }
-
-  // Parse the model's answer through the one strict gate
-  // (lib/refine-parse.ts): fences stripped, the JSON span extracted,
-  // the { reply, proposals } shape validated. If the answer cannot
-  // be read, retry ONCE with a strict-format instruction; if it still
-  // cannot be read, answer with a plain honest error. Raw model text
-  // — above all raw JSON — is NEVER returned as the chat reply (the
-  // rev 00017 live defect: the user was shown the JSON itself and no
-  // Apply/Discard controls existed).
-  let parsed = parseRefineModelOutput(out.text);
-  if (!parsed) {
-    const retry = await ai.generateText({
-      system: SYSTEM,
-      user: `${user}\n\nIMPORTANT: your previous reply could not be read. Reply with ONLY the JSON object in the exact shape described — no prose before or after it, no markdown fences.`,
-      maxOutputTokens: 2000,
-      temperature: 0.2,
-    });
-    if (retry.kind === "hit") parsed = parseRefineModelOutput(retry.text);
-    if (!parsed) {
-      return NextResponse.json(
-        { error: "The refine assistant's reply couldn't be shaped into edits this time — nothing was changed. Try again." },
-        { status: 502 },
-      );
+  // The guarded exchange lives in lib/refine-parse.ts
+  // (answerRefineChat): the model's text becomes a chat answer only
+  // through its strict parse (fences stripped, the JSON span
+  // extracted, the { reply, proposals } shape validated — raw model
+  // text, above all raw JSON, is NEVER the reply), proposals are
+  // validated against the workspace's real sections, and the
+  // false-success guard (rev 00021: a reply claiming an edit with
+  // zero proposals behind it) retries once with a corrective
+  // instruction before settling on an honest no-edit reply. This
+  // route only maps the exchange's two error stages onto the
+  // existing honest copy.
+  const result = await answerRefineChat({
+    generate: (u, temperature) => ai.generateText({ system: SYSTEM, user: u, maxOutputTokens: 2000, temperature }),
+    user,
+    latestUserText: messages[messages.length - 1].text,
+    sections,
+  });
+  if (result.kind === "error") {
+    if (result.stage === "generate") {
+      return NextResponse.json({ error: "The refine assistant couldn't answer just now. Try again." }, { status: 502 });
     }
+    return NextResponse.json(
+      { error: "The refine assistant's reply couldn't be shaped into edits this time — nothing was changed. Try again." },
+      { status: 502 },
+    );
   }
-  const reply = parsed.reply || "Here are the edits I drafted — review them below before applying anything.";
-  const rawProposals: unknown[] = parsed.proposals;
-
-  const proposals: ChatProposal[] = [];
-  for (const raw of rawProposals.slice(0, 5)) {
-    if (!raw || typeof raw !== "object") continue;
-    const p = raw as Record<string, unknown>;
-    const action = p.action;
-    const sectionTitle = typeof p.section === "string" ? p.section : "";
-    const section = sections.find((s) => s.title.toLowerCase() === sectionTitle.toLowerCase());
-    const propBody = typeof p.body === "string" ? p.body.trim().slice(0, 5000) : "";
-    if (!section || !propBody) continue;
-    if (action === "replace_section") {
-      proposals.push({ id: `prop-${proposals.length}-${Date.now()}`, action, sectionId: section.id, sectionTitle: section.title, body: propBody });
-    } else if (action === "add_subsection") {
-      const title = typeof p.title === "string" ? p.title.trim().slice(0, 100) : "";
-      if (!title) continue;
-      if ((section.subsections?.length ?? 0) >= 10) continue;
-      proposals.push({ id: `prop-${proposals.length}-${Date.now()}`, action, sectionId: section.id, sectionTitle: section.title, title, body: propBody });
-    } else if (action === "replace_subsection") {
-      const subTitle = typeof p.subsection === "string" ? p.subsection : "";
-      const sub = (section.subsections ?? []).find((x) => x.title.toLowerCase() === subTitle.toLowerCase());
-      if (!sub) continue;
-      proposals.push({ id: `prop-${proposals.length}-${Date.now()}`, action, sectionId: section.id, sectionTitle: section.title, subsectionId: sub.id, subsectionTitle: sub.title, body: propBody });
-    }
-  }
-
-  return NextResponse.json({ configured: true, reply, proposals });
+  return NextResponse.json({ configured: true, reply: result.reply, proposals: result.proposals });
 }

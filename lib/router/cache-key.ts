@@ -10,8 +10,13 @@ export function cacheKeyFor(action: RouterActionKey, input: RowInput): string {
   // 00017 stored as finished writes and then replayed as cache hits.
   // Only complete, fabrication-checked texts enter the cache now, and
   // the version bump makes every v1 entry unreachable.
+  // v3: the v2 namespace could hold sign-off-less "full emails" that
+  // rev 00021 stored before the sign-off gate existed (subject +
+  // greeting + body, then it just stopped). A cache hit bypasses
+  // generation, so the bump makes every v2 entry unreachable rather
+  // than letting the old shape replay.
   if (action === "ai_write") {
-    return `ai_write:v2:digest:${input.aiCacheKey ?? "none"}`;
+    return `ai_write:v3:digest:${input.aiCacheKey ?? "none"}`;
   }
   const identityKey =
     action === "enrich_company"

@@ -54,6 +54,18 @@
 //  S21 refine chat parse: the exact live raw-JSON output (bare and
 //      fenced) parses into reply + proposals; prose, truncated JSON
 //      and wrong shapes are rejected so raw JSON can never render
+//  S22 ai_write sign-off gate: a full email that stops after the
+//      body with no sign-off line (live rev 00021) is never stored
+//      as written — the reminder regen recovers it, a never-signing
+//      adapter ends in the marked fallback or an honest failed cell;
+//      snippet mode is exempt; the gate's own completeness heuristic
+//      (run-gate.mjs assessWritten) is run against the fixtures
+//  S23 refine false-success guard: an edit instruction answered
+//      with a completion claim and zero VALID proposals (reply-only
+//      JSON, or every proposal dropped in validation — live rev
+//      00021) triggers the corrective retry; a claim that survives
+//      it is replaced by the honest no-edit reply; a pure question's
+//      reply-only answer passes through untouched
 //
 // Run:  DATABASE_URL="file:/tmp/router-harness.db" npm run harness:router
 // (the npm script regenerates the Prisma client and compiles first).
@@ -1199,6 +1211,132 @@ async function main() {
     check("the marked fallback is not cached either: the next run writes fresh", sarahRetry.rows[0].status === "found" && cellOf(sarahRetry.rows[0]).value === COMPLETE, `status=${sarahRetry.rows[0].status}`);
   }
 
+  // ---- S22: ai_write sign-off gate (live rev 00021 defect) ------------------------------
+  // Live evidence: with billing fixed the model wrote all 3 rows,
+  // but every "full email" was subject + greeting + one body
+  // sentence and then stopped — no sign-off. finishReason was STOP,
+  // so the truncation gate passed them and they were stored as
+  // finished writes. These checks drive runAiWriteJob in EMAIL mode
+  // with stub adapters returning exactly that shape.
+  console.log("== S22 ai_write sign-off gate ==");
+  {
+    // The gate's own completeness heuristic (gate/run-gate.mjs,
+    // assessWritten), replicated exactly apart from its known-live-
+    // fragments list: the fixtures must score the way the gate will
+    // score them after deploy.
+    const FRAGMENTS: string[] = [];
+    function gateAssess(text: string, personName: string, company: string) {
+      const t = String(text ?? "").trim();
+      if (!t) return { ok: false, why: "empty text" };
+      if (FRAGMENTS.some((f) => t === f)) return { ok: false, why: "known live fragment, verbatim" };
+      const body = t.replace(/^subject:[^\n]*(\n+|$)/i, "").trim();
+      const sentences = (body.match(/[.!?]+(?=\s|$)/g) || []).length;
+      const greeting = /^(hi|hello|dear)\b/i.test(body);
+      const signoff = /(best( regards)?|regards|thanks|thank you|cheers|talk soon|kind regards)/i.test(body);
+      const shape = greeting && signoff;
+      const endsClean = /[.!?…]["')\]]?$/.test(body) || shape;
+      const firstName = (personName || "").split(" ")[0];
+      const names = !!((firstName && t.includes(firstName)) || (company && t.toLowerCase().includes(company.toLowerCase())));
+      const ok = (sentences >= 2 || shape) && endsClean && names;
+      return { ok, why: `sentences=${sentences} greeting=${greeting} signoff=${signoff} endsClean=${endsClean} namesPersonOrCompany=${names}` };
+    }
+
+    const NOSIGN = [
+      "Subject: A quick idea for Atkinson Construction",
+      "",
+      "Hi George,",
+      "",
+      "I'm reaching out from BeeBlast to see if Atkinson Construction is currently looking for fresh lead data, and if you'd be open to a brief conversation this week.",
+    ].join("\n");
+    const SIGNED = [
+      "Subject: A quick idea for Atkinson Construction",
+      "",
+      "Hi George,",
+      "",
+      "I'm reaching out from BeeBlast — we bring one hot lunch a day to offices like yours, with no ordering admin for your team. Worth a quick chat this week?",
+      "",
+      "Best regards,",
+      "BeeBlast",
+    ].join("\n");
+    check("gate heuristic: the sign-off-less fixture FAILS (the live rev 00021 shape)", !gateAssess(NOSIGN, "George Atkinson", "Atkinson Construction").ok, gateAssess(NOSIGN, "George Atkinson", "Atkinson Construction").why);
+    check("gate heuristic: the signed fixture PASSES", gateAssess(SIGNED, "George Atkinson", "Atkinson Construction").ok, gateAssess(SIGNED, "George Atkinson", "Atkinson Construction").why);
+
+    const emailCfg = aiConfig();
+    const georgeData = { person: "George Atkinson", company: "Atkinson Construction", domain: "atkinson.example", title: "Director" };
+
+    // recovers when the regen carries the sign-off reminder: the
+    // signed text is stored verbatim, the unsigned one nowhere
+    const stubSignState = { reminders: [] as boolean[] };
+    const stubSign = {
+      name: "AI writing",
+      available: () => true,
+      generate: async (req: { signoffReminder?: boolean }) => {
+        stubSignState.reminders.push(!!req.signoffReminder);
+        return { kind: "hit" as const, text: req.signoffReminder ? SIGNED : NOSIGN, finishReason: "STOP" };
+      },
+    };
+    const balBeforeSign = await balance();
+    const signRun = await runAiJob([aiInput(georgeData, emailCfg)], { config: emailCfg, contextText: aiCtx }, { adapter: stubSign });
+    const signCell = cellOf(signRun.rows[0]);
+    check("sign-off-less email is NOT stored: the reminder regen's signed text is the result, verbatim", signCell.status === "written" && signCell.value === SIGNED, JSON.stringify(signCell).slice(0, 200));
+    check("the regen carried the sign-off reminder", stubSignState.reminders.length === 2 && stubSignState.reminders[0] === false && stubSignState.reminders[1] === true, JSON.stringify(stubSignState.reminders));
+    check("missing sign-off was logged (missing_signoff)", (await logsFor(signRun.jobId)).some((l) => l.fallbackReason === "missing_signoff"));
+    check("sign-off path charged 0", signRun.rows[0].customerCharge === 0 && round2(balBeforeSign - (await balance())) === 0);
+    const signCached = await runAiJob([aiInput(georgeData, emailCfg)], { config: emailCfg, contextText: aiCtx }, { adapter: stubSign });
+    check("re-run serves the signed text from cache, not the unsigned one", signCached.rows[0].status === "cached" && cellOf(signCached.rows[0]).value === SIGNED, `status=${signCached.rows[0].status}`);
+
+    // lead generations never sign, but the brief-only generic does:
+    // the marked fallback (payload.missingSignoff), never a silent
+    // sign-off-less "written" cell
+    const GENERIC_SIGNED = [
+      "Subject: A quick idea",
+      "",
+      "Hi there,",
+      "",
+      "We bring one hot lunch a day to offices like yours, with no ordering admin for your team. Worth a quick chat this week?",
+      "",
+      "Best regards,",
+    ].join("\n");
+    const stubGenericSigns = {
+      name: "AI writing",
+      available: () => true,
+      generate: async (req: { genericOnly?: boolean }) => req.genericOnly
+        ? { kind: "hit" as const, text: GENERIC_SIGNED, finishReason: "STOP" }
+        : { kind: "hit" as const, text: NOSIGN, finishReason: "STOP" },
+    };
+    const priyaData = { person: "Priya Shah", company: "Shah Logistics", domain: "shahlogistics.example", title: "Manager" };
+    const fbSign = await runAiJob([aiInput(priyaData, emailCfg)], { config: emailCfg, contextText: aiCtx }, { adapter: stubGenericSigns });
+    const fbSignCell = cellOf(fbSign.rows[0]);
+    check("never-signing lead + signed generic -> marked fallback (missingSignoff), charged 0", fbSignCell.status === "fallback" && fbSignCell.payload?.fallback === true && fbSignCell.payload?.missingSignoff === true && fbSignCell.value === GENERIC_SIGNED && fbSign.rows[0].customerCharge === 0, JSON.stringify(fbSignCell).slice(0, 200));
+
+    // nothing ever signs, not even the generic: the row fails
+    // plainly with ai_missing_signoff — no text is stored at all
+    const stubNeverSigns = {
+      name: "AI writing",
+      available: () => true,
+      generate: async () => ({ kind: "hit" as const, text: NOSIGN, finishReason: "STOP" }),
+    };
+    const tomData = { person: "Tom Becker", company: "Becker Roofing", domain: "beckerroofing.example", title: "Owner" };
+    const neverSign = await runAiJob([aiInput(tomData, emailCfg)], { config: emailCfg, contextText: aiCtx }, { adapter: stubNeverSigns });
+    const neverSignCell = cellOf(neverSign.rows[0]);
+    check("never-signing adapter -> failed cell (ai_missing_signoff), no text, charged 0", neverSignCell.status === "failed" && neverSignCell.payload?.error === "ai_missing_signoff" && neverSignCell.value === "" && neverSign.rows[0].customerCharge === 0, JSON.stringify(neverSignCell).slice(0, 200));
+
+    // snippet mode is exempt: a complete snippet carries no
+    // sign-off and is stored as-is, with no regen at all
+    const SNIPPET = "Hi Nina — BeeBlast brings one hot lunch a day to offices like Petrova Design. Worth a quick chat this week?";
+    const stubSnippetState = { calls: 0 };
+    const stubSnippet = {
+      name: "AI writing",
+      available: () => true,
+      generate: async () => { stubSnippetState.calls++; return { kind: "hit" as const, text: SNIPPET, finishReason: "STOP" }; },
+    };
+    const snipCfg2 = aiConfig({ mode: "snippet" });
+    const ninaData = { person: "Nina Petrova", company: "Petrova Design", domain: "petrova.example", title: "Founder" };
+    const snipRun = await runAiJob([aiInput(ninaData, snipCfg2)], { config: snipCfg2, contextText: aiCtx }, { adapter: stubSnippet });
+    const snipCell = cellOf(snipRun.rows[0]);
+    check("snippet mode: a sign-off-less complete snippet is stored verbatim, no regen", snipCell.status === "written" && snipCell.value === SNIPPET && stubSnippetState.calls === 1, `status=${snipCell.status} calls=${stubSnippetState.calls}`);
+  }
+
   // ---- S21: refine chat output parse (live rev 00017 defect) -------------------------------
   // The exact raw JSON the live refine chat rendered as a code block
   // must parse into reply + proposals; anything unreadable must be
@@ -1221,6 +1359,92 @@ async function main() {
     check("refine parse: empty reply with no proposals is not an answer", parseRefineModelOutput(`{"reply": "", "proposals": []}`) === null);
     const replyOnly = parseRefineModelOutput(`{"reply": "Your ICP targets offices with 10 to 50 staff."}`);
     check("refine parse: a reply-only answer parses with zero proposals", !!replyOnly && replyOnly.proposals.length === 0);
+  }
+
+  // ---- S23: refine false-success guard (live rev 00021 defect) -----------------------------
+  // Live evidence: the instruction "Trim the company description
+  // down by one sentence." was answered {"reply": "I have removed
+  // the first sentence from the Company Description.", "proposals":
+  // []} — the chat claimed the edit, no Apply/Discard ever rendered,
+  // nothing was applied. The guard (answerRefineChat, the exact
+  // function the route delegates to) is driven here with stub
+  // generators returning the live shapes.
+  console.log("== S23 refine false-success guard ==");
+  {
+    const { answerRefineChat, isEditInstruction, claimsCompletedEdit, REFINE_NO_EDIT_REPLY } = await import("../lib/refine-parse");
+    const { parseSections } = await import("../lib/ai-context-draft");
+    const sections = parseSections(JSON.stringify([
+      { id: "company-description", title: "Company Description", body: "We could not reach your website to read it. Add a short description of what Your Company sells and who it serves.", source: "draft", updatedAt: "2026-12-01T00:00:00.000Z" },
+      { id: "ideal-customer-profile", title: "Ideal Customer Profile", body: "Offices with 10 to 50 staff.", source: "draft", updatedAt: "2026-12-01T00:00:00.000Z" },
+    ]));
+    check("refine guard fixtures: the sections parse", sections.length === 2 && sections[0].title === "Company Description");
+
+    const CLAIM_NO_PROPOSALS = `{"reply": "I have removed the first sentence from the Company Description.", "proposals": []}`;
+    const CLAIM_BAD_ACTION = `{"reply": "I have removed the first sentence from the Company Description.", "proposals": [{"action": "edit_section", "section": "Company Description", "body": "Add a short description of what Your Company sells and who it serves."}]}`;
+    const GOOD_PROPOSAL = `{"reply": "Here's a trimmed draft of the Company Description — review it below before applying anything.", "proposals": [{"action": "replace_section", "section": "Company Description", "body": "Add a short description of what Your Company sells and who it serves."}]}`;
+    const TRIM = "Trim the company description down by one sentence.";
+
+    const stubGen = (answers: Array<{ kind: "hit"; text: string } | { kind: "error"; message: string }>) => {
+      const state = { calls: [] as Array<{ user: string; temperature: number }> };
+      const generate = async (user: string, temperature: number) => {
+        state.calls.push({ user, temperature });
+        return answers[Math.min(state.calls.length - 1, answers.length - 1)];
+      };
+      return { generate, state };
+    };
+    const hit = (text: string) => ({ kind: "hit" as const, text });
+
+    check("detector: the gate instruction is edit-shaped", isEditInstruction(TRIM) === true);
+    check("detector: a pure question is not edit-shaped", isEditInstruction("What does my Ideal Customer Profile say?") === false);
+    check("detector: the live reply claims a completed edit", claimsCompletedEdit("I have removed the first sentence from the Company Description.") === true && claimsCompletedEdit("I've trimmed the company description down by one sentence.") === true);
+    check("detector: a draft-for-review reply claims nothing", claimsCompletedEdit("Here's a trimmed draft of the Company Description — review it below before applying anything.") === false);
+
+    // hole 1: reply-only claim -> corrective retry -> a real proposal
+    const case1 = stubGen([hit(CLAIM_NO_PROPOSALS), hit(GOOD_PROPOSAL)]);
+    const r1 = await answerRefineChat({ generate: case1.generate, user: "PROMPT", latestUserText: TRIM, sections });
+    check("guard: a reply-only claim triggers the corrective retry", r1.kind === "ok" && case1.state.calls.length === 2 && case1.state.calls[1].user.includes("proposed no usable edit"), `calls=${case1.state.calls.length}`);
+    check("guard: the corrective answer's proposal is what the user gets", r1.kind === "ok" && r1.proposals.length === 1 && r1.proposals[0].action === "replace_section" && r1.proposals[0].sectionTitle === "Company Description", r1.kind === "ok" ? JSON.stringify(r1.proposals).slice(0, 160) : r1.stage);
+
+    // hole 2: the only proposal is dropped in validation (unknown
+    // action) -> the same corrective path fires
+    const case2 = stubGen([hit(CLAIM_BAD_ACTION), hit(GOOD_PROPOSAL)]);
+    const r2 = await answerRefineChat({ generate: case2.generate, user: "PROMPT", latestUserText: TRIM, sections });
+    check("guard: all-proposals-dropped also triggers the corrective retry", r2.kind === "ok" && case2.state.calls.length === 2 && r2.proposals.length === 1, `calls=${case2.state.calls.length}`);
+
+    // the claim survives the corrective retry -> the platform's
+    // honest no-edit reply replaces it; the claim never surfaces
+    const case3 = stubGen([hit(CLAIM_NO_PROPOSALS), hit(CLAIM_NO_PROPOSALS)]);
+    const r3 = await answerRefineChat({ generate: case3.generate, user: "PROMPT", latestUserText: TRIM, sections });
+    check("guard: a surviving claim is replaced by the honest no-edit reply", r3.kind === "ok" && r3.reply === REFINE_NO_EDIT_REPLY && r3.proposals.length === 0 && !r3.reply.includes("I have removed"), r3.kind === "ok" ? r3.reply.slice(0, 120) : r3.stage);
+
+    // the corrective generation itself fails -> still the honest
+    // reply, never the original claim
+    const case4 = stubGen([hit(CLAIM_NO_PROPOSALS), { kind: "error", message: "vertex_http_500" }]);
+    const r4 = await answerRefineChat({ generate: case4.generate, user: "PROMPT", latestUserText: TRIM, sections });
+    check("guard: a failed corrective still answers honestly (no claim, no proposals)", r4.kind === "ok" && r4.reply === REFINE_NO_EDIT_REPLY && r4.proposals.length === 0);
+
+    // a genuine clarifying question from the corrective answer is a
+    // legitimate reply to an edit instruction — it passes through
+    const case5 = stubGen([hit(CLAIM_NO_PROPOSALS), hit(`{"reply": "Which sentence should I remove — the first one, about the website, or a different one?", "proposals": []}`)]);
+    const r5 = await answerRefineChat({ generate: case5.generate, user: "PROMPT", latestUserText: TRIM, sections });
+    check("guard: a clarifying question passes through (claims nothing, applies nothing)", r5.kind === "ok" && r5.reply.startsWith("Which sentence should I remove") && r5.proposals.length === 0, r5.kind === "ok" ? r5.reply.slice(0, 80) : r5.stage);
+
+    // a pure question's reply-only answer is untouched: one call,
+    // the model's reply verbatim, zero proposals
+    const case6 = stubGen([hit(`{"reply": "Your Ideal Customer Profile targets offices with 10 to 50 staff.", "proposals": []}`)]);
+    const r6 = await answerRefineChat({ generate: case6.generate, user: "PROMPT", latestUserText: "What does my Ideal Customer Profile say?", sections });
+    check("guard: a pure question's reply-only answer passes through unchanged", r6.kind === "ok" && r6.reply === "Your Ideal Customer Profile targets offices with 10 to 50 staff." && r6.proposals.length === 0 && case6.state.calls.length === 1, `calls=${case6.state.calls.length}`);
+
+    // the rev 00017 path is preserved: unreadable prose first, the
+    // strict-format retry recovers a real proposal
+    const case7 = stubGen([hit("I trimmed it for you — all done!"), hit(GOOD_PROPOSAL)]);
+    const r7 = await answerRefineChat({ generate: case7.generate, user: "PROMPT", latestUserText: TRIM, sections });
+    check("guard: unparseable prose still recovers via the strict-format retry", r7.kind === "ok" && r7.proposals.length === 1 && case7.state.calls.length === 2 && case7.state.calls[1].user.includes("could not be read"), `calls=${case7.state.calls.length}`);
+
+    // transport failure on the first call keeps the generate stage
+    const case8 = stubGen([{ kind: "error", message: "vertex_http_500" }]);
+    const r8 = await answerRefineChat({ generate: case8.generate, user: "PROMPT", latestUserText: TRIM, sections });
+    check("guard: a first-call transport failure stays the generate error stage", r8.kind === "error" && r8.stage === "generate");
   }
 
   // ---- S14: ledger reconciliation ---------------------------------------------------------

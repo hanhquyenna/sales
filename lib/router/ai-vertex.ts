@@ -52,6 +52,11 @@ export interface AiWriteRequest {
   // off (finishReason other than STOP). The adapter answers with a
   // much larger output budget. A cut-off text is never a result.
   boostBudget?: boolean;
+  // Sign-off regen: set when the previous full-email generation came
+  // back complete but with no sign-off line (live rev 00021 defect).
+  // A reminder is added demanding the sign-off structure; a full
+  // email without one is not a finished email (runner's gate).
+  signoffReminder?: boolean;
   // Amendment 3: brief-only generic version (the fallback after a
   // second fabrication-check failure): no lead data is passed at all.
   genericOnly?: boolean;
@@ -87,7 +92,7 @@ function buildPrompt(req: AiWriteRequest): { system: string; user: string } {
         "You write outreach messages for a B2B sales team.",
         "Write a GENERIC version of the message from the brief alone. Address no specific person or company, and make no specific claims — no numbers, no customer names, no results, no dates.",
         req.mode === "email"
-          ? "Output one full email: a subject line, then a body of at most 120 words. Plain human tone, no hype words, one clear call to action."
+          ? "Output one full email: a subject line, then a body of at most 120 words. End it with a sign-off line — \"Best regards,\" — with nothing after it. Plain human tone, no hype words, one clear call to action."
           : "Output 1–3 sentences only. Plain human tone, no hype words, one clear call to action.",
         "Output only the message text — no commentary, no explanations, no chain-of-thought.",
       ].join("\n"),
@@ -101,7 +106,7 @@ function buildPrompt(req: AiWriteRequest): { system: string; user: string } {
     "- Use ONLY facts present in the fact block below. Never invent numbers, customers, results, dates, funding, or claims about the prospect or their company.",
     "- If the personalisation material is thin, write a strong brief-based message WITHOUT specific claims instead of inventing them.",
     req.mode === "email"
-      ? "- Output one full email: a subject line, then a body of at most 120 words. Plain human tone, no hype words, one clear call to action."
+      ? "- Output one full email with this exact structure: a subject line, a greeting, a body of at most 120 words, and a sign-off. The sign-off is the last two lines: \"Best regards,\" then the sender's company name exactly as named in the sender context above it; if the context names no sender company, the sign-off is \"Best regards,\" alone. Never sign with a person's name — no sender's name is given — and never use a bracketed placeholder. Plain human tone, no hype words, one clear call to action."
       : "- Output 1–3 sentences only — a snippet that can be dropped into an email. Plain human tone, no hype words, one clear call to action.",
     "- Output only the message text — no commentary, no explanations, no chain-of-thought, no placeholders in [brackets].",
   ].join("\n");
@@ -118,6 +123,9 @@ function buildPrompt(req: AiWriteRequest): { system: string; user: string } {
       : "",
     req.strictMode
       ? "IMPORTANT: your previous draft contained facts that are not in the fact block. Rewrite it using ONLY the facts above — remove every number, name or claim that does not appear in the fact block or the brief."
+      : "",
+    req.signoffReminder
+      ? "IMPORTANT: your previous draft was a full email that ended without a sign-off. End this one with the sign-off: \"Best regards,\" followed by the sender's company name from the context above, or \"Best regards,\" alone if the context names none. No person's name, no placeholder."
       : "",
   ].filter(Boolean).join("\n\n");
   return { system, user };
@@ -304,10 +312,17 @@ class DoubleAiWriteAdapter implements AiWriteAdapter {
       return { kind: "hit", text: `Hi ${fragName}, I'm reaching`, demo: true, finishReason: "MAX_TOKENS" };
     }
     const briefSentence = (req.brief.split(/(?<=[.!?])\s/)[0] || req.brief).trim().slice(0, 160);
+    // Sign-off triggers (harness/walk-only): reproduce the live rev
+    // 00021 defect — a complete full email that simply stops after
+    // the body, no sign-off line. "ainosign" drops it until the
+    // runner regens with the sign-off reminder; "ainosignalways"
+    // never writes one, so only the honest fallback / failed end is
+    // reachable.
+    const dropSignoff = req.mode === "email" && (haystack.includes("ainosignalways") || (haystack.includes("ainosign") && !req.signoffReminder));
     if (req.genericOnly) {
       const text = req.mode === "snippet"
         ? `${briefSentence} Worth a quick chat this week?`
-        : [`Subject: A quick idea`, "", "Hi there,", "", briefSentence, "", "Open to a short call this week to see if it fits?", "", "Best regards"].join("\n");
+        : [`Subject: A quick idea`, "", "Hi there,", "", briefSentence, "", "Open to a short call this week to see if it fits?", ...(dropSignoff ? [] : ["", "Best regards"])].join("\n");
       return { kind: "hit", text, demo: true, finishReason: "STOP" };
     }
     // Fabrication-check triggers (deterministic, harness-only):
@@ -339,8 +354,7 @@ class DoubleAiWriteAdapter implements AiWriteAdapter {
       ...(inventsNumber ? ["", "We helped 47 similar companies last year."] : []),
       "",
       "Open to a short call this week to see if it fits?",
-      "",
-      "Best regards",
+      ...(dropSignoff ? [] : ["", "Best regards"]),
     ];
     return { kind: "hit", text: lines.join("\n"), demo: true, finishReason: "STOP" };
   }

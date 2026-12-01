@@ -1268,7 +1268,7 @@ function OutcomeSection({ section }: { section: OutcomeSectionView }) {
       <div className="flex flex-wrap items-center gap-2">
         <h2 className="text-lg font-semibold">{section.label}</h2>
         <span className="rounded-full bg-cream px-2.5 py-0.5 text-[11px] font-semibold ring-1 ring-line">
-          We charge {fmt(section.sellCredits)} credits · {section.actionKey === "upgrade_call" ? "charged when the call is booked" : "charged only when the meeting is held"}
+          We charge {fmt(section.sellCredits)} credits · {section.actionKey === "call" ? "charged when the call is booked" : "charged only when the meeting is held"}
         </span>
         <span className="rounded-full bg-cream px-2.5 py-0.5 text-[11px] font-semibold ring-1 ring-line">Outcome suppliers — fulfilled by people, no API</span>
       </div>
