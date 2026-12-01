@@ -34,6 +34,17 @@
 //      scripts/migrate-findymail-leadmagic.mjs is superseded and must
 //      not be run separately. Guarded by the AppMeta marker
 //      "waterfall-findymail-leadmagic-20261130".
+//   6. router-core (30 Nov 2026) - backfills VendorAccount.accountKey
+//      ("<vendor-slug>-main", de-duplicated) for rows that lack one and
+//      seeds the router's additional vendor accounts (Companies House,
+//      Reoon, Coresignal, the Icypeas trial account). The schema change
+//      itself is applied by `prisma db push`; this phase only backfills
+//      data and never invents balances (new rows start with null
+//      balances, status "not_configured"). Folded in here because the
+//      deploy entrypoint invokes only this script; the standalone
+//      scripts/migrate-router-core.mjs is superseded and must not be
+//      run separately (both share the AppMeta marker
+//      "router-core-20261130", so either order is a safe no-op).
 //
 // Every phase throws on failure, so a broken migration fails the deploy
 // build loudly instead of silently serving wrong balances.
@@ -46,6 +57,7 @@ const REPAIR_MARKER = "repair-div10-rerun-20261129";
 const SEEDFIX_MARKER = "seedfix-20261129";
 const SEEDTITLE_MARKER = "seedtitle-20261130";
 const WATERFALL_FINDYMAIL_LEADMAGIC_MARKER = "waterfall-findymail-leadmagic-20261130";
+const ROUTER_CORE_MARKER = "router-core-20261130";
 // Prisma stores DateTime as UTC wall-clock in TIMESTAMP columns, so the
 // cutoff is passed as a plain timestamp literal: 2026-11-29T20:00:00Z.
 const REPAIR_CUTOFF = "2026-11-29 20:00:00";
@@ -325,9 +337,13 @@ async function waterfallFindymailLeadmagic() {
         action = `left stored config untouched (admin-edited or unexpected): ${cfg.vendors}`;
       }
     }
+    // Router-core schema note (merge of branch router-core, 1 Dec 2026):
+    // VendorAccount.vendor is no longer @unique - accounts are keyed by
+    // accountKey - so the upsert keys on "leadmagic-main" (the
+    // DEFAULT_VENDORS key in lib/vendors.ts) instead of vendor.
     await tx.vendorAccount.upsert({
-      where: { vendor: "LeadMagic" },
-      create: { vendor: "LeadMagic", label: "LeadMagic - email find (resale allowed)", apiKeyRef: "LEADMAGIC_API_KEY", enabled: true },
+      where: { accountKey: "leadmagic-main" },
+      create: { accountKey: "leadmagic-main", vendor: "LeadMagic", label: "LeadMagic - email find (resale allowed)", apiKeyRef: "LEADMAGIC_API_KEY", balanceUnit: "credits", nativeToUsd: 0.0071, enabled: true, status: "not_configured" },
       update: {},
     });
     await setMarker(tx, WATERFALL_FINDYMAIL_LEADMAGIC_MARKER, "applied");
@@ -335,6 +351,73 @@ async function waterfallFindymailLeadmagic() {
   });
   console.log(
     `[migrate-div10] applied ${WATERFALL_FINDYMAIL_LEADMAGIC_MARKER}: ${result}.`
+  );
+}
+
+// --- Router-core account backfill (folded in from
+// scripts/migrate-router-core.mjs) ---
+// Routing is ACCOUNT-level: VendorAccount.vendor is no longer unique and
+// every account needs a stable `accountKey` (the router's chain
+// definitions, reservations and routing log reference accounts, not just
+// vendors). This phase backfills accountKey for existing rows and seeds
+// the router's additional accounts for databases created before they
+// joined DEFAULT_VENDORS — ensureVendorDefaults() also seeds these
+// lazily on boot, so this is belt-and-braces for deploy-time
+// determinism. Idempotent: guarded by the AppMeta marker
+// "router-core-20261130"; a second run is a no-op.
+function routerSlug(s) {
+  return s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+}
+
+// Mirrors lib/vendors.ts DEFAULT_VENDORS (router accounts only).
+const ROUTER_ACCOUNTS = [
+  { accountKey: "companies-house-main", vendor: "Companies House", label: "Companies House - UK register (free)", apiKeyRef: "COMPANIES_HOUSE_API_KEY", balanceUnit: "", nativeToUsd: null },
+  { accountKey: "icypeas-trial", vendor: "Icypeas", label: "Icypeas - trial / free pool", apiKeyRef: "ICYPEAS_API_KEY", balanceUnit: "credits", nativeToUsd: 0.019 },
+  { accountKey: "reoon-main", vendor: "Reoon", label: "Reoon - email verify", apiKeyRef: "REOON_API_KEY", balanceUnit: "verifications", nativeToUsd: 0.00119 },
+  { accountKey: "coresignal-main", vendor: "Coresignal", label: "Coresignal - search + enrich", apiKeyRef: "CORESIGNAL_API_KEY", balanceUnit: "credits", nativeToUsd: 0.0196 },
+];
+
+async function routerCore() {
+  if (await getMarker(ROUTER_CORE_MARKER)) {
+    console.log(`[migrate-div10] marker ${ROUTER_CORE_MARKER} already present in AppMeta - skipping router-core.`);
+    return;
+  }
+  const result = await prisma.$transaction(async (tx) => {
+    const accounts = await tx.vendorAccount.findMany({ orderBy: { createdAt: "asc" } });
+    const used = new Set(accounts.map((a) => a.accountKey).filter(Boolean));
+    let backfilled = 0;
+    for (const a of accounts) {
+      if (a.accountKey) continue;
+      let key = `${routerSlug(a.vendor)}-main`;
+      let n = 2;
+      while (used.has(key)) key = `${routerSlug(a.vendor)}-main-${n++}`;
+      used.add(key);
+      await tx.vendorAccount.update({ where: { id: a.id }, data: { accountKey: key } });
+      backfilled++;
+    }
+    let seeded = 0;
+    for (const def of ROUTER_ACCOUNTS) {
+      const existing = await tx.vendorAccount.findUnique({ where: { accountKey: def.accountKey } });
+      if (existing) continue;
+      await tx.vendorAccount.create({
+        data: {
+          accountKey: def.accountKey,
+          vendor: def.vendor,
+          label: def.label,
+          apiKeyRef: def.apiKeyRef,
+          balanceUnit: def.balanceUnit,
+          nativeToUsd: def.nativeToUsd,
+          enabled: true,
+          status: "not_configured",
+        },
+      });
+      seeded++;
+    }
+    await setMarker(tx, ROUTER_CORE_MARKER, "applied");
+    return { backfilled, seeded, total: accounts.length };
+  });
+  console.log(
+    `[migrate-div10] applied ${ROUTER_CORE_MARKER}: VendorAccount rows present=${result.total}, accountKey backfilled=${result.backfilled}, router accounts seeded=${result.seeded}.`
   );
 }
 
@@ -346,6 +429,7 @@ async function main() {
   await seedfix();
   await seedtitle();
   await waterfallFindymailLeadmagic();
+  await routerCore();
 }
 
 main()
