@@ -31,6 +31,31 @@ function useExclusiveOpen(open: boolean, setOpen: (v: boolean) => void) {
 // Typed text that matches no list entry can still be committed with
 // Enter (shown as "Use …"), so arbitrary filter terms keep working
 // exactly as they did in the old free-text boxes.
+function useOutsideClickDismiss(open: boolean, rootRef: React.RefObject<HTMLDivElement | null>, close: () => void) {
+  const closeRef = useRef(close);
+  closeRef.current = close;
+  useEffect(() => {
+    if (!open) return;
+    const onClick = (e: MouseEvent) => {
+      const t = e.target as Node | null;
+      if (!t) return;
+      if (rootRef.current && !rootRef.current.contains(t)) closeRef.current();
+    };
+    document.addEventListener("click", onClick, true);
+    return () => document.removeEventListener("click", onClick, true);
+  }, [open, rootRef]);
+}
+
+// Dismissal runs on document `click` (capture), closing only when the
+// click lands OUTSIDE this control's root — the same rule as
+// usePopoverDismiss (AUD-154: never close on pointerdown, or the target
+// under the cursor shifts before its own handler runs). The previous
+// full-viewport overlay span covered the control's OWN input while the
+// panel was open: after remove() focuses the input the panel is already
+// open, so the next real click on the input hit the overlay instead,
+// closing the panel and dropping focus to BODY — typing then went
+// nowhere (AUD-237 follow-up, diagnosed 1 Dec 2026). No overlay: the
+// input stays clickable while the panel is open.
 
 const MAX_SHOWN = 60;
 const NO_EXCLUDE: ReadonlySet<string> = new Set();
@@ -65,6 +90,8 @@ export function MultiTypeahead({ options, values, onChange, placeholder, ariaLab
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState(false);
   useExclusiveOpen(open, setOpen);
+  const rootRef = useRef<HTMLDivElement>(null);
+  useOutsideClickDismiss(open, rootRef, () => setOpen(false));
   const inputRef = useRef<HTMLInputElement>(null);
   const exclude = useMemo(() => new Set(values), [values]);
   const matches = useMemo(() => filtered(options, query, exclude), [options, query, exclude]);
@@ -83,7 +110,7 @@ export function MultiTypeahead({ options, values, onChange, placeholder, ariaLab
   }
 
   return (
-    <div className="relative">
+    <div className="relative" ref={rootRef}>
       <div
         onClick={() => inputRef.current?.focus()}
         className="flex min-h-8 flex-wrap items-center gap-1 rounded-md border border-line bg-white px-1.5 py-1 focus-within:outline focus-within:outline-2 focus-within:outline-dashed focus-within:outline-offset-2 focus-within:outline-ink"
@@ -122,22 +149,19 @@ export function MultiTypeahead({ options, values, onChange, placeholder, ariaLab
         />
       </div>
       {open && (
-        <>
-          <span className="fixed inset-0 z-20" onClick={() => setOpen(false)} aria-hidden />
-          <Panel>
-            {matches.map((o) => (
-              <button key={o} type="button" className="menu-item" onClick={() => add(o)}>{o}</button>
-            ))}
-            {showCustom && (
-              <button type="button" className="menu-item" onClick={() => add(typed)}>
-                Use “{typed}”
-              </button>
-            )}
-            {matches.length === 0 && !showCustom && (
-              <span className="block px-2.5 py-1.5 text-sm text-ink-soft">No matches found.</span>
-            )}
-          </Panel>
-        </>
+        <Panel>
+          {matches.map((o) => (
+            <button key={o} type="button" className="menu-item" onClick={() => add(o)}>{o}</button>
+          ))}
+          {showCustom && (
+            <button type="button" className="menu-item" onClick={() => add(typed)}>
+              Use “{typed}”
+            </button>
+          )}
+          {matches.length === 0 && !showCustom && (
+            <span className="block px-2.5 py-1.5 text-sm text-ink-soft">No matches found.</span>
+          )}
+        </Panel>
       )}
     </div>
   );
@@ -153,17 +177,24 @@ export function SingleTypeahead({ options, value, onChange, placeholder, ariaLab
 }) {
   const [open, setOpen] = useState(false);
   useExclusiveOpen(open, setOpen);
+  const rootRef = useRef<HTMLDivElement>(null);
+  useOutsideClickDismiss(open, rootRef, () => setOpen(false));
   const matches = useMemo(() => filtered(options, value, NO_EXCLUDE), [options, value]);
   const exactOnly = matches.length === 1 && matches[0] === value;
   const showPanel = open && value.trim() !== "" && matches.length > 0 && !exactOnly;
 
   return (
-    <div className={`relative ${className ?? ""}`}>
+    <div className={`relative ${className ?? ""}`} ref={rootRef}>
       <input
         value={value}
         aria-label={ariaLabel}
         onChange={(e) => { onChange(e.target.value); setOpen(true); }}
-        onFocus={() => setOpen(true)}
+        // AUD-237: select the current value on focus (standard combobox
+        // behaviour — Clay's filter rows re-pick from the list). Without
+        // this, typing appends to the filled value ("Accounting" +
+        // "Account" = "AccountingAccount"), which matches no taxonomy
+        // entry and leaves the typeahead with no options.
+        onFocus={(e) => { e.target.select(); setOpen(true); }}
         onKeyDown={(e) => {
           if (e.key === "Enter" && showPanel && matches.length > 0) {
             e.preventDefault();
@@ -177,17 +208,14 @@ export function SingleTypeahead({ options, value, onChange, placeholder, ariaLab
         className={`w-full ${fieldCls}`}
       />
       {showPanel && (
-        <>
-          <span className="fixed inset-0 z-20" onClick={() => setOpen(false)} aria-hidden />
-          <Panel>
-            {matches.map((o) => (
-              <button key={o} type="button" className="menu-item"
-                onClick={() => { onChange(o); setOpen(false); }}>
-                {o}
-              </button>
-            ))}
-          </Panel>
-        </>
+        <Panel>
+          {matches.map((o) => (
+            <button key={o} type="button" className="menu-item"
+              onClick={() => { onChange(o); setOpen(false); }}>
+              {o}
+            </button>
+          ))}
+        </Panel>
       )}
     </div>
   );
