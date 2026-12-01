@@ -63,6 +63,19 @@ function MenuIcon({ name }: { name: "rename" | "edit" | "run" | "left" | "right"
   );
 }
 
+// AUD-222: year-like values must never render with a thousands comma
+// (Clay rendered an Enrich-company Founded as "1,946" — a number column
+// applying digit grouping to a year). No renderer here groups numbers
+// today (cells render String(v)), but a vendor — or a pasted value —
+// may supply a year pre-formatted with a grouping comma, so strip it at
+// render time. Only the 4-digit-year shape ("1,946") is touched; every
+// other value passes through unchanged.
+function yearText(v: unknown): string {
+  const s = String(v ?? "");
+  const m = /^(\d),(\d{3})$/.exec(s);
+  return m ? `${m[1]}${m[2]}` : s;
+}
+
 function StatusPill({ result, running, progress }: { result?: any; running?: boolean; progress?: number }) {
   if (running) return <span className="pill pill-yellow">Running · {progress ?? 0}%</span>;
   if (!result) return <span className="pill pill-grey">Not run</span>;
@@ -74,7 +87,7 @@ function StatusPill({ result, running, progress }: { result?: any; running?: boo
   else pill = <span className="pill pill-red">Not found</span>;
   return (
     <span className="flex max-w-[260px] items-center gap-1.5 whitespace-nowrap">
-      {result.value && <span className="truncate">{result.value}</span>}
+      {result.value && <span className="truncate">{yearText(result.value)}</span>}
       {pill}
       {result.cached && <span className="pill pill-cache">CACHE</span>}
       {result.sandbox && <span className="tag-beta">SANDBOX</span>}
@@ -470,11 +483,11 @@ export default function TableView({
   function colCellText(r: RowData, c: UniCol): string {
     if (c.kind === "base") {
       const v = r.data[c.baseKey!];
-      return v === undefined || v === null ? "" : String(v);
+      return v === undefined || v === null ? "" : yearText(v);
     }
     const res = r.data[`col_${c.col!.id}`];
     if (!res) return "";
-    return String(res.value ?? res.status ?? "");
+    return yearText(res.value ?? res.status ?? "");
   }
 
   async function saveColState(next: ColumnState) {
@@ -1301,7 +1314,7 @@ export default function TableView({
                   const v = r.data[k];
                   // A cell renders ONLY its own row's value for its own key:
                   // empty stays empty ("-"), never a neighbour's value.
-                  const text = v === undefined || v === null || v === "" ? "-" : String(v);
+                  const text = v === undefined || v === null || v === "" ? "-" : yearText(v);
                   return editingCell?.rowId === r.id && editingCell.key === k ? (
                     <td key={k} className="px-1 py-0.5">
                       <input
@@ -1566,7 +1579,7 @@ export default function TableView({
               <div>
                 <span className="font-semibold">Seniority</span>
                 <div className="mt-1.5 flex flex-wrap gap-1.5">
-                  {["Founder", "Owner", "Board member", "Partner", "C-suite", "VP", "Head", "Manager", "Senior", "Mid-level", "Entry"].map((s) => (
+                  {["Founder", "Owner", "Board member", "Partner", "C-suite", "VP", "Director", "Head", "Manager", "Senior", "Mid-level", "Entry"].map((s) => (
                     <button key={s} type="button"
                       onClick={() => setDefForm({ ...defForm, seniority: defForm.seniority.includes(s) ? defForm.seniority.filter((x) => x !== s) : [...defForm.seniority, s] })}
                       className={`rounded-md border border-line px-2.5 py-1 text-xs font-medium ${defForm.seniority.includes(s) ? "bg-ink text-white" : "bg-white"}`}>
