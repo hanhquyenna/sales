@@ -343,10 +343,25 @@ model Job {
 model VendorAccount {
   id          String   @id @default(cuid())
   accountKey  String?  @unique // stable slug, e.g. "icypeas-main", "icypeas-trial"; nullable so db push can add the column to existing rows — backfilled by ensureVendorDefaults / scripts/migrate-router-core.mjs
-  vendor      String // Icypeas | MillionVerifier | LeadMagic | People Data Labs | Companies House | Reoon | Coresignal | Findymail
+  vendor      String // Icypeas | MillionVerifier | LeadMagic | People Data Labs | Companies House | Reoon | Coresignal | Findymail | Clay
   label       String
   enabled     Boolean  @default(true)
+  // Connection kind (spec §L + AUD-249b three doors): "api_key" (key
+  // value lives in the worker's key file, referenced by apiKeyRef),
+  // "oauth" (vendor sign-in; reserved — no vendor wired yet), or
+  // "session" (a held browser session on the worker machine, e.g. Clay
+  // on Mac 2 — no key at all; liveness is reported by the worker).
+  connectionType String @default("api_key")
   apiKeyRef   String? // env var name, e.g. ICYPEAS_API_KEY
+  // Session-account state (connectionType = "session" only). Written
+  // ONLY by worker session reports (POST /api/worker/session-status) —
+  // never seeded, never hand-edited: sessionState "" means no worker
+  // check has ever reported, which Admin renders as the honest
+  // "Waiting for first check" state (AUD-249 no-dead-text rule).
+  sessionRef      String? // vendor-side workspace identifier, e.g. the Clay workspace id
+  sessionState    String   @default("") // "" (never checked) | alive | expired | unreachable
+  sessionCheckedAt DateTime? // when the worker last checked this session
+  sessionDetail   String   @default("") // worker-reported one-liner (mechanism / sign-in identity / failure)
   monthlyCreditsBalance Int? // legacy admin-entered figure (pre-router); kept for history, not read by the router
   // Router account state (spec §C/§F of backend-automation-plan-20261130):
   balanceNative     Float? // paid balance in the vendor's native units; null = not tracked
@@ -402,6 +417,14 @@ model RouterJob {
   durationMs  Int? // wall-clock of the routing run (speed is a hard requirement — measured, not assumed)
   rowsPerSec  Float? // totalRows / duration, recorded with durationMs at completion
   error       String?
+  // Clay guided-run package (AUD-253 seam): when a job ends
+  // waiting_external because only the Clay session route could serve
+  // it, the worker assembles the exact job package (whitelisted row
+  // fields only, ephemeral-table plan, harvest + cleanup steps) and
+  // posts it here. The job is then ready for a guided GUI run on Mac 2;
+  // nothing is ever auto-run in Clay from this JSON.
+  clayPackage   String? // JSON: ClayJobPackage (lib/router/clay-package.ts)
+  clayPackageAt DateTime?
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
 

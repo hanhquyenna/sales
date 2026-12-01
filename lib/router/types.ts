@@ -64,7 +64,15 @@ export interface AccountState {
   vendor: string;
   label: string;
   enabled: boolean;
+  // Connection kind (§L / AUD-249b): "api_key" | "oauth" | "session".
+  // Session accounts (Clay) hold no key; their liveness arrives via
+  // worker session reports and lives in the session* fields below.
+  connectionType: string;
   apiKeyRef: string | null;
+  sessionRef: string | null; // e.g. Clay workspace id (session accounts)
+  sessionState: string; // "" never checked | alive | expired | unreachable
+  sessionCheckedAt: Date | null;
+  sessionDetail: string;
   balanceNative: number | null; // paid pool, native units; null = not tracked
   freeBalanceNative: number | null; // free/trial pool; null = no free pool tracked
   balanceUnit: string;
