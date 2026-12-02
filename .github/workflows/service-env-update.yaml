@@ -1,0 +1,38 @@
+name: Service env update (one-off)
+
+# One-off operator workflow: set WORKER_TOKEN (from the repo secret) and
+# VERTEX_LOCATION=global on the beeblast Cloud Run service, via the same
+# keyless WIF deployer identity as deploy.yaml. Changes no code and no
+# image. Safe to delete after it has run.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  id-token: write
+  contents: read
+
+concurrency:
+  group: service-env-update
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Authenticate to Google Cloud (keyless WIF)
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: projects/373662596755/locations/global/workloadIdentityPools/github-pool/providers/github-provider
+          service_account: beeblast-deployer@project-37833edc-bc1d-4627-a2d.iam.gserviceaccount.com
+
+      - name: Set up gcloud
+        uses: google-github-actions/setup-gcloud@v2
+
+      - name: Update service env vars
+        run: |
+          gcloud run services update beeblast --region europe-west4 --project project-37833edc-bc1d-4627-a2d --update-env-vars "WORKER_TOKEN=${{ secrets.WORKER_TOKEN }},VERTEX_LOCATION=global"
+
+      - name: Show latest ready revision
+        run: |
+          gcloud run services describe beeblast --region europe-west4 --project project-37833edc-bc1d-4627-a2d --format='value(status.latestReadyRevisionName)'
