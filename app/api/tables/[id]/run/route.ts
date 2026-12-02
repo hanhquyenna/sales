@@ -12,7 +12,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   const ctx = await getCurrentWorkspace();
   if (!ctx) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   const { id: tableId } = await params;
-  const { columnId, rowId, sandbox } = await req.json().catch(() => ({}));
+  const { columnId, rowId, sandbox, force } = await req.json().catch(() => ({}));
   const wsId = ctx.workspace.id;
 
   const table = await prisma.dataTable.findFirst({ where: { id: tableId, workspaceId: wsId } });
@@ -22,7 +22,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   const row = await prisma.tableRow.findFirst({ where: { id: rowId, tableId } });
   if (!row) return NextResponse.json({ error: "row not found" }, { status: 404 });
 
-  const out = await executeCellRun({ wsId, table, column, row, sandbox: sandbox === true });
+  const out = await executeCellRun({ wsId, table, column, row, sandbox: sandbox === true, force: force === true });
   if (!out.ok) {
     if (out.status === 402) {
       return NextResponse.json({ error: "insufficient_credits", balance: out.balance }, { status: 402 });

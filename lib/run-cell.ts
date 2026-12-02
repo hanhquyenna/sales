@@ -38,6 +38,15 @@ export type CellRunOutcome =
     }
   | { ok: false; status: number; error: string; balance?: number };
 
+// LAND-38: the statuses a customer pays for. "invalid" is NOT here —
+// the owner's decided rule (2 Dec 2026) is that an invalid result is
+// never charged (same family as not-found = 0). Before this train the
+// fresh path below counted "invalid" as billable and charged 0.1 for a
+// verify that came back invalid.
+export function isBillableStatus(status: string | undefined): boolean {
+  return status === "found" || status === "verified" || status === "done";
+}
+
 export async function executeCellRun(args: {
   wsId: string;
   table: DataTable;
@@ -45,11 +54,18 @@ export async function executeCellRun(args: {
   row: TableRow;
   sandbox?: boolean;
   autoRun?: boolean;
+  // LAND-38: a force run (the column menu's "Force run all rows")
+  // re-runs the cell FRESH — it skips the LookupCache read and is
+  // charged the fresh per-row price on a billable outcome. The fresh
+  // result still replaces the cache entry, so a later normal run sees
+  // the new value. Sandbox already bypasses the cache on its own.
+  force?: boolean;
 }): Promise<CellRunOutcome> {
   const { wsId, table, column, row } = args;
   const tableId = table.id;
   const columnId = column.id;
   const isSandbox = args.sandbox === true;
+  const isForce = args.force === true;
   const autoMark = args.autoRun ? " · Auto-run" : "";
 
   const def = ACTIONS[column.actionKey as ActionKey];
@@ -82,16 +98,23 @@ export async function executeCellRun(args: {
 
   // 1) Cache first - cached rows are charged the cached price and tagged CACHE.
   // Sandbox runs bypass the cache entirely (fresh result, no charge, no write).
-  const cached = isSandbox ? null : await prisma.lookupCache.findUnique({
+  // LAND-38: force runs bypass the cache READ too (fresh result, fresh price).
+  const cached = isSandbox || isForce ? null : await prisma.lookupCache.findUnique({
     where: { workspaceId_cacheKey: { workspaceId: wsId, cacheKey } },
   });
   if (cached) {
-    const price = def.cachedCredits ?? def.credits;
-    const balance = await getBalance(wsId);
-    if (balance < price) return { ok: false, status: 402, error: "insufficient_credits", balance };
     const payload = JSON.parse(cached.payload) as SupplierResult;
+    // LAND-38: a cached payload whose status is not billable (a legacy
+    // "invalid" entry written before invalid stopped being cached)
+    // resolves for free — invalid is never charged, cache or not.
+    const price = isBillableStatus(payload.status) ? (def.cachedCredits ?? def.credits) : 0;
+    const balance = await getBalance(wsId);
+    if (price > 0 && balance < price) return { ok: false, status: 402, error: "insufficient_credits", balance };
     const newBalance = await prisma.$transaction(async (tx) => {
-      const b = await applyCredits(tx, wsId, -price, `${def.label} (cache) - row ${row.position + 1}${runReasonSuffix(table.name, rowEntityName(column.actionKey, data))}${autoMark}`);
+      let b = balance;
+      if (price > 0) {
+        b = await applyCredits(tx, wsId, -price, `${def.label} (cache) - row ${row.position + 1}${runReasonSuffix(table.name, rowEntityName(column.actionKey, data))}${autoMark}`);
+      }
       data[`col_${columnId}`] = { ...payload, cached: true };
       await tx.tableRow.update({ where: { id: row.id }, data: { data: JSON.stringify(data) } });
       return b;
@@ -107,7 +130,7 @@ export async function executeCellRun(args: {
   const jobId = await createJob({
     workspaceId: wsId,
     type: column.actionKey,
-    payload: { tableId, columnId, rowId: row.id, sandbox: isSandbox, ...(args.autoRun ? { via: "auto-run" } : {}) },
+    payload: { tableId, columnId, rowId: row.id, sandbox: isSandbox, ...(args.autoRun ? { via: "auto-run" } : {}), ...(isForce ? { force: true } : {}) },
   });
   await prisma.job.update({ where: { id: jobId }, data: { status: "running" } });
   let result: SupplierResult;
@@ -178,7 +201,11 @@ export async function executeCellRun(args: {
 
   // Charge only on a billable outcome (Clay rule: no charge when an
   // enrichment returns no result). Sandbox runs are never charged.
-  const billable = result.status === "found" || result.status === "verified" || result.status === "invalid" || result.status === "done";
+  // LAND-38: "invalid" is no longer billable — a verify that comes back
+  // invalid costs the customer nothing (owner rule, 2 Dec 2026), and
+  // because the cache upsert below is gated on `billable`, invalid
+  // results are never written into the chargeable cache either.
+  const billable = isBillableStatus(result.status);
   const price = isSandbox ? 0 : billable ? def.credits : 0;
   if (isSandbox) result = { ...result, sandbox: true };
   const balance = await getBalance(wsId);
@@ -205,6 +232,13 @@ export async function executeCellRun(args: {
         },
         update: { payload: JSON.stringify(result), supplier: result.supplier, costUsd: result.costUsd },
       });
+    }
+    if (isForce && !billable && !isSandbox) {
+      // LAND-38: a force run whose fresh answer is not billable (not
+      // found / invalid) must not leave the OLD cached result behind —
+      // the cell now shows the fresh answer, so a stale cache entry
+      // would contradict it on the next normal run. Drop the entry.
+      await tx.lookupCache.deleteMany({ where: { workspaceId: wsId, cacheKey } });
     }
     return b;
   });

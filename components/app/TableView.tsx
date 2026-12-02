@@ -765,6 +765,7 @@ export default function TableView({
     setColVisOpen(false);
     setFilterOpen(false);
     setSearchOpen(false);
+    setRunSubmenuFor(null);
   }
   // LAND-33 (AUD-333): saved-view actions. The live grid state is the
   // truth while you look at the table; a view's stored snapshot is
@@ -832,7 +833,14 @@ export default function TableView({
   const [dragId, setDragId] = useState<string | null>(null);
   // Credit system (F11): live balance + cost-preview confirmation before a run.
   const [balance, setBalance] = useState<number | null>(null);
-  const [runConfirm, setRunConfirm] = useState<{ col: ColDef; pending: number; reruns: number; est: number; cached: number; total: number; scope: string; singleRow?: RowData; rowRun?: { row: RowData; items: Array<{ col: ColDef; est: number; cached: number }> } } | null>(null);
+  const [runConfirm, setRunConfirm] = useState<{ col: ColDef; pending: number; reruns: number; est: number; cached: number; total: number; scope: string; singleRow?: RowData; rowRun?: { row: RowData; items: Array<{ col: ColDef; est: number; cached: number }> }; mode?: "normal" | "first" | "force"; rowIds?: string[]; firstN?: number } | null>(null);
+  // LAND-38: the Run column submenu (Clay's "Run column ▸") — which
+  // column's submenu is open inside its header menu, the rows-to-run
+  // count being chosen, and the submenu's estimate line (the audit's
+  // "loading line": it reads "Checking rows…" first, then the figures).
+  const [runSubmenuFor, setRunSubmenuFor] = useState<string | null>(null);
+  const [runFirstN, setRunFirstN] = useState<string>("10");
+  const [runSubEst, setRunSubEst] = useState<{ pending: number; est: number } | null>(null);
   // AUD-276: the in-table result line — the most recent COMPLETED run
   // on this table, in the run's real numbers (results and charges as
   // the run route returned them, never the pre-run estimate). Set by
@@ -1909,6 +1917,75 @@ export default function TableView({
     setRunConfirm({ col, pending, reruns, est, cached, total: runScopeRows.length, scope: runScopeLabel });
   }
 
+  // LAND-38: Clay's Run column submenu — "choose number of rows to
+  // run" (external audit Step 7). The run covers the FIRST N rows of
+  // the current view (top-down, as the user sees them); inside that
+  // window the normal rule applies — only cells that still need a run
+  // (empty / not found / failed) are run and quoted, via the same
+  // AUD-255 preview as a full run, so the quote is the charge.
+  async function requestRunFirst(col: ColDef, n: number) {
+    if (runningCol) return;
+    if (aiBriefMissing(col)) {
+      setAiConfigCol(col);
+      push("Write the brief first", "This column needs a brief — what to say, the angle and the call to action — before it can write.");
+      return;
+    }
+    const firstRows = displayRows.slice(0, Math.max(1, Math.min(n, displayRows.length)));
+    const pendingRows = firstRows.filter((r) => cellNeedsRun(r, col.id));
+    if (pendingRows.length === 0) {
+      push("Nothing to run in the first rows", `Every one of the first ${firstRows.length} rows already has a result. To re-run them anyway, use “Force run all rows” in the same menu.`);
+      return;
+    }
+    const def = ACTIONS[col.actionKey as ActionKey];
+    const reruns = pendingRows.filter((r) => r.data[`col_${col.id}`]?.status === "not_found").length;
+    let est = sandbox ? 0 : pendingRows.length * def.credits;
+    let cached = 0;
+    if (!sandbox) {
+      const p = await previewCache(col, pendingRows);
+      if (p) { est = p.est; cached = p.cached; }
+    }
+    setRunConfirm({ col, pending: pendingRows.length, reruns, est, cached, total: firstRows.length, scope: `First ${firstRows.length} rows`, mode: "first", rowIds: pendingRows.map((r) => r.id), firstN: firstRows.length });
+  }
+
+  // LAND-38: Clay's "Force run all N rows" (external audit Step 7).
+  // EVERY row in the current scope runs — filled cells included — and
+  // each runs FRESH (the engine bypasses the saved-result cache), so
+  // the honest quote is scope × the full per-row price with no cached
+  // split. The dialog states the Keep-existing-results override
+  // plainly before anything is charged; the override is this run only.
+  async function requestForceRun(col: ColDef) {
+    if (runningCol) return;
+    if (aiBriefMissing(col)) {
+      setAiConfigCol(col);
+      push("Write the brief first", "This column needs a brief — what to say, the angle and the call to action — before it can write.");
+      return;
+    }
+    const scopeRows = [...runScopeRows];
+    if (scopeRows.length === 0) {
+      push("Nothing to run", "There are no rows in the current scope.");
+      return;
+    }
+    const def = ACTIONS[col.actionKey as ActionKey];
+    const est = sandbox ? 0 : scopeRows.length * def.credits;
+    setRunConfirm({ col, pending: scopeRows.length, reruns: 0, est, cached: 0, total: scopeRows.length, scope: runScopeLabel, mode: "force", rowIds: scopeRows.map((r) => r.id) });
+  }
+
+  // LAND-38: the submenu's estimate line for the rows-to-run count
+  // currently typed — pending count within the first N view rows and
+  // the AUD-255 quoted maximum for exactly those rows.
+  async function refreshRunSubEst(col: ColDef, n: number) {
+    const firstRows = displayRows.slice(0, Math.max(1, Math.min(n, displayRows.length)));
+    const pendingRows = firstRows.filter((r) => cellNeedsRun(r, col.id));
+    // Nothing pending: no preview call (the endpoint refuses an empty
+    // row list, and the line can only read "nothing to run").
+    if (pendingRows.length === 0) { setRunSubEst({ pending: 0, est: 0 }); return; }
+    if (sandbox) { setRunSubEst({ pending: pendingRows.length, est: 0 }); return; }
+    const def = ACTIONS[col.actionKey as ActionKey];
+    if (def.credits === 0) { setRunSubEst({ pending: pendingRows.length, est: 0 }); return; }
+    const p = await previewCache(col, pendingRows);
+    setRunSubEst(p ? { pending: pendingRows.length, est: p.est } : { pending: pendingRows.length, est: pendingRows.length * def.credits });
+  }
+
   // AUD-271: Write with AI runs as ONE background RouterJob (the
   // platform writes platform-side and results land in the column when
   // the job completes) — create it, then poll until it is done and
@@ -1994,19 +2071,27 @@ export default function TableView({
     }
   }
 
-  async function runColumn(col: ColDef) {
+  async function runColumn(col: ColDef, opts?: { rowIds?: string[]; force?: boolean }) {
     if (runningCol) return;
     // AUD-271: Write with AI columns run through the background job path.
-    if (col.actionKey === "ai_write") { await runAiColumn(col); return; }
+    // LAND-38: a first-N / force run hands its exact row list through.
+    if (col.actionKey === "ai_write") { await runAiColumn(col, opts?.rowIds); return; }
     stopRef.current = false;
     setRunningCol(col.id);
     // AUD-154: run only the scope the dialog previewed - never the whole table.
-    const scopeRows = [...runScopeRows];
+    // LAND-38: first-N / force runs carry the dialog's explicit row list
+    // (kept in view order); a normal run keeps the AUD-154 scope.
+    const scopeRows = opts?.rowIds ? displayRows.filter((r) => opts.rowIds!.includes(r.id)) : [...runScopeRows];
     let charged = 0, cachedCount = 0, done = 0;
     const ranResults: Array<{ status?: string } | undefined> = [];
     for (const row of scopeRows) {
       if (stopRef.current) break;
-      if (row.data[`col_${col.id}`] && row.data[`col_${col.id}`].status !== "not_found") { done++; continue; } // AUD-146: not_found cells re-run
+      // LAND-38: ONE skip rule for the quote and the execution —
+      // cellNeedsRun (no result / not_found / failed; AUD-146's
+      // not_found re-run included). The old inline rule skipped
+      // "failed" cells the quote had counted as pending, so the quoted
+      // rows and the run rows could differ. A force run skips nothing.
+      if (!opts?.force && !cellNeedsRun(row, col.id)) { done++; continue; }
       // Progressive per-cell progress (Clay shows % in the cell while running)
       for (let p = 0; p <= 90; p += 30) {
         setRunningCell({ col: col.id, row: row.id, progress: p });
@@ -2014,7 +2099,7 @@ export default function TableView({
       }
       const res = await fetch(`/api/tables/${table.id}/run`, {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ columnId: col.id, rowId: row.id, sandbox }),
+        body: JSON.stringify({ columnId: col.id, rowId: row.id, sandbox, ...(opts?.force ? { force: true } : {}) }),
       });
       const j = await res.json().catch(() => ({}));
       if (res.status === 402) {
@@ -2683,7 +2768,7 @@ export default function TableView({
                     <span className="flex items-center gap-2">
                       <button
                         data-popover="colmenu"
-                        onClick={() => { setMenuState(null); setRowMenuId(null); setColVisOpen(false); setFilterOpen(false); setSearchOpen(false); setColMenuId((m) => (m === c.id ? null : c.id)); }}
+                        onClick={() => { setMenuState(null); setRowMenuId(null); setColVisOpen(false); setFilterOpen(false); setSearchOpen(false); setRunSubmenuFor(null); setColMenuId((m) => (m === c.id ? null : c.id)); }}
                         title={`${c.label} - column menu`}
                         className="truncate text-left text-[13px] font-medium text-ink-soft hover:text-ink"
                       >
@@ -2705,10 +2790,70 @@ export default function TableView({
                       <button onClick={() => startRenameCol(c)} className={MENU_ITEM}><MenuIcon name="rename" />Rename column</button>
                       <button onClick={() => { setColMenuId(null); setEditColId(c.id); setEditColText(c.label); }} className={MENU_ITEM}><MenuIcon name="edit" />Edit column</button>
                       {c.kind === "action" && (
-                        <button onClick={() => { setColMenuId(null); requestRun(c.col!); }} title={`Runs ${runScopeLabel}`} className={MENU_ITEM}>
-                          <MenuIcon name="run" />Run column
-                          <span className="ml-auto text-xs text-ink-soft">{pricePerRowText(ACTIONS[c.col!.actionKey as ActionKey]?.credits ?? 0)}</span>
-                        </button>
+                        <>
+                          <button
+                            onClick={() => {
+                              const opening = runSubmenuFor !== c.id;
+                              setRunSubmenuFor(opening ? c.id : null);
+                              if (opening) {
+                                setRunSubEst(null);
+                                const n0 = Math.max(1, Math.min(parseInt(runFirstN, 10) || 10, displayRows.length || 1));
+                                void refreshRunSubEst(c.col!, n0);
+                              }
+                            }}
+                            title="Choose how many rows to run, or force run all rows"
+                            className={MENU_ITEM}
+                          >
+                            <MenuIcon name="run" />Run column
+                            <span className="ml-auto text-xs text-ink-soft">▸</span>
+                          </button>
+                          {runSubmenuFor === c.id && (
+                            <span className="block border-y border-line bg-[#faf9f6] px-2.5 py-2">
+                              <span className="block text-xs font-medium text-ink-soft">Rows to run</span>
+                              <span className="mt-1 flex items-center gap-1.5">
+                                <input
+                                  type="number"
+                                  min={1}
+                                  max={displayRows.length}
+                                  value={runFirstN}
+                                  onChange={(e) => {
+                                    setRunFirstN(e.target.value);
+                                    const n = parseInt(e.target.value, 10);
+                                    if (Number.isFinite(n) && n >= 1) { setRunSubEst(null); void refreshRunSubEst(c.col!, n); }
+                                  }}
+                                  className="w-16 rounded-md border border-line bg-white px-2 py-1 text-[13px] outline-none focus:border-accent"
+                                  aria-label="Number of rows to run"
+                                />
+                                <button
+                                  onClick={() => {
+                                    const n = Math.max(1, Math.min(parseInt(runFirstN, 10) || 0, displayRows.length));
+                                    if (!(n >= 1)) return;
+                                    setColMenuId(null); setRunSubmenuFor(null);
+                                    void requestRunFirst(c.col!, n);
+                                  }}
+                                  className="rounded-md bg-accent px-2.5 py-1 text-[13px] font-medium text-white hover:bg-accent-dark"
+                                >Run</button>
+                              </span>
+                              <span className="mt-1.5 block text-xs leading-snug text-ink-soft">
+                                {runSubEst === null
+                                  ? "Checking rows…"
+                                  : runSubEst.pending === 0
+                                    ? `The first ${Math.min(parseInt(runFirstN, 10) || 0, displayRows.length)} rows already have results — nothing to run.`
+                                    : sandbox
+                                      ? `${runSubEst.pending} to run · Sandbox — free.`
+                                      : (ACTIONS[c.col!.actionKey as ActionKey]?.credits ?? 0) === 0
+                                        ? `${runSubEst.pending} to run · Free — no credits charged.`
+                                        : `${runSubEst.pending} to run · up to ${fmtCredits(runSubEst.est)} ${creditWord(runSubEst.est)}`}
+                              </span>
+                              <button
+                                onClick={() => { setColMenuId(null); setRunSubmenuFor(null); void requestForceRun(c.col!); }}
+                                className="mt-2 block w-full rounded-md border border-line bg-white px-2.5 py-1.5 text-left text-[13px] font-medium hover:bg-[#efede8]"
+                              >
+                                Force run all {runScopeRows.length} {runScopeRows.length === 1 ? "row" : "rows"}
+                              </button>
+                            </span>
+                          )}
+                        </>
                       )}
                       <button onClick={() => insertColumn(c, "left")} className={MENU_ITEM}><MenuIcon name="left" />Insert column left</button>
                       <button onClick={() => insertColumn(c, "right")} className={MENU_ITEM}><MenuIcon name="right" />Insert column right</button>
@@ -3278,7 +3423,7 @@ export default function TableView({
         <div className="fixed inset-0 z-[80] flex items-center justify-center p-4">
           <div className="absolute inset-0 bg-ink/40" onClick={() => setRunConfirm(null)} />
           <div className="relative w-full max-w-md rounded-2xl bg-white p-5 shadow-2xl">
-            <div className="text-lg font-bold">{runConfirm.rowRun ? "Run this row?" : <>Run “{runConfirm.col.label}”?</>}</div>
+            <div className="text-lg font-bold">{runConfirm.rowRun ? "Run this row?" : runConfirm.mode === "force" ? <>Force run “{runConfirm.col.label}”?</> : <>Run “{runConfirm.col.label}”?</>}</div>
             {(() => {
               const def = ACTIONS[runConfirm.col.actionKey as ActionKey];
               const overBalance = !sandbox && balance !== null && runConfirm.est > balance;
@@ -3330,7 +3475,7 @@ export default function TableView({
                 <>
                   <div className="mt-4 space-y-2 text-sm">
                     <div className="flex justify-between"><span className="text-ink-soft">Price per row</span><b>{priceText(def.credits)}</b></div>
-                    {def.cachedCredits !== undefined && (
+                    {def.cachedCredits !== undefined && runConfirm.mode !== "force" && (
                       <>
                         <div className="flex justify-between"><span className="text-ink-soft">Cached rows</span><b>{fmtCredits(def.cachedCredits)} {creditWord(def.cachedCredits)}</b></div>
                         <p className="-mt-1 text-xs text-ink-soft">A cached row was found before for the same {(def.key === "find_company" || def.key === "enrich_company") ? "company" : "person"}, so it costs the cached price instead of the full {fmtCredits(def.credits)} {creditWord(def.credits)} per row.</p>
@@ -3352,8 +3497,17 @@ export default function TableView({
                     )}
                     <div className="flex justify-between"><span className="text-ink-soft">Your balance</span><b>{balance === null ? "…" : `${fmtCredits(balance)} ${creditWord(balance)}`}</b></div>
                   </div>
-                  {!sandbox && def.credits > 0 && (
+                  {!sandbox && def.credits > 0 && runConfirm.mode !== "force" && (
                     <p className="mt-2 text-xs text-ink-soft">Rows that come back “Not found” cost nothing — this is the most you will pay.</p>
+                  )}
+                  {runConfirm.mode === "force" && !sandbox && (
+                    <div className="mt-3 rounded-lg border border-[#d9a514] bg-[#fdf3d7] px-3.5 py-2.5 text-sm">
+                      Force run re-runs <b>every row in scope — including rows that already have a result</b>.
+                      Results are replaced, each row is fetched fresh (saved results are not reused) and charged
+                      at the full per-row price, and the table’s “Keep existing results” setting is ignored for
+                      this run only. Rows that come back “Not found” — or “Invalid” on a verify — still cost
+                      nothing, so this total is the most you will pay.
+                    </div>
                   )}
                   {sandbox && (
                     <div className="mt-3 rounded-lg border border-[#d9a514] bg-[#fdf3d7] px-3.5 py-2.5 text-sm">
@@ -3374,10 +3528,10 @@ export default function TableView({
                   )}
                   <div className="mt-5 flex gap-2">
                     <button
-                      onClick={() => { const c = runConfirm; setRunConfirm(null); if (c.singleRow) runSingleCell(c.col, c.singleRow); else runColumn(c.col); }}
+                      onClick={() => { const c = runConfirm; setRunConfirm(null); if (c.singleRow) runSingleCell(c.col, c.singleRow); else if (c.mode === "first" || c.mode === "force") void runColumn(c.col, { rowIds: c.rowIds, force: c.mode === "force" }); else runColumn(c.col); }}
                       className="flex-1 rounded-md bg-accent px-4 py-2 font-medium text-white hover:bg-accent-dark"
                     >
-                      {sandbox ? "Run (sandbox - free)" : def.credits === 0 ? "Run - Free" : `Run - ${fmtCredits(runConfirm.est)} ${creditWord(runConfirm.est)}`}
+                      {sandbox ? "Run (sandbox - free)" : runConfirm.mode === "force" ? (def.credits === 0 ? "Force run - Free" : `Force run - ${fmtCredits(runConfirm.est)} ${creditWord(runConfirm.est)}`) : def.credits === 0 ? "Run - Free" : `Run - ${fmtCredits(runConfirm.est)} ${creditWord(runConfirm.est)}`}
                     </button>
                     <button onClick={() => setRunConfirm(null)} className="rounded-md border border-line bg-white px-4 py-2 font-medium">Cancel</button>
                   </div>
