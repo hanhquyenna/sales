@@ -54,5 +54,56 @@ export async function GET() {
   ].join("\n");
   await run("B_refine_2000", system, userText, 2000, 0.4);
 
+  // Raw endpoint comparison: same token, same hello request, fired at
+  // the global host and (again) the eu host, bypassing the adapter —
+  // status + ms + finishReason per endpoint.
+  try {
+    const tokRes = await fetch(
+      "http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/token",
+      { headers: { "Metadata-Flavor": "Google" } },
+    );
+    const tok = (await tokRes.json()).access_token;
+    const project = process.env.VERTEX_PROJECT_ID ?? "";
+    const model = process.env.VERTEX_MODEL || "gemini-3.8-flash";
+    const rawCall = async (label: string, location: string, host: string) => {
+      const t0 = Date.now();
+      try {
+        const ctl = new AbortController();
+        const t = setTimeout(() => ctl.abort(), 60_000);
+        const r = await fetch(
+          `https://${host}/v1/projects/${project}/locations/${location}/publishers/google/models/${model}:generateContent`,
+          {
+            method: "POST",
+            headers: { Authorization: `Bearer ${tok}`, "Content-Type": "application/json" },
+            signal: ctl.signal,
+            body: JSON.stringify({
+              systemInstruction: { parts: [{ text: "You write short professional text." }] },
+              contents: [{ role: "user", parts: [{ text: "Say hello in one sentence." }] }],
+              generationConfig: { temperature: 0.6, maxOutputTokens: 512 },
+            }),
+          },
+        );
+        clearTimeout(t);
+        const bodyText = await r.text();
+        let finish: string | null = null;
+        let textLen: number | null = null;
+        let errMsg: string | null = null;
+        try {
+          const j = JSON.parse(bodyText);
+          finish = j.candidates?.[0]?.finishReason ?? null;
+          textLen = (j.candidates?.[0]?.content?.parts ?? []).map((p: any) => p.text ?? "").join("").length;
+          errMsg = j.error?.message ?? null;
+        } catch { /* non-JSON body */ }
+        results[label] = { status: r.status, ms: Date.now() - t0, finishReason: finish, textLen, error: errMsg ? errMsg.slice(0, 200) : null };
+      } catch (e: any) {
+        results[label] = { status: -1, ms: Date.now() - t0, error: e?.name === "AbortError" ? "client_abort_60s" : String(e).slice(0, 120) };
+      }
+    };
+    await rawCall("RAW_global", "global", "aiplatform.googleapis.com");
+    await rawCall("RAW_eu", "eu", "aiplatform.eu.rep.googleapis.com");
+  } catch (e: any) {
+    results.RAW = { error: String(e?.message ?? e).slice(0, 200) };
+  }
+
   return NextResponse.json(results);
 }
