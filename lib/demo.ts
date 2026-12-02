@@ -115,7 +115,18 @@ function previewBase(): DemoRow[] {
     linkedin: "https://linkedin.com/in/" + nameSlug(c[5]),
     type: COMPANY_TYPES[i % 3 === 0 ? 0 : 1],
   }));
-  return [...base, ...extra, ...intl];
+  const combined: DemoRow[] = [...base, ...extra, ...intl];
+  // AUD-318: every preview row also carries a deterministic PREVIOUS
+  // employer (internal only — the output maps in filterPreviewRows never
+  // include it), so the Find People "Target companies" radios can be
+  // honoured: "Previously worked at" matches prevCompany/prevDomain,
+  // "Currently or previously worked at" matches either. Rotation by 7
+  // over the combined list, never the row's own company.
+  return combined.map((r, i) => {
+    let j = (i + 7) % combined.length;
+    if (combined[j].company === r.company) j = (j + 1) % combined.length;
+    return { ...r, prevCompany: combined[j].company, prevDomain: combined[j].domain };
+  });
 }
 
 function seedHash(seedText: string): number {
@@ -384,7 +395,18 @@ export function filterPreviewRows(kind: "companies" | "people", filters: Preview
     if (!anyTermIn(r.language, filters.languages)) return false;
     if (!anyTermIn(r.industry, filters.companyIndustry)) return false;
     if (filters.size && r.size !== filters.size) return false;
-    if (!anyTermIn(`${r.company} ${r.domain}`, filters.targetCompanies)) return false;
+    // AUD-318: Target companies honour the employment radio
+    // (targetCompaniesMode): current employer, previous employer, or
+    // either. An absent mode (older stored setups) means current.
+    const tcTerms = termsOf(filters.targetCompanies);
+    if (tcTerms.length > 0) {
+      const mode = typeof filters.targetCompaniesMode === "string" ? filters.targetCompaniesMode : "current";
+      const inHay = (hay: string) => tcTerms.some((x) => hay.toLowerCase().includes(x));
+      const curHit = inHay(`${r.company} ${r.domain}`);
+      const prevHit = inHay(`${r.prevCompany ?? ""} ${r.prevDomain ?? ""}`);
+      const ok = mode === "past" ? prevHit : mode === "current or past" ? curHit || prevHit : curHit;
+      if (!ok) return false;
+    }
     const excluded = termsOf(filters.excludedPeople);
     if (excluded.length > 0 && excluded.some((x) => r.person.toLowerCase().includes(x))) return false;
     return true;

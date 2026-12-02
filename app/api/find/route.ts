@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { getCurrentWorkspace } from "@/lib/auth";
 import { findTableName, selectFindRows } from "@/lib/demo";
 import { createJob, finishJob } from "@/lib/vendors";
+import { withSetupLimits } from "@/lib/find-setup";
 
 // Creates a table from a Find Companies / Find People search.
 // SP-07 (owner decision, 1 Dec): saving search results is FREE — the
@@ -51,7 +52,14 @@ export async function POST(req: Request) {
         workspaceId: wsId,
         name: tableName,
         sourceType: kind === "people" ? "people" : "companies",
-        filters: JSON.stringify(filters || {}),
+        // AUD-317: the stored setup carries the result limits too, so
+        // reopening this table's Find setup shows the numbers it was
+        // created with (Clay reopens Total / People per company).
+        filters: JSON.stringify(withSetupLimits(
+          (filters || {}) as Record<string, unknown>,
+          typeof limit === "number" && Number.isFinite(limit) && limit > 0 ? Math.floor(limit) : undefined,
+          kind === "people" && typeof perCompany === "number" && Number.isFinite(perCompany) && perCompany > 0 ? Math.floor(perCompany) : undefined,
+        )),
       },
     });
     await tx.tableRow.createMany({

@@ -5,6 +5,7 @@ import { fieldCls } from "@/components/ui/fields";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { filterPreviewRows, findTableName, selectFindRows, PREVIEW_CAP } from "@/lib/demo";
+import { isFindSetup, parseTableFilters } from "@/lib/find-setup";
 import { identityKeys } from "@/lib/dedupe";
 import { canonicalRecord, storeKindForFind, storeNoun } from "@/lib/store-shared";
 import { ACTIONS, creditWord, fmtCredits, type ActionKey } from "@/lib/pricing";
@@ -244,7 +245,7 @@ function FilterGroup({ title, pill, forceOpen, children }: {
   );
 }
 
-export default function FindForm({ kind, variant = "standard" }: { kind: "companies" | "people"; variant?: FindVariant }) {
+export default function FindForm({ kind, variant = "standard", rerunTableId }: { kind: "companies" | "people"; variant?: FindVariant; rerunTableId?: string }) {
   const router = useRouter();
   const { push } = useToasts();
   const [f, setF] = useState<Record<string, string>>({});
@@ -266,6 +267,24 @@ export default function FindForm({ kind, variant = "standard" }: { kind: "compan
   // Excluded people "+ Add" input (AUD-239): opened by the button inside
   // the collapsible row; the comma-separated value still excludes.
   const [excludedAddOpen, setExcludedAddOpen] = useState(false);
+  // AUD-317: re-run mode — this form was opened from a find-created
+  // table's "Find setup"; the table's stored setup loads into the form
+  // and Apply offers Clay's Add / Replace choice for that table.
+  const [rerunTable, setRerunTable] = useState<{ id: string; name: string; rows: number } | null>(null);
+  const [applyMode, setApplyMode] = useState<"add" | "replace" | null>(null);
+  const [applyMenuOpen, setApplyMenuOpen] = useState(false);
+  const [applying, setApplying] = useState(false);
+  const rerunLoadedRef = useRef(false);
+  // AUD-318: Target companies "+ Add" sources (Select table / Select
+  // segment / Enter list of URLs).
+  const [targetAddOpen, setTargetAddOpen] = useState(false);
+  const [targetAddView, setTargetAddView] = useState<null | "urls" | "table" | "segment">(null);
+  const [targetUrlsText, setTargetUrlsText] = useState("");
+  const [targetTables, setTargetTables] = useState<Array<{ id: string; name: string; rows: number }>>([]);
+  const [targetTablesLoaded, setTargetTablesLoaded] = useState(false);
+  const [targetSearches, setTargetSearches] = useState<Array<{ id: string; name: string; filters: string }>>([]);
+  const [targetSearchesLoaded, setTargetSearchesLoaded] = useState(false);
+  const [targetBusy, setTargetBusy] = useState(false);
   const [excludedAddText, setExcludedAddText] = useState("");
   const [creating, setCreating] = useState(false);
   // AUD-299 (owner directive, 2 Dec): the save flow mirrors Clay's shape —
@@ -346,6 +365,8 @@ export default function FindForm({ kind, variant = "standard" }: { kind: "compan
   // family, so opening one menu dismisses the others.
   usePopoverDismiss(openMenu !== null, () => setOpenMenu(null), "find-dropdowns");
   usePopoverDismiss(saveMenuOpen, () => setSaveMenuOpen(false), "find-save-searches");
+  usePopoverDismiss(applyMenuOpen, () => setApplyMenuOpen(false), "find-rerun-apply");
+  usePopoverDismiss(targetAddOpen, () => setTargetAddOpen(false), "find-target-add");
   usePopoverDismiss(settingsOpen, () => setSettingsOpen(false), "find-search-settings");
   // AUD-299: the save panel is not a popover — like Clay's, it stays until
   // Back or Save, so it has no outside-click/Escape dismissal.
@@ -569,9 +590,99 @@ export default function FindForm({ kind, variant = "standard" }: { kind: "compan
   function removeIndustryGroup(groupId: string) {
     setIndustryGroups((prev) => prev.filter((g) => g.id !== groupId));
   }
-  // Target companies (AUD-238): the Company URLs card's remove-list.
+  // Target companies (AUD-238): the chips' remove-list.
   function removeTargetUrl(v: string) {
     setF((prev) => ({ ...prev, targetCompanies: csvValues(prev.targetCompanies).filter((x) => x !== v).join(", ") }));
+  }
+  // AUD-318: one pasted/typed value → the term the matcher looks for.
+  // A company page URL keeps its company slug (linkedin.com/company/x →
+  // "x"); any other URL or domain reduces to its host; a plain company
+  // name is kept as typed.
+  function normalizeTargetTerm(raw: string): string {
+    const s = raw.trim();
+    if (!s) return "";
+    const looksUrl = /^(https?:\/\/|www\.)/i.test(s) || /linkedin\.com/i.test(s) || /^[^\s]+\.[a-z]{2,}([/?#].*)?$/i.test(s);
+    if (!looksUrl) return s;
+    const bare = s.toLowerCase().replace(/^https?:\/\//, "").replace(/^www\./, "");
+    const li = bare.match(/linkedin\.com\/company\/([^/?#]+)/);
+    if (li) return li[1].replace(/-/g, " ").trim();
+    return bare.split(/[/?#]/)[0].trim();
+  }
+  // Merge terms from any "+ Add" source into the target list, deduped
+  // case-insensitively against what is already there. Returns how many
+  // were actually new.
+  function addTargetTerms(rawTerms: string[]): number {
+    const fresh: string[] = [];
+    const seen = new Set(csvValues(f.targetCompanies).map((v) => v.toLowerCase()));
+    for (const raw of rawTerms) {
+      const term = normalizeTargetTerm(raw);
+      if (!term || seen.has(term.toLowerCase())) continue;
+      seen.add(term.toLowerCase());
+      fresh.push(term);
+    }
+    if (fresh.length > 0) {
+      setF((prev) => ({ ...prev, targetCompanies: [...csvValues(prev.targetCompanies), ...fresh].join(", ") }));
+    }
+    return fresh.length;
+  }
+  function commitTargetUrls() {
+    const added = addTargetTerms(targetUrlsText.split(/[\n,]+/));
+    setTargetUrlsText("");
+    setTargetAddView(null);
+    if (added === 0) push("Nothing new to add", "Those companies are already in Target companies.");
+  }
+  async function loadTargetTables() {
+    const res = await fetch("/api/tables");
+    const data = (await res.json().catch(() => ({}))) as { tables?: Array<{ id: string; name: string; kind?: string; rows?: number }> };
+    if (res.ok && Array.isArray(data.tables)) {
+      setTargetTables(data.tables.filter((t) => t.kind === "company").map((t) => ({ id: t.id, name: t.name, rows: t.rows ?? 0 })));
+    }
+    setTargetTablesLoaded(true);
+  }
+  async function loadTargetSearches() {
+    const res = await fetch("/api/find/saved-searches?kind=companies");
+    const data = (await res.json().catch(() => ({}))) as { searches?: Array<{ id: string; name: string; filters: string }> };
+    if (res.ok && Array.isArray(data.searches)) setTargetSearches(data.searches);
+    setTargetSearchesLoaded(true);
+  }
+  // "Select table": the chosen Companies table's companies become
+  // targets — each row contributes its domain, or its name when it has
+  // no domain.
+  async function pickTargetTable(t: { id: string; name: string }) {
+    setTargetBusy(true);
+    try {
+      const res = await fetch(`/api/tables/${t.id}/rows`);
+      const data = (await res.json().catch(() => ({}))) as { rows?: Array<{ data: unknown }> };
+      if (!res.ok || !Array.isArray(data.rows)) { push("Could not read that table", "Its companies could not be loaded."); return; }
+      const terms: string[] = [];
+      for (const r of data.rows) {
+        try {
+          // The rows route returns each row's data already parsed.
+          const d = (typeof r.data === "string" ? JSON.parse(r.data) : r.data) as Record<string, unknown>;
+          const term = (typeof d.domain === "string" && d.domain.trim()) || (typeof d.company === "string" && d.company.trim()) || "";
+          if (term) terms.push(term);
+        } catch { /* skip unreadable rows */ }
+      }
+      const added = addTargetTerms(terms);
+      setTargetAddView(null);
+      if (added === 0) push("Nothing new to add", `Every company in “${t.name}” is already in Target companies.`);
+    } catch {
+      push("Could not read that table", "Check your connection and try again.");
+    } finally {
+      setTargetBusy(false);
+    }
+  }
+  // "Select segment": our segments are saved Companies searches — the
+  // search's companies, resolved with the same selection the Find
+  // preview uses, become targets. (The old Segments page only re-listed
+  // tables and was removed; nothing is resurrected here.)
+  function pickTargetSegment(s: { id: string; name: string; filters: string }) {
+    let parsed: Record<string, string | string[] | undefined> = {};
+    try { parsed = JSON.parse(s.filters || "{}") as Record<string, string | string[] | undefined>; } catch { parsed = {}; }
+    const rows = filterPreviewRows("companies", parsed, Number.MAX_SAFE_INTEGER);
+    const added = addTargetTerms(rows.map((r) => r.domain || r.company).filter(Boolean));
+    setTargetAddView(null);
+    if (added === 0) push("Nothing new to add", `The companies in “${s.name}” are already in Target companies, or it matches none.`);
   }
   // Excluded people (AUD-239): commit the "+ Add" input into the
   // comma-separated exclusion value (the value itself still excludes).
@@ -642,8 +753,22 @@ export default function FindForm({ kind, variant = "standard" }: { kind: "compan
     if (res.ok && Array.isArray(j.searches)) { setSavedSearches(j.searches); setSavedLoaded(true); }
   }
   function loadSavedSearch(row: { filters: string }) {
+    let saved: Record<string, unknown>;
+    try { saved = JSON.parse(row.filters) as Record<string, unknown>; }
+    catch { push("Could not load search", "The saved filters could not be read."); return; }
+    if (applyFiltersRecord(saved)) {
+      setSaveMenuOpen(false);
+      push("Search loaded", "The saved filters are back in the Criteria panel.");
+    } else {
+      push("Could not load search", "The saved filters could not be read.");
+    }
+  }
+  // AUD-317: the restoration half of loadSavedSearch, shared with the
+  // table-setup re-run load below — one mechanism restores a filters
+  // record into the form, wherever the record came from (a saved search
+  // or a find-created table's stored setup).
+  function applyFiltersRecord(saved: Record<string, unknown>): boolean {
     try {
-      const saved = JSON.parse(row.filters) as Record<string, unknown>;
       const mg = Array.isArray(saved.matchGroups) ? (saved.matchGroups as unknown as MatchGroupFilter[]) : null;
       let next: MatchGroup[] = [];
       let nextIndustry: MatchGroup[] = [];
@@ -709,12 +834,47 @@ export default function FindForm({ kind, variant = "standard" }: { kind: "compan
       setIndustryGroups(nextIndustry);
       setTopCountry(nextTop);
       setF(Object.fromEntries(Object.entries(rest).filter(([, v]) => typeof v === "string")) as Record<string, string>);
-      setSaveMenuOpen(false);
-      push("Search loaded", "The saved filters are back in the Criteria panel.");
+      return true;
     } catch {
-      push("Could not load search", "The saved filters could not be read.");
+      return false;
     }
   }
+  // AUD-317: re-run mode loads the table's stored setup once, through
+  // the same restoration a saved search uses. A table of the other
+  // kind, or one with no find setup, leaves the form in its normal
+  // state with a plain-words toast — never a half-loaded setup.
+  useEffect(() => {
+    if (!rerunTableId || rerunLoadedRef.current) return;
+    rerunLoadedRef.current = true;
+    void (async () => {
+      try {
+        const res = await fetch(`/api/tables/${rerunTableId}`);
+        const data = (await res.json().catch(() => ({}))) as { table?: { id: string; name: string; sourceType: string; filters: string; rows: number } };
+        const t = data.table;
+        if (!res.ok || !t) { push("Could not open that setup", "The table could not be loaded."); return; }
+        if (t.sourceType !== kind) { push("Different kind of table", "That table was not created from this find."); return; }
+        const saved = parseTableFilters(t.filters);
+        if (!isFindSetup(saved) || !applyFiltersRecord(saved)) {
+          push("No saved setup", "That table was not created from a find, so it has no setup to reopen.");
+          return;
+        }
+        // Result limits ride in the record (AUD-317); tables created
+        // before they were stored keep the form's defaults.
+        if (typeof saved.resultLimit === "number" && saved.resultLimit > 0) {
+          setLimitMode("custom");
+          setCustomCount(String(Math.floor(saved.resultLimit)));
+        }
+        if (kind === "people" && typeof saved.peoplePerCompany === "number" && saved.peoplePerCompany > 0) {
+          setPerCompanyInput(String(Math.floor(saved.peoplePerCompany)));
+        }
+        setRerunTable({ id: t.id, name: t.name, rows: t.rows ?? 0 });
+      } catch {
+        push("Could not open that setup", "Check your connection and try again.");
+      }
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rerunTableId]);
+
   async function saveCurrentSearch() {
     if (!saveName.trim()) { setSaveError("Give the search a name."); return; }
     setSaveBusy(true);
@@ -1248,6 +1408,47 @@ export default function FindForm({ kind, variant = "standard" }: { kind: "compan
       setPreviewingId(null);
     }
   }
+  // AUD-317: the Apply button of Clay's Add/Replace menu. Add appends
+  // through the AUD-218 route (identity dedupe, free) flagged as a
+  // re-run so the selection uses the setup's limits and the edited
+  // setup is written back; Replace swaps the table's rows for the
+  // latest matches in one transaction, also free (SP-07 — a fresh save
+  // of the same results charges 0, so Replace charges 0 and deleted
+  // rows are never charged for).
+  async function executeRerunApply() {
+    if (!rerunTable || !applyMode || applying) return;
+    setApplying(true);
+    try {
+      if (applyMode === "add") {
+        const res = await fetch("/api/find/append", {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ kind, tableId: rerunTable.id, filters, limit, perCompany, rerun: true }),
+        });
+        const data = (await res.json().catch(() => ({}))) as { added?: number; skipped?: number; message?: string };
+        if (!res.ok) { push("Could not add the results", data.message || "Something went wrong — the table was not changed."); return; }
+        if ((data.added ?? 0) > 0) {
+          push("Results added", `${data.added} new ${data.added === 1 ? "row" : "rows"} added to “${rerunTable.name}” · ${data.skipped ?? 0} already in the table — skipped · Free`);
+        } else {
+          push("Nothing new to add", `All ${data.skipped ?? 0} matching rows are already in “${rerunTable.name}”.`);
+        }
+        router.push(`/app/tables/${rerunTable.id}`);
+      } else {
+        const res = await fetch("/api/find/replace", {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ kind, tableId: rerunTable.id, filters, limit, perCompany }),
+        });
+        const data = (await res.json().catch(() => ({}))) as { rows?: number; replaced?: number; message?: string };
+        if (!res.ok) { push("Could not replace the results", data.message || "Something went wrong — the table was not changed."); return; }
+        push("Table updated", `“${rerunTable.name}” now holds the ${data.rows ?? 0} ${(data.rows ?? 0) === 1 ? "result" : "results"} matching the latest filters — the ${data.replaced ?? 0} previous ${(data.replaced ?? 0) === 1 ? "row was" : "rows were"} replaced · Free`);
+        router.push(`/app/tables/${rerunTable.id}`);
+      }
+    } catch {
+      push("Could not apply", "Check your connection and try again — the table was not changed.");
+    } finally {
+      setApplying(false);
+      setApplyMenuOpen(false);
+    }
+  }
   async function appendToTable(tableId: string, tableName: string) {
     if (previewRows.length === 0) { push("Nothing to save", "Add filters to find rows first."); return; }
     setAppendPreview(null);
@@ -1423,7 +1624,46 @@ export default function FindForm({ kind, variant = "standard" }: { kind: "compan
   // Target companies (AUD-238) and Excluded people (AUD-239) sections,
   // rendered in Filters mode and in Query mode alike (Clay keeps both
   // below the editor in either mode).
+  // Block 1 of the save panel (AUD-294), shared with the AUD-317 re-run
+  // panel: same controls, Clay's "Result limits" wording when the panel
+  // belongs to a table's reopened setup instead of a fresh save.
+  function renderHowMany(rerun: boolean) {
+    return (
+      <div className="px-1 py-1">
+        <div className="font-medium">{rerun ? "Result limits" : "How many results would you like to save?"}</div>
+        <label className="mt-2 flex cursor-pointer items-start gap-2">
+          <input type="radio" name="find-limit" checked={limitMode === "max"} onChange={() => setLimitMode("max")} className="mt-1 h-3.5 w-3.5 shrink-0 accent-[#0177f1]" />
+          <span>
+            <span className="block">Max available</span>
+            <span className="mt-0.5 block text-xs text-ink-soft">{maxCount} of {previewMatched} total results</span>
+          </span>
+        </label>
+        <label className="mt-2 flex cursor-pointer items-start gap-2">
+          <input type="radio" name="find-limit" checked={limitMode === "custom"} onChange={() => setLimitMode("custom")} className="mt-1 h-3.5 w-3.5 shrink-0 accent-[#0177f1]" />
+          <span>
+            <span className="block">Custom</span>
+            <input type="number" min={1} max={previewRows.length} value={customCount} disabled={limitMode !== "custom"}
+              onChange={(e) => setCustomCount(e.target.value)}
+              placeholder="Number of results" aria-label="Number of results"
+              className="mt-1 h-8 w-40 rounded-md border border-line bg-white px-2 text-sm text-ink disabled:opacity-50" />
+          </span>
+        </label>
+        {kind === "people" && (
+          <label className="mt-2 flex items-center gap-2 pl-6 text-xs text-ink-soft">
+            People per company
+            <input type="number" min={1} value={perCompanyInput} onChange={(e) => setPerCompanyInput(e.target.value)} aria-label="People per company"
+              className="h-8 w-20 rounded-md border border-line bg-white px-2 text-sm text-ink" />
+          </label>
+        )}
+        {previewMatched > previewRows.length && (
+          <p className="mt-1.5 text-xs leading-relaxed text-ink-soft">{rerun ? `A re-run takes up to ${previewRows.length} rows from one search.` : `A new table takes up to ${previewRows.length} rows from one search.`}</p>
+        )}
+      </div>
+    );
+  }
   function renderTargetCompanies() {
+    const terms = csvValues(f.targetCompanies);
+    const closeTargetAdd = () => { setTargetAddView(null); setTargetAddOpen(false); };
     return (
       <div id="f-targetCompanies" className="scroll-mt-4">
         <span className="text-sm font-medium">Target companies</span>
@@ -1437,24 +1677,112 @@ export default function FindForm({ kind, variant = "standard" }: { kind: "compan
               </label>
             ))}
           </div>
-          <div className="rounded-lg border border-line bg-white p-2.5">
-            <span className="text-sm font-medium">Company URLs</span>
-            {csvValues(f.targetCompanies).length > 0 && (
-              <div className="mt-1.5 flex flex-wrap gap-1.5">
-                {csvValues(f.targetCompanies).map((v) => (
-                  <span key={v} className="flex items-center gap-1 rounded bg-[#f4f4f2] py-0.5 pl-2 pr-1 text-xs font-medium">
-                    {v}
-                    <button type="button" aria-label={`Remove ${v}`} onClick={() => removeTargetUrl(v)}
-                      className="flex h-4 w-4 items-center justify-center rounded text-ink-soft hover:bg-[#e8e6e1] hover:text-ink">
-                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.4} strokeLinecap="round" className="h-2.5 w-2.5" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
-                    </button>
-                  </span>
-                ))}
+          {terms.length > 0 && (
+            <div className="flex flex-wrap gap-1.5">
+              {terms.map((v) => (
+                <span key={v} className="flex items-center gap-1 rounded bg-[#f4f4f2] py-0.5 pl-2 pr-1 text-xs font-medium">
+                  {v}
+                  <button type="button" aria-label={`Remove ${v}`} onClick={() => removeTargetUrl(v)}
+                    className="flex h-4 w-4 items-center justify-center rounded text-ink-soft hover:bg-[#e8e6e1] hover:text-ink">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.4} strokeLinecap="round" className="h-2.5 w-2.5" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+                  </button>
+                </span>
+              ))}
+            </div>
+          )}
+          {/* AUD-318: Clay's "+ Add" — the targets come from a table, a
+              saved Companies search (our segments), or a pasted list of
+              URLs; each source merges into the same chip list above. */}
+          {targetAddView === null && (
+            <span className="relative block" data-popover="find-target-add">
+              <button type="button" onClick={() => setTargetAddOpen((v) => !v)} aria-expanded={targetAddOpen} aria-haspopup="menu"
+                className="flex h-9 w-full items-center justify-center rounded-md border border-line bg-white text-sm font-medium hover:bg-[#f9f8f6]">
+                + Add
+              </button>
+              {targetAddOpen && (
+                <span role="menu" aria-label="Add target companies from" className="absolute left-0 top-full z-30 mt-1 block w-full rounded-lg border border-line bg-white py-1 text-sm shadow-lg">
+                  <button type="button" role="menuitem" onClick={() => { setTargetAddOpen(false); setTargetAddView("table"); void loadTargetTables(); }}
+                    className="flex w-full items-center gap-2.5 px-3 py-2 text-left hover:bg-[#f9f8f6]">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" className="h-4 w-4 shrink-0 text-ink-soft" aria-hidden="true"><path d="M9 6h11M9 12h11M9 18h11" /><path d="M4 6h.01M4 12h.01M4 18h.01" strokeWidth={2.8} /></svg>
+                    Select table
+                  </button>
+                  <button type="button" role="menuitem" onClick={() => { setTargetAddOpen(false); setTargetAddView("segment"); void loadTargetSearches(); }}
+                    className="flex w-full items-center gap-2.5 px-3 py-2 text-left hover:bg-[#f9f8f6]">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" className="h-4 w-4 shrink-0 text-ink-soft" aria-hidden="true"><path d="M5 21V5a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v16" /><path d="M15 9h4a2 2 0 0 1 2 2v10" /><path d="M3 21h18" /><path d="M9 7h2M9 11h2M9 15h2" /></svg>
+                    Select segment
+                  </button>
+                  <button type="button" role="menuitem" onClick={() => { setTargetAddOpen(false); setTargetAddView("urls"); }}
+                    className="flex w-full items-center gap-2.5 px-3 py-2 text-left hover:bg-[#f9f8f6]">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" className="h-4 w-4 shrink-0 text-ink-soft" aria-hidden="true"><path d="M10 14a5 5 0 0 0 7.07 0l2.83-2.83a5 5 0 0 0-7.07-7.07L11.5 5.43" /><path d="M14 10a5 5 0 0 0-7.07 0L4.1 12.83a5 5 0 0 0 7.07 7.07l1.33-1.33" /></svg>
+                    Enter list of URLs
+                  </button>
+                </span>
+              )}
+            </span>
+          )}
+          {targetAddView === "urls" && (
+            <div className="rounded-lg border border-line bg-white p-2.5">
+              <span className="text-sm font-medium">Enter list of URLs</span>
+              <textarea aria-label="Company URLs, one per line" value={targetUrlsText} onChange={(e) => setTargetUrlsText(e.target.value)} rows={4}
+                placeholder={"One company URL or domain per line\ne.g. clay.com\nlinkedin.com/company/google"}
+                className="mt-1.5 w-full rounded-md border border-line bg-white px-2 py-1.5 text-sm outline-none focus:border-accent" />
+              <div className="mt-2 flex gap-2">
+                <button type="button" onClick={commitTargetUrls} className="flex h-8 items-center rounded-md bg-[#0177f1] px-3.5 text-sm font-medium text-white hover:bg-[#0169d6]">Add</button>
+                <button type="button" onClick={() => { setTargetUrlsText(""); closeTargetAdd(); }} className="flex h-8 items-center rounded-md border border-line bg-white px-3 text-sm font-medium hover:bg-[#f9f8f6]">Cancel</button>
               </div>
-            )}
-            <input aria-label="Company URLs" value={f.targetCompanies ?? ""} onChange={set("targetCompanies")}
-              placeholder="clay.com, www.linkedin.com/company/google" className={`${inputCls} mt-1.5`} />
-          </div>
+            </div>
+          )}
+          {targetAddView === "table" && (
+            <div className="rounded-lg border border-line bg-white p-2.5">
+              <span className="flex items-center justify-between">
+                <span className="text-sm font-medium">Select table</span>
+                <button type="button" aria-label="Close" onClick={closeTargetAdd} className="flex h-5 w-5 items-center justify-center rounded text-ink-soft hover:bg-[#f4f4f2] hover:text-ink">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" className="h-3 w-3" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+                </button>
+              </span>
+              <span className="mt-0.5 block text-xs text-ink-soft">The table&apos;s companies become your target companies.</span>
+              {!targetTablesLoaded ? (
+                <span className="mt-2 block text-sm text-ink-soft">Loading…</span>
+              ) : targetTables.length === 0 ? (
+                <span className="mt-2 block text-sm text-ink-soft">No Companies tables yet. Create one from Find Companies first.</span>
+              ) : (
+                <div className="mt-1.5">
+                  {targetTables.map((t) => (
+                    <button key={t.id} type="button" disabled={targetBusy} onClick={() => void pickTargetTable(t)}
+                      className="flex w-full items-center justify-between gap-2 rounded px-1 py-1.5 text-left text-sm hover:bg-[#f9f8f6] disabled:opacity-50">
+                      <span className="min-w-0 truncate font-medium">{t.name}</span>
+                      <span className="shrink-0 text-xs text-ink-soft">{t.rows} {t.rows === 1 ? "row" : "rows"}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
+          {targetAddView === "segment" && (
+            <div className="rounded-lg border border-line bg-white p-2.5">
+              <span className="flex items-center justify-between">
+                <span className="text-sm font-medium">Select segment</span>
+                <button type="button" aria-label="Close" onClick={closeTargetAdd} className="flex h-5 w-5 items-center justify-center rounded text-ink-soft hover:bg-[#f4f4f2] hover:text-ink">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" className="h-3 w-3" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+                </button>
+              </span>
+              <span className="mt-0.5 block text-xs text-ink-soft">A saved Companies search — its companies become your target companies.</span>
+              {!targetSearchesLoaded ? (
+                <span className="mt-2 block text-sm text-ink-soft">Loading…</span>
+              ) : targetSearches.length === 0 ? (
+                <span className="mt-2 block text-sm text-ink-soft">No saved Companies searches yet. Save a search in Find Companies to use it here.</span>
+              ) : (
+                <div className="mt-1.5">
+                  {targetSearches.map((s) => (
+                    <button key={s.id} type="button" onClick={() => pickTargetSegment(s)}
+                      className="block w-full rounded px-1 py-1.5 text-left text-sm font-medium hover:bg-[#f9f8f6]">
+                      {s.name}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
         </div>
       </div>
     );
@@ -1506,6 +1834,18 @@ export default function FindForm({ kind, variant = "standard" }: { kind: "compan
           <Link href="/app/settings/support" className="flex h-8 items-center rounded-md border border-line bg-white px-3.5 text-sm font-medium hover:bg-[#f9f8f6]">Chat</Link>
         </span>
       </div>
+
+      {/* AUD-317: re-run mode names the table this setup belongs to, so
+          the screen answers "what am I editing?" before anything runs. */}
+      {rerunTable && (
+        <div className="mt-3 flex flex-wrap items-center gap-2 rounded-lg border border-line bg-[#f9f8f6] px-3 py-2 text-sm">
+          <span>
+            Setup for table <span className="font-medium">“{rerunTable.name}”</span>
+            <span className="text-ink-soft"> · {rerunTable.rows} {rerunTable.rows === 1 ? "row" : "rows"} in the table now. Edit the setup, then Apply to update this table.</span>
+          </span>
+          <Link href={`/app/tables/${rerunTable.id}`} className="ml-auto font-medium underline underline-offset-2 hover:text-ink">Open table</Link>
+        </div>
+      )}
 
       {/* Sub-bar - [Filters ▾] [</>] + preview count. Clay's top bar (AUD-138,
           Mac 2 capture): Clear search · Save and view searches · Search
@@ -2034,39 +2374,20 @@ export default function FindForm({ kind, variant = "standard" }: { kind: "compan
             the right (owner screenshots 55/56). */}
         {criteriaOpen && findStage === "save" && (
           <div className="w-full shrink-0 border-line md:w-[356px] md:border-r md:pr-4" aria-label="Save results">
-            {saveDestView === "menu" ? (
+            {rerunTable ? (
+              <>
+                {/* AUD-317: a re-run has no destination or enrichment
+                    choice — the table already exists. Only the result
+                    limits, then Apply (footer) offers Add / Replace. */}
+                {renderHowMany(true)}
+                <p className="mt-2 border-t border-line px-1 py-2.5 text-xs leading-relaxed text-ink-soft">
+                  Applying updates “{rerunTable.name}”. Its name and columns stay as they are — Apply asks whether the new results are added to the table or replace what is in it. Saving search results is free.
+                </p>
+              </>
+            ) : saveDestView === "menu" ? (
               <>
                 {/* Block 1 — how many (AUD-294). */}
-                <div className="px-1 py-1">
-                  <div className="font-medium">How many results would you like to save?</div>
-                  <label className="mt-2 flex cursor-pointer items-start gap-2">
-                    <input type="radio" name="find-limit" checked={limitMode === "max"} onChange={() => setLimitMode("max")} className="mt-1 h-3.5 w-3.5 shrink-0 accent-[#0177f1]" />
-                    <span>
-                      <span className="block">Max available</span>
-                      <span className="mt-0.5 block text-xs text-ink-soft">{maxCount} of {previewMatched} total results</span>
-                    </span>
-                  </label>
-                  <label className="mt-2 flex cursor-pointer items-start gap-2">
-                    <input type="radio" name="find-limit" checked={limitMode === "custom"} onChange={() => setLimitMode("custom")} className="mt-1 h-3.5 w-3.5 shrink-0 accent-[#0177f1]" />
-                    <span>
-                      <span className="block">Custom</span>
-                      <input type="number" min={1} max={previewRows.length} value={customCount} disabled={limitMode !== "custom"}
-                        onChange={(e) => setCustomCount(e.target.value)}
-                        placeholder="Number of results" aria-label="Number of results"
-                        className="mt-1 h-8 w-40 rounded-md border border-line bg-white px-2 text-sm text-ink disabled:opacity-50" />
-                    </span>
-                  </label>
-                  {kind === "people" && (
-                    <label className="mt-2 flex items-center gap-2 pl-6 text-xs text-ink-soft">
-                      People per company
-                      <input type="number" min={1} value={perCompanyInput} onChange={(e) => setPerCompanyInput(e.target.value)} aria-label="People per company"
-                        className="h-8 w-20 rounded-md border border-line bg-white px-2 text-sm text-ink" />
-                    </label>
-                  )}
-                  {previewMatched > previewRows.length && (
-                    <p className="mt-1.5 text-xs leading-relaxed text-ink-soft">A new table takes up to {previewRows.length} rows from one search.</p>
-                  )}
-                </div>
+                {renderHowMany(false)}
                 {/* Block 2 — destination (AUD-294/287/218 superset). The
                     new-table and store destinations are radio choices the
                     footer Save performs (Clay's shape); the existing-table
@@ -2304,6 +2625,50 @@ export default function FindForm({ kind, variant = "standard" }: { kind: "compan
             className="flex h-8 items-center rounded-md bg-[#0177f1] px-4 text-sm font-medium text-white shadow-md hover:bg-[#0166cc] disabled:opacity-50">
             Continue
           </button>
+        ) : rerunTable ? (
+          <>
+            <button type="button" onClick={() => { setApplyMenuOpen(false); setApplyMode(null); closeSavePanel(); }}
+              className="flex h-8 items-center rounded-md border border-line bg-white px-4 text-sm font-medium shadow-md hover:bg-[#f9f8f6]">
+              Back
+            </button>
+            {/* AUD-317: Clay's Apply ⌄ — the menu offers both choices
+                with Clay's wording; nothing runs until one is picked
+                and the menu's own Apply is pressed. */}
+            <span className="relative" data-popover="find-rerun-apply">
+              <button type="button" onClick={() => setApplyMenuOpen((v) => !v)} aria-expanded={applyMenuOpen} aria-haspopup="menu"
+                disabled={applying || previewRows.length === 0}
+                className="flex h-8 items-center rounded-md bg-[#0177f1] px-4 text-sm font-medium text-white shadow-md hover:bg-[#0166cc] disabled:opacity-50">
+                Apply ▾
+              </button>
+              {applyMenuOpen && (
+                <span role="menu" aria-label="Apply the setup to the table" className="absolute bottom-full right-0 z-40 mb-2 block w-[min(360px,calc(100vw-2rem))] rounded-xl border border-line bg-white p-1.5 text-left shadow-xl">
+                  <button type="button" role="menuitemradio" aria-checked={applyMode === "add"} onClick={() => setApplyMode("add")}
+                    className={`flex w-full items-start gap-2.5 rounded-lg px-2.5 py-2 text-left hover:bg-[#f9f8f6] ${applyMode === "add" ? "bg-[#eef4fd] ring-1 ring-[#0177f1]" : ""}`}>
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.9} strokeLinecap="round" className="mt-0.5 h-4 w-4 shrink-0 text-ink-soft" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+                    <span>
+                      <span className="block text-sm font-medium">Add new results to table</span>
+                      <span className="mt-0.5 block text-xs leading-relaxed text-ink-soft">Bring new results into table without deleting what is already in the table.</span>
+                    </span>
+                  </button>
+                  <button type="button" role="menuitemradio" aria-checked={applyMode === "replace"} onClick={() => setApplyMode("replace")}
+                    className={`mt-1 flex w-full items-start gap-2.5 rounded-lg px-2.5 py-2 text-left hover:bg-[#f9f8f6] ${applyMode === "replace" ? "bg-[#eef4fd] ring-1 ring-[#0177f1]" : ""}`}>
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round" className="mt-0.5 h-4 w-4 shrink-0 text-ink-soft" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36" /><path d="M21 3v6h-6" /></svg>
+                    <span>
+                      <span className="block text-sm font-medium">Replace existing results in table</span>
+                      <span className="mt-0.5 block text-xs leading-relaxed text-ink-soft">Delete all results that are already in the table and import only the ones matching the latest search filters.</span>
+                    </span>
+                  </button>
+                  <span className="mt-1.5 block border-t border-line px-1 pb-1 pt-2">
+                    <button type="button" disabled={!applyMode || applying} onClick={() => void executeRerunApply()}
+                      className="flex h-8 w-full items-center justify-center rounded-md bg-[#0177f1] px-4 text-sm font-medium text-white hover:bg-[#0166cc] disabled:opacity-50">
+                      {applying ? "Applying…" : "Apply"}
+                    </button>
+                    <span className="mt-1.5 block text-center text-xs text-ink-soft">Free — saving search results costs no credits.</span>
+                  </span>
+                </span>
+              )}
+            </span>
+          </>
         ) : (
           <>
             <button type="button" onClick={() => { if (saveDestView === "tables") setSaveDestView("menu"); else closeSavePanel(); }}

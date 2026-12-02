@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { getCurrentWorkspace } from "@/lib/auth";
 import TableView, { type RowData } from "@/components/app/TableView";
+import { isFindSetup, parseTableFilters } from "@/lib/find-setup";
 
 export const dynamic = "force-dynamic";
 
@@ -41,9 +42,17 @@ export default async function TablePage({ params }: { params: Promise<{ id: stri
   const hubspotConnected = (await prisma.connection.count({
     where: { workspaceId: ctx.workspace.id, provider: "hubspot" },
   })) > 0;
+  // AUD-317: a table created from a Find keeps its setup — the table
+  // view offers "Find setup" (reopen + re-run with Add/Replace) when the
+  // table came from a find of its own kind and still carries the stored
+  // find record. Store/import/demo tables have no setup to reopen.
+  const findKind: "people" | "companies" | null =
+    (table.sourceType === "people" || table.sourceType === "companies") && isFindSetup(parseTableFilters(table.filters))
+      ? table.sourceType
+      : null;
   return (
     <TableView
-      table={{ id: table.id, name: table.name, sourceType: table.sourceType, sandboxOf: table.sandboxOf, hubspot, hubspotConnected }}
+      table={{ id: table.id, name: table.name, sourceType: table.sourceType, sandboxOf: table.sandboxOf, hubspot, hubspotConnected, findKind }}
       initialRows={rows}
       initialColumns={table.columns.map((c) => ({ id: c.id, actionKey: c.actionKey, label: c.label, config: c.config }))}
       initialColumnState={columnState}

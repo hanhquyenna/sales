@@ -1,6 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { getBalance } from "@/lib/credits";
-import { filterPreviewRows } from "@/lib/demo";
+import { selectFindRows } from "@/lib/demo";
 import { dedupeRecords, recordsIdentityKeys, type EntityKind } from "@/lib/dedupe";
 import { resolveTableKind, tableKindForFind } from "@/lib/table-kind";
 
@@ -36,10 +36,15 @@ export async function computeAppendPlan(
   kind: "companies" | "people",
   tableId: string,
   filters: Record<string, string | string[] | undefined>,
+  // AUD-317: a re-run of a table's own setup passes the setup's result
+  // limits, so the append takes the same selection a fresh save of that
+  // setup would. Absent opts keep the original AUD-218 behaviour exactly
+  // (selectFindRows with no opts = the preview-capped selection).
+  opts?: { limit?: number; perCompany?: number },
 ): Promise<AppendPlan> {
   // AUD-136 (same as /api/find): the appended rows are the SAME filtered
   // subset the Find preview shows — never the unfiltered demo rotation.
-  const rows = filterPreviewRows(kind, filters);
+  const rows = selectFindRows(kind, filters, opts);
   if (rows.length === 0) return { ok: false, error: "no_rows" };
   const target = await prisma.dataTable.findFirst({
     where: { id: String(tableId || ""), workspaceId: wsId },

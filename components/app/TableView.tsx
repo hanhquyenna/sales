@@ -425,6 +425,9 @@ export default function TableView({
     id: string; name: string; sourceType: string; sandboxOf?: string;
     hubspot?: { listName: string; lastSyncAt: string | null; lastSyncUpdated: number | null; lastSyncCreated: number | null };
     hubspotConnected?: boolean;
+    // AUD-317: set when this table was created from a Find and still
+    // carries its stored setup — the menus offer "Find setup".
+    findKind?: "people" | "companies" | null;
   };
   initialRows: RowData[];
   initialColumns: ColDef[];
@@ -2064,6 +2067,9 @@ export default function TableView({
           </button>
           {nameMenuOpen && (
             <span className="absolute left-0 top-7 z-50 block w-48 rounded-3xl bg-white p-1.5 shadow-2xl ring-1 ring-line">
+              {table.findKind && (
+                <Link href={`/app/find/${table.findKind}?table=${table.id}`} className="block w-full rounded-md px-3 py-2 text-left text-sm hover:bg-cream">Find setup</Link>
+              )}
               <button onClick={requestRenameTable} className="block w-full rounded-md px-3 py-2 text-left text-sm hover:bg-cream">Rename table</button>
               <button onClick={toggleTableFavorite} className="block w-full rounded-md px-3 py-2 text-left text-sm hover:bg-cream">Toggle favorite</button>
               {storeNoun && (
@@ -2613,6 +2619,9 @@ export default function TableView({
             {gearOpen && (
               <span className="absolute bottom-10 right-0 z-50 block w-52 rounded-3xl bg-white p-1.5 shadow-2xl ring-1 ring-line">
                 <span className="block px-3 py-1.5 text-xs font-bold uppercase tracking-wider text-ink-soft">Table settings</span>
+                {table.findKind && (
+                  <Link href={`/app/find/${table.findKind}?table=${table.id}`} className="block w-full rounded-md px-3 py-2 text-left text-sm hover:bg-cream">Find setup</Link>
+                )}
                 <button onClick={requestRenameTable} className="block w-full rounded-md px-3 py-2 text-left text-sm hover:bg-cream">Rename table</button>
                 <button onClick={toggleTableFavorite} className="block w-full rounded-md px-3 py-2 text-left text-sm hover:bg-cream">
                   {tablesList.find((t) => t.id === table.id)?.favorite ? "Remove from favorites" : "Add to favorites"}

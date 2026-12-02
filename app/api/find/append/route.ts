@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { getCurrentWorkspace } from "@/lib/auth";
 import { createJob, finishJob } from "@/lib/vendors";
 import { computeAppendPlan } from "@/lib/find-append";
+import { mergeStoredSetup, withSetupLimits } from "@/lib/find-setup";
 
 // AUD-218: Find "Save to existing table" — appends the current find's
 // preview rows to a table the workspace already has, instead of creating
@@ -22,13 +23,20 @@ import { computeAppendPlan } from "@/lib/find-append";
 export async function POST(req: Request) {
   const ctx = await getCurrentWorkspace();
   if (!ctx) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
-  const { kind, tableId, filters } = await req.json().catch(() => ({}));
+  const { kind, tableId, filters, limit, perCompany, rerun } = await req.json().catch(() => ({}));
   const wsId = ctx.workspace.id;
+  // AUD-317: a re-run of a table's own setup (rerun: true) selects with
+  // the setup's result limits and writes the (possibly edited) setup
+  // back onto the table afterwards. A plain AUD-218 append from a fresh
+  // find behaves exactly as before and never touches the destination
+  // table's stored setup.
+  const isRerun = rerun === true;
   const plan = await computeAppendPlan(
     wsId,
     kind === "people" ? "people" : "companies",
     String(tableId || ""),
     (filters || {}) as Record<string, string | string[] | undefined>,
+    isRerun ? { limit, perCompany } : undefined,
   );
   if (!plan.ok) {
     if (plan.error === "no_rows") {
@@ -44,9 +52,16 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "table_not_found" }, { status: 404 });
   }
   const { kept, skipped, tableId: targetId, tableName } = plan;
+  const storedSetup = async (existingRaw: string) =>
+    JSON.stringify(mergeStoredSetup(existingRaw, withSetupLimits((filters || {}) as Record<string, unknown>, limit, perCompany), { dropSyncState: false }));
   // Every preview row is already in the table: nothing to insert, nothing
-  // to charge — a re-append is a no-op, not a second charge.
+  // to charge — a re-append is a no-op, not a second charge. A re-run
+  // still records the latest setup on the table.
   if (kept.length === 0) {
+    if (isRerun) {
+      const t = await prisma.dataTable.findFirst({ where: { id: targetId, workspaceId: wsId }, select: { filters: true } });
+      if (t) await prisma.dataTable.update({ where: { id: targetId }, data: { filters: await storedSetup(t.filters) } });
+    }
     return NextResponse.json({ tableId: targetId, tableName, added: 0, skipped, charged: 0 });
   }
   const target = await prisma.dataTable.findFirst({
@@ -56,10 +71,12 @@ export async function POST(req: Request) {
   if (!target) return NextResponse.json({ error: "table_not_found" }, { status: 404 });
   const jobId = await createJob({ workspaceId: wsId, type: kind === "people" ? "find_people" : "find_company", payload: { filters, appendToTableId: target.id } });
   const maxPos = target.rows.length > 0 ? Math.max(...target.rows.map((r) => r.position)) : -1;
+  const newStored = isRerun ? await storedSetup(target.filters) : null;
   await prisma.$transaction(async (tx) => {
     await tx.tableRow.createMany({
       data: kept.map((r, i) => ({ tableId: target.id, position: maxPos + 1 + i, data: JSON.stringify(r) })),
     });
+    if (newStored) await tx.dataTable.update({ where: { id: target.id }, data: { filters: newStored } });
     await tx.workspace.update({ where: { id: wsId }, data: { searchUsed: { increment: kept.length } } });
   });
   await finishJob(jobId, { status: "done", vendor: "Icypeas", costUsd: kind === "people" ? 0.0007 * kept.length : 0.0004 * kept.length });

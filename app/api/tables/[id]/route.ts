@@ -2,6 +2,23 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getCurrentWorkspace } from "@/lib/auth";
 
+// AUD-317: the Find form's re-run mode reads the table's stored setup
+// (its find filters record) to reopen the setup for that table. Only the
+// fields the setup needs — rows go through /rows.
+export async function GET(_req: Request, { params }: { params: Promise<{ id: string }> }) {
+  const ctx = await getCurrentWorkspace();
+  if (!ctx) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
+  const { id } = await params;
+  const table = await prisma.dataTable.findFirst({
+    where: { id, workspaceId: ctx.workspace.id },
+    select: { id: true, name: true, sourceType: true, filters: true, _count: { select: { rows: true } } },
+  });
+  if (!table) return NextResponse.json({ error: "not found" }, { status: 404 });
+  return NextResponse.json({
+    table: { id: table.id, name: table.name, sourceType: table.sourceType, filters: table.filters, rows: table._count.rows },
+  });
+}
+
 export async function PATCH(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const ctx = await getCurrentWorkspace();
   if (!ctx) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
