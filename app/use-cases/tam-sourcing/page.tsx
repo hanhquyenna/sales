@@ -1,3 +1,5 @@
+import Image from "next/image";
+import Link from "next/link";
 import Reveal from "@/components/site/Reveal";
 import { Eyebrow, SectionHead, WRAP, contourTexture } from "@/components/site/product/shared";
 import { UseCaseShell, HeroBlock, StepsGrid, CheckList, PricingStrip, TestimonialBand, FaqSection, TextLink } from "../_shared";
@@ -60,50 +62,39 @@ export default function TamSourcingPage() {
         <MarketPanel />
       </HeroBlock>
 
-      {/* Why whole-market */}
+      {/* Feature cards — Clay's TAM page opens with three image feature
+          cards after the hero (consolidate sources / find your ICP /
+          always-on sourcing to your CRM); AUD-337. Art: the site's card
+          art for the first two; no CRM-specific clay art exists, so the
+          third uses a real stock office photo, the site's established
+          illustrative imagery (blog covers, meeting band). */}
       <section className={`${WRAP} py-20 md:py-24`}>
-        <div className="grid items-center gap-10 lg:grid-cols-2">
-          <Reveal>
-            <div>
-              <Eyebrow>Why whole-market</Eyebrow>
-              <h2 className="mt-5 text-4xl font-semibold leading-[1.08] tracking-[-0.02em] md:text-[44px]">A partial list hides{" "}<span className="text-ink-soft">your best accounts</span></h2>
-              <p className="mt-5 text-[17px] leading-relaxed text-ink-soft">
-                Lists are usually built from whoever a search happened to surface: the first pages, the familiar names, the companies a rep already knew. The accounts you never saw never got a chance to buy, and nobody can say how big the gap is.
-              </p>
-              <p className="mt-4 text-[17px] leading-relaxed text-ink-soft">
-                A whole-market table starts from the count. Define the market with filters, see exactly how many companies match, and build all of them into one table. From then on, coverage is a fact you can check, not a feeling.
-              </p>
-            </div>
-          </Reveal>
-          <Reveal delay={120}>
-            <div className="rounded-[24px] bg-white p-7 ring-1 ring-line md:p-8">
-              <div className="text-[15px] font-bold">What a whole-market table gives you</div>
-              <CheckList className="mt-5" items={[
-                "The full count of your market, shown before you spend",
-                "Every matching company in one table, not a sample",
-                "Segments you can prioritise by size, sector and region",
-                "A base that refreshes into the same table as the market moves",
-                "One deduped foundation for people, emails, calls and meetings",
-              ]} />
-            </div>
-          </Reveal>
+        <div className="grid gap-4 md:grid-cols-3">
+          {[
+            { art: "/art/card-tables.webp", cover: false, title: "Consolidate multiple data sources", line: "Vendor after vendor is checked in one waterfall until the data is found. Every source lands in the same table.", href: "/tables" },
+            { art: "/art/card-find.webp", cover: false, title: "Find your ICP in a single search", line: "Industry, size, revenue, location — one search, and the count is shown before a credit moves.", href: "/find-companies" },
+            { art: "/art/blog/office-team.webp", cover: true, title: "Always-on sourcing to your CRM", line: "Connect HubSpot once and rows flow in as they are built, deduped before anything is written.", href: "/integrations" },
+          ].map((c) => (
+            <Reveal key={c.title}>
+              <Link href={c.href} className="group block h-full cursor-pointer overflow-hidden rounded-[24px] bg-white ring-1 ring-black/5 transition-[background-color] duration-300 hover:bg-[#faf7ee] focus-visible:bg-[#faf7ee] focus-visible:outline-2 focus-visible:outline-dashed focus-visible:outline-offset-[3px] focus-visible:outline-ink">
+                <div className="relative h-[160px] overflow-hidden lg:h-[196px]">
+                  <Image src={c.art} alt="" fill sizes="(max-width: 768px) 100vw, 400px" className={c.cover ? "object-cover transition-transform duration-300 group-hover:scale-[1.04]" : "object-contain px-4 pb-1.5 pt-4 transition-transform duration-300 group-hover:-translate-y-1 group-hover:scale-[1.07] sm:px-5 sm:pb-2 sm:pt-5"} />
+                </div>
+                <div className="p-5">
+                  <h3 className="flex items-center gap-1.5 text-[16.5px] font-semibold leading-snug">
+                    {c.title}
+                    <span aria-hidden className="inline-block shrink-0 -translate-x-1 opacity-0 transition duration-300 group-hover:translate-x-0 group-hover:opacity-100">→</span>
+                  </h3>
+                  <p className="mt-1 text-[13.5px] leading-[1.45] text-ink-soft">{c.line}</p>
+                </div>
+              </Link>
+            </Reveal>
+          ))}
         </div>
       </section>
 
-      {/* How it works */}
-      <section className={`${WRAP} pb-20 md:pb-24`}>
-        <SectionHead
-          eyebrow="How it works"
-          title={<>Define it, count it,{" "}<span className="text-ink-soft">build all of it</span></>}
-        />
-        <StepsGrid steps={[
-          ["1", "Define the market", "Use the Find companies filters: industry, country, company size, company type, yearly revenue, year founded and location type. Narrow or widen until the market on screen is the market you mean."],
-          ["2", "Check the count first", "BeeBlast shows how many companies match before anything is created. The count is the contract: if 3,683 companies match, the table will hold 3,683 rows."],
-          ["3", "Build and work the table", "Creating the table costs 0.1 credits per row. Then fill it in place: find the people, find and verify their work emails, export, or upgrade rows to booked calls and held meetings."],
-        ]} />
-      </section>
-
-      {/* Search just like you think */}
+      {/* Search just like you think — moved to Clay's position (AUD-337):
+          directly after the feature cards, before the feature sections. */}
       <section className={`${WRAP} pb-20 md:pb-24`}>
         <div className="grid items-center gap-10 lg:grid-cols-2">
           <Reveal>
@@ -138,6 +129,55 @@ export default function TamSourcingPage() {
         </div>
       </section>
 
+      {/* Why whole-market */}
+      <section className={`${WRAP} py-20 md:py-24`}>
+        <div className="grid items-center gap-10 lg:grid-cols-2">
+          <Reveal>
+            <div>
+              <Eyebrow>Why whole-market</Eyebrow>
+              <h2 className="mt-5 text-4xl font-semibold leading-[1.08] tracking-[-0.02em] md:text-[44px]">A partial list hides{" "}<span className="text-ink-soft">your best accounts</span></h2>
+              <p className="mt-5 text-[17px] leading-relaxed text-ink-soft">
+                Lists are usually built from whoever a search happened to surface: the first pages, the familiar names, the companies a rep already knew. The accounts you never saw never got a chance to buy, and nobody can say how big the gap is.
+              </p>
+              <p className="mt-4 text-[17px] leading-relaxed text-ink-soft">
+                A whole-market table starts from the count. Define the market with filters, see exactly how many companies match, and build all of them into one table. From then on, coverage is a fact you can check, not a feeling.
+              </p>
+              <div className="mt-7">
+                <TextLink href="/signup">Start building for free</TextLink>
+              </div>
+            </div>
+          </Reveal>
+          <Reveal delay={120}>
+            <div className="rounded-[24px] bg-white p-7 ring-1 ring-line md:p-8">
+              <div className="text-[15px] font-bold">What a whole-market table gives you</div>
+              <CheckList className="mt-5" items={[
+                "The full count of your market, shown before you spend",
+                "Every matching company in one table, not a sample",
+                "Segments you can prioritise by size, sector and region",
+                "A base that refreshes into the same table as the market moves",
+                "One deduped foundation for people, emails, calls and meetings",
+              ]} />
+            </div>
+          </Reveal>
+        </div>
+      </section>
+
+      {/* How it works */}
+      <section className={`${WRAP} pb-20 md:pb-24`}>
+        <SectionHead
+          eyebrow="How it works"
+          title={<>Define it, count it,{" "}<span className="text-ink-soft">build all of it</span></>}
+        />
+        <StepsGrid steps={[
+          ["1", "Define the market", "Use the Find companies filters: industry, country, company size, company type, yearly revenue, year founded and location type. Narrow or widen until the market on screen is the market you mean."],
+          ["2", "Check the count first", "BeeBlast shows how many companies match before anything is created. The count is the contract: if 3,683 companies match, the table will hold 3,683 rows."],
+          ["3", "Build and work the table", "Creating the table costs 0.1 credits per row. Then fill it in place: find the people, find and verify their work emails, export, or upgrade rows to booked calls and held meetings."],
+        ]} />
+        <div className="mt-10">
+          <TextLink href="/signup">Start building for free</TextLink>
+        </div>
+      </section>
+
       {/* Kept honest */}
       <section className={`${WRAP} pb-20 md:pb-24`}>
         <div className="rounded-[32px] bg-white p-8 ring-1 ring-line md:p-12">
@@ -149,7 +189,7 @@ export default function TamSourcingPage() {
                   A market list decays the day it is built: companies open, close, merge and move. A saved whole-market table refreshes into itself, so new matches arrive as new rows and the list stays the whole market, not a snapshot of it.
                 </p>
                 <div className="mt-7">
-                  <TextLink href="/audiences">See how saved audiences work</TextLink>
+                  <TextLink href="/tables">See how tables work</TextLink>
                 </div>
               </div>
             </Reveal>
