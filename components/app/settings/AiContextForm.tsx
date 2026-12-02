@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { CLAY_BLUE, inputCls } from "./controls";
 import { useToasts } from "../Toasts";
 import { parseSections, sectionAttribution, MAX_SUBSECTIONS, type AiSection, type AiSubsection } from "@/lib/ai-context-draft";
@@ -193,6 +194,11 @@ function OfferFields({ inputs, onSave }: { inputs: Record<string, StandardFieldS
 function TargetingFields({ inputs, onSave }: { inputs: Record<string, StandardFieldState>; onSave: (key: string, value: unknown) => void }) {
   const defs = STANDARD_FIELDS.filter((d) => d.group === "targeting");
   const byKey = (k: string) => STANDARD_FIELDS_BY_KEY[k];
+  // LAND-50 (AUD-265 Slice B remainder): "Find with this ICP" — the
+  // bridge into Find. Offered only when the ICP actually holds
+  // targeting values; an all-empty ICP gets the hint instead of two
+  // buttons that would open an unfiltered search wearing ICP clothes.
+  const hasTargeting = defs.some((d) => !isStandardFieldEmpty(d, stateFor(inputs, d).value));
   return (
     <div className="mt-4 border-t border-[#f0f0ed] pt-3 dark:border-[#2c2c2a]">
       <p className="text-sm font-semibold">Targeting — the fields behind this section</p>
@@ -210,6 +216,18 @@ function TargetingFields({ inputs, onSave }: { inputs: Record<string, StandardFi
           </div>
         </div>
       </div>
+      {hasTargeting ? (
+        <div className="mt-4 flex flex-wrap gap-2">
+          <Link href="/app/find/companies?fromIcp=1" className="flex h-8 items-center rounded-md border border-[#e5e5e2] bg-white px-3 text-sm font-medium hover:bg-[#f9f8f6] dark:border-[#2c2c2a] dark:bg-transparent">
+            Find companies with this ICP
+          </Link>
+          <Link href="/app/find/people?fromIcp=1" className="flex h-8 items-center rounded-md border border-[#e5e5e2] bg-white px-3 text-sm font-medium hover:bg-[#f9f8f6] dark:border-[#2c2c2a] dark:bg-transparent">
+            Find people with this ICP
+          </Link>
+        </div>
+      ) : (
+        <p className="mt-4 text-xs text-[#73726c] dark:text-[#a3a29b]">Fill in any targeting field and you can start a Find from this ICP — the search opens with these values already in it.</p>
+      )}
     </div>
   );
 }

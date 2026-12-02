@@ -266,3 +266,9 @@ export const REVENUE_RANGES: string[] = [
 export const FOUNDED_OPTIONS: string[] = [
   "After 2020", "After 2015", "After 2010", "After 2000", "After 1990", "Before 1990",
 ];
+
+// The Company size band vocabulary — the Find form's flat field and
+// the LAND-29 filter catalogue share it, and the ICP→Find mapping
+// (lib/icp-find.ts) carries a saved company size only when it is one
+// of these values verbatim (the evaluator matches size by band).
+export const COMPANY_SIZES: string[] = ["1-10", "11-50", "51-200", "201-500", "501-1000", "1001-5000", "5001+"];

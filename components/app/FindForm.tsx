@@ -19,7 +19,8 @@ import { useToasts } from "./Toasts";
 import FilterCatalog, { type CatalogDraft, type CatalogEntry, type CatalogRail } from "./FilterCatalog";
 import { usePopoverDismiss } from "./usePopoverDismiss";
 import { MultiTypeahead, SingleTypeahead } from "./Typeahead";
-import { COUNTRIES, INDUSTRIES, JOB_TITLES, CITIES, REVENUE_RANGES, FOUNDED_OPTIONS, LANGUAGES } from "@/lib/find-fields";
+import { COUNTRIES, INDUSTRIES, JOB_TITLES, CITIES, REVENUE_RANGES, FOUNDED_OPTIONS, LANGUAGES, COMPANY_SIZES } from "@/lib/find-fields";
+import { icpFindMapping } from "@/lib/icp-find";
 
 // Clay field-map (29 Nov 2026): the 11 confirmed Seniority values, in
 // Clay's recorded order — plus "Director", confirmed by the live Clay
@@ -27,9 +28,9 @@ import { COUNTRIES, INDUSTRIES, JOB_TITLES, CITIES, REVENUE_RANGES, FOUNDED_OPTI
 // Director as seniority values. Positioned after VP, before Head, per the
 // trace's live order.
 const SENIORITY = ["Founder", "Owner", "Board member", "Partner", "C-suite", "VP", "Director", "Head", "Manager", "Senior", "Mid-level", "Entry"];
-// The Company size / Company type value lists, shared by the flat form
-// fields and the LAND-29 filter catalogue (one list, two surfaces).
-const COMPANY_SIZES = ["1-10", "11-50", "51-200", "201-500", "501-1000", "1001-5000", "5001+"];
+// The Company type value list, shared by the flat form fields and the
+// LAND-29 filter catalogue (one list, two surfaces). COMPANY_SIZES
+// lives in lib/find-fields.ts (the ICP→Find mapping reads it too).
 const COMPANY_TYPES = ["Private company", "Private limited company", "Public company", "Non-profit", "Partnership"];
 const LOCATION_TYPES = ["City", "Country", "Metro area", "Postal code", "Region", "State or province"];
 
@@ -250,7 +251,7 @@ function FilterGroup({ title, pill, forceOpen, children }: {
   );
 }
 
-export default function FindForm({ kind, variant = "standard", rerunTableId, fromTableId, toStore, fromStore }: { kind: "companies" | "people"; variant?: FindVariant; rerunTableId?: string; fromTableId?: string; toStore?: boolean; fromStore?: boolean }) {
+export default function FindForm({ kind, variant = "standard", rerunTableId, fromTableId, toStore, fromStore, fromIcp }: { kind: "companies" | "people"; variant?: FindVariant; rerunTableId?: string; fromTableId?: string; toStore?: boolean; fromStore?: boolean; fromIcp?: boolean }) {
   const router = useRouter();
   const { push } = useToasts();
   const [f, setF] = useState<Record<string, string>>({});
@@ -291,6 +292,16 @@ export default function FindForm({ kind, variant = "standard", rerunTableId, fro
   // id to put in the URL); the records load into Target companies once,
   // through the same rows → terms path as the table bridge.
   const fromStoreLoadedRef = useRef(false);
+  // LAND-50 (AUD-265 Slice B remainder): the ICP bridge — the Hub's
+  // "Find companies/people with this ICP" actions open this form with
+  // ?fromIcp=1; the workspace's saved targeting fields load once,
+  // mapped by lib/icp-find.ts and restored through the same
+  // applyFiltersRecord path as a saved search. The note state drives
+  // the banner under the header: what was applied, and — just as
+  // important — what the ICP holds that Find has no filter for, so
+  // the screen never implies the whole ICP came across.
+  const fromIcpLoadedRef = useRef(false);
+  const [icpNote, setIcpNote] = useState<{ applied: string[]; unmapped: { label: string; reason: string }[]; empty: boolean } | null>(null);
   // AUD-318: Target companies "+ Add" sources (Select table / Select
   // segment / Enter list of URLs).
   const [targetAddOpen, setTargetAddOpen] = useState(false);
@@ -947,7 +958,19 @@ export default function FindForm({ kind, variant = "standard", rerunTableId, fro
         nextIndustry = [];
         nextTop = top;
       }
-      const { matchGroups: _mg, titleChips: _tc, countryChips: _cc, seniority: _s, title: _t, country: _c, targetCompaniesMode: _tcm, sourceTableIds: savedSourceIds, ...rest } = saved;
+      // The people-legacy keys (title / seniority / country) are
+      // consumed by the group conversion above and must not ALSO land
+      // in the flat record — for PEOPLE. For COMPANIES those same keys
+      // ARE flat filters (the companies record the form writes carries
+      // them at top level), so stripping them there silently dropped a
+      // restored search's country and job title; LAND-50's ICP bridge
+      // surfaced it. Strip by kind.
+      const { matchGroups: _mg, titleChips: _tc, countryChips: _cc, targetCompaniesMode: _tcm, sourceTableIds: savedSourceIds, ...restAll } = saved;
+      let rest = restAll;
+      if (kind === "people") {
+        const { seniority: _s, title: _t, country: _c, ...peopleRest } = restAll;
+        rest = peopleRest;
+      }
       // LAND-30: restore the lineage record with the setup. The stored
       // record names the tables, not which term came from which, so
       // every restored target term is associated with every restored
@@ -1065,6 +1088,31 @@ export default function FindForm({ kind, variant = "standard", rerunTableId, fro
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fromStore]);
+
+  // LAND-50: ICP bridge load — fetch the workspace's standardized
+  // fields, map the targeting set onto this Find's filters
+  // (lib/icp-find.ts — only evaluator-honoured equivalents, in the
+  // shapes the evaluator matches), and restore them through the one
+  // restoration path. The other bridges win if both were ever present
+  // (the Hub never sends both). An empty ICP applies nothing and the
+  // banner says so — no fake filters.
+  useEffect(() => {
+    if (!fromIcp || rerunTableId || fromTableId || fromStore || fromIcpLoadedRef.current) return;
+    fromIcpLoadedRef.current = true;
+    void (async () => {
+      try {
+        const res = await fetch("/api/settings/ai-context");
+        const data = (await res.json().catch(() => ({}))) as { fields?: Record<string, { value: unknown }> };
+        if (!res.ok || !data.fields) { push("Could not read your ICP", "Your Knowledge Hub targeting could not be loaded."); return; }
+        const mapping = icpFindMapping(data.fields, kind);
+        if (mapping.record) applyFiltersRecord(mapping.record);
+        setIcpNote({ applied: mapping.applied, unmapped: mapping.unmapped, empty: mapping.empty });
+      } catch {
+        push("Could not read your ICP", "Check your connection and try again.");
+      }
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fromIcp]);
 
   async function saveCurrentSearch() {
     if (!saveName.trim()) { setSaveError("Give the search a name."); return; }
@@ -2325,6 +2373,39 @@ export default function FindForm({ kind, variant = "standard", rerunTableId, fro
             <span className="text-ink-soft"> · {rerunTable.rows} {rerunTable.rows === 1 ? "row" : "rows"} in the table now. Edit the setup, then Apply to update this table.</span>
           </span>
           <Link href={`/app/tables/${rerunTable.id}`} className="ml-auto font-medium underline underline-offset-2 hover:text-ink">Open table</Link>
+        </div>
+      )}
+
+      {/* LAND-50: ICP bridge — the screen states what the Hub's ICP
+          contributed and what it could not, so a partial mapping is
+          never mistaken for the whole ICP. */}
+      {icpNote && (
+        <div className="mt-3 rounded-lg border border-line bg-[#f9f8f6] px-3 py-2 text-sm">
+          {icpNote.empty ? (
+            <span>
+              Started from your Knowledge Hub ICP — it has no targeting saved yet, so nothing was pre-filled.{" "}
+              <Link href="/app/knowledge-hub" className="font-medium underline underline-offset-2 hover:text-ink">Open the Knowledge Hub</Link>
+              {" "}to fill it in.
+            </span>
+          ) : (
+            <>
+              <span>
+                Started from your Knowledge Hub ICP
+                {icpNote.applied.length > 0 && (
+                  <span className="text-ink-soft"> · Applied: {icpNote.applied.join(" · ")}</span>
+                )}
+                {icpNote.applied.length === 0 && (
+                  <span className="text-ink-soft"> · None of it maps to a filter on this Find</span>
+                )}
+                .
+              </span>
+              {icpNote.unmapped.length > 0 && (
+                <span className="mt-1 block text-ink-soft">
+                  Not carried into this search: {icpNote.unmapped.map((u) => `${u.label} — ${u.reason}`).join(" ")}
+                </span>
+              )}
+            </>
+          )}
         </div>
       )}
 
