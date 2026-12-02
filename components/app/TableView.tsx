@@ -5,6 +5,7 @@ import Badge from "@/components/ui/Badge";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ACTIONS, COLUMN_ACTIONS, UPGRADES, creditWord, fmtCredits, type ActionKey } from "@/lib/pricing";
+import { resolveTableKind } from "@/lib/table-kind";
 import { aiWriteFieldLabel, parseAiWriteConfig, STANDARD_LEAD_FIELDS, type AiWriteConfig } from "@/lib/ai-write-config";
 import { useToasts } from "./Toasts";
 import { usePopoverDismiss } from "./usePopoverDismiss";
@@ -455,6 +456,61 @@ export default function TableView({
   const [runningCol, setRunningCol] = useState<string | null>(null);
   const stopRef = useRef(false);
   const [selected, setSelected] = useState<Set<string>>(new Set());
+  // AUD-287 Slice 3: save this table into the store (brief §3.2). The
+  // kind decides the shelf — a mixed or unshaped import resolves
+  // "unknown" and offers no save rather than guessing. The name menu
+  // saves the whole table (or the selection, when one exists); the
+  // selection bar saves the selection. Both quote the same plan first.
+  const storeKind = useMemo(
+    () => resolveTableKind(table.sourceType, rows.map((r) => r.data)),
+    [table.sourceType, rows],
+  );
+  const storeNoun = storeKind === "person" ? "People" : storeKind === "company" ? "Companies" : null;
+  const [storeSavePlan, setStoreSavePlan] = useState<null | {
+    kind: string; noun: string; total: number; added: number; alreadyOwned: number; unkeyed: number;
+    scope: "all" | "selected"; rowIds?: string[];
+  }>(null);
+  const [storeSaveBusy, setStoreSaveBusy] = useState(false);
+  async function openStoreSave(scope: "all" | "selected") {
+    if (!storeNoun) return;
+    const rowIds = scope === "selected" ? [...selected] : undefined;
+    setStoreSaveBusy(true);
+    const res = await fetch(`/api/tables/${table.id}/save-to-store`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ rowIds, preview: true }),
+    });
+    const j = await res.json().catch(() => ({}));
+    setStoreSaveBusy(false);
+    if (!res.ok) {
+      push("Couldn't save to the store", j.message ?? "Something went wrong.");
+      return;
+    }
+    setStoreSavePlan({ ...j, scope, rowIds });
+  }
+  async function confirmStoreSave() {
+    if (!storeSavePlan) return;
+    setStoreSaveBusy(true);
+    const res = await fetch(`/api/tables/${table.id}/save-to-store`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ rowIds: storeSavePlan.rowIds }),
+    });
+    const j = await res.json().catch(() => ({}));
+    setStoreSaveBusy(false);
+    setStoreSavePlan(null);
+    if (!res.ok) {
+      push("Couldn't save to the store", j.message ?? "Something went wrong.");
+      return;
+    }
+    const noun = j.noun as string;
+    push(
+      j.added > 0 ? `${j.added} saved to ${noun}` : `Nothing new — all ${j.total} already in ${noun}`,
+      j.added > 0
+        ? `${j.alreadyOwned > 0 ? `${j.alreadyOwned} already in ${noun} — refreshed · ` : ""}Free.`
+        : "Saving is free either way.",
+    );
+  }
   const [historyOpen, setHistoryOpen] = useState(false);
   const [history, setHistory] = useState<any[]>([]);
   // BF-07: the table's real history — destructive actions beside jobs.
@@ -1900,6 +1956,11 @@ export default function TableView({
             <span className="absolute left-0 top-7 z-50 block w-48 rounded-3xl bg-white p-1.5 shadow-2xl ring-1 ring-line">
               <button onClick={requestRenameTable} className="block w-full rounded-md px-3 py-2 text-left text-sm hover:bg-cream">Rename table</button>
               <button onClick={toggleTableFavorite} className="block w-full rounded-md px-3 py-2 text-left text-sm hover:bg-cream">Toggle favorite</button>
+              {storeNoun && (
+                <button onClick={() => { setMenuState(null); void openStoreSave(selected.size > 0 ? "selected" : "all"); }} disabled={storeSaveBusy} className="block w-full rounded-md px-3 py-2 text-left text-sm hover:bg-cream disabled:opacity-50">
+                  Save to {storeNoun}{selected.size > 0 ? ` · ${selected.size} selected` : ""}
+                </button>
+              )}
               <button onClick={requestDeleteTable} className="block w-full rounded-md px-3 py-2 text-left text-sm text-[#b3261e] hover:bg-cream">Delete table</button>
             </span>
           )}
@@ -2150,6 +2211,11 @@ export default function TableView({
           <button onClick={() => openUpgrade("meeting")} className="rounded-md bg-accent px-3 py-1.5 text-sm font-medium text-white">
             Book held meeting - {fmtCredits(UPGRADES.meeting.credits)} credits/person
           </button>
+          {storeNoun && (
+            <button onClick={() => void openStoreSave("selected")} disabled={storeSaveBusy} className="rounded-md bg-white px-3 py-1.5 text-sm font-medium text-ink disabled:opacity-50">
+              Save to {storeNoun}
+            </button>
+          )}
           <button onClick={() => setSelected(new Set())} className="text-sm text-white/70 underline">Clear selection</button>
         </div>
       )}
@@ -2441,6 +2507,11 @@ export default function TableView({
                 <button onClick={toggleTableFavorite} className="block w-full rounded-md px-3 py-2 text-left text-sm hover:bg-cream">
                   {tablesList.find((t) => t.id === table.id)?.favorite ? "Remove from favorites" : "Add to favorites"}
                 </button>
+                {storeNoun && (
+                  <button onClick={() => { setMenuState(null); void openStoreSave(selected.size > 0 ? "selected" : "all"); }} disabled={storeSaveBusy} className="block w-full rounded-md px-3 py-2 text-left text-sm hover:bg-cream disabled:opacity-50">
+                    Save to {storeNoun}{selected.size > 0 ? ` · ${selected.size} selected` : ""}
+                  </button>
+                )}
                 {!isSandboxCopy && (
                   <button onClick={() => { setMenuState(null); requestSandbox(); }} className="block w-full rounded-md px-3 py-2 text-left text-sm hover:bg-cream">
                     Sandbox Mode
@@ -2658,6 +2729,34 @@ export default function TableView({
                 </div>
               </>
             )}
+          </div>
+        </div>
+      )}
+
+      {/* AUD-287 Slice 3: save-to-store confirm — the plan, quoted
+          (SP-06). Already-owned rows are refreshed with the table's
+          newer results, never duplicated; unkeyed rows are counted out
+          loud, never silent. Saving is always free. */}
+      {storeSavePlan && (
+        <div className="fixed inset-0 z-[80] flex items-center justify-center p-4">
+          <div className="absolute inset-0 bg-ink/40" onClick={() => { if (!storeSaveBusy) setStoreSavePlan(null); }} />
+          <div className="relative w-full max-w-md rounded-2xl bg-white p-5 shadow-2xl">
+            <div className="text-lg font-bold">Save to {storeSavePlan.noun}?</div>
+            <p className="mt-2 text-sm leading-relaxed text-ink-soft">
+              {storeSavePlan.total} {storeSavePlan.total === 1 ? "row" : "rows"} · {storeSavePlan.added} new
+              {storeSavePlan.alreadyOwned > 0 ? ` · ${storeSavePlan.alreadyOwned} already in ${storeSavePlan.noun} — their saved data will be refreshed` : ""} · Free
+            </p>
+            {storeSavePlan.unkeyed > 0 && (
+              <p className="mt-2 text-sm leading-relaxed text-ink-soft">
+                {storeSavePlan.unkeyed} {storeSavePlan.unkeyed === 1 ? "row has" : "rows have"} no email, LinkedIn or company domain — {storeSavePlan.unkeyed === 1 ? "it" : "they"} can&apos;t be recognised as duplicates later.
+              </p>
+            )}
+            <div className="mt-5 flex gap-2">
+              <button onClick={() => void confirmStoreSave()} disabled={storeSaveBusy} className="flex-1 rounded-md bg-accent px-4 py-2 font-medium text-white hover:bg-accent-dark disabled:opacity-50">
+                {storeSaveBusy ? "Saving…" : `Save to ${storeSavePlan.noun}`}
+              </button>
+              <button autoFocus onClick={() => setStoreSavePlan(null)} disabled={storeSaveBusy} className="rounded-md border border-line bg-white px-4 py-2 font-medium">Cancel</button>
+            </div>
           </div>
         </div>
       )}

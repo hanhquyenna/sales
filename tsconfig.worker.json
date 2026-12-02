@@ -39,6 +39,12 @@
     "lib/names.ts",
     "app/api/worker/**/*.ts",
     "lib/vendor-tracking.ts",
-    "lib/standard-inputs.ts"
+    "lib/standard-inputs.ts",
+    "lib/auth.ts",
+    "lib/csv.ts",
+    "lib/hubspot.ts",
+    "lib/table-kind.ts",
+    "app/api/tables/*/hubspot-sync/route.ts",
+    "app/api/tables/import/route.ts"
   ]
 }

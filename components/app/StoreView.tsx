@@ -7,12 +7,14 @@ import type { StoreKind } from "@/lib/store-shared";
 
 // AUD-287 Slice 2: the Companies/People sections ARE the saved store
 // (brief §3.3). One component renders both shelves: the live count
-// header, search, record rows, remove, and send-to-table. The actions
-// that belong to later slices — Find work emails / Enrich (Slice 3) and
-// Sync to HubSpot (Slices 4a/4b) — are NOT rendered here: a control
-// that does nothing yet would be a dead button, and the stupid-proof
-// rule says a careless user must never meet one. The bar carries only
-// what works today: Send to table + Remove.
+// header, search, record rows, remove, and send-to-table. Slice 3 adds
+// the run-from-store actions — Find work emails (people) / Enrich
+// companies (companies) — which stage a table from the selection and
+// run it through the normal per-row run route. Sync to HubSpot is
+// Slice 4 and is still NOT rendered: a control that does nothing yet
+// would be a dead button, and the stupid-proof rule says a careless
+// user must never meet one. The bar carries only what works: run +
+// Send to table + Remove.
 //
 // Removing is PLAIN REMOVE (brief §8 Q1 default — the owner's answer
 // is still outstanding): the record leaves the store, tables and
@@ -41,6 +43,13 @@ interface DestTable {
 const NOUN: Record<StoreKind, string> = { person: "People", company: "Companies" };
 const FIND_KIND: Record<StoreKind, string> = { person: "people", company: "companies" };
 const FIND_HREF: Record<StoreKind, string> = { person: "/app/find/people", company: "/app/find/companies" };
+// AUD-287 Slice 3: the one run each shelf offers (brief §6 Slice 3 —
+// C1 step 6, C4 step 4). Companies have no emails to find, so Find
+// is never offered for them; people are never offered Enrich here.
+const RUN_ACTION: Record<StoreKind, { actionKey: string; label: string; noun: string }> = {
+  person: { actionKey: "find_email", label: "Find work emails", noun: "people" },
+  company: { actionKey: "enrich_company", label: "Enrich companies", noun: "companies" },
+};
 
 function fmtDay(iso: string): string {
   return new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
@@ -80,6 +89,65 @@ export default function StoreView({ kind }: { kind: StoreKind }) {
   const [destTables, setDestTables] = useState<DestTable[] | null>(null);
   const [sendPlan, setSendPlan] = useState<{ tableId: string; tableName: string; total: number; added: number; skipped: number } | null>(null);
   const [busy, setBusy] = useState(false);
+  // AUD-287 Slice 3: the run-from-store confirm (C1 step 6) — the
+  // run-preview numbers, quoted before anything runs.
+  const [runPreview, setRunPreview] = useState<null | {
+    total: number; cached: number; fresh: number; cachedPrice: number; freshPrice: number;
+    est: number; balance: number; actionLabel: string; tableName: string;
+  }>(null);
+  const [runBusy, setRunBusy] = useState(false);
+
+  async function openRunPreview() {
+    const a = RUN_ACTION[kind];
+    const res = await fetch("/api/store/run", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ kind, recordIds: [...selected], actionKey: a.actionKey, preview: true }),
+    });
+    const j = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      push("Couldn't start the run", j.message ?? "Something went wrong.");
+      return;
+    }
+    setRunPreview(j);
+  }
+
+  async function confirmRun() {
+    if (!runPreview) return;
+    const a = RUN_ACTION[kind];
+    setRunBusy(true);
+    const res = await fetch("/api/store/run", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ kind, recordIds: [...selected], actionKey: a.actionKey }),
+    });
+    const j = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      setRunBusy(false);
+      setRunPreview(null);
+      push("Couldn't start the run", j.message ?? "Something went wrong.");
+      return;
+    }
+    // The run itself goes through the normal per-row run route — the
+    // same charges, cache and write-back as a run started in a table.
+    // A failed row shows as a failed cell in the table; the run never
+    // stops the loop for it.
+    for (const rowId of j.rowIds as string[]) {
+      try {
+        await fetch(`/api/tables/${j.tableId}/run`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ columnId: j.columnId, rowId, sandbox: false }),
+        });
+      } catch {
+        /* failed row — visible as a failed cell in the table */
+      }
+    }
+    setRunBusy(false);
+    setRunPreview(null);
+    push("Running — opening your table", `The ${a.label.toLowerCase()} results land in “${j.tableName}”.`);
+    router.push(`/app/tables/${j.tableId}`);
+  }
 
   const load = useCallback(async () => {
     const res = await fetch(`/api/store/records?kind=${kind}`);
@@ -290,6 +358,13 @@ export default function StoreView({ kind }: { kind: StoreKind }) {
                 )}
               </div>
               <button
+                onClick={() => void openRunPreview()}
+                disabled={busy || runBusy}
+                className="rounded-lg bg-[#0a7a44] px-3 py-1.5 text-sm font-semibold text-white hover:bg-[#075c33] disabled:opacity-50"
+              >
+                {RUN_ACTION[kind].label}
+              </button>
+              <button
                 onClick={() => setRemoveTarget(records.filter((r) => selected.has(r.id)))}
                 disabled={busy}
                 className="rounded-lg px-3 py-1.5 text-sm font-medium ring-1 ring-line hover:bg-cream disabled:opacity-50"
@@ -422,6 +497,54 @@ export default function StoreView({ kind }: { kind: StoreKind }) {
                 className="rounded-lg bg-[#0a7a44] px-3 py-1.5 text-sm font-semibold text-white hover:bg-[#075c33] disabled:opacity-50"
               >
                 Send
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Run-from-store confirm — the run-preview numbers (C1 step 6):
+          per-row price, saved-result price, fresh/saved split, total,
+          balance, not-found-free. A balance below the total is stated
+          plainly and the run is refused — nothing runs silently partial. */}
+      {runPreview && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 px-4" role="dialog" aria-modal="true">
+          <div className="w-full max-w-md rounded-2xl bg-white p-5 shadow-2xl ring-1 ring-line">
+            <h2 className="text-base font-bold">
+              {runPreview.actionLabel} · {runPreview.total} {RUN_ACTION[kind].noun}
+            </h2>
+            <p className="mt-2 text-sm leading-relaxed text-ink-soft">
+              {runPreview.freshPrice} {runPreview.freshPrice === 1 ? "credit" : "credits"} per row · Saved result{" "}
+              {runPreview.cachedPrice} {runPreview.cachedPrice === 1 ? "credit" : "credits"}
+            </p>
+            <p className="mt-1 text-sm leading-relaxed text-ink-soft">
+              {runPreview.fresh} new · {runPreview.cached} already saved · Total up to {runPreview.est} credits ·
+              Your balance {runPreview.balance}
+            </p>
+            <p className="mt-1 text-sm leading-relaxed text-ink-soft">Not found costs nothing.</p>
+            <p className="mt-1 text-sm leading-relaxed text-ink-soft">
+              Results land in “{runPreview.tableName}”.
+            </p>
+            {runPreview.balance < runPreview.est && (
+              <p className="mt-2 text-sm font-medium leading-relaxed text-[#b3261e]">
+                Your balance of {runPreview.balance} credits is below the total of {runPreview.est} — top up before
+                running.
+              </p>
+            )}
+            <div className="mt-5 flex justify-end gap-2">
+              <button
+                onClick={() => setRunPreview(null)}
+                disabled={runBusy}
+                className="rounded-lg px-3 py-1.5 text-sm font-medium ring-1 ring-line hover:bg-cream"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={() => void confirmRun()}
+                disabled={runBusy || runPreview.balance < runPreview.est}
+                className="rounded-lg bg-[#0a7a44] px-3 py-1.5 text-sm font-semibold text-white hover:bg-[#075c33] disabled:opacity-50"
+              >
+                {runBusy ? "Running…" : `Run · up to ${runPreview.est} credits`}
               </button>
             </div>
           </div>

@@ -14,6 +14,7 @@ import {
 import { createJob, finishJob, getWaterfall } from "@/lib/vendors";
 import { lookupCacheKey, findFirstEmail } from "@/lib/lookup-cache-key";
 import { splitPersonName } from "@/lib/names";
+import { writeBackRunResult } from "@/lib/store";
 
 // Runs ONE row of ONE action column: cache → waterfall → ledger → row update.
 // The client loops rows so progress is progressive, like Clay.
@@ -82,6 +83,9 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
       await tx.tableRow.update({ where: { id: row.id }, data: { data: JSON.stringify(data) } });
       return b;
     });
+    // AUD-287 Slice 3: a linked row's cached result writes back into
+    // its store record too — the store stays the richest copy.
+    await writeBackRunResult(wsId, data, column.actionKey, { ...payload, cached: true });
     return NextResponse.json({ result: { ...payload, cached: true }, charged: price, balance: newBalance, jobId: null });
   }
 
@@ -195,6 +199,13 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     }
     return b;
   });
+
+  // AUD-287 Slice 3: a linked row's result writes back into its store
+  // record — the store stays the richest copy. Best-effort: the run
+  // already charged and wrote the row; a failed write-back never
+  // rewinds it (writeBackRunResult logs and returns false). Sandbox
+  // runs never write back — their results are not real.
+  if (!isSandbox) await writeBackRunResult(wsId, data, column.actionKey, result);
 
   return NextResponse.json({ result, charged: price, balance: newBalance, jobId });
 }

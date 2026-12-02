@@ -34,8 +34,19 @@ export default function MeetingBand() {
       setReduced(true);
       return;
     }
+    // AUD-311 (2 Dec 2026): a pause() interrupting a still-pending play()
+    // rejects with AbortError — that is the scroll-past-before-load case,
+    // not a load failure. It must NOT set the failure state: the video
+    // stays mounted and the observer plays it again when the band comes
+    // back into view. Only genuine failures (unsupported source, media
+    // error) fall back to the poster.
+    const playVideo = () => {
+      video.play().catch((e: unknown) => {
+        if ((e as DOMException)?.name !== "AbortError") setFailed(true);
+      });
+    };
     if (typeof IntersectionObserver === "undefined") {
-      video.play().catch(() => setFailed(true));
+      playVideo();
       return;
     }
     const io = new IntersectionObserver(
@@ -46,7 +57,7 @@ export default function MeetingBand() {
         // paused forever while in view.
         const entry = entries[entries.length - 1];
         if (entry.isIntersecting) {
-          video.play().catch(() => setFailed(true));
+          playVideo();
         } else {
           video.pause();
         }

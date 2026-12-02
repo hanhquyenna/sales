@@ -3,7 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { getCurrentWorkspace } from "@/lib/auth";
 import { createJob, finishJob } from "@/lib/vendors";
 import { parseCsv } from "@/lib/csv";
-import { dedupeRecords, identityKeys } from "@/lib/dedupe";
+import { dedupeRecords, identityKeys, type EntityKind } from "@/lib/dedupe";
 import { inferTableKindFromRows, resolveTableKind } from "@/lib/table-kind";
 import {
   getHubSpotConnection,
@@ -46,7 +46,15 @@ const MAX_ROWS = 1000;
 // company row being imported (domain + company name), while two people
 // at one company stay distinct. Import tables resolve their kind from
 // their rows (lib/table-kind.ts).
-async function workspaceIdentityKeys(wsId: string, excludeTableId?: string): Promise<Set<string>> {
+// AUD-310: the saved store (People / Companies) is workspace data too —
+// a record held ONLY there (saved from Find, present in no table) must
+// still dedupe an import, so the store's identity keys join the set.
+// StoreRecord.identityKeys were computed at save time with the record's
+// own kind (lib/store.ts), so they drop straight in; the consult is
+// kind-aware — a people import checks person records, a companies
+// import company records — and with no kind known every store record
+// is consulted (the no-kind fallback, as in lib/dedupe.ts).
+async function workspaceIdentityKeys(wsId: string, excludeTableId?: string, kind?: EntityKind): Promise<Set<string>> {
   const tables = await prisma.dataTable.findMany({
     where: { workspaceId: wsId, ...(excludeTableId ? { id: { not: excludeTableId } } : {}) },
     select: { id: true, sourceType: true },
@@ -66,10 +74,22 @@ async function workspaceIdentityKeys(wsId: string, excludeTableId?: string): Pro
   }
   const keys = new Set<string>();
   for (const [tableId, recs] of parsedByTable) {
-    const kind = resolveTableKind(byId.get(tableId) ?? "import", recs);
+    const tableKind = resolveTableKind(byId.get(tableId) ?? "import", recs);
     for (const rec of recs) {
-      for (const k of identityKeys(rec, kind === "unknown" ? undefined : kind)) keys.add(k);
+      for (const k of identityKeys(rec, tableKind === "unknown" ? undefined : tableKind)) keys.add(k);
     }
+  }
+  const storeRecords = await prisma.storeRecord.findMany({
+    where: { workspaceId: wsId, ...(kind ? { kind } : {}) },
+    select: { identityKeys: true },
+  });
+  for (const rec of storeRecords) {
+    try {
+      const arr = JSON.parse(rec.identityKeys) as unknown;
+      if (Array.isArray(arr)) {
+        for (const k of arr) if (typeof k === "string") keys.add(k);
+      }
+    } catch { /* unparsable legacy keys - no keys */ }
   }
   return keys;
 }
@@ -97,9 +117,10 @@ export async function POST(req: Request) {
     // the input, so it is excluded from the comparison set). The copied
     // rows keep their source table's kind (AUD-258): a copy of a company
     // table is company rows even when the rows carry a contact name.
-    const existing = await workspaceIdentityKeys(wsId, src.id);
+    // AUD-310: the store consult uses the same kind.
     const srcRecords = src.rows.map((r) => { try { return JSON.parse(r.data) as Record<string, any>; } catch { return {}; } });
     const srcKind = resolveTableKind(src.sourceType, srcRecords);
+    const existing = await workspaceIdentityKeys(wsId, src.id, srcKind === "unknown" ? undefined : srcKind);
     const { kept, skipped } = dedupeRecords(
       srcRecords,
       existing,
@@ -159,8 +180,9 @@ export async function POST(req: Request) {
     if (records.length === 0) {
       return NextResponse.json({ error: "That HubSpot list has no contacts to import." }, { status: 400 });
     }
-    const existing = await workspaceIdentityKeys(wsId);
-    // HubSpot contacts are people (AUD-258 kind).
+    // HubSpot contacts are people (AUD-258 kind) — the AUD-310 store
+    // consult checks the People shelf.
+    const existing = await workspaceIdentityKeys(wsId, undefined, "person");
     const { kept, skipped } = dedupeRecords(records, existing, "person");
     const jobId = await createJob({ workspaceId: wsId, type: "import", payload: { hubspotListId } });
     const table = await prisma.$transaction(async (tx) => {
@@ -212,8 +234,8 @@ export async function POST(req: Request) {
   // the customer sees exactly what was not imported and why. The CSV's
   // kind is inferred from its rows (AUD-258): a file of contacts is
   // people, a file of companies is companies.
-  const existing = await workspaceIdentityKeys(wsId);
   const csvKind = inferTableKindFromRows(records);
+  const existing = await workspaceIdentityKeys(wsId, undefined, csvKind === "unknown" ? undefined : csvKind);
   const { kept, skipped } = dedupeRecords(records, existing, csvKind === "unknown" ? undefined : csvKind);
 
   const jobId = await createJob({ workspaceId: wsId, type: "import", payload: { rows: kept.length } });

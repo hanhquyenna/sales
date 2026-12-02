@@ -25,7 +25,9 @@ import {
 //
 // Per row, the target contact is resolved in this order:
 //   1. The row's own HubSpot contact id ("_hubspotId", set by the
-//      HubSpot import and carried through table copies) -> update it.
+//      HubSpot import, carried through table copies, or written back
+//      by an earlier push that matched/created the contact — AUD-308)
+//      -> update it.
 //   2. Match on email — the found work email when a find-email run
 //      produced one, else the row's own email -> update the match.
 //   3. No match: a table that was NOT imported from HubSpot CREATES
@@ -140,10 +142,34 @@ export async function POST(_req: Request, { params }: { params: Promise<{ id: st
     }
   }
 
+  // AUD-308: when a push resolves a row's HubSpot contact by email
+  // match or by creation, persist the id on the row itself (the hidden
+  // "_hubspotId" field the HubSpot import uses) so every later push
+  // updates THAT contact by id — even if the row's email is edited
+  // afterwards. Without the write-back the next sync re-searched by
+  // email alone, missed the contact it had adopted/created under the
+  // old address, and created a duplicate. Returns the row's final raw
+  // JSON: the caller stores the delta hash of THIS string, so the
+  // stored hash covers the post-write-back state and the next sync
+  // reads the row as unchanged (hashing the pre-write-back string
+  // would make every adopted/created row look edited and re-push).
+  // Only called after a successful push — skipped/failed rows keep
+  // no id.
+  async function persistHubspotId(rowId: string, data: Record<string, any>, contactId: string): Promise<string> {
+    data._hubspotId = contactId;
+    const raw = JSON.stringify(data);
+    await prisma.tableRow.update({ where: { id: rowId }, data: { data: raw } });
+    return raw;
+  }
+
   try {
     for (const row of table.rows) {
       let data: Record<string, any> = {};
       try { data = JSON.parse(row.data); } catch { /* unparsable row */ }
+      // The row's raw JSON as it will stand after this sync (AUD-308:
+      // a _hubspotId write-back rewrites it; the delta hash below is
+      // taken over the final value).
+      let rawData = row.data;
       const baseEmail = String(data.email ?? "").trim();
 
       const findRes = findCol ? data[`col_${findCol.id}`] : undefined;
@@ -251,6 +277,7 @@ export async function POST(_req: Request, { params }: { params: Promise<{ id: st
           if (match) {
             await updateContact(token, match.id, { ...baseProps, ...quarryProps });
             updated++;
+            rawData = await persistHubspotId(row.id, data, match.id);
           } else {
             const made = await createContact(token, {
               email: effectiveEmail!,
@@ -259,9 +286,10 @@ export async function POST(_req: Request, { params }: { params: Promise<{ id: st
             });
             if (!made.id) throw new HubSpotError(0, "HubSpot did not return the new contact's id.");
             created++;
+            rawData = await persistHubspotId(row.id, data, made.id);
           }
         }
-        newHashes[row.id] = rowHash(row.data);
+        newHashes[row.id] = rowHash(rawData);
       } catch (e) {
         errors.push({
           row: row.position + 1,

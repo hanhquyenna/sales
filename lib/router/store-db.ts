@@ -3,6 +3,7 @@ import { applyCredits, getBalance, roundCredits } from "../credits";
 import { CREDIT_USD } from "../pricing";
 import { cacheKeyFor } from "./cache-key";
 import { parseActionHealth } from "./types";
+import { writeBackRunResult } from "../store";
 import type { AccountState, RouterActionKey, RouterStore, RoutedJobInfo, RoutedRow, RowInput, StepRecord } from "./types";
 
 // Prisma-backed RouterStore: used by the platform (job creation, worker
@@ -215,6 +216,15 @@ export class DbStore implements RouterStore {
         const data = JSON.parse(tableRow.data) as Record<string, unknown>;
         data[`col_${job.columnId}`] = r.result;
         await prisma.tableRow.update({ where: { id: tableRow.id }, data: { data: JSON.stringify(data) } });
+        // AUD-287 Slice 3: the RouterJob path finalises results too
+        // (ai_write and external-worker reports) — a linked row's
+        // result writes back into its store record, same as the
+        // per-row run route. ai_write is not a write-back action, so
+        // writeBackRunResult no-ops for it.
+        const column = await prisma.tableColumn.findFirst({ where: { id: job.columnId } });
+        if (column) {
+          await writeBackRunResult(job.workspaceId, data as Record<string, any>, column.actionKey, r.result as Record<string, any>);
+        }
       }
     }
   }

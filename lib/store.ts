@@ -17,6 +17,7 @@ import { prisma } from "./prisma";
 import { getBalance } from "./credits";
 import { identityKeys, dedupeRecords, recordsIdentityKeys } from "./dedupe";
 import { canonicalRecord, type StoreKind } from "./store-shared";
+import { resolveTableKind, type ResolvedTableKind } from "./table-kind";
 
 export type { StoreKind };
 
@@ -234,6 +235,11 @@ function sendTableName(kind: StoreKind, sourceLabels: string[]): string {
   return labels.length === 1 ? `${noun} — ${labels[0]} · ${date}` : `${noun} store · ${date}`;
 }
 
+// The auto-name a store send/run gives its new table (brief C1 step 7).
+// Exported so the store-run preview quotes the exact name the perform
+// will create — the quote can never drift from the act.
+export { sendTableName as storeSendTableName };
+
 export async function computeStoreSendPlan(
   wsId: string,
   kind: StoreKind,
@@ -358,4 +364,134 @@ export async function checkStoreOwnership(
   for (const rec of existing) for (const k of parseKeys(rec.identityKeys)) held.add(k);
   const owned = keySets.map((keys) => keys.some((k) => held.has(k)));
   return { owned, ownedCount: owned.filter(Boolean).length };
+}
+
+// ---- Slice 3 — Table ↔ store link + write-back (brief §2.6, §6) ---------
+// A table row is LINKED to a store record when it carries
+// `_storeRecordId` in its row data — set when the row was sent FROM the
+// store (Slice 2) or when its table was saved INTO the store (below).
+// When a paid column run finalises a result on a linked row, the result
+// merges back into the store record (the §2.6 merge: non-empty wins,
+// empty never erases, results[actionKey] replaced by the latest).
+// Only the four data actions write back; ai_write results live in the
+// table only (brief §2.3 lists find/verify/enrich — no ai_write slot).
+// Best-effort by design: it never throws into the run that just charged
+// and wrote the row — a failed write-back is logged and the run stands.
+
+const WRITEBACK_ACTIONS = new Set(["find_email", "verify_email", "enrich_person", "enrich_company"]);
+
+function resultEmail(result: Record<string, any>): string | undefined {
+  const v = result.value;
+  if (typeof v === "string" && v.includes("@")) return v;
+  const p = result.payload;
+  if (p && typeof p === "object") {
+    const e = (p as Record<string, any>).email;
+    if (typeof e === "string" && e.includes("@")) return e;
+  }
+  return undefined;
+}
+
+export async function writeBackRunResult(
+  wsId: string,
+  rowData: Record<string, any>,
+  actionKey: string,
+  result: Record<string, any>,
+): Promise<boolean> {
+  try {
+    if (!WRITEBACK_ACTIONS.has(actionKey)) return false;
+    if (!result || result.status === "not_found") return false;
+    const recordId = rowData._storeRecordId;
+    if (typeof recordId !== "string" || !recordId) return false;
+    const record = await prisma.storeRecord.findFirst({ where: { id: recordId, workspaceId: wsId } });
+    if (!record) return false;
+    const kind = record.kind as StoreKind;
+    const incoming: Record<string, any> = {
+      results: { [actionKey]: { ...result, at: new Date().toISOString() } },
+    };
+    // Promoted fields (§2.2): the found email, and the verification
+    // state when the action judged one. A found email is not a verified
+    // one — find_email leaves emailStatus alone.
+    const email = resultEmail(result);
+    if (email) incoming.email = email;
+    if (actionKey === "verify_email" && (result.status === "verified" || result.status === "invalid")) {
+      incoming.emailStatus = result.status;
+    }
+    const merged = mergeStoreData(parseJson(record.data), incoming);
+    await prisma.storeRecord.update({
+      where: { id: record.id },
+      data: {
+        data: JSON.stringify(merged),
+        identityKeys: JSON.stringify(identityKeys(merged, kind)),
+      },
+    });
+    return true;
+  } catch (err) {
+    console.error("store write-back failed (run stands)", err);
+    return false;
+  }
+}
+
+// Save a table's rows into the store AND link them back (§2.6): after
+// the save, each source row whose record could be identified carries
+// `_storeRecordId` in its data JSON, so later runs on that row write
+// their results back into the store. Unkeyed rows save (counted out
+// loud) but cannot be linked — there is nothing to match them by later.
+export async function saveTableRowsToStore(
+  wsId: string,
+  tableId: string,
+  rowIds?: string[],
+): Promise<
+  | { ok: true; kind: StoreKind; total: number; added: number; alreadyOwned: number; refreshed: number; unkeyed: number; linked: number; charged: 0; balance: number }
+  | { ok: false; error: string }
+> {
+  const table = await prisma.dataTable.findFirst({
+    where: { id: tableId, workspaceId: wsId },
+    include: { rows: { orderBy: { position: "asc" } } },
+  });
+  if (!table) return { ok: false, error: "table_not_found" };
+  const rows =
+    Array.isArray(rowIds) && rowIds.length > 0 ? table.rows.filter((r) => rowIds.includes(r.id)) : table.rows;
+  if (rows.length === 0) return { ok: false, error: "no_rows" };
+  const rowData = rows.map((r) => parseJson(r.data));
+  const kind: ResolvedTableKind = resolveTableKind(table.sourceType, rowData);
+  if (kind === "unknown") return { ok: false, error: "unknown_kind" };
+  const saved = await saveToStore(wsId, kind, rowData, "table", table.name);
+  // Match each source row to the record that now holds it, by identity
+  // keys on the canonical shape — the same keys the save just keyed on.
+  const records = await prisma.storeRecord.findMany({
+    where: { workspaceId: wsId, kind },
+    select: { id: true, identityKeys: true },
+  });
+  const ownerByKey = new Map<string, string>();
+  for (const rec of records) {
+    for (const k of parseKeys(rec.identityKeys)) {
+      if (!ownerByKey.has(k)) ownerByKey.set(k, rec.id);
+    }
+  }
+  const updates: Array<ReturnType<typeof prisma.tableRow.update>> = [];
+  let linked = 0;
+  for (let i = 0; i < rows.length; i++) {
+    const keys = identityKeys(canonicalRecord(kind, rowData[i]), kind);
+    const owner = keys.map((k) => ownerByKey.get(k)).find(Boolean);
+    if (!owner) continue;
+    linked++;
+    const d = { ...rowData[i], _storeRecordId: owner };
+    updates.push(
+      prisma.tableRow.update({ where: { id: rows[i].id }, data: { data: JSON.stringify(d) } }),
+    );
+  }
+  if (updates.length > 0) await prisma.$transaction(updates);
+  const balance = await getBalance(wsId);
+  return {
+    ok: true,
+    kind,
+    total: saved.total,
+    added: saved.added,
+    alreadyOwned: saved.alreadyOwned,
+    refreshed: saved.refreshed,
+    unkeyed: saved.unkeyed,
+    linked,
+    charged: 0,
+    balance,
+  };
 }

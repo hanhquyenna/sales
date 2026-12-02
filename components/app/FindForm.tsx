@@ -261,10 +261,17 @@ export default function FindForm({ kind, variant = "standard" }: { kind: "compan
   const [excludedAddOpen, setExcludedAddOpen] = useState(false);
   const [excludedAddText, setExcludedAddText] = useState("");
   const [creating, setCreating] = useState(false);
-  // AUD-218: save-destination menu (footer) — "Save to new table" /
-  // "Save to existing table", plus the table picker it opens.
-  const [saveDestOpen, setSaveDestOpen] = useState(false);
+  // AUD-299 (owner directive, 2 Dec): the save flow mirrors Clay's shape —
+  // a blue Continue (fixed bottom-right) swaps the criteria column for the
+  // save panel in the same column; the panel's footer is Back + Save.
+  // `findStage` is which face the left column shows; `saveDestView` is the
+  // panel's internal view (the three blocks / the existing-table picker);
+  // `destSel` is the destination the footer Save performs — a new table or
+  // the saved store. The existing-table destination keeps its own picker
+  // plus the AUD-266 confirm dialog, as shipped.
+  const [findStage, setFindStage] = useState<"criteria" | "save">("criteria");
   const [saveDestView, setSaveDestView] = useState<"menu" | "tables">("menu");
+  const [destSel, setDestSel] = useState<"new" | "store">("new");
   // AUD-294: the save panel's three blocks (Clay's shape, Step 3/6 of
   // the workflow trace). Block 1 — how many: "max" (everything the
   // preview shows) or "custom" + a number field; for people also a
@@ -326,7 +333,16 @@ export default function FindForm({ kind, variant = "standard" }: { kind: "compan
   usePopoverDismiss(openMenu !== null, () => setOpenMenu(null), "find-dropdowns");
   usePopoverDismiss(saveMenuOpen, () => setSaveMenuOpen(false), "find-save-searches");
   usePopoverDismiss(settingsOpen, () => setSettingsOpen(false), "find-search-settings");
-  usePopoverDismiss(saveDestOpen, () => setSaveDestOpen(false), "find-save-dest");
+  // AUD-299: the save panel is not a popover — like Clay's, it stays until
+  // Back or Save, so it has no outside-click/Escape dismissal.
+  const openSavePanel = () => {
+    setSaveDestView("menu");
+    setDestSel("new");
+    setCriteriaOpen(true);
+    setFindStage("save");
+    void loadStorePlan();
+  };
+  const closeSavePanel = () => { setFindStage("criteria"); setSaveDestView("menu"); };
   const criteriaSearchRef = useRef<HTMLInputElement>(null);
   function scrollToField(target: string) {
     const el = document.getElementById(`f-${target}`);
@@ -798,7 +814,7 @@ export default function FindForm({ kind, variant = "standard" }: { kind: "compan
     [kind, filters],
   );
   // Total matches in the preview set: the same filtered rows before the
-  // display cap. Header, footer and the Create control all read these two
+  // display cap. Header, footer and the Save control all read these two
   // numbers (previewRows.length shown/created, previewMatched matched),
   // so no surface can contradict another (SW-02).
   const previewMatched = useMemo(
@@ -967,7 +983,7 @@ export default function FindForm({ kind, variant = "standard" }: { kind: "compan
   // A created table starts with the preview rows (filterPreviewRows,
   // capped at 12 — the same call /api/find makes). SP-07 (owner
   // decision, 1 Dec): saving search results is FREE, and SW-01: the
-  // Create control itself states the rows it will create + Free,
+  // Save control itself states the rows it will create + Free,
   // before the click — no credit total anywhere on Find.
   // The </> view: the real query for this tab - the search kind plus every
   // criterion currently in effect (blank fields are not part of the query).
@@ -1105,7 +1121,7 @@ export default function FindForm({ kind, variant = "standard" }: { kind: "compan
     const unit = storeKind === "person" ? "people" : "companies";
     if (previewRows.length === 0) { push("Nothing to save", "Add filters to find rows first."); return; }
     if (storePlan && storePlan.added === 0) {
-      setSaveDestOpen(false);
+      closeSavePanel();
       push(`All ${storePlan.total} already in ${shelfNoun}`, "Nothing new to save — and saving is free either way.");
       return;
     }
@@ -1117,7 +1133,7 @@ export default function FindForm({ kind, variant = "standard" }: { kind: "compan
       });
       const j = await res.json().catch(() => ({}));
       if (!res.ok) { push("Could not save", j.message || j.error || "Try again."); return; }
-      setSaveDestOpen(false);
+      closeSavePanel();
       const unkeyedNote = j.unkeyed > 0
         ? ` ${j.unkeyed} ${j.unkeyed === 1 ? "record has" : "records have"} no email, LinkedIn or company domain — they can't be recognised as duplicates later.`
         : "";
@@ -1178,7 +1194,7 @@ export default function FindForm({ kind, variant = "standard" }: { kind: "compan
       });
       const j = await res.json().catch(() => ({}));
       if (!res.ok) { push("Could not check this table", j.message || j.error || "Try again."); return; }
-      setSaveDestOpen(false);
+      closeSavePanel();
       setAppendPreview({ tableId: j.tableId, tableName: j.tableName, tableRows: j.tableRows, total: j.total, added: j.added, skipped: j.skipped, perRow: j.perRow, charged: j.charged, balance: j.balance });
     } finally {
       setPreviewingId(null);
@@ -1194,7 +1210,7 @@ export default function FindForm({ kind, variant = "standard" }: { kind: "compan
     });
     const j = await res.json().catch(() => ({}));
     setAppendingId(null);
-    setSaveDestOpen(false);
+    closeSavePanel();
     if (!res.ok) { push("Could not save rows", j.error || ""); return; }
     if (j.added === 0) {
       push("Already in this table", `All ${j.skipped} ${j.skipped === 1 ? "row is" : "rows are"} already in “${tableName}”. Nothing was added.`);
@@ -1433,7 +1449,7 @@ export default function FindForm({ kind, variant = "standard" }: { kind: "compan
   }
 
   return (
-    <div className="tv">
+    <div className="tv pb-16">
       {/* Header - Clay shots 07/08 */}
       <div className="flex items-center gap-3">
         <h1 className="text-lg font-semibold">{title}</h1>
@@ -1543,7 +1559,7 @@ export default function FindForm({ kind, variant = "standard" }: { kind: "compan
         </span>
         {/* AUD-266 SP-05 + SW-02: one count story, one source — the header
             states shown-of-matched from the preview set, the footer states
-            the matched total and the shown rows, and the Create control
+            the matched total and the shown rows, and the Save control
             states the rows it will create. No universe figure anywhere:
             the old "(~48.4M found)" parenthetical sat next to "16" and
             read as a contradiction. */}
@@ -1641,8 +1657,11 @@ export default function FindForm({ kind, variant = "standard" }: { kind: "compan
           above the preview); from md up it is the side-by-side layout. */}
       <div className="mt-3 flex flex-col gap-4 md:flex-row md:items-stretch md:gap-0">
         {/* Criteria panel - left: white region split from the preview by a
-            single hairline, Clay setup-panel layout. */}
-        {criteriaOpen && (
+            single hairline, Clay setup-panel layout. AUD-299: while the
+            save panel is open it replaces this column outright (same
+            container below), exactly as Clay's panel replaces its
+            criteria column. */}
+        {criteriaOpen && findStage === "criteria" && (
           <div className="w-full shrink-0 border-line md:w-[356px] md:border-r md:pr-4">
             <div className="flex items-center justify-between gap-2">
               <button type="button" onClick={() => setCriteriaBodyOpen((v) => !v)} aria-expanded={criteriaBodyOpen}
@@ -1960,6 +1979,129 @@ export default function FindForm({ kind, variant = "standard" }: { kind: "compan
           </div>
         )}
 
+        {/* AUD-299: the save panel — Clay's three blocks (AUD-294 content,
+            unchanged), re-homed from the footer popover into the criteria
+            column itself. Same container geometry as the criteria column:
+            Clay's panel replaces the left column, the preview stays on
+            the right (owner screenshots 55/56). */}
+        {criteriaOpen && findStage === "save" && (
+          <div className="w-full shrink-0 border-line md:w-[356px] md:border-r md:pr-4" aria-label="Save results">
+            {saveDestView === "menu" ? (
+              <>
+                {/* Block 1 — how many (AUD-294). */}
+                <div className="px-1 py-1">
+                  <div className="font-medium">How many results would you like to save?</div>
+                  <label className="mt-2 flex cursor-pointer items-start gap-2">
+                    <input type="radio" name="find-limit" checked={limitMode === "max"} onChange={() => setLimitMode("max")} className="mt-1 h-3.5 w-3.5 shrink-0 accent-[#0177f1]" />
+                    <span>
+                      <span className="block">Max available</span>
+                      <span className="mt-0.5 block text-xs text-ink-soft">{maxCount} of {previewMatched} total results</span>
+                    </span>
+                  </label>
+                  <label className="mt-2 flex cursor-pointer items-start gap-2">
+                    <input type="radio" name="find-limit" checked={limitMode === "custom"} onChange={() => setLimitMode("custom")} className="mt-1 h-3.5 w-3.5 shrink-0 accent-[#0177f1]" />
+                    <span>
+                      <span className="block">Custom</span>
+                      <input type="number" min={1} max={previewRows.length} value={customCount} disabled={limitMode !== "custom"}
+                        onChange={(e) => setCustomCount(e.target.value)}
+                        placeholder="Number of results" aria-label="Number of results"
+                        className="mt-1 h-8 w-40 rounded-md border border-line bg-white px-2 text-sm text-ink disabled:opacity-50" />
+                    </span>
+                  </label>
+                  {kind === "people" && (
+                    <label className="mt-2 flex items-center gap-2 pl-6 text-xs text-ink-soft">
+                      People per company
+                      <input type="number" min={1} value={perCompanyInput} onChange={(e) => setPerCompanyInput(e.target.value)} aria-label="People per company"
+                        className="h-8 w-20 rounded-md border border-line bg-white px-2 text-sm text-ink" />
+                    </label>
+                  )}
+                  {previewMatched > previewRows.length && (
+                    <p className="mt-1.5 text-xs leading-relaxed text-ink-soft">A new table takes up to {previewRows.length} rows from one search.</p>
+                  )}
+                </div>
+                {/* Block 2 — destination (AUD-294/287/218 superset). The
+                    new-table and store destinations are radio choices the
+                    footer Save performs (Clay's shape); the existing-table
+                    destination opens its picker in this same panel. */}
+                <div className="mt-2 border-t border-line py-1">
+                  <div className="px-1 pb-0.5 pt-2 font-medium">What would you like to do with these results?</div>
+                  <label className="flex cursor-pointer items-start gap-2 px-1 py-2 hover:bg-[#f9f8f6]">
+                    <input type="radio" name="find-dest" checked={destSel === "store"} onChange={() => setDestSel("store")} className="mt-1 h-3.5 w-3.5 shrink-0 accent-[#0177f1]" />
+                    <span>
+                      <span className="block font-medium">Save to {shelfNoun}</span>
+                      <span className="mt-0.5 block text-xs text-ink-soft">
+                        {storePlan
+                          ? storePlan.added === 0
+                            ? `All ${storePlan.total} already in ${shelfNoun} · Free`
+                            : `Excludes results already in ${shelfNoun} · ${storePlan.added} new · Free`
+                          : `Excludes results already in ${shelfNoun} · Free`}
+                      </span>
+                    </span>
+                  </label>
+                  <button type="button" onClick={() => { setSaveDestView("tables"); void loadTables(); }}
+                    className="block w-full py-2 pl-[34px] pr-1 text-left hover:bg-[#f9f8f6]">
+                    <span className="block font-medium">Save to existing table</span>
+                    <span className="mt-0.5 block text-xs text-ink-soft">Appends the rows · skips rows already in the table · Free</span>
+                  </button>
+                  <label className="flex cursor-pointer items-start gap-2 px-1 py-2 hover:bg-[#f9f8f6]">
+                    <input type="radio" name="find-dest" checked={destSel === "new"} onChange={() => setDestSel("new")} className="mt-1 h-3.5 w-3.5 shrink-0 accent-[#0177f1]" />
+                    <span>
+                      <span className="block font-medium">Save to new table</span>
+                      <span className="mt-0.5 block text-xs text-ink-soft">{saveCount} {saveCount === 1 ? "row" : "rows"} · {enrichTotal > 0 ? `${fmtCredits(enrichTotal)} ${creditWord(enrichTotal)} with enrichments` : "Free"}</span>
+                    </span>
+                  </label>
+                </div>
+                {/* Block 3 — enrichments (AUD-294; nothing pre-ticked, per
+                    the owner's no-silent-spend rule). */}
+                <div className="mt-2 border-t border-line px-1 py-2.5">
+                  <div className="font-medium">Enrich to add more data?</div>
+                  <div className="mt-1.5 space-y-1.5">
+                    {enrichOptions.map((a) => (
+                      <label key={a.key} className="flex cursor-pointer items-center gap-2">
+                        <input type="checkbox" checked={enrichSel.has(a.key)} onChange={() => toggleEnrich(a.key)} className="h-4 w-4 shrink-0 accent-[#0177f1]" />
+                        <span className="flex-1">{a.label}</span>
+                        <span className="text-xs text-ink-soft">{fmtCredits(a.credits)} {creditWord(a.credits)} / row</span>
+                      </label>
+                    ))}
+                  </div>
+                  <p className="mt-2 text-xs leading-relaxed text-ink-soft">
+                    {enrichTicked.length > 0
+                      ? <>Total: {fmtCredits(enrichTotal)} {creditWord(enrichTotal)} — {saveCount} {saveCount === 1 ? "row" : "rows"} × {fmtCredits(enrichPerRow)} {creditWord(enrichPerRow)} per row. Charged only for rows that come back with a result.</>
+                      : "Nothing ticked — the table is saved on its own, free."}
+                  </p>
+                  <p className="mt-1 text-xs text-ink-soft">Enrichments run when you save to a new table.</p>
+                </div>
+              </>
+            ) : (
+              <>
+                <button type="button" onClick={() => setSaveDestView("menu")}
+                  className="flex w-full items-center gap-1 px-1 py-2 text-left font-medium hover:bg-[#f9f8f6]">
+                  ← Save to existing table
+                </button>
+                {tablesList.length === 0 && tablesLoaded && (
+                  <span className="block px-1 py-2 text-ink-soft">No tables yet.</span>
+                )}
+                {tablesHidden > 0 && (
+                  <span className="block px-1 py-1 text-xs text-ink-soft">Only {kind === "people" ? "People" : "Companies"} tables are listed — saves stay in the same kind of table.</span>
+                )}
+                {tablesList.map((t) => {
+                  const created = t.createdAt ? new Date(t.createdAt) : null;
+                  const createdLabel = created && !Number.isNaN(created.getTime())
+                    ? created.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })
+                    : "";
+                  return (
+                  <button key={t.id} type="button" disabled={appendingId !== null || previewingId !== null} onClick={() => void requestAppendPreview(t.id)}
+                    className="flex w-full items-center justify-between gap-2 px-1 py-2 text-left hover:bg-[#f9f8f6] disabled:opacity-50">
+                    <span className="min-w-0 truncate font-medium">{t.name}</span>
+                    <span className="shrink-0 text-xs text-ink-soft">{appendingId === t.id ? "Saving…" : previewingId === t.id ? "Checking…" : `${t.rows} ${t.rows === 1 ? "row" : "rows"}${createdLabel ? ` · ${createdLabel}` : ""}`}</span>
+                  </button>
+                  );
+                })}
+              </>
+            )}
+          </div>
+        )}
+
         {/* Preview grid - right: no floating box; hairline rows on the white
             canvas, Clay preview-table chrome. */}
         <div className="min-w-0 flex-1 md:pl-4">
@@ -2074,152 +2216,62 @@ export default function FindForm({ kind, variant = "standard" }: { kind: "compan
           </div>
 
           {/* AUD-295: the footer wraps — once the criteria + preview row
-              stacks below md, the footer is full-width and the save
-              control drops to its own line at 420px instead of sitting
-              off-screen. */}
+              stacks below md, the footer is full-width instead of being
+              crushed off-screen at 420px. It carries the counts only
+              since AUD-299 moved the save controls out. */}
           <div className="mt-3 flex flex-wrap items-center gap-4 border-t border-line px-1 py-3 text-ink">
             <div>
               <div className="text-base font-semibold">{previewMatched} {previewMatched === 1 ? "match" : "matches"}</div>
               <div className="text-xs text-ink-soft">Showing {previewRows.length} {previewRows.length === 1 ? "row" : "rows"} in the preview{storeOwnedCount > 0 ? ` · ${storeOwnedCount} already in your ${shelfNoun}` : ""}</div>
             </div>
-            {/* AUD-218: Clay's Continue is a destination menu. AUD-287
-                Slice 1: the store destination sits at the TOP — "Save to
-                People" / "Save to Companies" with Clay's sub-line
-                ("Excludes results already in People · N new · Free") —
-                then "Save to existing table", then "Save to new table"
-                (the AUD-218 relative order is preserved). "Save to
-                workflow" is not listed: there is no workflow feature to
-                save to.
-                AUD-243: the whole save control is disabled while the
-                preview has 0 rows, so opening the builder can never
-                persist an empty table or a +0 ledger entry.
-                SW-01: the primary button itself states the outcome before
-                the click — the rows it will create and that saving is
-                Free — instead of a bare "Create table" that ran silently.
-                SW-05: dismissal is the shared popover pattern (group
-                "find-save-dest"), not a fixed backdrop span. */}
-            <span className="relative ml-auto inline-flex" data-popover="find-save-dest">
-              <button onClick={createTable} disabled={creating || appendingId !== null || previewRows.length === 0} className="flex h-8 items-center rounded-l-md bg-accent px-4 text-sm font-medium text-white hover:bg-accent-dark disabled:opacity-50">
-                {creating ? "Creating…" : previewRows.length === 0 ? "Create table · No matches yet" : `Create table · ${saveCount} ${saveCount === 1 ? "row" : "rows"} · ${enrichTotal > 0 ? `${fmtCredits(enrichTotal)} ${creditWord(enrichTotal)}` : "Free"}`}
-              </button>
-              <button type="button" onClick={() => { setSaveDestView("menu"); setSaveDestOpen((v) => !v); if (!saveDestOpen) { void loadTables(); void loadStorePlan(); } }} disabled={creating || appendingId !== null || previewRows.length === 0} aria-expanded={saveDestOpen} aria-haspopup="menu" aria-label="More save options"
-                className="flex h-8 items-center rounded-r-md border-l border-white/30 bg-accent px-2 text-sm font-medium text-white hover:bg-accent-dark disabled:opacity-50">
-                ▾
-              </button>
-              {saveDestOpen && (
-                <>
-                  <span role="menu" className="absolute bottom-full right-0 z-30 mb-1 w-96 rounded-lg border border-line bg-white py-1 text-sm shadow-lg">
-                    {saveDestView === "menu" ? (
-                      <>
-                        {/* AUD-294: Clay's save panel, three blocks —
-                            how many, what to do with them, enrichments
-                            (trace Step 3/6). Block order is Clay's. */}
-                        <div className="px-3 py-2">
-                          <div className="font-medium">How many results would you like to save?</div>
-                          <label className="mt-2 flex cursor-pointer items-start gap-2">
-                            <input type="radio" name="find-limit" checked={limitMode === "max"} onChange={() => setLimitMode("max")} className="mt-1 h-3.5 w-3.5 shrink-0 accent-[#0a7a44]" />
-                            <span>
-                              <span className="block">Max available</span>
-                              <span className="mt-0.5 block text-xs text-ink-soft">{maxCount} of {previewMatched} total results</span>
-                            </span>
-                          </label>
-                          <label className="mt-2 flex cursor-pointer items-start gap-2">
-                            <input type="radio" name="find-limit" checked={limitMode === "custom"} onChange={() => setLimitMode("custom")} className="mt-1 h-3.5 w-3.5 shrink-0 accent-[#0a7a44]" />
-                            <span>
-                              <span className="block">Custom</span>
-                              <input type="number" min={1} max={previewRows.length} value={customCount} disabled={limitMode !== "custom"}
-                                onChange={(e) => setCustomCount(e.target.value)} onClick={(e) => e.stopPropagation()}
-                                placeholder="Number of results" aria-label="Number of results"
-                                className="mt-1 h-8 w-40 rounded-md border border-line bg-white px-2 text-sm text-ink disabled:opacity-50" />
-                            </span>
-                          </label>
-                          {kind === "people" && (
-                            <label className="mt-2 flex items-center gap-2 pl-6 text-xs text-ink-soft">
-                              People per company
-                              <input type="number" min={1} value={perCompanyInput} onChange={(e) => setPerCompanyInput(e.target.value)} aria-label="People per company"
-                                className="h-8 w-20 rounded-md border border-line bg-white px-2 text-sm text-ink" />
-                            </label>
-                          )}
-                          {previewMatched > previewRows.length && (
-                            <p className="mt-1.5 text-xs leading-relaxed text-ink-soft">A new table takes up to {previewRows.length} rows from one search.</p>
-                          )}
-                        </div>
-                        <div className="border-t border-line py-1">
-                          <div className="px-3 pb-0.5 pt-2 font-medium">What would you like to do with these results?</div>
-                          <button type="button" role="menuitem" disabled={storeSaving} onClick={() => void saveToStoreAction()}
-                            className="block w-full px-3 py-2 text-left hover:bg-[#f9f8f6] disabled:opacity-50">
-                            <span className="block font-medium">{storeSaving ? "Saving…" : `Save to ${shelfNoun}`}</span>
-                            <span className="mt-0.5 block text-xs text-ink-soft">
-                              {storePlan
-                                ? storePlan.added === 0
-                                  ? `All ${storePlan.total} already in ${shelfNoun} · Free`
-                                  : `Excludes results already in ${shelfNoun} · ${storePlan.added} new · Free`
-                                : `Excludes results already in ${shelfNoun} · Free`}
-                            </span>
-                          </button>
-                          <button type="button" role="menuitem" onClick={() => { setSaveDestView("tables"); void loadTables(); }}
-                            className="block w-full px-3 py-2 text-left hover:bg-[#f9f8f6]">
-                            <span className="block font-medium">Save to existing table</span>
-                            <span className="mt-0.5 block text-xs text-ink-soft">Appends the rows · skips rows already in the table · Free</span>
-                          </button>
-                          <button type="button" role="menuitem" onClick={() => { setSaveDestOpen(false); void createTable(); }}
-                            className="block w-full px-3 py-2 text-left hover:bg-[#f9f8f6]">
-                            <span className="block font-medium">Save to new table</span>
-                            <span className="mt-0.5 block text-xs text-ink-soft">{saveCount} {saveCount === 1 ? "row" : "rows"} · {enrichTotal > 0 ? `${fmtCredits(enrichTotal)} ${creditWord(enrichTotal)} with enrichments` : "Free"}</span>
-                          </button>
-                        </div>
-                        <div className="border-t border-line px-3 py-2.5">
-                          <div className="font-medium">Enrich to add more data?</div>
-                          <div className="mt-1.5 space-y-1.5">
-                            {enrichOptions.map((a) => (
-                              <label key={a.key} className="flex cursor-pointer items-center gap-2">
-                                <input type="checkbox" checked={enrichSel.has(a.key)} onChange={() => toggleEnrich(a.key)} className="h-4 w-4 shrink-0 accent-[#0a7a44]" />
-                                <span className="flex-1">{a.label}</span>
-                                <span className="text-xs text-ink-soft">{fmtCredits(a.credits)} {creditWord(a.credits)} / row</span>
-                              </label>
-                            ))}
-                          </div>
-                          <p className="mt-2 text-xs leading-relaxed text-ink-soft">
-                            {enrichTicked.length > 0
-                              ? <>Total: {fmtCredits(enrichTotal)} {creditWord(enrichTotal)} — {saveCount} {saveCount === 1 ? "row" : "rows"} × {fmtCredits(enrichPerRow)} {creditWord(enrichPerRow)} per row. Charged only for rows that come back with a result.</>
-                              : "Nothing ticked — the table is saved on its own, free."}
-                          </p>
-                          <p className="mt-1 text-xs text-ink-soft">Enrichments run when you save to a new table.</p>
-                        </div>
-                      </>
-                    ) : (
-                      <>
-                        <button type="button" onClick={() => setSaveDestView("menu")}
-                          className="flex w-full items-center gap-1 px-3 py-2 text-left font-medium hover:bg-[#f9f8f6]">
-                          ← Save to existing table
-                        </button>
-                        {tablesList.length === 0 && tablesLoaded && (
-                          <span className="block px-3 py-2 text-ink-soft">No tables yet.</span>
-                        )}
-                        {tablesHidden > 0 && (
-                          <span className="block px-3 py-1 text-xs text-ink-soft">Only {kind === "people" ? "People" : "Companies"} tables are listed — saves stay in the same kind of table.</span>
-                        )}
-                        {tablesList.map((t) => {
-                          const created = t.createdAt ? new Date(t.createdAt) : null;
-                          const createdLabel = created && !Number.isNaN(created.getTime())
-                            ? created.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })
-                            : "";
-                          return (
-                          <button key={t.id} type="button" role="menuitem" disabled={appendingId !== null || previewingId !== null} onClick={() => void requestAppendPreview(t.id)}
-                            className="flex w-full items-center justify-between gap-2 px-3 py-2 text-left hover:bg-[#f9f8f6] disabled:opacity-50">
-                            <span className="min-w-0 truncate font-medium">{t.name}</span>
-                            <span className="shrink-0 text-xs text-ink-soft">{appendingId === t.id ? "Saving…" : previewingId === t.id ? "Checking…" : `${t.rows} ${t.rows === 1 ? "row" : "rows"}${createdLabel ? ` · ${createdLabel}` : ""}`}</span>
-                          </button>
-                          );
-                        })}
-                      </>
-                    )}
-                  </span>
-                </>
-              )}
-            </span>
+            {/* AUD-299: the save controls that lived here (the
+                "Create table" split button + its destination popover)
+                are retired — Clay's shape instead: the fixed
+                bottom-right Continue opens the save panel in the
+                criteria column, and its Back + Save footer performs
+                the save. The counts above stay: one count story,
+                one source (SW-02). */}
           </div>
         </div>
+      </div>
+
+      {/* AUD-299: Clay's fixed bottom-right action bar (owner screenshots
+          55/56). Criteria stage: one blue Continue — no price or count on
+          it, disabled at 0 matches (AUD-243: no way forward at 0; the
+          zero-match state in the preview names the way back). Save stage:
+          Back + Save, where Save is the confirm and restates its scope
+          (AUD-266) — rows + total for a new table, new-count + Free for
+          the store. The blue is Clay's button blue sampled from the
+          owner's captures 55/56: (1, 119, 241) #0177F1. */}
+      <div className="fixed bottom-4 right-4 z-40 flex gap-2">
+        {findStage === "criteria" ? (
+          <button type="button" onClick={openSavePanel} disabled={creating || appendingId !== null || previewRows.length === 0}
+            className="flex h-8 items-center rounded-md bg-[#0177f1] px-4 text-sm font-medium text-white shadow-md hover:bg-[#0166cc] disabled:opacity-50">
+            Continue
+          </button>
+        ) : (
+          <>
+            <button type="button" onClick={() => { if (saveDestView === "tables") setSaveDestView("menu"); else closeSavePanel(); }}
+              className="flex h-8 items-center rounded-md border border-line bg-white px-4 text-sm font-medium shadow-md hover:bg-[#f9f8f6]">
+              Back
+            </button>
+            {saveDestView === "menu" && (
+              <button type="button" disabled={creating || storeSaving || appendingId !== null || previewRows.length === 0}
+                onClick={() => { if (destSel === "store") void saveToStoreAction(); else void createTable(); }}
+                className="flex h-8 items-center rounded-md bg-[#0177f1] px-4 text-sm font-medium text-white shadow-md hover:bg-[#0166cc] disabled:opacity-50">
+                {creating || storeSaving
+                  ? "Saving…"
+                  : destSel === "store"
+                    ? storePlan
+                      ? storePlan.added === 0
+                        ? `Save · all ${storePlan.total} already in ${shelfNoun} · Free`
+                        : `Save · ${storePlan.added} new to ${shelfNoun} · Free`
+                      : `Save to ${shelfNoun} · Free`
+                    : `Save · ${saveCount} ${saveCount === 1 ? "row" : "rows"} · ${enrichTotal > 0 ? `${fmtCredits(enrichTotal)} ${creditWord(enrichTotal)}` : "Free"}`}
+              </button>
+            )}
+          </>
+        )}
       </div>
     </div>
   );

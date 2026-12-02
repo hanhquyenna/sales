@@ -99,6 +99,15 @@
 //      session leaves the job waiting; spend guard / timeout /
 //      harvest mismatch fail the job with their reason; a partial
 //      harvest completes with the missing rows marked incomplete
+//  S28 HubSpot duplicate holes (AUD-308 + AUD-310): the sync route
+//      against a stubbed HubSpot HTTP API — a contact matched by
+//      email or created at push time has its id written back onto
+//      the row (_hubspotId), the delta hash covers the final row
+//      state so the next sync is a no-op, and an email edited after
+//      the first sync still updates the SAME contact by id (no
+//      duplicate create); the import route's dedupe consults the
+//      saved store kind-aware (a person/company held ONLY as a
+//      StoreRecord is skipped as a duplicate)
 //
 // Run:  DATABASE_URL="file:/tmp/router-harness.db" npm run harness:router
 // (the npm script regenerates the Prisma client and compiles first).
@@ -2060,6 +2069,162 @@ async function main() {
       !!out6 && out6.outcome === "failed" && (j6Db.error ?? "").includes("run_timeout") && stub.deleteCalls > deletesBefore,
       `error=${j6Db.error} deletes=${stub.deleteCalls - deletesBefore}`);
     stub.pollError = null;
+  }
+
+  // ---- S28: HubSpot duplicate holes (AUD-308 write-back + AUD-310 store-consulting import dedupe) ----
+  console.log("== S28 hubspot dedupe: id write-back at push + store-aware import ==");
+  {
+    const { identityKeys: idKeys } = await import("../lib/dedupe");
+
+    // -- Stubbed HubSpot API (in-process HTTP; lib/hubspot points at it
+    // via HUBSPOT_API_BASE_URL, read per call). Records every call so
+    // the suite can count WRITES (PATCH + contact-create POSTs).
+    type HsCall = { method: string; path: string; body: any };
+    const hsCalls: HsCall[] = [];
+    const hsContacts = new Map<string, Record<string, string>>();
+    hsContacts.set("9001", { email: "adopt@s28.example", firstname: "Ada" });
+    let nextHsId = 7001;
+    const hsServer = createServer((req, res) => {
+      let raw = "";
+      req.on("data", (c) => (raw += c));
+      req.on("end", () => {
+        let body: any = {};
+        try { body = raw ? JSON.parse(raw) : {}; } catch { /* unparsable */ }
+        const path = new URL(req.url ?? "/", "http://x").pathname;
+        hsCalls.push({ method: req.method ?? "", path, body });
+        const send = (status: number, obj: unknown) => {
+          res.writeHead(status, { "Content-Type": "application/json" });
+          res.end(JSON.stringify(obj));
+        };
+        if (path === "/crm/v3/objects/contacts/search" && req.method === "POST") {
+          const value = String(body?.filterGroups?.[0]?.filters?.[0]?.value ?? "").toLowerCase();
+          const hit = [...hsContacts.entries()].find(([, p]) => (p.email ?? "").toLowerCase() === value);
+          return send(200, { results: hit ? [{ id: hit[0], properties: { email: hit[1].email } }] : [] });
+        }
+        if (path === "/crm/v3/objects/contacts" && req.method === "POST") {
+          const id = String(nextHsId++);
+          hsContacts.set(id, { ...(body.properties ?? {}) });
+          return send(201, { id, properties: body.properties ?? {} });
+        }
+        const patchMatch = path.match(/^\/crm\/v3\/objects\/contacts\/(.+)$/);
+        if (patchMatch && req.method === "PATCH") {
+          const id = decodeURIComponent(patchMatch[1]);
+          hsContacts.set(id, { ...(hsContacts.get(id) ?? {}), ...(body.properties ?? {}) });
+          return send(200, {});
+        }
+        if (path.startsWith("/crm/v3/properties/contacts/") && req.method === "GET") {
+          return send(200, {}); // property exists — ensureQuarryProperties no-ops
+        }
+        return send(404, { status: "error", message: "not found" });
+      });
+    });
+    await new Promise<void>((resolve) => hsServer.listen(0, "127.0.0.1", resolve));
+    const hsPort = (hsServer.address() as { port: number }).port;
+    process.env.HUBSPOT_API_BASE_URL = `http://127.0.0.1:${hsPort}`;
+    const hsWrites = () => hsCalls.filter((c) => c.method === "PATCH" || (c.method === "POST" && c.path === "/crm/v3/objects/contacts"));
+    const hsCreates = () => hsCalls.filter((c) => c.method === "POST" && c.path === "/crm/v3/objects/contacts");
+    const hsPatchesTo = (id: string) => hsCalls.filter((c) => c.method === "PATCH" && c.path === `/crm/v3/objects/contacts/${id}`);
+
+    // -- Fixtures: own workspace, HubSpot connection, session stubbed
+    // at the auth module (the routes resolve the workspace through
+    // lib/auth's getCurrentWorkspace; patching the shared module
+    // instance points them at this suite's workspace).
+    const s28user = await prisma.user.create({ data: { email: "s28@quarry-test.dev", name: "S28", passwordHash: "x" } });
+    const s28ws = await prisma.workspace.create({ data: { name: "S28 WS", ownerId: s28user.id } });
+    await prisma.connection.create({
+      data: { workspaceId: s28ws.id, provider: "hubspot", name: "S28 HubSpot", secret: "s28-key", secretMask: "s28-…", isDefault: true, addedBy: "S28" },
+    });
+    const authMod = await import("../lib/auth");
+    const s28wsFull = await prisma.workspace.findUnique({ where: { id: s28ws.id }, include: { subscription: true } });
+    (authMod as unknown as { getCurrentWorkspace: unknown }).getCurrentWorkspace =
+      async () => ({ user: s28user, workspace: s28wsFull });
+
+    const { POST: hsSyncPOST } = await import("../app/api/tables/[id]/hubspot-sync/route");
+    const runSync = async (tableId: string) => {
+      const res = await hsSyncPOST(
+        new Request(`http://x/api/tables/${tableId}/hubspot-sync`, { method: "POST" }),
+        { params: Promise.resolve({ id: tableId }) },
+      );
+      return { status: res.status, json: (await res.json()) as any };
+    };
+    const rowDataOf = async (rowId: string) =>
+      JSON.parse((await prisma.tableRow.findUniqueOrThrow({ where: { id: rowId } })).data) as Record<string, any>;
+
+    // A non-imported people table: row A matches a HubSpot contact by
+    // email (AUD-308 case 1), row B matches nothing (case 2).
+    const s28table = await prisma.dataTable.create({ data: { workspaceId: s28ws.id, name: "S28 sync", sourceType: "people", filters: "{}" } });
+    const rowA = await prisma.tableRow.create({ data: { tableId: s28table.id, position: 0, data: JSON.stringify({ person: "Ada Adopt", company: "Acme Ltd", email: "adopt@s28.example" }) } });
+    const rowB = await prisma.tableRow.create({ data: { tableId: s28table.id, position: 1, data: JSON.stringify({ person: "Carl Create", company: "Beta Ltd", email: "create@s28.example" }) } });
+
+    const sync1 = await runSync(s28table.id);
+    check("S28 sync 1: the email-matched row updates, the unmatched row creates",
+      sync1.status === 200 && sync1.json.updated === 1 && sync1.json.created === 1,
+      JSON.stringify(sync1.json));
+    check("S28 sync 1: the update went to the matched contact (PATCH 9001)",
+      hsPatchesTo("9001").length === 1);
+    check("S28 AUD-308: the matched id is written back onto row A (_hubspotId 9001)",
+      (await rowDataOf(rowA.id))._hubspotId === "9001",
+      JSON.stringify(await rowDataOf(rowA.id)));
+    check("S28 AUD-308: the created id is written back onto row B (_hubspotId 7001)",
+      (await rowDataOf(rowB.id))._hubspotId === "7001",
+      JSON.stringify(await rowDataOf(rowB.id)));
+
+    const writesAfterSync1 = hsWrites().length;
+    const sync2 = await runSync(s28table.id);
+    check("S28 sync 2 (immediately after): both rows unchanged, counts honest",
+      sync2.status === 200 && sync2.json.unchanged === 2 && sync2.json.updated === 0 && sync2.json.created === 0,
+      JSON.stringify(sync2.json));
+    check("S28 sync 2: zero API writes (the stored hash covers the post-write-back row)",
+      hsWrites().length === writesAfterSync1,
+      `writes ${writesAfterSync1} -> ${hsWrites().length}`);
+
+    // AUD-308 case 3 (the regression): row B's email is edited after
+    // the first sync. The stored id must steer the push to the SAME
+    // contact — no search-miss, no second create.
+    const rowBEdited = await rowDataOf(rowB.id);
+    rowBEdited.email = "carl-renamed@s28.example";
+    await prisma.tableRow.update({ where: { id: rowB.id }, data: { data: JSON.stringify(rowBEdited) } });
+    const sync3 = await runSync(s28table.id);
+    check("S28 sync 3 (email edited): the row updates by its stored id, row A stays unchanged",
+      sync3.status === 200 && sync3.json.updated === 1 && sync3.json.unchanged === 1 && sync3.json.created === 0,
+      JSON.stringify(sync3.json));
+    check("S28 sync 3: the PATCH went to the created contact (7001), still no second create, no duplicate in HubSpot",
+      hsPatchesTo("7001").length >= 1 && hsCreates().length === 1 && hsContacts.size === 2,
+      `patches7001=${hsPatchesTo("7001").length} creates=${hsCreates().length} contacts=${hsContacts.size}`);
+
+    // -- AUD-310: import dedupe consults the saved store, kind-aware.
+    const storePerson = { person: "Store Only Sue", company: "Storefront Ltd", domain: "storefront.example", email: "sue@storefront.example" };
+    await prisma.storeRecord.create({
+      data: { workspaceId: s28ws.id, kind: "person", data: JSON.stringify(storePerson), identityKeys: JSON.stringify(idKeys(storePerson, "person")), source: "find", sourceLabel: "Find People" },
+    });
+    const storeCompany = { company: "Storefront Ltd", domain: "storefront.example" };
+    await prisma.storeRecord.create({
+      data: { workspaceId: s28ws.id, kind: "company", data: JSON.stringify(storeCompany), identityKeys: JSON.stringify(idKeys(storeCompany, "company")), source: "find", sourceLabel: "Find Companies" },
+    });
+    const { POST: importPOST } = await import("../app/api/tables/import/route");
+    const runImport = async (csv: string) => {
+      const res = await importPOST(new Request("http://x/api/tables/import", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ name: "S28 import", csv }),
+      }));
+      return { status: res.status, json: (await res.json()) as any };
+    };
+
+    const impPeople = await runImport("name,email,company,domain\nStore Only Sue,sue@storefront.example,Storefront Ltd,storefront.example\nNew Guy,newguy@s28.example,Newco,newco.example\n");
+    check("S28 AUD-310: a person held ONLY in the People store is skipped on import; a new person is kept",
+      impPeople.status === 200 && impPeople.json.skippedDuplicates === 1 && impPeople.json.rows === 1,
+      JSON.stringify(impPeople.json));
+    const impPeopleRows = await prisma.tableRow.findMany({ where: { tableId: impPeople.json.tableId } });
+    check("S28 AUD-310: the imported people table holds exactly the new person",
+      impPeopleRows.length === 1 && (JSON.parse(impPeopleRows[0].data) as Record<string, any>).email === "newguy@s28.example");
+
+    const impCompanies = await runImport("company,domain\nStorefront Ltd,storefront.example\nFresh Ventures,freshventures.example\n");
+    check("S28 AUD-310: a company held ONLY in the Companies store is skipped on import; a new company is kept",
+      impCompanies.status === 200 && impCompanies.json.skippedDuplicates === 1 && impCompanies.json.rows === 1,
+      JSON.stringify(impCompanies.json));
+
+    hsServer.close();
   }
 
   console.log(`\n== HARNESS RESULT: ${passed} passed, ${failed} failed ==`);
