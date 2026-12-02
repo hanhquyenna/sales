@@ -123,62 +123,104 @@ class VertexPlatformAi implements PlatformAi {
     return !!this.project;
   }
 
-  private async call(parts: unknown[], system: string, maxOutputTokens: number, temperature: number): Promise<AiTextOutcome> {
-    if (!this.available()) return { kind: "error", message: "ai_not_configured" };
+  // LAND-31: the abort budget is PER ATTEMPT (90s), created inside
+  // the retry closure below. The previous shape created ONE
+  // AbortController before the billing-retry wrapper, so the
+  // wrapper's attempts (plus its 1s+3s+8s backoff) shared a single
+  // 60s budget: on the live eu endpoint, where a platform generation
+  // takes tens of seconds, any refused or slow early attempt left
+  // the real generation no room and the whole call died as
+  // vertex_timeout at ~60s (gate leg LB failing all morning 2 Dec,
+  // probe POSTs landing at 60.5s). ai_write's shorter generations
+  // fit inside the same flawed shape, which is why only this leg
+  // failed. Attempts run sequentially, so one slot always names the
+  // in-flight attempt's timer; it is cleared when that attempt is
+  // superseded or when the call settles.
+  private async call(parts: unknown[], system: string, maxOutputTokens: number, temperature: number): Promise<{ outcome: AiTextOutcome; finishReason?: string }> {
+    if (!this.available()) return { outcome: { kind: "error", message: "ai_not_configured" } };
     let token: string;
     try {
       token = await accessToken();
     } catch {
-      return { kind: "error", message: "ai_auth_failed" };
+      return { outcome: { kind: "error", message: "ai_auth_failed" } };
     }
     const url = buildVertexUrl(this.vertexCfg);
-    const ctl = new AbortController();
-    const t = setTimeout(() => ctl.abort(), 60_000);
     const requestBody = JSON.stringify({
       systemInstruction: { parts: [{ text: system }] },
       contents: [{ role: "user", parts }],
       generationConfig: { temperature, maxOutputTokens },
     });
+    let clearAttemptTimer = () => {};
     try {
       // The shared wrapper retries ONLY the intermittent billing-403
       // signature (the global endpoint refusing some requests on the
       // trial billing account — see lib/vertex-endpoint.ts). Every
       // other outcome — success, other statuses, a thrown fetch —
       // behaves exactly as the single call did before.
-      const { res, errorBodyText } = await fetchVertexWithBillingRetry("platform_ai", () =>
-        fetch(url, {
+      const { res, errorBodyText } = await fetchVertexWithBillingRetry("platform_ai", () => {
+        clearAttemptTimer();
+        const ctl = new AbortController();
+        const t = setTimeout(() => ctl.abort(), 90_000);
+        clearAttemptTimer = () => clearTimeout(t);
+        return fetch(url, {
           method: "POST",
           headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
           signal: ctl.signal,
           body: requestBody,
-        }),
-      );
+        });
+      });
       if (!res.ok) {
+        clearAttemptTimer();
         // Log Google's own error text server-side before mapping to
         // the short code — the discarded body is what hid the live
         // 403's cause for three gates (see lib/vertex-endpoint.ts).
         logVertexHttpError("platform_ai", res.status, errorBodyText ?? "");
-        return { kind: "error", message: `vertex_http_${res.status}` };
+        return { outcome: { kind: "error", message: `vertex_http_${res.status}` } };
       }
-      const j = (await res.json()) as { candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }> };
+      const j = (await res.json()) as { candidates?: Array<{ content?: { parts?: Array<{ text?: string }> }; finishReason?: string }> };
+      clearAttemptTimer();
       const text = (j.candidates?.[0]?.content?.parts ?? []).map((p) => p.text ?? "").join("").trim();
-      if (!text) return { kind: "error", message: "vertex_empty_response" };
-      return { kind: "hit", text };
+      if (!text) return { outcome: { kind: "error", message: "vertex_empty_response" } };
+      // The finish reason travels with the hit (STOP = complete;
+      // MAX_TOKENS = cut off) so generateText can gate on it the
+      // way the ai_write runner does.
+      return { outcome: { kind: "hit", text }, finishReason: j.candidates?.[0]?.finishReason };
     } catch (e: any) {
-      return { kind: "error", message: e?.name === "AbortError" ? "vertex_timeout" : "vertex_request_failed" };
-    } finally {
-      clearTimeout(t);
+      clearAttemptTimer();
+      return { outcome: { kind: "error", message: e?.name === "AbortError" ? "vertex_timeout" : "vertex_request_failed" } };
     }
   }
 
   async generateText(req: AiTextRequest): Promise<AiTextOutcome> {
-    return this.call([{ text: req.user }], req.system, req.maxOutputTokens ?? 1500, req.temperature ?? 0.4);
+    const budget = req.maxOutputTokens ?? 1500;
+    const temperature = req.temperature ?? 0.4;
+    const first = await this.call([{ text: req.user }], req.system, budget, temperature);
+    // LAND-31: truncation gate, mirroring ai_write's proven cure.
+    // On the Gemini 3 Flash models the thinking tokens are drawn
+    // from the same maxOutputTokens budget; a thinking-heavy refine
+    // answer can spend the whole budget and come back cut off
+    // mid-JSON (finishReason MAX_TOKENS). This adapter used to
+    // return that fragment as a clean hit, so the chat route's
+    // strict JSON parse failed on it twice and the user got the
+    // "couldn't be shaped into edits" error (live probe, 2 Dec:
+    // 502 after 93s). Regenerate ONCE with a doubled budget; if the
+    // regen errors, fall back to the first hit — the parser
+    // extracts the outermost JSON object, so a fragment whose JSON
+    // completed before the cap still parses.
+    if (first.outcome.kind === "hit" && first.finishReason === "MAX_TOKENS") {
+      const boosted = Math.min(budget * 2, 8192);
+      console.info(`[vertex] platform_ai truncated at ${budget} tokens (finishReason MAX_TOKENS); regenerating with ${boosted}`);
+      const second = await this.call([{ text: req.user }], req.system, boosted, temperature);
+      if (second.outcome.kind === "hit") return second.outcome;
+      return first.outcome;
+    }
+    return first.outcome;
   }
 
   // Gemini reads PDFs natively: the document goes inline and the
   // model returns its text in reading order.
   async extractPdfText(bytes: Buffer): Promise<AiTextOutcome> {
-    return this.call(
+    const { outcome } = await this.call(
       [
         { inlineData: { mimeType: "application/pdf", data: bytes.toString("base64") } },
         { text: "Extract ALL of the text in this PDF document, in reading order. Output only the extracted text — no commentary, no summary, no markdown." },
@@ -187,6 +229,7 @@ class VertexPlatformAi implements PlatformAi {
       8192,
       0,
     );
+    return outcome;
   }
 }
 
