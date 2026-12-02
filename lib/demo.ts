@@ -335,6 +335,53 @@ export function selectFindRows(
   return rows.slice(0, Math.min(limit, PREVIEW_CAP));
 }
 
+// ---- LAND-34: company lookalikes (Clay Similarity shape) ---------------
+// The Find Companies "lookalikes" variant is Clay's Similarity search:
+// the user names STARTING companies (a table, a saved Companies search —
+// our segment — or a list of URLs/domains) and a MATCH QUALITY, and the
+// results are the companies most similar to the seeds. Similarity is a
+// real score over the row attributes, and match quality is a threshold
+// on it, so "more precise means fewer matches" (Clay's own helper text)
+// holds by construction: broader >= balanced >= precise for any seed set.
+//
+// A seed term resolves against the universe by domain (exact) or by
+// company name (canonicalised: case, "&" and punctuation folded away, so
+// a LinkedIn slug like "forge-beam-structures" finds "Forge & Beam
+// Structures"). The score takes the best value per attribute across the
+// whole seed set: same industry +4, same size bucket +2 (adjacent bucket
+// +1), same country +1, same company type +1 — max 8.
+export type MatchQuality = "broader" | "balanced" | "precise";
+export const MATCH_QUALITY_THRESHOLDS: Record<MatchQuality, number> = { broader: 2, balanced: 5, precise: 7 };
+const SIZE_ORDER = ["1-10", "11-50", "51-200", "201-500", "501-1000", "1001-5000", "5001+"];
+
+export function matchQualityOf(v: unknown): MatchQuality {
+  return v === "broader" || v === "precise" ? v : "balanced";
+}
+
+function canonCompanyName(s: string): string {
+  return s.toLowerCase().replace(/&/g, " ").replace(/[^a-z0-9]+/g, " ").trim().replace(/\s+/g, " ");
+}
+
+export function seedTermMatchesRow(term: string, r: DemoRow): boolean {
+  const t = term.trim().toLowerCase();
+  if (!t) return false;
+  if (r.domain.toLowerCase() === t) return true;
+  return canonCompanyName(r.company) === canonCompanyName(t);
+}
+
+export function similarityScore(r: DemoRow, seeds: DemoRow[]): number {
+  let industry = 0, size = 0, country = 0, type = 0;
+  const ri = SIZE_ORDER.indexOf(r.size);
+  for (const s of seeds) {
+    if (s.industry === r.industry) industry = 4;
+    const si = SIZE_ORDER.indexOf(s.size);
+    if (ri >= 0 && si >= 0) size = Math.max(size, si === ri ? 2 : Math.abs(si - ri) === 1 ? 1 : 0);
+    if (r.country && s.country && s.country === r.country) country = 1;
+    if (s.type === r.type) type = 1;
+  }
+  return industry + size + country + type;
+}
+
 export function filterPreviewRows(kind: "companies" | "people", filters: PreviewFilters, n = PREVIEW_CAP): DemoRow[] {
   const base = previewBase();
   const matched = base.filter((r) => {
@@ -411,6 +458,39 @@ export function filterPreviewRows(kind: "companies" | "people", filters: Preview
     if (excluded.length > 0 && excluded.some((x) => r.person.toLowerCase().includes(x))) return false;
     return true;
   });
+  // LAND-34: lookalikes post-processing (companies only). The record is
+  // a similarity record when it carries seed terms, or a seed source
+  // with none yet — the form composes seedSource for every lookalikes
+  // record (default "urls"), so an armed-but-seedless search matches
+  // nothing, exactly Clay's empty-until-identifiers Similarity state.
+  // The flat filters above still narrow the candidate pool first; the
+  // seed companies themselves are never their own lookalikes.
+  if (kind === "companies") {
+    const seedTerms = termsOf(filters.seedTerms);
+    const armed = typeof filters.seedSource === "string" && filters.seedSource.trim() !== "";
+    if (seedTerms.length > 0 || armed) {
+      if (seedTerms.length === 0) return [];
+      const seeds = base.filter((r) => seedTerms.some((t) => seedTermMatchesRow(t, r)));
+      if (seeds.length === 0) return [];
+      const threshold = MATCH_QUALITY_THRESHOLDS[matchQualityOf(filters.matchQuality)];
+      const seedNames = new Set(seeds.map((s) => s.company));
+      return matched
+        .filter((r) => !seedNames.has(r.company))
+        .map((r) => ({ r, score: similarityScore(r, seeds) }))
+        .filter((x) => x.score >= threshold)
+        .sort((a, b) => b.score - a.score)
+        .slice(0, n)
+        .map((x): DemoRow => ({
+          company: x.r.company,
+          domain: x.r.domain,
+          industry: x.r.industry,
+          size: x.r.size,
+          location: x.r.location,
+          type: x.r.type,
+          description: `${x.r.industry} company based in ${x.r.location}.`,
+        }));
+    }
+  }
   return matched.slice(0, n).map((r): DemoRow =>
     kind === "companies"
       ? {

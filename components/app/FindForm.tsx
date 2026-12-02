@@ -4,7 +4,7 @@ import Badge from "@/components/ui/Badge";
 import { fieldCls } from "@/components/ui/fields";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { filterPreviewRows, findTableName, selectFindRows, PREVIEW_CAP } from "@/lib/demo";
+import { filterPreviewRows, findTableName, selectFindRows, matchQualityOf, PREVIEW_CAP } from "@/lib/demo";
 import { isFindSetup, parseTableFilters } from "@/lib/find-setup";
 import { identityKeys } from "@/lib/dedupe";
 import { canonicalRecord, storeKindForFind, storeNoun } from "@/lib/store-shared";
@@ -295,6 +295,9 @@ export default function FindForm({ kind, variant = "standard", rerunTableId, fro
   const [targetSearches, setTargetSearches] = useState<Array<{ id: string; name: string; filters: string }>>([]);
   const [targetSearchesLoaded, setTargetSearchesLoaded] = useState(false);
   const [targetBusy, setTargetBusy] = useState(false);
+  // LAND-34: a Table seed source reads the table's rows before its
+  // companies can become the similarity seeds.
+  const [seedBusy, setSeedBusy] = useState(false);
   // LAND-30: lineage for the workbook Overview canvas. When companies
   // are loaded into Target companies FROM a table (the bridge's
   // ?fromTable= load, or "+ Add → Select table"), remember which table
@@ -733,6 +736,54 @@ export default function FindForm({ kind, variant = "standard", rerunTableId, fro
     setTargetAddView(null);
     if (added === 0) push("Nothing new to add", `The companies in “${s.name}” are already in Target companies, or it matches none.`);
   }
+  // LAND-34: lookalikes seed sources (Clay's Similarity "Starting
+  // companies"). Whichever source is picked, the resolved seed companies
+  // land in f.seedTerms (domains or names, the rows→terms conventions
+  // above), which is the one record the evaluator reads — so the
+  // preview, a saved search and /api/find all score the same seeds.
+  function setSeedSource(src: "table" | "segment" | "urls") {
+    setF((prev) => ({ ...prev, seedSource: src }));
+    if (src === "table" && !targetTablesLoaded) void loadTargetTables();
+    if (src === "segment" && !targetSearchesLoaded) void loadTargetSearches();
+  }
+  async function pickSeedTable(t: { id: string; name: string }) {
+    setSeedBusy(true);
+    try {
+      const res = await fetch(`/api/tables/${t.id}/rows`);
+      const data = (await res.json().catch(() => ({}))) as { rows?: Array<{ data: unknown }> };
+      if (!res.ok || !Array.isArray(data.rows)) { push("Could not read that table", "Its companies could not be loaded."); return; }
+      const terms = [...new Set(targetTermsFromTableRows(data.rows))].slice(0, 15000);
+      setF((prev) => ({ ...prev, seedSource: "table", seedTableId: t.id, seedTableName: t.name, seedSegmentId: "", seedSegmentName: "", seedTerms: terms.join(", ") }));
+      if (terms.length === 0) push("No companies in that table", "Pick a table with company rows to start from.");
+    } catch {
+      push("Could not read that table", "Check your connection and try again.");
+    } finally {
+      setSeedBusy(false);
+    }
+  }
+  // A segment is a saved Companies search (the AUD-318 mapping): the
+  // search's companies, resolved with the same selection the Find
+  // preview uses, become the seeds.
+  function pickSeedSegment(s: { id: string; name: string; filters: string }) {
+    let parsed: Record<string, string | string[] | undefined> = {};
+    try { parsed = JSON.parse(s.filters || "{}") as Record<string, string | string[] | undefined>; } catch { parsed = {}; }
+    const rows = filterPreviewRows("companies", parsed, Number.MAX_SAFE_INTEGER);
+    const terms = [...new Set(rows.map((r) => r.domain || r.company).filter(Boolean))].slice(0, 15000);
+    setF((prev) => ({ ...prev, seedSource: "segment", seedSegmentId: s.id, seedSegmentName: s.name, seedTableId: "", seedTableName: "", seedTerms: terms.join(", ") }));
+    if (terms.length === 0) push("That search matches no companies", "Its companies would be the starting set, and it has none.");
+  }
+  // List of URLs: up to 10 companies (Clay's cap), each entry reduced
+  // the AUD-318 way — a LinkedIn company URL to its slug, any other URL
+  // or domain to its host, a plain company name kept as typed.
+  function editSeedUrls(text: string) {
+    const terms: string[] = [];
+    const seen = new Set<string>();
+    for (const raw of text.split(/[\n,]+/)) {
+      const t = normalizeTargetTerm(raw);
+      if (t && !seen.has(t.toLowerCase())) { seen.add(t.toLowerCase()); terms.push(t); }
+    }
+    setF((prev) => ({ ...prev, seedSource: "urls", seedUrls: text, seedTerms: terms.slice(0, 10).join(", "), seedCompany: "", seedDomain: "" }));
+  }
   // Excluded people (AUD-239): commit the "+ Add" input into the
   // comma-separated exclusion value (the value itself still excludes).
   function commitExcludedAdd() {
@@ -1011,7 +1062,23 @@ export default function FindForm({ kind, variant = "standard", rerunTableId, fro
   const filters = useMemo(() => {
     const { title: _t, country: _c, seniority: _s, ...rest } = f;
     const base = { ...rest, ...(variant !== "standard" ? { variant } : {}) };
-    if (kind !== "people") return { ...f, ...(variant !== "standard" ? { variant } : {}) };
+    if (kind !== "people") {
+      // LAND-34: every lookalikes record composes its seed source (the
+      // panel's default is List of URLs, as in Clay's capture) so the
+      // evaluator can tell an armed-but-seedless Similarity search from
+      // a criteria search. Records saved before LAND-34 carry the old
+      // Seed company / Seed domain fields instead of seedTerms — those
+      // become the URL source's terms, so a restored search scopes to
+      // the seeds its owner always meant.
+      const legacySeedTerms = (f.seedTerms ?? "").trim() === "" && ((f.seedCompany ?? "").trim() !== "" || (f.seedDomain ?? "").trim() !== "")
+        ? [f.seedCompany, f.seedDomain].map((x) => (x ?? "").trim()).filter(Boolean).join(", ")
+        : "";
+      return {
+        ...f,
+        ...(variant !== "standard" ? { variant } : {}),
+        ...(variant === "lookalikes" ? { seedSource: f.seedSource ?? "urls", ...(legacySeedTerms ? { seedTerms: legacySeedTerms } : {}) } : {}),
+      };
+    }
     const enabled = groups.filter((g) => !g.disabled);
     const enabledIndustry = industryGroups.filter((g) => !g.disabled);
     // Empty-value chips are no-ops: a row added by a chip click (AUD-232)
@@ -1050,6 +1117,27 @@ export default function FindForm({ kind, variant = "standard", rerunTableId, fro
       sourceTableIds,
     };
   }, [f, groups, industryGroups, topCountry, targetMode, kind, variant, termSources]);
+  // LAND-34: lookalikes panel derivations — the seed source the panel
+  // shows (List of URLs until one is picked, as in Clay's capture), the
+  // effective seed terms (a pre-LAND-34 record's Seed company / Seed
+  // domain fields count until they are replaced), the URL box text and
+  // the match-quality slider position.
+  const seedSourceShown = ((f.seedSource ?? "").trim() !== "" ? f.seedSource : "urls") as "table" | "segment" | "urls";
+  const seedTermsShown = csvValues(f.seedTerms).length > 0
+    ? csvValues(f.seedTerms)
+    : [f.seedCompany, f.seedDomain].map((x) => (x ?? "").trim()).filter(Boolean);
+  const seedUrlsShown = f.seedUrls ?? seedTermsShown.join(", ");
+  const MATCH_QUALITY_INDEX = ["broader", "balanced", "precise"];
+  const matchQualityShown = matchQualityOf(f.matchQuality);
+  // A restored lookalikes record can name a Table or Segment source
+  // before either list has loaded — load the list so the picker can
+  // show the saved choice.
+  useEffect(() => {
+    if (kind !== "companies" || variant !== "lookalikes") return;
+    if (seedSourceShown === "table" && !targetTablesLoaded) void loadTargetTables();
+    if (seedSourceShown === "segment" && !targetSearchesLoaded) void loadTargetSearches();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [kind, variant, seedSourceShown, targetTablesLoaded, targetSearchesLoaded]);
   // --- LAND-29: the filter catalogue's entries ----------------------------
   // Every entry reads and writes the SAME state the fixed fields use
   // (groups / industryGroups / topCountry / the flat f record), so the
@@ -1370,16 +1458,37 @@ export default function FindForm({ kind, variant = "standard", rerunTableId, fro
       companyIndustry: "Company industry", industry: "Industry", country: "Country", size: "Company size",
       type: "Company type", location: "Location", description: "Description", companyName: "Company name",
       domain: "Domain", title: "Job title",
+      // LAND-34: the lookalikes seed set is one dimension ("Starting
+      // companies"); match quality is one too (clearing it returns the
+      // evaluator to its balanced default).
+      seedTerms: "Starting companies", matchQuality: "Match quality",
     };
+    // LAND-34: the seed bookkeeping keys describe HOW the seeds were
+    // picked, not a filter dimension of their own — removing the
+    // Starting companies dimension clears them all together.
+    const SEED_BOOKKEEPING = ["seedSource", "seedTableId", "seedTableName", "seedSegmentId", "seedSegmentName", "seedUrls", "seedCompany", "seedDomain"];
     for (const [k, v] of Object.entries(filters)) {
       // targetCompaniesMode is the mode OF the target-companies filter,
       // not a dimension of its own — removing targetCompanies clears it.
-      if (typeof v !== "string" || v.trim() === "" || k === "variant" || k === "targetCompaniesMode") continue;
+      if (typeof v !== "string" || v.trim() === "" || k === "variant" || k === "targetCompaniesMode" || SEED_BOOKKEEPING.includes(k)) continue;
       dims.push({
         id: `flat:${k}`, label: FLAT_LABELS[k] ?? k,
         values: [v],
-        clear: (c) => ({ ...c, [k]: undefined }),
-        apply: () => setF((prev) => { const next = { ...prev }; delete next[k]; return next; }),
+        clear: k === "seedTerms"
+          ? (c) => ({ ...c, seedTerms: undefined, seedSource: undefined })
+          : (c) => ({ ...c, [k]: undefined }),
+        apply: k === "seedTerms"
+          ? () => setF((prev) => {
+              const next = { ...prev };
+              for (const key of ["seedTerms", "seedTableId", "seedTableName", "seedSegmentId", "seedSegmentName", "seedUrls", "seedCompany", "seedDomain"]) delete next[key];
+              // Explicitly disarmed, not deleted: the lookalikes record
+              // composes a default seed source, and only an empty one
+              // keeps the search a plain criteria search after the
+              // seeds are removed. Picking a source again re-arms it.
+              next.seedSource = "";
+              return next;
+            })
+          : () => setF((prev) => { const next = { ...prev }; delete next[k]; return next; }),
       });
     }
     if (dims.length === 0) return empty;
@@ -2566,26 +2675,100 @@ export default function FindForm({ kind, variant = "standard", rerunTableId, fro
 
               {kind === "companies" && variant === "lookalikes" && (
                 <>
-                  {showField("Seed company") && <Field id="seedCompany" label="Seed company"><input value={f.seedCompany ?? ""} onChange={set("seedCompany")} placeholder="A company you already sell to" className={inputCls} /></Field>}
-                  {showField("Seed domain") && <Field id="seedDomain" label="Seed domain"><input value={f.seedDomain ?? ""} onChange={set("seedDomain")} placeholder="e.g. acme.co.uk" className={inputCls} /></Field>}
-                  {showField("Industry") && (
-                    <FieldDiv id="industry" label="Industry">
-                      <MultiTypeahead options={INDUSTRIES} values={csvValues(f.industry)} onChange={setCsv("industry")} placeholder="Search industries" ariaLabel="Industry" />
-                    </FieldDiv>
+                  {/* LAND-34: Clay's Similarity shape (audit Step 17 +
+                      clay2/workflow-trace-20261201/14-find-companies-similarity.jpg):
+                      "Starting companies" (Start from Table / Segment /
+                      List of URLs) + "Match quality". Clay's per-result
+                      price chips are NOT shown — BeeBlast find pricing
+                      is decided in lib/pricing.ts and carries no
+                      per-result lookalike charge. The old Seed company /
+                      Seed domain fields are gone: they were never read
+                      by the evaluator, and old records' values ride in
+                      as the URL source's terms (see the filters memo). */}
+                  {showField("Starting companies") && (
+                    <div id="f-seedSource" className="scroll-mt-4">
+                      <span className="text-sm font-semibold">Starting companies</span>
+                      <div className="mt-2">
+                        <span className="text-sm font-medium">Start from</span>
+                        <div className="mt-1.5 space-y-2">
+                          {([["table", "Table", "Up to 15K companies"], ["segment", "Segment", "Up to 15K companies"], ["urls", "List of URLs", "Up to 10 companies"]] as const).map(([value, label, sub]) => (
+                            <label key={value} className="flex cursor-pointer items-start gap-2">
+                              <input type="radio" name="seed-source" aria-label={label} checked={seedSourceShown === value} onChange={() => setSeedSource(value)} className="mt-1" />
+                              <span>
+                                <span className="block text-sm font-medium">{label}</span>
+                                <span className="block text-xs text-ink-soft">{sub}</span>
+                              </span>
+                            </label>
+                          ))}
+                        </div>
+                      </div>
+                      {seedSourceShown === "table" && (
+                        <div className="mt-3">
+                          <Field id="seedTable" label="Table">
+                            <select aria-label="Seed table" value={f.seedTableId ?? ""} onChange={(e) => { const t = targetTables.find((x) => x.id === e.target.value); if (t) void pickSeedTable(t); }} className={inputCls}>
+                              <option value="">Select a table</option>
+                              {targetTables.map((t) => <option key={t.id} value={t.id}>{t.name} ({t.rows} rows)</option>)}
+                            </select>
+                          </Field>
+                          {seedBusy && <p className="mt-1 text-xs text-ink-soft">Loading its companies…</p>}
+                          {!targetTablesLoaded && <p className="mt-1 text-xs text-ink-soft">Loading your tables…</p>}
+                          {targetTablesLoaded && targetTables.length === 0 && <p className="mt-1 text-xs text-ink-soft">You have no company tables yet — create one from a Find Companies search first.</p>}
+                        </div>
+                      )}
+                      {seedSourceShown === "segment" && (
+                        <div className="mt-3">
+                          <Field id="seedSegment" label="Segment">
+                            <select aria-label="Seed segment" value={f.seedSegmentId ?? ""} onChange={(e) => { const s = targetSearches.find((x) => x.id === e.target.value); if (s) pickSeedSegment(s); }} className={inputCls}>
+                              <option value="">Select a segment</option>
+                              {targetSearches.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+                            </select>
+                          </Field>
+                          <p className="mt-1 text-xs text-ink-soft">Segments are your saved Companies searches.</p>
+                          {targetSearchesLoaded && targetSearches.length === 0 && <p className="mt-1 text-xs text-ink-soft">None saved yet — save a search from Find Companies and it will appear here.</p>}
+                        </div>
+                      )}
+                      {seedSourceShown === "urls" && (
+                        <div id="f-seedUrls" className="mt-3 scroll-mt-4">
+                          <span className="text-sm font-medium">Company URLs</span>
+                          <p className="mt-0.5 text-xs text-ink-soft">Add LinkedIn URLs or domains.</p>
+                          <input aria-label="Company URLs" value={seedUrlsShown} onChange={(e) => editSeedUrls(e.target.value)} placeholder="amazon.com, microsoft.com" className={`${inputCls} mt-1`} />
+                        </div>
+                      )}
+                      {seedTermsShown.length > 0 && (
+                        <p className="mt-2 text-xs text-ink-soft">{seedTermsShown.length} starting {seedTermsShown.length === 1 ? "company" : "companies"}</p>
+                      )}
+                    </div>
                   )}
-                  {showField("Country") && (
-                    <FieldDiv id="country" label="Country">
-                      <MultiTypeahead options={COUNTRIES} values={csvValues(f.country)} onChange={setCsv("country")} placeholder="Search countries" ariaLabel="Country" />
-                    </FieldDiv>
+                  {showField("Match quality") && (
+                    <div id="f-matchQuality" className="scroll-mt-4">
+                      <span className="text-sm font-semibold">Match quality</span>
+                      <div className="mt-2">
+                        <span className="text-sm font-medium">Match quality</span>
+                        <input type="range" min={0} max={2} step={1} aria-label="Match quality"
+                          value={MATCH_QUALITY_INDEX.indexOf(matchQualityShown)}
+                          onChange={(e) => setF((prev) => ({ ...prev, matchQuality: MATCH_QUALITY_INDEX[Number(e.target.value)] }))}
+                          className="mt-1 w-full accent-[#0177f1]" />
+                        <p className="mt-0.5 text-xs text-ink-soft">More precise means fewer matches.</p>
+                      </div>
+                    </div>
                   )}
-                  {showField("Company size") && (
-                    <Field id="size" label="Company size">
-                      <select value={f.size ?? ""} onChange={set("size")} className={inputCls}>
-                        <option value="">Any size</option>
-                        {["1-10", "11-50", "51-200", "201-500", "501-1000", "1001-5000", "5001+"].map((s) => <option key={s} value={s}>{s} employees</option>)}
-                      </select>
-                    </Field>
-                  )}
+                  {/* Flat filters can still narrow a lookalikes search
+                      (set from the filter catalogue, or restored with a
+                      saved search) — they render as removable chips so
+                      no applied filter is ever invisible on this panel. */}
+                  {([["industry", "Industry"], ["country", "Country"], ["size", "Company size"], ["type", "Company type"], ["location", "Location"], ["description", "Description"], ["companyName", "Company name"], ["domain", "Domain"], ["title", "Job title"]] as const)
+                    .filter(([k]) => (f[k] ?? "").trim() !== "")
+                    .map(([k, label]) => (
+                      <div key={k} id={`f-${k}`} className="scroll-mt-4">
+                        <span className="text-sm font-medium">{label}</span>
+                        <div className="mt-1">
+                          <span className="inline-flex max-w-full items-center gap-1.5 rounded-md border border-line bg-[#f9f8f6] px-2 py-1 text-xs font-medium">
+                            <span className="truncate">{f[k]}</span>
+                            <button type="button" aria-label={`Remove ${label} filter`} onClick={() => setF({ ...f, [k]: "" })} className="shrink-0 text-ink-soft hover:text-ink">×</button>
+                          </span>
+                        </div>
+                      </div>
+                    ))}
                 </>
               )}
 
@@ -2830,7 +3013,15 @@ export default function FindForm({ kind, variant = "standard", rerunTableId, fro
                 {previewRows.length === 0 && (
                   <tr>
                     <td colSpan={kind === "companies" ? 6 : 5} className="px-4 py-12 text-center">
-                      {hasFilters ? (
+                      {kind === "companies" && variant === "lookalikes" && seedTermsShown.length === 0 ? (
+                        /* LAND-34: Clay's Similarity empty state, verbatim
+                           from 14-find-companies-similarity.jpg — shown
+                           until starting companies are entered. */
+                        <div className="mx-auto max-w-md">
+                          <p className="font-medium text-ink">Results will show here</p>
+                          <p className="mt-1 text-ink-soft">Once you enter company identifiers, grouped lookalike companies will show here.</p>
+                        </div>
+                      ) : hasFilters ? (
                         <div className="mx-auto max-w-md">
                           {/* LAND-35 (owner correction, 2 Dec): the preview
                               is a SAMPLE of the full data — an empty
