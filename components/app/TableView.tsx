@@ -81,6 +81,13 @@ function MenuIcon({ name }: { name: "rename" | "edit" | "run" | "left" | "right"
 // render time. Only the 4-digit-year shape ("1,946") is touched; every
 // other value passes through unchanged.
 function yearText(v: unknown): string {
+  // AUD-315: an object value must never render as "[object Object]" —
+  // a result-like object yields its string value, anything else
+  // renders empty (the cell shows "-" via the caller).
+  if (v !== null && typeof v === "object") {
+    const val = (v as { value?: unknown }).value;
+    return typeof val === "string" ? val : "";
+  }
   const s = String(v ?? "");
   const m = /^(\d),(\d{3})$/.exec(s);
   return m ? `${m[1]}${m[2]}` : s;
@@ -683,6 +690,31 @@ export default function TableView({
     const invalid = results.filter((r) => r && r.status === "invalid").length;
     setLastRun({ label, found, invalid, total: results.length, charged: chargedTotal, sandbox: isSandbox });
   }
+  // AUD-312: a run started from the store (People/Companies shelf)
+  // lands here with its summary stashed in sessionStorage by
+  // StoreView — the table shows the same "Last run" line an in-table
+  // run records via recordRun. One-shot: the key is consumed on
+  // mount, so a later reload behaves exactly like an in-table run's
+  // line (shown after the run, replaced by the next run, not
+  // persisted across reloads).
+  useEffect(() => {
+    const key = `beeblast:tableview:lastrun:${table.id}`;
+    let raw: string | null = null;
+    try { raw = sessionStorage.getItem(key); sessionStorage.removeItem(key); } catch { /* storage unavailable */ }
+    if (!raw) return;
+    try {
+      const v = JSON.parse(raw) as unknown;
+      if (v && typeof v === "object") {
+        const o = v as Record<string, any>;
+        if (typeof o.label === "string" && Number.isFinite(o.found) && Number.isFinite(o.invalid) && Number.isFinite(o.total) && Number.isFinite(o.charged)) {
+          setLastRun({ label: o.label, found: o.found, invalid: o.invalid, total: o.total, charged: o.charged, sandbox: o.sandbox === true });
+        }
+      }
+    } catch { /* malformed stash — the table just opens without the line */ }
+    // Mount-only: the table id is the key, and the component remounts
+    // per table.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   // SP-01: in-app dialogs for Delete column / Delete row / Delete table /
   // Rename table. The old handlers called the browser's native
   // confirm()/prompt(), which embedded and automated browsing contexts
@@ -1231,16 +1263,28 @@ export default function TableView({
   // Base columns derived from row data (hidden "_" keys, e.g. the sandbox
   // origin marker, are never columns). Once the user arranges columns,
   // colState.base is the explicit list and wins over derivation.
+  // AUD-315: a base column is a plain scalar (store-shared.ts: "base
+  // fields are plain strings"). A key whose value is an object in any
+  // row — e.g. the store's internal `results` object staged into a row
+  // before this fix — is never a column, derived or explicit: its cells
+  // would render "[object Object]". The row data itself is untouched.
+  const objectValuedKeys = useMemo(() => {
+    const s = new Set<string>();
+    rows.forEach((r) => Object.keys(r.data).forEach((k) => {
+      if (!k.startsWith("col_") && !k.startsWith("_") && r.data[k] !== null && typeof r.data[k] === "object") s.add(k);
+    }));
+    return s;
+  }, [rows]);
   const dataBaseKeys = useMemo(() => {
     const keys = new Set<string>();
-    rows.forEach((r) => Object.keys(r.data).forEach((k) => { if (!k.startsWith("col_") && !k.startsWith("_")) keys.add(k); }));
+    rows.forEach((r) => Object.keys(r.data).forEach((k) => { if (!k.startsWith("col_") && !k.startsWith("_") && !objectValuedKeys.has(k)) keys.add(k); }));
     const known = BASE_ORDER.filter((k) => keys.has(k));
     const extra = [...keys].filter((k) => !BASE_ORDER.includes(k));
     return [...known, ...extra];
-  }, [rows]);
+  }, [rows, objectValuedKeys]);
   const baseKeys = useMemo(
-    () => (colState.base ? colState.base.map((b) => b.key) : dataBaseKeys),
-    [colState.base, dataBaseKeys],
+    () => (colState.base ? colState.base.map((b) => b.key).filter((k) => !objectValuedKeys.has(k)) : dataBaseKeys),
+    [colState.base, dataBaseKeys, objectValuedKeys],
   );
   const labelForBase = (k: string): string =>
     colState.base?.find((b) => b.key === k)?.label ?? BASE_LABELS[k] ?? k;

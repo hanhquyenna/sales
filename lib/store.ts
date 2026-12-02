@@ -311,7 +311,17 @@ export async function sendRecordsToTable(
   const records = await prisma.storeRecord.findMany({
     where: { workspaceId: wsId, kind, id: { in: recordIds } },
   });
-  const rows = records.map((r) => ({ ...parseJson(r.data), _storeRecordId: r.id }));
+  // AUD-315: the store record's internal `results` object
+  // ({actionKey: {...}}) is store state, not table data — staging it
+  // wholesale made TableView derive a `results` base column whose
+  // cells rendered "[object Object]". The table's own results live in
+  // its col_<id> action columns; nothing on the table side reads
+  // row.data.results.
+  const rows = records.map((r) => {
+    const rowData = parseJson(r.data);
+    delete rowData.results;
+    return { ...rowData, _storeRecordId: r.id };
+  });
   if (plan.mode === "new") {
     const table = await prisma.$transaction(async (tx) => {
       const t = await tx.dataTable.create({

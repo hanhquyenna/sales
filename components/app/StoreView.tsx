@@ -165,16 +165,40 @@ export default function StoreView({ kind }: { kind: StoreKind }) {
     // same charges, cache and write-back as a run started in a table.
     // A failed row shows as a failed cell in the table; the run never
     // stops the loop for it.
+    // AUD-312: the per-row run route returns each row's result +
+    // charge — collect them so the table the run lands in can show
+    // its "Last run" line (AUD-276) exactly like a run started in
+    // the table. A row whose call fails leaves no result and is not
+    // counted; the counts below use recordRun's own status sets
+    // (found/verified/done, invalid separate). The summary is stashed
+    // in sessionStorage for the table page to pick up on mount.
+    const ran: Array<{ status?: string }> = [];
+    let chargedTotal = 0;
     for (const rowId of j.rowIds as string[]) {
       try {
-        await fetch(`/api/tables/${j.tableId}/run`, {
+        const runRes = await fetch(`/api/tables/${j.tableId}/run`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ columnId: j.columnId, rowId, sandbox: false }),
         });
+        const runJson = await runRes.json().catch(() => ({}));
+        if (runRes.ok && runJson.result) {
+          ran.push(runJson.result);
+          chargedTotal += runJson.charged ?? 0;
+        }
       } catch {
         /* failed row — visible as a failed cell in the table */
       }
+    }
+    if (ran.length > 0) {
+      const found = ran.filter((r) => r.status === "found" || r.status === "verified" || r.status === "done").length;
+      const invalid = ran.filter((r) => r.status === "invalid").length;
+      try {
+        sessionStorage.setItem(
+          `beeblast:tableview:lastrun:${j.tableId}`,
+          JSON.stringify({ label: j.actionLabel ?? a.label, found, invalid, total: ran.length, charged: chargedTotal, sandbox: false }),
+        );
+      } catch { /* storage unavailable — the table just opens without the line */ }
     }
     setRunBusy(false);
     setRunPreview(null);
