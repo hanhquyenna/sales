@@ -295,15 +295,6 @@ export default function FindForm({ kind, variant = "standard", rerunTableId, fro
   const [targetSearches, setTargetSearches] = useState<Array<{ id: string; name: string; filters: string }>>([]);
   const [targetSearchesLoaded, setTargetSearchesLoaded] = useState(false);
   const [targetBusy, setTargetBusy] = useState(false);
-  // LAND-30: lineage for the workbook Overview canvas. When companies
-  // are loaded into Target companies FROM a table (the bridge's
-  // ?fromTable= load, or "+ Add → Select table"), remember which table
-  // contributed which term; the saved setup then records sourceTableIds
-  // — the tables this find's target companies actually came from — so
-  // the canvas can draw the companies → people edge from a real record.
-  // Removing a chip prunes a table whose terms are all gone (the
-  // filters memo derives the live id set from the terms still present).
-  const [termSources, setTermSources] = useState<Record<string, string[]>>({});
   const [excludedAddText, setExcludedAddText] = useState("");
   const [creating, setCreating] = useState(false);
   // AUD-299 (owner directive, 2 Dec): the save flow mirrors Clay's shape —
@@ -633,22 +624,6 @@ export default function FindForm({ kind, variant = "standard", rerunTableId, fro
     if (li) return li[1].replace(/-/g, " ").trim();
     return bare.split(/[/?#]/)[0].trim();
   }
-  // LAND-30: remember that a table contributed these target terms, so
-  // the saved setup can record the lineage (see termSources above).
-  // Terms are keyed by their normalized, lowercased form — the same
-  // form the chip list carries.
-  function noteTableTerms(rawTerms: string[], tableId: string) {
-    setTermSources((prev) => {
-      const next = { ...prev };
-      for (const raw of rawTerms) {
-        const term = normalizeTargetTerm(raw).toLowerCase();
-        if (!term) continue;
-        const cur = next[term] ?? [];
-        if (!cur.includes(tableId)) next[term] = [...cur, tableId];
-      }
-      return next;
-    });
-  }
   // Merge terms from any "+ Add" source into the target list, deduped
   // case-insensitively against what is already there. Returns how many
   // were actually new.
@@ -710,9 +685,7 @@ export default function FindForm({ kind, variant = "standard", rerunTableId, fro
       const res = await fetch(`/api/tables/${t.id}/rows`);
       const data = (await res.json().catch(() => ({}))) as { rows?: Array<{ data: unknown }> };
       if (!res.ok || !Array.isArray(data.rows)) { push("Could not read that table", "Its companies could not be loaded."); return; }
-      const terms = targetTermsFromTableRows(data.rows);
-      noteTableTerms(terms, t.id);
-      const added = addTargetTerms(terms);
+      const added = addTargetTerms(targetTermsFromTableRows(data.rows));
       setTargetAddView(null);
       if (added === 0) push("Nothing new to add", `Every company in “${t.name}” is already in Target companies.`);
     } catch {
@@ -878,21 +851,7 @@ export default function FindForm({ kind, variant = "standard", rerunTableId, fro
         nextIndustry = [];
         nextTop = top;
       }
-      const { matchGroups: _mg, titleChips: _tc, countryChips: _cc, seniority: _s, title: _t, country: _c, targetCompaniesMode: _tcm, sourceTableIds: savedSourceIds, ...rest } = saved;
-      // LAND-30: restore the lineage record with the setup. The stored
-      // record names the tables, not which term came from which, so
-      // every restored target term is associated with every restored
-      // table — the filters memo then keeps an id only while at least
-      // one target term remains, and a re-run writes the set back.
-      if (Array.isArray(savedSourceIds)) {
-        const ids = savedSourceIds.filter((x): x is string => typeof x === "string" && x.trim() !== "");
-        if (ids.length > 0) {
-          const tc = typeof rest.targetCompanies === "string" ? rest.targetCompanies : "";
-          const restored: Record<string, string[]> = {};
-          for (const term of csvValues(tc)) restored[term.toLowerCase()] = ids;
-          setTermSources(restored);
-        }
-      }
+      const { matchGroups: _mg, titleChips: _tc, countryChips: _cc, seniority: _s, title: _t, country: _c, targetCompaniesMode: _tcm, ...rest } = saved;
       setGroups(next);
       setIndustryGroups(nextIndustry);
       setTopCountry(nextTop);
@@ -953,9 +912,7 @@ export default function FindForm({ kind, variant = "standard", rerunTableId, fro
         const res = await fetch(`/api/tables/${fromTableId}/rows`);
         const data = (await res.json().catch(() => ({}))) as { rows?: Array<{ data: unknown }> };
         if (!res.ok || !Array.isArray(data.rows)) { push("Could not read that table", "Its companies could not be loaded."); return; }
-        const terms = targetTermsFromTableRows(data.rows);
-        noteTableTerms(terms, fromTableId);
-        addTargetTerms(terms);
+        addTargetTerms(targetTermsFromTableRows(data.rows));
       } catch {
         push("Could not read that table", "Check your connection and try again.");
       }
@@ -1037,19 +994,14 @@ export default function FindForm({ kind, variant = "standard", rerunTableId, fro
       .filter((g) => g.titleChips.length + g.seniority.length + g.countryChips.length + g.industryChips.length > 0);
     // Top-level country rows (AUD-235): operator + value per chip.
     const topCountryChips: TitleChip[] = topCountry.filter((c) => live(c)).map((c) => ({ operator: c.operator, value: c.value }));
-    // LAND-30: the lineage record — the tables whose contributed terms
-    // are still in Target companies. Always present on a people record
-    // (possibly empty, which on a re-run explicitly clears a stale set).
-    const sourceTableIds = [...new Set(csvValues(f.targetCompanies).flatMap((t) => termSources[t.toLowerCase()] ?? []))];
     return {
       ...base,
       seniority: enabled.flatMap((g) => g.chips.filter((c) => c.field === "seniority" && live(c)).map((c) => c.value)),
       ...(matchGroups.length > 0 ? { matchGroups } : {}),
       ...(topCountryChips.length > 0 ? { countryChips: topCountryChips } : {}),
       ...(f.targetCompanies?.trim() ? { targetCompaniesMode: targetMode } : {}),
-      sourceTableIds,
     };
-  }, [f, groups, industryGroups, topCountry, targetMode, kind, variant, termSources]);
+  }, [f, groups, industryGroups, topCountry, targetMode, kind, variant]);
   // --- LAND-29: the filter catalogue's entries ----------------------------
   // Every entry reads and writes the SAME state the fixed fields use
   // (groups / industryGroups / topCountry / the flat f record), so the
@@ -1435,9 +1387,6 @@ export default function FindForm({ kind, variant = "standard", rerunTableId, fro
     if (variant !== "standard") q.variant = variant;
     for (const [k, v] of Object.entries(filters)) {
       if (k === "matchGroups") { q.matchGroups = v; continue; }
-      // LAND-30: sourceTableIds is lineage bookkeeping for the Overview
-      // canvas, not a search criterion — never show it in the query view.
-      if (k === "sourceTableIds") continue;
       if (typeof v === "string" && v.trim() !== "") q[k] = v;
       if (Array.isArray(v) && v.length > 0) q[k] = v;
     }

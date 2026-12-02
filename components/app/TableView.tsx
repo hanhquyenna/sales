@@ -13,7 +13,6 @@ import { FieldEditor, stateFor } from "./settings/StandardFieldEditors";
 import { resolveTableKind } from "@/lib/table-kind";
 import { aiWriteFieldLabel, parseAiWriteConfig, STANDARD_LEAD_FIELDS, type AiWriteConfig } from "@/lib/ai-write-config";
 import { useToasts } from "./Toasts";
-import FlowCanvas from "./FlowCanvas";
 import { usePopoverDismiss } from "./usePopoverDismiss";
 import { BALANCE_UPDATED_EVENT } from "@/lib/shell-data";
 
@@ -2374,13 +2373,28 @@ export default function TableView({
         </div>
       )}
 
-      {/* Grid (or the workbook Overview tab). LAND-30: the Overview is
-          Clay's flow canvas — sources feeding tables across the whole
-          workspace, with the settings panel for the selected table.
-          The four stat tiles are gone; their numbers live on in the
-          panel (Source / Rows / Enrichment columns / % filled). */}
+      {/* Grid (or the workbook Overview tab) */}
       {bottomTab === "overview" ? (
-        <FlowCanvas currentTableId={table.id} onBackToTable={() => setBottomTab("table")} />
+        <div className="mt-3 rounded-lg border border-line bg-white p-5">
+          <div className="text-lg font-bold">Overview - {table.name}</div>
+          <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            {[
+              ["Source", table.sourceType === "demo" ? "Sample data" : table.sourceType],
+              ["Rows", String(rows.length)],
+              ["Enrichment columns", String(columns.length)],
+              ["Enrichment", `${pct}% of cells filled`],
+            ].map(([k, v]) => (
+              <div key={k} className="rounded-lg border border-line bg-[#f9f8f6] p-3.5">
+                <div className="text-xs font-bold uppercase tracking-wider text-ink-soft">{k}</div>
+                <div className="mt-1 font-semibold capitalize">{v}</div>
+              </div>
+            ))}
+          </div>
+          <p className="mt-4 text-sm text-ink-soft">
+            Columns: {columns.length ? columns.map((c) => c.label).join(" · ") : "none yet - open Tools to add one."}
+          </p>
+          <button onClick={() => setBottomTab("table")} className="mt-4 rounded-md bg-ink px-4 py-1.5 text-sm font-medium text-white">Back to table</button>
+        </div>
       ) : (
       <div className="mt-3 overflow-x-auto border-y border-line bg-white">
         <table className="w-full min-w-[900px] text-[13px]">

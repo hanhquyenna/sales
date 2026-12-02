@@ -19,12 +19,8 @@ export const SYNC_STATE_KEYS = [
 
 // Bookkeeping keys that survive a setup rewrite: they are not find
 // criteria, and dropping them would orphan the table's sync target /
-// import origin. sourceTableIds (LAND-30) is lineage, not a criterion:
-// the Companies tables whose companies were loaded into Target
-// companies via the bridge (AUD-265 Slice B) or "+ Add → Select table"
-// (AUD-318). The workbook Overview canvas draws its companies →
-// people edge from this record and from nothing else.
-const PRESERVED_KEYS = new Set(["importedFrom", "hubspotListId", "hubspotListName", "sourceTableIds"]);
+// import origin.
+const PRESERVED_KEYS = new Set(["importedFrom", "hubspotListId", "hubspotListName"]);
 
 export function parseTableFilters(raw: string | null | undefined): Record<string, unknown> {
   try {
