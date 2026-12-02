@@ -2746,6 +2746,39 @@ async function main() {
     check("S31 the refused cache job also charged 0", (await balance()) === balBefore31 && g2rows[0].customerCharge === 0, `balance=${await balance()} charge=${g2rows[0].customerCharge}`);
   }
 
+  // ---- S31b: LAND-52 claim snapshot withholds demo entries ---------------------
+  console.log("== S31b claim snapshot withholding ==");
+  {
+    const { claimNextJob } = await import("../lib/router/jobs");
+    await prisma.lookupCache.create({
+      data: {
+        workspaceId: ws.id,
+        cacheKey: "verify_email:email:snap@guard.example",
+        payload: JSON.stringify({ status: "found", value: "snap@guard.example", payload: { result: "ok" }, supplier: "Demo", demo: true, costUsd: 0 }),
+        supplier: "Demo",
+        costUsd: 0,
+      },
+    });
+    const claimFor = async (jobId: string) => {
+      for (let i = 0; i < 4; i++) {
+        const c = await claimNextJob("s31-worker");
+        if (!c) return null;
+        if (c.job.id === jobId) return c;
+        // Not ours — hand it back to the queue untouched and try the next.
+        try { await prisma.routerJob.update({ where: { id: c.job.id }, data: { status: "queued", workerId: null } }); } catch { /* stays claimed; the next claim moves past it */ }
+      }
+      return null;
+    };
+    const payJob = await createRoutedJob({ workspaceId: ws.id, actionKey: "verify_email", rows: [{ rowKey: "s31b-r0", input: { email: "snap@guard.example" } }] });
+    const payClaim = await claimFor(payJob);
+    check("S31 demo entry is WITHHELD from a paying job's claim snapshot", !!payClaim && !("verify_email:email:snap@guard.example" in payClaim.cache), payClaim ? Object.keys(payClaim.cache).join(",") : "no claim");
+    const sampleJob = await createRoutedJob({ workspaceId: ws.id, actionKey: "verify_email", isSample: true, rows: [{ rowKey: "s31b-r1", input: { email: "snap@guard.example" } }] });
+    const sampleClaim = await claimFor(sampleJob);
+    const snapEntry = sampleClaim?.cache["verify_email:email:snap@guard.example"];
+    check("S31 sample jobs still receive the demo entry, flagged demo", !!snapEntry && snapEntry.demo === true, JSON.stringify(snapEntry)?.slice(0, 120));
+    await prisma.routerJob.updateMany({ where: { id: { in: [payJob, sampleJob] } }, data: { status: "done" } });
+  }
+
   // ---- S32: LAND-52 Companies House (AUD-387) ----------------------------------
   console.log("== S32 Companies House ==");
   {

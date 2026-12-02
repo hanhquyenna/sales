@@ -199,6 +199,13 @@ export async function claimNextJob(workerId: string): Promise<ClaimedJob | null>
   // The snapshot carries the stored result's status + demo flag so
   // the engine can refuse simulated entries on non-sample jobs and
   // stamp cached verify results with their real status.
+  // LAND-52 (live-leg hardening): a DEMO entry is WITHHELD from the
+  // snapshot entirely on non-sample jobs — the platform never hands
+  // a simulated answer to any worker, so no worker build (including
+  // one that predates the engine guard) can serve or charge it as
+  // real. Demo detection: the stored demo flag, or the producing
+  // supplier being the platform DemoAdapter ("Demo") in either the
+  // payload or the row's supplier column (legacy run-cell entries).
   const forced = (() => {
     try { return (JSON.parse(candidate.payload ?? "{}") as { force?: unknown }).force === true; } catch { return false; }
   })();
@@ -212,7 +219,9 @@ export async function claimNextJob(workerId: string): Promise<ClaimedJob | null>
     if (hit) {
       try {
         const parsed = JSON.parse(hit.payload);
-        cache[cacheKey] = { payload: parsed?.payload ?? parsed, value: parsed?.value, supplier: hit.supplier, status: typeof parsed?.status === "string" ? parsed.status : undefined, demo: parsed?.demo === true };
+        const entryDemo = parsed?.demo === true || parsed?.supplier === "Demo" || hit.supplier === "Demo";
+        if (entryDemo && !candidate.isSample) continue;
+        cache[cacheKey] = { payload: parsed?.payload ?? parsed, value: parsed?.value, supplier: hit.supplier, status: typeof parsed?.status === "string" ? parsed.status : undefined, demo: entryDemo };
       } catch { /* unreadable cache entry: ignore */ }
     }
   }

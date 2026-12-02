@@ -61,7 +61,10 @@ export class DbStore implements RouterStore {
     if (!row) return null;
     try {
       const parsed = JSON.parse(row.payload);
-      return { payload: parsed?.payload ?? parsed, value: parsed?.value, supplier: row.supplier, status: typeof parsed?.status === "string" ? parsed.status : undefined, demo: parsed?.demo === true };
+      // LAND-52: demo detection matches the claim snapshot's — the
+      // stored flag, or the DemoAdapter's name in the payload or the
+      // supplier column (legacy run-cell entries).
+      return { payload: parsed?.payload ?? parsed, value: parsed?.value, supplier: row.supplier, status: typeof parsed?.status === "string" ? parsed.status : undefined, demo: parsed?.demo === true || parsed?.supplier === "Demo" || row.supplier === "Demo" };
     } catch {
       return null;
     }
