@@ -619,14 +619,14 @@ function AccountRow({
               in BeeBlast credits. A pool with a balance but no recorded
               total shows its number alone — no bar is drawn without a
               real total to measure against. */}
+          {/* SW-13 / Batch D: this line is a STATUS, not a second
+              control — the one canonical "Record balance" entry point
+              per account card is the action-row button above (the
+              AUD-249 card pattern). A duplicate inline toggle here
+              put two identical controls on every card. */}
           {!isSession && account.usdPerNative != null && account.balanceNative == null && account.freeBalanceNative == null && (
             <p className="mt-3 flex flex-wrap items-center gap-2 text-xs text-ink-soft">
               <span>No balance recorded yet</span>
-              {spec && !spec.balanceSync && (
-                <button onClick={() => setShowBalance((s) => !s)} className="font-semibold text-accent hover:underline">
-                  {showBalance ? "Close" : "Record balance"}
-                </button>
-              )}
             </p>
           )}
           {!isSession && account.usdPerNative != null && (account.paidOurCredits != null || account.freeOurCredits != null) && (

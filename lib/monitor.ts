@@ -43,6 +43,18 @@ export function missingEvidence(ev: DeliveryEvidence): string[] {
   return missing;
 }
 
+// The Admin Orders filter set: every status the order lifecycle
+// (lib/guarantee.ts + the customer cancel route) can put on an order,
+// plus the two computed views ("all", "stale"). It lives in this
+// server-safe module — NOT in the AdminOrders client component —
+// because the orders page (a server component) validates the
+// ?filter= deep-link against it; a const exported from a
+// "use client" file does not cross the boundary as a usable value.
+// "cancelled" was missing until Batch D: cancelled orders existed
+// but had no chip, reachable only under "all".
+export const ORDER_FILTERS = ["all", "received", "in_progress", "booked", "held", "no_show", "refunded", "failed", "cancelled", "stale"] as const;
+export type OrderFilter = (typeof ORDER_FILTERS)[number];
+
 export const DISPUTE_WINDOW_DAYS = 7;
 export const ORDER_SLA_DAYS = 5; // v1 default SLA for upgrade orders
 export const STALE_MS = 24 * 60 * 60 * 1000; // no report for 24h = stale
@@ -53,7 +65,10 @@ export function disputeEndsAt(deliveredAt: Date | string): Date {
 }
 
 export function isStale(lastUpdateAt: Date | string, status: string, slaDueAt?: Date | string | null): boolean {
-  if (["delivered", "held", "refunded", "done", "failed"].includes(status)) return false;
+  // Terminal statuses never go stale — including "cancelled" (Batch D:
+  // a customer-cancelled order sat in the stale count forever, flagged
+  // "Overdue - no report", although nothing can ever be reported on it).
+  if (["delivered", "held", "refunded", "done", "failed", "cancelled"].includes(status)) return false;
   const now = Date.now();
   if (slaDueAt && new Date(slaDueAt).getTime() < now) return true;
   return now - new Date(lastUpdateAt).getTime() > STALE_MS;

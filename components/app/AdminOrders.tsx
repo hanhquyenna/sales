@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { EmptyLine } from "@/components/ui/EmptyState";
 import { useRouter } from "next/navigation";
 import { REPORT_TRANSITIONS } from "@/lib/guarantee";
+import { ORDER_FILTERS, type OrderFilter } from "@/lib/monitor";
 import { useToasts } from "./Toasts";
 
 export interface OrderRow {
@@ -14,13 +15,18 @@ export interface OrderRow {
 const PILL: Record<string, string> = {
   received: "pill-grey", in_progress: "pill-yellow", booked: "pill-yellow",
   held: "pill-green", no_show: "pill-red", refunded: "pill-grey", failed: "pill-red",
+  cancelled: "pill-grey",
 };
+
+// The filter set itself (ORDER_FILTERS / OrderFilter) lives in
+// lib/monitor.ts — see the note there; it must stay importable from
+// the server page that validates the ?filter= deep-link.
 const inputCls = "h-8 w-full rounded-md border border-line bg-white px-2.5 text-sm outline-none focus:border-[#b9b7b0]";
 
-export default function AdminOrders({ orders }: { orders: OrderRow[] }) {
+export default function AdminOrders({ orders, initialFilter = "all" }: { orders: OrderRow[]; initialFilter?: OrderFilter }) {
   const router = useRouter();
   const { push } = useToasts();
-  const [filter, setFilter] = useState("all");
+  const [filter, setFilter] = useState<string>(initialFilter);
   const [reportId, setReportId] = useState<string | null>(null);
   const [status, setStatus] = useState("");
   const [note, setNote] = useState("");
@@ -79,7 +85,7 @@ export default function AdminOrders({ orders }: { orders: OrderRow[] }) {
   return (
     <div>
       <div className="flex flex-wrap gap-1.5">
-        {["all", "received", "in_progress", "booked", "held", "no_show", "refunded", "failed", "stale"].map((s) => (
+        {ORDER_FILTERS.map((s) => (
           <button key={s} onClick={() => setFilter(s)}
             className={`flex h-7 items-center rounded-md px-3 text-[13px] font-medium ${filter === s ? "bg-ink text-white" : "bg-white ring-1 ring-line"} ${(s === "stale" || s === "no_show") && (counts[s] ?? 0) > 0 ? "text-[#b3261e]" : ""}`}>
             {s} ({counts[s] ?? 0})
