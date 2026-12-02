@@ -250,7 +250,7 @@ function FilterGroup({ title, pill, forceOpen, children }: {
   );
 }
 
-export default function FindForm({ kind, variant = "standard", rerunTableId, fromTableId }: { kind: "companies" | "people"; variant?: FindVariant; rerunTableId?: string; fromTableId?: string }) {
+export default function FindForm({ kind, variant = "standard", rerunTableId, fromTableId, toStore, fromStore }: { kind: "companies" | "people"; variant?: FindVariant; rerunTableId?: string; fromTableId?: string; toStore?: boolean; fromStore?: boolean }) {
   const router = useRouter();
   const { push } = useToasts();
   const [f, setF] = useState<Record<string, string>>({});
@@ -285,6 +285,12 @@ export default function FindForm({ kind, variant = "standard", rerunTableId, fro
   // table's companies load into Target companies once, through the
   // same rows → terms path as "+ Add → Select table" (AUD-318).
   const fromTableLoadedRef = useRef(false);
+  // LAND-41: the store bridge — the Companies STORE's "Find people"
+  // action opens this form with ?fromStore=1 and the chosen company
+  // StoreRecord ids stashed in sessionStorage (the store has no table
+  // id to put in the URL); the records load into Target companies once,
+  // through the same rows → terms path as the table bridge.
+  const fromStoreLoadedRef = useRef(false);
   // AUD-318: Target companies "+ Add" sources (Select table / Select
   // segment / Enter list of URLs).
   const [targetAddOpen, setTargetAddOpen] = useState(false);
@@ -319,7 +325,10 @@ export default function FindForm({ kind, variant = "standard", rerunTableId, fro
   // plus the AUD-266 confirm dialog, as shipped.
   const [findStage, setFindStage] = useState<"criteria" | "save">("criteria");
   const [saveDestView, setSaveDestView] = useState<"menu" | "tables">("menu");
-  const [destSel, setDestSel] = useState<"new" | "store">("new");
+  // LAND-41: opened from a store page's Find button (?toStore=1) — the
+  // save panel's destination starts on the saved store, per the owner's
+  // 1 Dec store spec (the Find button's save target is that store).
+  const [destSel, setDestSel] = useState<"new" | "store">(toStore ? "store" : "new");
   // AUD-294: the save panel's three blocks (Clay's shape, Step 3/6 of
   // the workflow trace). Block 1 — how many: "max" (everything the
   // preview shows) or "custom" + a number field; for people also a
@@ -400,7 +409,10 @@ export default function FindForm({ kind, variant = "standard", rerunTableId, fro
   const openSavePanel = () => {
     setCatalogOpen(false);
     setSaveDestView("menu");
-    setDestSel("new");
+    // LAND-41: a store-opened find (?toStore=1) opens the panel on the
+    // store destination every time; any other find keeps AUD-299's
+    // new-table default.
+    setDestSel(toStore ? "store" : "new");
     setCriteriaOpen(true);
     setFindStage("save");
     void loadStorePlan();
@@ -1013,6 +1025,40 @@ export default function FindForm({ kind, variant = "standard", rerunTableId, fro
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fromTableId]);
+
+  // LAND-41: store bridge load — the Companies store's chosen records
+  // (the selection, or the whole shelf when the store page stashed
+  // every id) become Target companies chips, exactly as the table
+  // bridge does it. The stash is one-shot: it is removed as it is
+  // read, so a reload of the find page is a plain Find People. With
+  // no stash (a direct ?fromStore=1 visit) the whole shelf loads —
+  // the param itself states the intent. No table lineage is recorded:
+  // the source is the store, not a table. A re-run setup (?table=) or
+  // the table bridge wins if both were ever present.
+  useEffect(() => {
+    if (!fromStore || kind !== "people" || rerunTableId || fromTableId || fromStoreLoadedRef.current) return;
+    fromStoreLoadedRef.current = true;
+    void (async () => {
+      let wanted: Set<string> | null = null;
+      try {
+        const raw = sessionStorage.getItem("beeblast:find-people-from-store");
+        sessionStorage.removeItem("beeblast:find-people-from-store");
+        const ids = raw ? (JSON.parse(raw) as unknown) : null;
+        if (Array.isArray(ids)) wanted = new Set(ids.filter((v): v is string => typeof v === "string"));
+      } catch { /* storage unavailable — the whole shelf loads */ }
+      try {
+        const res = await fetch("/api/store/records?kind=company");
+        const data = (await res.json().catch(() => ({}))) as { records?: Array<{ id: string; data: Record<string, unknown> }> };
+        if (!res.ok || !Array.isArray(data.records)) { push("Could not read your Companies store", "Its companies could not be loaded."); return; }
+        const rows = data.records.filter((r) => !wanted || wanted.has(r.id)).map((r) => ({ data: r.data }));
+        const terms = targetTermsFromTableRows(rows);
+        addTargetTerms(terms);
+      } catch {
+        push("Could not read your Companies store", "Check your connection and try again.");
+      }
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fromStore]);
 
   async function saveCurrentSearch() {
     if (!saveName.trim()) { setSaveError("Give the search a name."); return; }

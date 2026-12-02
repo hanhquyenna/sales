@@ -131,6 +131,19 @@ export default function StoreView({ kind }: { kind: StoreKind }) {
     } catch { return []; }
   }
 
+  // LAND-41: the companies→people bridge from the STORE (owner's
+  // 1 Dec store spec) — the store equivalent of a Companies table's
+  // "Find people" (LAND-27, tables only until now). The chosen
+  // company records' ids are stashed for FindForm's ?fromStore=1
+  // load, which turns them into Target companies through the same
+  // rows → terms path the table bridge uses.
+  function openFindPeople(recordIds: string[]) {
+    try {
+      sessionStorage.setItem("beeblast:find-people-from-store", JSON.stringify(recordIds));
+    } catch { /* storage unavailable — FindForm loads the whole shelf */ }
+    router.push("/app/find/people?fromStore=1");
+  }
+
   async function openRunPreview() {
     const a = RUN_ACTION[kind];
     const res = await fetch("/api/store/run", {
@@ -439,6 +452,45 @@ export default function StoreView({ kind }: { kind: StoreKind }) {
         {noun} · {counts[kind]} saved
       </h1>
 
+      {/* LAND-41 (owner's 1 Dec store spec): the store's own Find and
+          Upload doors. Find opens the matching Find flow with the
+          save target pre-set to this store (?toStore=1 — the save
+          panel starts on "Save to {noun}" and its first block is the
+          "How many results would you like to save?" setup). Upload
+          opens the one CSV importer with this store as the preset
+          destination — the same door Home's Import dropdown uses.
+          On the Companies shelf, Find people is the store bridge:
+          with no selection it scopes to the shelf's current set (the
+          filtered set while a search is active); with a selection
+          the selection bar carries it instead, like Sync. */}
+      {!loading && records.length > 0 && (
+        <div className="mt-4 flex flex-wrap items-center gap-2">
+          <Link
+            href={`${FIND_HREF[kind]}?toStore=1`}
+            className="rounded-lg bg-[#0a7a44] px-3 py-1.5 text-sm font-semibold text-white hover:bg-[#075c33]"
+          >
+            {kind === "person" ? "Find people" : "Find companies"}
+          </Link>
+          <Link
+            href={`/app/import?destination=${kind === "person" ? "people" : "companies"}`}
+            title={`Upload a CSV — its rows are added to ${noun}, refreshed never duplicated.`}
+            className="rounded-lg px-3 py-1.5 text-sm font-medium ring-1 ring-line hover:bg-cream"
+          >
+            Upload CSV
+          </Link>
+          {kind === "company" && selCount === 0 && (
+            <button
+              onClick={() => openFindPeople(filtered.map((r) => r.id))}
+              disabled={filtered.length === 0}
+              title="Open Find People with these companies as the target companies."
+              className="rounded-lg px-3 py-1.5 text-sm font-medium ring-1 ring-line hover:bg-cream disabled:opacity-50"
+            >
+              Find people
+            </button>
+          )}
+        </div>
+      )}
+
       {/* AUD-287 Slice 4: the sync control + last-sync line (same
           wording family as tables). With nothing selected it syncs
           the whole shelf; with a selection the bar below carries it
@@ -483,10 +535,16 @@ export default function StoreView({ kind }: { kind: StoreKind }) {
               : "Companies you save from a Find or a table live here"}
           </p>
           <Link
-            href={FIND_HREF[kind]}
+            href={`${FIND_HREF[kind]}?toStore=1`}
             className="mt-5 inline-block rounded-lg bg-[#0a7a44] px-4 py-2 text-sm font-semibold text-white hover:bg-[#075c33]"
           >
             {kind === "person" ? "Find people" : "Find companies"}
+          </Link>
+          <Link
+            href={`/app/import?destination=${kind === "person" ? "people" : "companies"}`}
+            className="ml-2 mt-5 inline-block rounded-lg px-4 py-2 text-sm font-medium ring-1 ring-line hover:bg-cream"
+          >
+            Upload CSV
           </Link>
         </div>
       ) : (
@@ -533,6 +591,16 @@ export default function StoreView({ kind }: { kind: StoreKind }) {
               >
                 {RUN_ACTION[kind].label}
               </button>
+              {kind === "company" && (
+                <button
+                  onClick={() => openFindPeople([...selected])}
+                  disabled={busy}
+                  title="Open Find People with the selected companies as the target companies."
+                  className="rounded-lg px-3 py-1.5 text-sm font-medium ring-1 ring-line hover:bg-cream disabled:opacity-50"
+                >
+                  Find people
+                </button>
+              )}
               {hubspotConnected ? (
                 <button
                   onClick={() => void openSyncPreview()}
