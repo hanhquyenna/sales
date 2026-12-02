@@ -139,6 +139,23 @@
 //      and asks only the new vendor's delta; an unroutable geography
 //      is refused as no_vendor.
 //
+//  S31 LAND-52 demo guard (AUD-387): an engine WITHOUT the harness
+//      opt-in (the production posture) fed by test doubles delivers
+//      NOTHING on a paying job — every simulated outcome is skipped
+//      as demo_result_blocked, the customer is charged 0, and no demo
+//      result enters LookupCache; a poisoned demo cache entry is
+//      refused at step 0 (demo_cache_blocked), never served as real.
+//  S32 LAND-52 Companies House: the enrich_company chain leads with
+//      Companies House (free); the production adapter registry holds
+//      the real documented CH adapter; an enrich with no name/number
+//      is a miss at 0 without any network call.
+//  S33 LAND-52 invalid verify on the routed path: an invalid verdict
+//      is delivered but charged 0 (fresh AND cached — the cached copy
+//      still reads "invalid"); a valid verdict charges the decided
+//      0.1. (S12 note: its worker-process job is a SAMPLE job since
+//      this train — a doubles worker serving a paying job is the
+//      AUD-387 defect itself; the HTTP lifecycle proof is unchanged.)
+//
 // Run:  DATABASE_URL="file:/tmp/router-harness.db" npm run harness:router
 // (the npm script regenerates the Prisma client and compiles first).
 // Refuses to run against a dev.db.
@@ -241,7 +258,9 @@ async function main() {
     const result = await runRoutedJob(
       { id: jobId, workspaceId: ws.id, actionKey: actionKey as never, isSample: opts.isSample ?? false, tableId: null, columnId: null },
       dbRows.map((r) => ({ rowKey: r.rowKey, position: r.position, input: JSON.parse(r.input) as RowInputT })),
-      { store, adapters, keyResolver: envKeyResolver, concurrency: opts.concurrency ?? 8 },
+      // LAND-52: the harness is the ONE legitimate consumer of the
+      // test doubles on non-sample jobs — it opts in explicitly.
+      { store, adapters, keyResolver: envKeyResolver, concurrency: opts.concurrency ?? 8, allowDemoResults: true },
     );
     await finish(jobId, actionKey, result);
     return { jobId, result };
@@ -285,7 +304,7 @@ async function main() {
     // Serial on purpose: S1 proves the per-row cascade order
     // (free -> paid -> next vendor), which is only deterministic
     // row-by-row. Concurrency is proven separately in S13.
-    { store, adapters, keyResolver: envKeyResolver, concurrency: 1 },
+    { store, adapters, keyResolver: envKeyResolver, concurrency: 1, allowDemoResults: true },
   );
   await finish(job1Id, "find_email", r1);
   const j1rows = await rowsFor(job1Id);
@@ -461,7 +480,7 @@ async function main() {
   const apiResult = await runRoutedJob(
     { id: claim.job.id, workspaceId: claim.job.workspaceId, actionKey: claim.job.actionKey, isSample: claim.job.isSample, tableId: claim.job.tableId, columnId: claim.job.columnId },
     claim.rows,
-    { store: memStore, adapters, keyResolver: envKeyResolver },
+    { store: memStore, adapters, keyResolver: envKeyResolver, allowDemoResults: true },
   );
   const reportRes = await reportPOST(
     mkReq(`http://x/api/worker/jobs/${apiJobId}/report`, memStore.finish(apiResult), "harness-token"),
@@ -495,11 +514,18 @@ async function main() {
   });
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   const port = (server.address() as { port: number }).port;
+  // LAND-52 (AUD-387): the process job is a SAMPLE job. A doubles
+  // worker serving a NON-sample job is precisely the defect this
+  // train removes (the engine now blocks simulated outcomes on
+  // paying jobs), so the end-to-end process proof runs on the job
+  // kind doubles may legitimately serve. The lifecycle being proven
+  // (claim -> engine -> report over real HTTP) is unchanged.
+  await sync("icypeas-trial", undefined, 10);
   const procJobId = await createRoutedJob({
-    workspaceId: ws.id, actionKey: "find_email",
+    workspaceId: ws.id, actionKey: "find_email", isSample: true,
     rows: [
       { rowKey: "proc-r0", input: { fullName: "Proc Pete", domain: "proc.example" } },
-      { rowKey: "proc-r1", input: { fullName: "Proc Missonly-icypeas", domain: "proc2.example" } },
+      { rowKey: "proc-r1", input: { fullName: "Proc Paula", domain: "proc2.example" } },
     ],
   });
   const child = spawn(process.execPath, [path.join(repoRoot, ".worker-build", "worker", "main.js")], {
@@ -562,7 +588,7 @@ async function main() {
     const memResult = await runRoutedJob(
       { id: memClaim.job.id, workspaceId: memClaim.job.workspaceId, actionKey: memClaim.job.actionKey, isSample: memClaim.job.isSample, tableId: memClaim.job.tableId, columnId: memClaim.job.columnId },
       memClaim.rows as never,
-      { store: memStore, adapters, keyResolver: envKeyResolver, concurrency: 10 },
+      { store: memStore, adapters, keyResolver: envKeyResolver, concurrency: 10, allowDemoResults: true },
     );
     const memWall = Date.now() - t1;
     await applyWorkerReport(memJobId, memStore.finish(memResult));
@@ -743,7 +769,7 @@ async function main() {
     const result = await runRoutedJob(
       { id: jobId, workspaceId: ws.id, actionKey: actionKey as never, isSample: opts.isSample ?? false, tableId: null, columnId: null },
       dbRows.map((r) => ({ rowKey: r.rowKey, position: r.position, input: JSON.parse(r.input) as RowInputT })),
-      { store, adapters, keyResolver: envKeyResolver, concurrency: 8, chain: chain as never },
+      { store, adapters, keyResolver: envKeyResolver, concurrency: 8, chain: chain as never, allowDemoResults: true },
     );
     await finish(jobId, actionKey, result);
     return { jobId, result };
@@ -780,7 +806,11 @@ async function main() {
   const ep = await runJob("enrich_person", [{ fullName: "Enrich Me", domain: "enrich.example" }]);
   const epRows = await rowsFor(ep.jobId);
   check("enrich_person falls to Coresignal while PDL is action-unhealthy", ep.result.found === 1 && epRows[0]?.vendorUsed === "coresignal-main", `vendor=${epRows[0]?.vendorUsed}`);
-  const ec = await runJob("enrich_company", [{ company: "Enrich Co", domain: "enrich.example" }]);
+  // LAND-52: Companies House now leads the enrich_company chain, so
+  // the fixture routes past it (the harness's missonly-* idiom) to
+  // keep proving the point of this check — PDL itself still serves
+  // enrich_company while it is action-unhealthy for enrich_person.
+  const ec = await runJob("enrich_company", [{ company: "Enrich Co missonly-companieshouse", domain: "enrich.example" }]);
   const ecRows = await rowsFor(ec.jobId);
   check("enrich_company is still served by PDL (health is per action)", ec.result.found === 1 && ecRows[0]?.vendorUsed === "people-data-labs-main", `vendor=${ecRows[0]?.vendorUsed}`);
   await prisma.vendorAccount.update({ where: { accountKey: "people-data-labs-main" }, data: { actionHealth: "" } });
@@ -2672,6 +2702,73 @@ async function main() {
     const legacy = parseDefinition('{"titles":["CEO"],"calendarLink":"https://cal.com/legacy"}');
     check("S30 snapshot tolerance: a v1 definition (no vendorKey) still parses with its core fields intact",
       legacy.titles[0] === "CEO" && legacy.calendarLink === "https://cal.com/legacy" && legacy.vendorKey === undefined);
+  }
+
+  // ---- S31: LAND-52 demo guard (AUD-387) --------------------------------------
+  console.log("== S31 demo guard ==");
+  {
+    const balBefore31 = await balance();
+    const runUnguarded = async (actionKey: string, rows: Array<{ rowKey: string; input: RowInputT }>) => {
+      const jobId = await createRoutedJob({ workspaceId: ws.id, actionKey: actionKey as never, rows });
+      const dbRows = await rowsFor(jobId);
+      const result = await runRoutedJob(
+        { id: jobId, workspaceId: ws.id, actionKey: actionKey as never, isSample: false, tableId: null, columnId: null },
+        dbRows.map((r) => ({ rowKey: r.rowKey, position: r.position, input: JSON.parse(r.input) as RowInputT })),
+        // NO allowDemoResults — the production posture: doubles must not serve a paying job.
+        { store, adapters, keyResolver: envKeyResolver, concurrency: 1 },
+      );
+      await finish(jobId, actionKey, result);
+      return { jobId, result };
+    };
+    const g1 = await runUnguarded("find_email", [{ rowKey: "s31-r0", input: { fullName: "Guard Gail", domain: "guard.example" } }]);
+    const g1rows = await rowsFor(g1.jobId);
+    const g1logs = await logsFor(g1.jobId);
+    check("S31 doubles on a paying job deliver nothing", g1.result.found === 0 && g1rows[0].status === "not_found", `found=${g1.result.found} status=${g1rows[0].status}`);
+    check("S31 simulated outcomes are logged as demo_result_blocked", g1logs.some((l) => l.fallbackReason === "demo_result_blocked"), JSON.stringify(g1logs.map((l) => l.fallbackReason)));
+    check("S31 customer charged 0 for the blocked job", (await balance()) === balBefore31 && g1rows[0].customerCharge === 0, `balance=${await balance()} before=${balBefore31} charge=${g1rows[0].customerCharge}`);
+    const poisonKey = "find_email:person:guard gail@guard.example";
+    const poisoned = await prisma.lookupCache.findUnique({ where: { workspaceId_cacheKey: { workspaceId: ws.id, cacheKey: poisonKey } } });
+    check("S31 blocked demo result never entered LookupCache", poisoned === null, poisoned ? poisoned.payload.slice(0, 120) : "no entry");
+
+    await prisma.lookupCache.create({
+      data: {
+        workspaceId: ws.id,
+        cacheKey: "verify_email:email:poisoned@cache.example",
+        payload: JSON.stringify({ status: "verified", value: "poisoned@cache.example", payload: { result: "ok" }, supplier: "Demo", demo: true, costUsd: 0 }),
+        supplier: "Demo",
+        costUsd: 0,
+      },
+    });
+    const g2 = await runUnguarded("verify_email", [{ rowKey: "s31-r1", input: { email: "poisoned@cache.example" } }]);
+    const g2rows = await rowsFor(g2.jobId);
+    const g2logs = await logsFor(g2.jobId);
+    check("S31 poisoned demo cache entry is refused, never served as real", g2rows[0].status === "not_found" && g2logs.some((l) => l.fallbackReason === "demo_cache_blocked"), `status=${g2rows[0].status} reasons=${JSON.stringify(g2logs.map((l) => l.fallbackReason))}`);
+    check("S31 the refused cache job also charged 0", (await balance()) === balBefore31 && g2rows[0].customerCharge === 0, `balance=${await balance()} charge=${g2rows[0].customerCharge}`);
+  }
+
+  // ---- S32: LAND-52 Companies House (AUD-387) ----------------------------------
+  console.log("== S32 Companies House ==");
+  {
+    check("S32 enrich_company chain leads with Companies House (free)", CHAINS.enrich_company[0]?.vendor === "Companies House" && CHAINS.enrich_company[0]?.pool === "free", JSON.stringify(CHAINS.enrich_company.map((s) => s.vendor)));
+    const prodAdapters = buildAdapters(false);
+    const ch = prodAdapters["Companies House"];
+    check("S32 production registry holds the real documented Companies House adapter", !!ch && ch.shape === "documented" && ch.supports("find_company") && ch.supports("enrich_company"));
+    const emptyOut = await ch.run("enrich_company", {}, "any-key");
+    check("S32 CH enrich with no name/number is a miss at 0 (no network call)", emptyOut.kind === "miss" && emptyOut.chargedNative === 0, JSON.stringify(emptyOut).slice(0, 120));
+  }
+
+  // ---- S33: LAND-52 invalid verify is never charged (routed path) ---------------
+  console.log("== S33 invalid verify free ==");
+  {
+    const balBefore33 = await balance();
+    const v1 = await runJob("verify_email", [{ email: "invalid@s33.example" }, { email: "ok@s33.example" }]);
+    const v1rows = await rowsFor(v1.jobId);
+    check("S33 invalid delivered at 0, valid charged the decided 0.1", v1rows[0].customerCharge === 0 && v1rows[1].customerCharge === 0.1, JSON.stringify(v1rows.map((r) => r.customerCharge)));
+    check("S33 balance moved by exactly the valid row", Math.round(((await balance()) - balBefore33) * 100) / 100 === -0.1, `balance=${await balance()} before=${balBefore33}`);
+    const v2 = await runJob("verify_email", [{ email: "invalid@s33.example" }]);
+    const v2rows = await rowsFor(v2.jobId);
+    const v2result = JSON.parse(v2rows[0].result) as { status?: string };
+    check("S33 cached invalid still free and still reads invalid", v2rows[0].status === "cached" && v2rows[0].customerCharge === 0 && v2result.status === "invalid", `status=${v2rows[0].status} charge=${v2rows[0].customerCharge} result=${v2result.status}`);
   }
 
   console.log(`\n== HARNESS RESULT: ${passed} passed, ${failed} failed ==`);

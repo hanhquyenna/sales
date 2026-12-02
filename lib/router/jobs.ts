@@ -65,6 +65,12 @@ export async function createRoutedJobFromTable(data: {
   columnId: string;
   rowIds?: string[];
   isSample?: boolean;
+  // LAND-52 (AUD-387): a force run (the column menu's "Force run all
+  // rows") re-runs FRESH — the claim withholds the cache snapshot, so
+  // the engine's step 0 misses and the chain runs; the fresh result
+  // still writes the cache, exactly like the retired in-process
+  // runner's force semantics (lib/run-cell.ts LAND-38).
+  force?: boolean;
 }): Promise<string> {
   const table = await prisma.dataTable.findFirst({ where: { id: data.tableId, workspaceId: data.workspaceId } });
   if (!table) throw new Error("table_not_found");
@@ -133,6 +139,7 @@ export async function createRoutedJobFromTable(data: {
     columnId: data.columnId,
     actionKey: column.actionKey as RouterActionKey,
     isSample: data.isSample,
+    payload: data.force ? JSON.stringify({ force: true }) : null,
     rows: inputs,
   });
 }
@@ -152,7 +159,7 @@ export interface ClaimedJob {
   chain: ChainStep[]; // the stored ActionChain for this job's action (single source of truth — the worker runs THIS order)
   accounts: any[]; // VendorAccount rows for every vendor in the chain (snapshot)
   prices: Array<{ vendor: string; actionKey: string; priceUsd: number }>;
-  cache: Record<string, { payload: Record<string, unknown>; value?: string; supplier: string }>;
+  cache: Record<string, { payload: Record<string, unknown>; value?: string; supplier: string; status?: string; demo?: boolean }>;
   heldByOthers: Record<string, number>; // `${accountId}|${pool}` -> native held by other jobs
   customerBalance: number;
 }
@@ -188,8 +195,15 @@ export async function claimNextJob(workerId: string): Promise<ClaimedJob | null>
 
   // Pre-resolve the cache for this job's rows (the worker's MemoryStore
   // serves step 0 from this snapshot; the platform owns the cache).
+  // LAND-52: a forced job gets NO snapshot — every row runs fresh.
+  // The snapshot carries the stored result's status + demo flag so
+  // the engine can refuse simulated entries on non-sample jobs and
+  // stamp cached verify results with their real status.
+  const forced = (() => {
+    try { return (JSON.parse(candidate.payload ?? "{}") as { force?: unknown }).force === true; } catch { return false; }
+  })();
   const cache: ClaimedJob["cache"] = {};
-  for (const r of rows) {
+  if (!forced) for (const r of rows) {
     const input = JSON.parse(r.input) as RowInput;
     const cacheKey = cacheKeyFor(candidate.actionKey as RouterActionKey, input);
     const hit = await prisma.lookupCache.findUnique({
@@ -198,7 +212,7 @@ export async function claimNextJob(workerId: string): Promise<ClaimedJob | null>
     if (hit) {
       try {
         const parsed = JSON.parse(hit.payload);
-        cache[cacheKey] = { payload: parsed?.payload ?? parsed, value: parsed?.value, supplier: hit.supplier };
+        cache[cacheKey] = { payload: parsed?.payload ?? parsed, value: parsed?.value, supplier: hit.supplier, status: typeof parsed?.status === "string" ? parsed.status : undefined, demo: parsed?.demo === true };
       } catch { /* unreadable cache entry: ignore */ }
     }
   }

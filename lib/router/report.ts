@@ -94,6 +94,16 @@ export async function applyWorkerReport(jobId: string, report: WorkerReport): Pr
     let chargeError: string | null = null;
     const rowByKey = new Map(report.rows.map((r) => [r.rowKey, r]));
     for (const charge of report.charges) {
+      // LAND-52 (AUD-387) billing-path guard: a result still flagged
+      // demo on a non-sample job is NEVER charged, whatever the
+      // report says — the engine already refuses to deliver one, and
+      // this is the second lock on the same door (a misconfigured
+      // worker cannot turn simulated results into ledger entries).
+      const row = rowByKey.get(charge.rowKey);
+      if (!job.isSample && (row?.result as { demo?: unknown } | undefined)?.demo === true) {
+        if (row) row.customerCharge = 0;
+        continue;
+      }
       try {
         await applyCredits(tx, job.workspaceId, -charge.amount, charge.reason);
       } catch {
@@ -113,7 +123,10 @@ export async function applyWorkerReport(jobId: string, report: WorkerReport): Pr
   for (const r of report.rows) {
     await store.saveRowResult(jobId, { rowKey: r.rowKey, position: posByKey.get(r.rowKey) ?? 0, input: {} }, {
       status: r.status as "found" | "not_found" | "cached",
-      result: r.result,
+      // LAND-49/52: stamp what this result cost the customer onto the
+      // stored copy, like the in-process runner did — a later Report
+      // refunds exactly this (lib/report-shared.ts).
+      result: { ...(r.result as Record<string, unknown>), chargedCredits: r.customerCharge },
       vendorUsed: r.vendorUsed,
       customerCharge: r.customerCharge,
     });

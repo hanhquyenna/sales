@@ -44,6 +44,14 @@ export interface EngineOptions {
   largeJobRows?: number; // stale balances are not trusted at/above this size
   sleep?: (ms: number) => Promise<void>;
   now?: () => number; // ms clock for timing
+  // LAND-52 (AUD-387): simulated (demo) adapter outcomes may only
+  // serve SAMPLE jobs. A non-sample job that receives one — possible
+  // only when an engine is built with test doubles outside the
+  // harness (e.g. a worker started with ROUTER_TEST_DOUBLES=1) —
+  // treats the adapter as not configured: the outcome is skipped with
+  // a logged reason, never delivered, never charged, never cached.
+  // The harness opts in explicitly; production callers never do.
+  allowDemoResults?: boolean;
 }
 
 export interface JobRunResult {
@@ -208,13 +216,27 @@ export async function runRoutedJob(
 
     // ---- Step 0: prior-result cache ----
     const cached = await store.getCache(job.workspaceId, action, row.input);
-    if (cached) {
-      const price = freeForCustomer ? 0 : (def.cachedCredits ?? def.credits);
+    // LAND-52 (AUD-387): a cached SIMULATED result (written by the
+    // retired in-process runner's demo fallbacks) is not a real
+    // answer. On a non-sample job it is never served, never charged
+    // and never presented as real — the row falls through to the
+    // chain, whose fresh result replaces the entry. Sample jobs keep
+    // the sample behaviour (served free, flagged demo).
+    const demoBlockedCache = !!cached && cached.demo === true && !job.isSample && opts.allowDemoResults !== true;
+    if (cached && demoBlockedCache) {
+      await log(0, "Cache", null, 0, "skipped", "demo_cache_blocked", 0);
+      reachedReason = "demo_cache_blocked";
+    }
+    if (cached && !demoBlockedCache) {
+      const cachedStatus = cached.status ?? "found";
+      // LAND-38's rule holds on the routed path too: an invalid
+      // verify is never charged, cache or fresh.
+      const price = freeForCustomer ? 0 : (action === "verify_email" && cachedStatus === "invalid" ? 0 : (def.cachedCredits ?? def.credits));
       if (await tryCharge(row, price, chargeReason(true))) {
         await log(0, "Cache", null, 0, "hit", "", 0);
         await write(() => store.saveRowResult(job.id, row, {
           status: "cached",
-          result: { status: "found", value: cached.value, payload: cached.payload, supplier: cached.supplier, demo: false, costUsd: 0, cached: true },
+          result: { status: cachedStatus, value: cached.value, payload: cached.payload, supplier: cached.supplier, demo: !!cached.demo, costUsd: 0, cached: true },
           vendorUsed: null,
           customerCharge: price,
         }));
@@ -393,6 +415,25 @@ export async function runRoutedJob(
           const outcome = await attemptAdapter(adapter, row.input, key);
           rowDefinitive = true;
 
+          // LAND-52 (AUD-387) demo guard: a simulated outcome on a
+          // non-sample job is treated as NOT CONFIGURED — skipped
+          // with a logged reason, never delivered, never charged,
+          // never cached, and the vendor's (simulated) native charge
+          // is never booked. The earmark is released unconsumed so a
+          // later row's cover math stays exact. Sample jobs and the
+          // harness (allowDemoResults) keep the doubles' behaviour.
+          if (outcome.demo === true && !job.isSample && opts.allowDemoResults !== true) {
+            if (earmarked) {
+              await write(async () => {
+                const bucket = reservations.get(`${account.id}|${pool}`);
+                if (bucket) bucket.inFlight = Math.max(0, bucket.inFlight - unitCostNative);
+              });
+            }
+            await log(stepNo, step.vendor, account, tier, "skipped", "demo_result_blocked", 0);
+            reachedReason = "demo_result_blocked";
+            break;
+          }
+
           if (earmarked || outcome.chargedNative > 0) {
             await write(async () => {
               const bucket = reservations.get(`${account.id}|${pool}`);
@@ -425,7 +466,11 @@ export async function runRoutedJob(
               reachedReason = "low_confidence";
               continue;
             }
-            const price = freeForCustomer ? 0 : def.credits;
+            // LAND-52: the owner's LAND-38 rule holds on the routed
+            // path — an invalid verify result is NEVER charged to the
+            // customer (the vendor's per-call cost stays ours, booked
+            // above exactly as before).
+            const price = freeForCustomer ? 0 : (action === "verify_email" && resultStatusFor(action, outcome) === "invalid" ? 0 : def.credits);
             if (!(await tryCharge(row, price, chargeReason(false)))) {
               reachedReason = "insufficient_balance";
               continue;

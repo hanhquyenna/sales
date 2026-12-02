@@ -1674,8 +1674,8 @@ export default function FindForm({ kind, variant = "standard", rerunTableId, fro
     }
     const rowsSaved = j.rows ?? saveCount;
     // AUD-294, save panel block 3: ticked enrichments run on the new
-    // table's rows before navigating, through the same column + per-cell
-    // run routes the table itself uses — same charging, same
+    // table's rows before navigating, through the same RouterJob door
+    // the table itself uses (LAND-52) — same charging, same
     // not-found-costs-nothing rule, no second engine.
     let enrichNote = "";
     if (enrichTicked.length > 0) {
@@ -1691,9 +1691,10 @@ export default function FindForm({ kind, variant = "standard", rerunTableId, fro
   }
 
   // Run each ticked action over every row of a just-created table:
-  // create the action column, then run it cell by cell (the table's own
-  // run route). A 402 stops everything — only completed rows were
-  // charged, and the caller says so in the toast.
+  // create the action column, then run it as one background RouterJob
+  // (LAND-52 — the table's own run door). A 402 stops everything —
+  // only completed rows were charged, and the caller says so in the
+  // toast.
   async function runEnrichmentsOnCreate(tableId: string, actionKeys: string[]): Promise<{ charged: number; stopped?: string }> {
     let charged = 0;
     try {
@@ -1729,22 +1730,33 @@ export default function FindForm({ kind, variant = "standard", rerunTableId, fro
         }
         const cr = await fetch(`/api/tables/${tableId}/columns`, {
           method: "POST", headers: { "Content-Type": "application/json" },
-          // LAND-32: suppressAutoRun — this loop runs the cells itself.
+          // LAND-32: suppressAutoRun — this flow runs the column itself.
           body: JSON.stringify({ actionKey, suppressAutoRun: true }),
         });
         const cj = await cr.json().catch(() => ({}));
         const columnId = cj.column?.id as string | undefined;
         if (!cr.ok || !columnId) return { charged, stopped: `“${ACTIONS[actionKey as ActionKey].label}” could not be added.` };
-        for (const row of rows) {
-          const res = await fetch(`/api/tables/${tableId}/run`, {
-            method: "POST", headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ columnId, rowId: row.id, sandbox: false }),
-          });
-          const j = await res.json().catch(() => ({}));
-          if (res.status === 402) return { charged, stopped: "out of credits." };
-          if (!res.ok) return { charged, stopped: j.error || "a run failed." };
-          charged += j.charged ?? 0;
+        // LAND-52 (AUD-387): ONE RouterJob for the whole column — the
+        // worker runs the real vendor chain. Poll it out so the toast
+        // below states the job's real charged total, not an estimate.
+        const jr = await fetch(`/api/router-jobs`, {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ tableId, columnId, rowIds: rows.map((r) => r.id), sample: false }),
+        });
+        const jj = await jr.json().catch(() => ({}));
+        if (jr.status === 402) return { charged, stopped: "out of credits." };
+        if (!jr.ok || !jj.jobId) return { charged, stopped: jj.error || `“${ACTIONS[actionKey as ActionKey].label}” could not start.` };
+        const jobId = jj.jobId as string;
+        let job: any = null;
+        for (let i = 0; i < 160; i++) {
+          await new Promise((r) => setTimeout(r, 1500));
+          const g = await fetch(`/api/router-jobs?tableId=${tableId}`).then((x) => x.json()).catch(() => ({}));
+          job = (g.jobs ?? []).find((x: any) => x.id === jobId) ?? null;
+          if (job && (job.status === "done" || job.status === "failed" || job.status === "waiting_external")) break;
         }
+        if (!job) return { charged, stopped: `“${ACTIONS[actionKey as ActionKey].label}” is still running — its results land in the table when it completes.` };
+        if (job.status === "failed") return { charged, stopped: job.error || `“${ACTIONS[actionKey as ActionKey].label}” failed.` };
+        charged += job.charged ?? 0;
       }
     } catch {
       return { charged, stopped: "the enrichment run could not finish." };

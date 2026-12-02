@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { ACTIONS, type ActionKey } from "@/lib/pricing";
+import { getBalance } from "@/lib/credits";
 import { parseAiWriteConfig } from "@/lib/ai-write";
 import { parseHttpApiConfig } from "@/lib/http-api-config";
 import { executeCellRun } from "@/lib/run-cell";
@@ -26,16 +27,18 @@ import type { DataTable, TableColumn, TableRow } from "@prisma/client";
 //     has results got a new config (its dependencies changed). The
 //     re-run's scope is Keep existing results: on = only errored,
 //     empty or new cells; off = every cell.
-// Every run goes through executeCellRun (the manual run's own engine)
-// or, for ai_write, the same RouterJob the column's Run button
-// creates — so prices, cache rules, ledger entries and Usage totals
-// are the manual ones to the cent. Sandbox copies never auto-run
-// (their runs are free tests by design), and a table in Manual mode
-// is never touched: each entry point re-reads the table and no-ops
-// unless runMode is "automatic".
+// Every run goes through the SAME door as the manual run: ai_write
+// and (LAND-52, AUD-387) every data action run as RouterJobs the
+// worker executes — so prices, cache rules, ledger entries and Usage
+// totals are the manual ones to the cent. Only http_api still runs
+// in-process (platform-side by design, free). Sandbox copies never
+// auto-run (their runs are free tests by design), and a table in
+// Manual mode is never touched: each entry point re-reads the table
+// and no-ops unless runMode is "automatic".
 export type AutoRunSummary = {
   ran: number; // cells/jobs the auto-run set in motion
-  charged: number; // credits charged by those runs (ai_write is free)
+  charged: number; // credits charged synchronously (routed jobs charge on completion — see queued)
+  queued?: boolean; // true when routed jobs were created: their charges land as results complete
   stopped?: "insufficient_credits";
 };
 
@@ -64,6 +67,7 @@ async function runColumnsOnRows(
 ): Promise<AutoRunSummary> {
   let ran = 0;
   let charged = 0;
+  let queued = false;
   for (const column of columns) {
     const def = ACTIONS[column.actionKey as ActionKey];
     if (!def || !def.sellable) continue;
@@ -90,25 +94,52 @@ async function runColumnsOnRows(
       ran += targets.length;
       continue;
     }
-    for (const stub of rows) {
-      // Re-read the row per cell: a previous column's run in this same
-      // sweep wrote its result into the row, and executeCellRun writes
-      // the whole data object back — a stale snapshot would erase it.
-      const row = await prisma.tableRow.findFirst({ where: { id: stub.id, tableId: table.id } });
-      if (!row) continue;
-      if (onlyNeedsRun && !cellNeedsRun(JSON.parse(row.data) as Record<string, any>, column.id)) continue;
-      const out = await executeCellRun({ wsId, table, column, row, autoRun: true });
-      if (!out.ok) {
-        // Out of credits stops the sweep (the manual loop stops too);
-        // a vendor failure on one cell never blocks the rest.
-        if (out.status === 402) return { ran, charged, stopped: "insufficient_credits" };
-        continue;
+    if (column.actionKey === "http_api") {
+      // Platform-side by design (the endpoint is the user's own) and
+      // free — the one action that still runs in-process.
+      for (const stub of rows) {
+        // Re-read the row per cell: a previous column's run in this
+        // same sweep wrote its result into the row, and executeCellRun
+        // writes the whole data object back — a stale snapshot would
+        // erase it.
+        const row = await prisma.tableRow.findFirst({ where: { id: stub.id, tableId: table.id } });
+        if (!row) continue;
+        if (onlyNeedsRun && !cellNeedsRun(JSON.parse(row.data) as Record<string, any>, column.id)) continue;
+        const out = await executeCellRun({ wsId, table, column, row, autoRun: true });
+        if (!out.ok) {
+          if (out.status === 402) return { ran, charged, ...(queued ? { queued } : {}), stopped: "insufficient_credits" };
+          continue;
+        }
+        ran += 1;
+        charged = round2(charged + out.charged);
       }
-      ran += 1;
-      charged = round2(charged + out.charged);
+      continue;
     }
+    // LAND-52 (AUD-387): data actions run as ONE RouterJob per column
+    // — the same door as the column's Run button. The job charges per
+    // delivered row when the worker completes it; the summary can
+    // only say the cells are queued. The worst-case pre-check is the
+    // router-jobs route's own rule, applied before anything queues:
+    // a balance that cannot cover the full-price worst case stops
+    // the sweep instead of queueing a run that would part-charge.
+    const targets = rows.filter(
+      (r) => !onlyNeedsRun || cellNeedsRun(JSON.parse(r.data) as Record<string, any>, column.id),
+    );
+    if (targets.length === 0) continue;
+    const worstCase = Math.round(targets.length * def.credits * 100) / 100;
+    if ((await getBalance(wsId)) < worstCase) {
+      return { ran, charged, ...(queued ? { queued } : {}), stopped: "insufficient_credits" };
+    }
+    await createRoutedJobFromTable({
+      workspaceId: wsId,
+      tableId: table.id,
+      columnId: column.id,
+      rowIds: targets.map((r) => r.id),
+    });
+    ran += targets.length;
+    queued = true;
   }
-  return { ran, charged };
+  return { ran, charged, ...(queued ? { queued } : {}) };
 }
 
 export async function autoRunNewRows(

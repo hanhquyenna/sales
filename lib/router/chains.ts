@@ -61,6 +61,10 @@ export const CHAINS: Record<RouterActionKey, ChainStep[]> = {
     { vendor: "Coresignal", pool: "any" },
   ],
   enrich_company: [
+    // LAND-52 (AUD-387): the official UK register is free and now has
+    // a real adapter — it leads the chain; the premium enrichers stay
+    // as fallback for what the register cannot answer.
+    { vendor: "Companies House", pool: "free" },
     { vendor: "People Data Labs", pool: "any" },
     { vendor: "Coresignal", pool: "any" },
   ],

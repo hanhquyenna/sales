@@ -175,34 +175,48 @@ export default function StoreView({ kind }: { kind: StoreKind }) {
       push("Couldn't start the run", j.message ?? "Something went wrong.");
       return;
     }
-    // The run itself goes through the normal per-row run route — the
-    // same charges, cache and write-back as a run started in a table.
-    // A failed row shows as a failed cell in the table; the run never
-    // stops the loop for it.
-    // AUD-312: the per-row run route returns each row's result +
-    // charge — collect them so the table the run lands in can show
-    // its "Last run" line (AUD-276) exactly like a run started in
-    // the table. A row whose call fails leaves no result and is not
-    // counted; the counts below use recordRun's own status sets
-    // (found/verified/done, invalid separate). The summary is stashed
-    // in sessionStorage for the table page to pick up on mount.
+    // LAND-52 (AUD-387): the run itself is ONE RouterJob — the same
+    // door as a run started in the table, with the same charges,
+    // cache and write-back. The worker executes it and the results
+    // land in the staged table; we poll the job, then read its real
+    // totals back.
+    // AUD-312: the job's rows carry each result + charge — collect
+    // them so the table the run lands in can show its "Last run"
+    // line (AUD-276) exactly like a run started in the table. The
+    // counts below use recordRun's own status sets (found/verified/
+    // done, invalid separate). The summary is stashed in
+    // sessionStorage for the table page to pick up on mount.
     const ran: Array<{ status?: string }> = [];
     let chargedTotal = 0;
-    for (const rowId of j.rowIds as string[]) {
-      try {
-        const runRes = await fetch(`/api/tables/${j.tableId}/run`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ columnId: j.columnId, rowId, sandbox: false }),
-        });
-        const runJson = await runRes.json().catch(() => ({}));
-        if (runRes.ok && runJson.result) {
-          ran.push(runJson.result);
-          chargedTotal += runJson.charged ?? 0;
-        }
-      } catch {
-        /* failed row — visible as a failed cell in the table */
+    try {
+      const jobRes = await fetch("/api/router-jobs", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ tableId: j.tableId, columnId: j.columnId, rowIds: j.rowIds }),
+      });
+      const jobJson = await jobRes.json().catch(() => ({}));
+      if (!jobRes.ok || !jobJson.jobId) {
+        setRunBusy(false);
+        setRunPreview(null);
+        push("Couldn't start the run", jobJson.error ?? "Something went wrong.");
+        return;
       }
+      const jobId = jobJson.jobId as string;
+      let job: any = null;
+      for (let i = 0; i < 160; i++) {
+        await new Promise((r) => setTimeout(r, 1500));
+        const g = await fetch(`/api/router-jobs?tableId=${j.tableId}`).then((x) => x.json()).catch(() => ({}));
+        job = (g.jobs ?? []).find((x: any) => x.id === jobId) ?? null;
+        if (job && (job.status === "done" || job.status === "failed" || job.status === "waiting_external")) break;
+      }
+      if (job && job.status === "done") {
+        const d = await fetch(`/api/router-jobs?jobId=${jobId}`).then((x) => x.json()).catch(() => ({}));
+        const detailRows: Array<{ result?: { status?: string } }> = Array.isArray(d.rows) ? d.rows : [];
+        for (const r of detailRows) if (r.result) ran.push(r.result);
+        chargedTotal = d.job?.charged ?? job.charged ?? 0;
+      }
+    } catch {
+      /* the job may still complete in the table — it opens either way */
     }
     if (ran.length > 0) {
       const found = ran.filter((r) => r.status === "found" || r.status === "verified" || r.status === "done").length;

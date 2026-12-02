@@ -147,7 +147,12 @@ export interface StepRecord {
 export interface RouterStore {
   listAccounts(vendor: string): Promise<AccountState[]>;
   priceUsd(vendor: string, action: RouterActionKey): Promise<number | null>;
-  getCache(workspaceId: string, action: RouterActionKey, input: RowInput): Promise<{ payload: Record<string, unknown>; value?: string; supplier: string } | null>;
+  // LAND-52 (AUD-387): the cached entry also carries the stored
+  // result's own status + demo flag. The demo flag is load-bearing:
+  // entries written by the retired in-process runner (lib/run-cell)
+  // include simulated results (demo: true), and the engine must never
+  // serve one of those to a non-sample job as if it were real.
+  getCache(workspaceId: string, action: RouterActionKey, input: RowInput): Promise<{ payload: Record<string, unknown>; value?: string; supplier: string; status?: string; demo?: boolean } | null>;
   putCache(workspaceId: string, action: RouterActionKey, input: RowInput, result: Record<string, unknown>, supplier: string, costUsd: number): Promise<void>;
   heldNative(accountId: string, pool: "free" | "paid"): Promise<number>;
   reserve(jobId: string, account: AccountState, action: RouterActionKey, pool: "free" | "paid", amountNative: number): Promise<string>;

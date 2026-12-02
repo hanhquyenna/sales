@@ -1250,12 +1250,14 @@ export default function TableView({
   // LAND-32: an Automatic table runs a new row's cells on the server;
   // the response says what ran — toast it and pull the results in, so
   // an automatic charge is never silent.
-  function noteAutoRun(j: { autoRun?: { ran?: number; charged?: number; stopped?: string } | null }) {
+  function noteAutoRun(j: { autoRun?: { ran?: number; charged?: number; queued?: boolean; stopped?: string } | null }) {
     const a = j.autoRun;
     if (!a || !(a.ran && a.ran > 0)) return;
     push(
       "Auto-run",
-      `${a.ran} ${a.ran === 1 ? "cell" : "cells"} ran automatically — ${a.charged && a.charged > 0 ? `charged ${fmtCredits(a.charged)} ${creditWord(a.charged)}` : "free"}${a.stopped === "insufficient_credits" ? " · stopped early: out of credits" : ""}.`,
+      a.queued
+        ? `${a.ran} ${a.ran === 1 ? "cell" : "cells"} set running in the background — you are charged only for results that land${a.stopped === "insufficient_credits" ? " · stopped early: out of credits" : ""}.`
+        : `${a.ran} ${a.ran === 1 ? "cell" : "cells"} ran automatically — ${a.charged && a.charged > 0 ? `charged ${fmtCredits(a.charged)} ${creditWord(a.charged)}` : "free"}${a.stopped === "insufficient_credits" ? " · stopped early: out of credits" : ""}.`,
     );
     refreshBalance();
     void refreshRows();
@@ -1486,6 +1488,9 @@ export default function TableView({
     if (runningCol) return;
     // AUD-271: Write with AI cells run through the background job path.
     if (col.actionKey === "ai_write") { await runAiColumn(col, [row.id]); return; }
+    // LAND-52 (AUD-387): data-action cells run as a 1-row RouterJob;
+    // sandbox copies and HTTP API cells keep the per-row path below.
+    if (!sandbox && col.actionKey !== "http_api") { await runRoutedSingleCell(col, row, collect); return; }
     stopRef.current = false;
     setRunningCol(col.id);
     for (let p = 0; p <= 90; p += 30) {
@@ -2364,11 +2369,135 @@ export default function TableView({
     }
   }
 
+  // LAND-52 (AUD-387): data actions run as ONE background RouterJob —
+  // the worker executes the real vendor chain and the results land in
+  // the table as the job completes. Same polling shape as runAiColumn:
+  // progress rides the aiJob state (cells show running + %), rows
+  // refresh as completions land, and the completion state is read
+  // back from the job itself (its rows + charged total), never from
+  // the pre-run estimate. Returns null when creation failed (the
+  // toast has already been shown).
+  async function runRoutedJob(col: ColDef, rowIds: string[], force?: boolean): Promise<{
+    job: any;
+    rows: Array<{ rowKey: string; status: string; result: any; customerCharge: number }>;
+    timedOut: boolean;
+  } | null> {
+    setRunningCol(col.id);
+    setAiJob({ colId: col.id, found: 0, total: rowIds.length });
+    try {
+      const res = await fetch("/api/router-jobs", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ tableId: table.id, columnId: col.id, rowIds, sample: false, ...(force ? { force: true } : {}) }),
+      });
+      const j = await res.json().catch(() => ({}));
+      if (res.status === 402) {
+        push("Out of credits - stopped safely", "Only completed rows were charged; your balance never goes negative. Top up credits from the wallet in the left sidebar or the Usage page, then run again.");
+        return null;
+      }
+      if (!res.ok || !j.jobId) { push("Run failed", j.error || ""); return null; }
+      const jobId = j.jobId as string;
+      let job: any = null;
+      let seenCompleted = -1;
+      let timedOut = true;
+      for (let i = 0; i < 160; i++) {
+        await new Promise((r) => setTimeout(r, 1500));
+        const g = await fetch(`/api/router-jobs?tableId=${table.id}`).then((x) => x.json()).catch(() => ({}));
+        job = (g.jobs ?? []).find((x: any) => x.id === jobId) ?? null;
+        if (job) {
+          const completed = job.completed ?? job.foundRows ?? 0;
+          setAiJob({ colId: col.id, found: completed, total: job.totalRows ?? rowIds.length });
+          if (completed !== seenCompleted) {
+            seenCompleted = completed;
+            void refreshRows();
+          }
+          if (job.status === "done" || job.status === "failed" || job.status === "waiting_external") { timedOut = false; break; }
+        }
+      }
+      await refreshRows();
+      refreshBalance();
+      let detailRows: Array<{ rowKey: string; status: string; result: any; customerCharge: number }> = [];
+      if (job) {
+        const d = await fetch(`/api/router-jobs?jobId=${jobId}`).then((x) => x.json()).catch(() => ({}));
+        if (d.job) job = { ...d.job };
+        detailRows = Array.isArray(d.rows) ? d.rows : [];
+      }
+      return { job, rows: detailRows, timedOut };
+    } finally {
+      setAiJob(null);
+      setRunningCol(null);
+      router.refresh();
+    }
+  }
+
+  // LAND-52: a data-action column run — one job for the scope rows.
+  async function runRoutedColumn(col: ColDef, opts?: { rowIds?: string[]; force?: boolean }) {
+    const scopeAll = opts?.rowIds ? displayRows.filter((r) => opts.rowIds!.includes(r.id)) : [...runScopeRows];
+    const scopeRows = opts?.force ? scopeAll : scopeAll.filter((r) => cellNeedsRun(r, col.id));
+    if (scopeRows.length === 0) {
+      push("Column already complete", "Every row in scope already has a result - nothing left to run.");
+      return;
+    }
+    const out = await runRoutedJob(col, scopeRows.map((r) => r.id), opts?.force);
+    if (!out) return;
+    const { job, rows, timedOut } = out;
+    if (timedOut || !job) {
+      push("Still running", "The run is taking longer than expected — the results land in the table when it completes. Refresh the table in a moment to see them.");
+      return;
+    }
+    if (job.status === "failed") { push("Run failed", job.error || ""); return; }
+    if (job.status === "waiting_external") {
+      push("Waiting on an external source", "No connected supplier could answer these rows yet — the run completes when one can. Nothing was charged for the unfinished rows.");
+      return;
+    }
+    const results = rows.map((r) => r.result);
+    const foundN = results.filter((r) => r && (r.status === "found" || r.status === "verified" || r.status === "done")).length;
+    const invalidN = results.filter((r) => r && r.status === "invalid").length;
+    const cachedN = rows.filter((r) => r.status === "cached").length;
+    recordRun(col.label, results, job.charged ?? 0, false);
+    push(
+      `Completed column “${col.label}”`,
+      `${foundN}/${rows.length} rows found${invalidN ? ` · ${invalidN} invalid` : ""} · charged ${fmtCredits(job.charged ?? 0)} ${creditWord(job.charged ?? 0)}${cachedN ? ` · ${cachedN} rows from CACHE` : ""}.`,
+    );
+  }
+
+  // LAND-52: a data-action single-cell run — a 1-row job.
+  async function runRoutedSingleCell(col: ColDef, row: RowData, collect?: Array<{ result?: { status?: string }; charged: number }>) {
+    const out = await runRoutedJob(col, [row.id]);
+    if (!out) { if (collect) collect.push({ charged: 0 }); return; }
+    const { job, rows, timedOut } = out;
+    if (timedOut || !job) {
+      push("Still running", "The run is taking longer than expected — the result lands in the cell when it completes. Refresh the table in a moment to see it.");
+      if (collect) collect.push({ charged: 0 });
+      return;
+    }
+    if (job.status === "failed") {
+      push("Run failed", job.error || "");
+      if (collect) collect.push({ charged: 0 });
+      return;
+    }
+    const detail = rows.find((r) => r.rowKey === row.id);
+    const result = detail?.result ?? { status: "not_found" };
+    const charged = detail?.customerCharge ?? 0;
+    setRows((rs) => rs.map((r) => r.id === row.id ? { ...r, data: { ...r.data, [`col_${col.id}`]: result } } : r));
+    if (collect) collect.push({ result, charged });
+    else recordRun(col.label, [result], charged, false);
+    push(
+      `Ran 1 cell in “${col.label}”`,
+      `Charged ${fmtCredits(charged)} ${creditWord(charged)}${result?.cached ? " · from CACHE" : ""}.`,
+    );
+    router.refresh();
+  }
+
   async function runColumn(col: ColDef, opts?: { rowIds?: string[]; force?: boolean }) {
     if (runningCol) return;
     // AUD-271: Write with AI columns run through the background job path.
     // LAND-38: a first-N / force run hands its exact row list through.
     if (col.actionKey === "ai_write") { await runAiColumn(col, opts?.rowIds); return; }
+    // LAND-52 (AUD-387): data actions run as one RouterJob. Sandbox
+    // copies and HTTP API columns keep the per-row path below
+    // (samples stay free and instant; the API column is the user's
+    // own endpoint, platform-side by design).
+    if (!sandbox && col.actionKey !== "http_api") { await runRoutedColumn(col, opts); return; }
     stopRef.current = false;
     setRunningCol(col.id);
     // AUD-154: run only the scope the dialog previewed - never the whole table.

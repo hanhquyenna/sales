@@ -79,6 +79,27 @@ export async function executeCellRun(args: {
       error: "Write with AI columns run from the column's Run button — they are written in the background, not row by row here.",
     };
   }
+  // LAND-52 (AUD-387): data actions no longer execute in-process.
+  // This runner's supplier layer falls back to simulated results
+  // whenever the platform holds no vendor key (Cloud Run holds
+  // none), and it charged full price for them. Data actions now run
+  // ONLY as RouterJobs, executed by the worker against the real
+  // vendor accounts. Sandbox runs keep the sample path below (free,
+  // cache-bypassed, stamped sandbox) exactly as before; http_api
+  // keeps its own platform-side path.
+  if (
+    !isSandbox &&
+    (column.actionKey === "find_email" ||
+      column.actionKey === "verify_email" ||
+      column.actionKey === "enrich_person" ||
+      column.actionKey === "enrich_company")
+  ) {
+    return {
+      ok: false,
+      status: 400,
+      error: "This action runs in the background now — press the column's Run button and the results land in the table when the run completes. Nothing was charged.",
+    };
+  }
   const data = JSON.parse(row.data) as Record<string, any>;
   // LAND-45: an HTTP API column runs on its own path — no waterfall
   // (the endpoint is the user's own), no LookupCache (the answer

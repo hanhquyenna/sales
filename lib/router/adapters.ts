@@ -76,15 +76,21 @@ export const CompaniesHouseAdapter: VendorAdapter = {
   },
   async run(action, input, key) {
     const auth = "Basic " + Buffer.from(`${key ?? ""}:`).toString("base64");
+    const profile = async (number: string) => {
+      const { res, json } = await fetchJson(
+        `https://api.company-information.service.gov.uk/company/${encodeURIComponent(number)}`,
+        { headers: { Authorization: auth } },
+      );
+      if (res.status === 404) return { kind: "miss", payload: json, chargedNative: 0 } as AdapterOutcome;
+      if (!res.ok) return httpError(res.status);
+      // The profile carries the registry fields an enrich promises:
+      // company number, status, registered office address, SIC codes
+      // (nature of business) and incorporation date.
+      return { kind: "hit", value: json.company_number, payload: json, chargedNative: 0 } as AdapterOutcome;
+    };
     try {
       if (action === "enrich_company" && input.companyNumber) {
-        const { res, json } = await fetchJson(
-          `https://api.company-information.service.gov.uk/company/${encodeURIComponent(input.companyNumber)}`,
-          { headers: { Authorization: auth } },
-        );
-        if (res.status === 404) return { kind: "miss", payload: json, chargedNative: 0 };
-        if (!res.ok) return httpError(res.status);
-        return { kind: "hit", value: json.company_number, payload: json, chargedNative: 0 };
+        return await profile(input.companyNumber);
       }
       const q = input.query || input.company || input.domain || "";
       if (!q) return { kind: "miss", payload: {}, chargedNative: 0 };
@@ -95,7 +101,16 @@ export const CompaniesHouseAdapter: VendorAdapter = {
       if (!res.ok) return httpError(res.status);
       const items: any[] = json?.items ?? [];
       if (items.length === 0) return { kind: "miss", payload: json, chargedNative: 0 };
-      return { kind: "hit", value: items[0]?.company_number, payload: { items }, chargedNative: 0 };
+      if (action === "find_company") {
+        return { kind: "hit", value: items[0]?.company_number, payload: { items }, chargedNative: 0 };
+      }
+      // LAND-52 (AUD-387): enrich_company resolves the best search
+      // match to its full registry profile — the search payload alone
+      // carries no company_number/company_name at its top level and
+      // the engine would (rightly) discard it as garbage.
+      const number = items[0]?.company_number;
+      if (!number) return { kind: "miss", payload: json, chargedNative: 0 };
+      return await profile(number);
     } catch (e: any) {
       return { kind: "error", errorKind: e?.name === "AbortError" ? "timeout" : "error", payload: { error: "fetch_failed" }, chargedNative: 0 };
     }

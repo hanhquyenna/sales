@@ -61,7 +61,7 @@ export class DbStore implements RouterStore {
     if (!row) return null;
     try {
       const parsed = JSON.parse(row.payload);
-      return { payload: parsed?.payload ?? parsed, value: parsed?.value, supplier: row.supplier };
+      return { payload: parsed?.payload ?? parsed, value: parsed?.value, supplier: row.supplier, status: typeof parsed?.status === "string" ? parsed.status : undefined, demo: parsed?.demo === true };
     } catch {
       return null;
     }
