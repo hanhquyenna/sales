@@ -324,6 +324,12 @@ export default function FindForm({ kind, variant = "standard", rerunTableId, fro
   // the saved store. The existing-table destination keeps its own picker
   // plus the AUD-266 confirm dialog, as shipped.
   const [findStage, setFindStage] = useState<"criteria" | "save">("criteria");
+  // LAND-51 (owner correction 2 Dec 19:27): the filters key of the last
+  // save attempt whose run came back empty. While the current filters
+  // still equal that key, the zero state states the RUN's outcome
+  // ("No … matched this search. Nothing was saved.") instead of pointing
+  // at a next step; any filter change clears it implicitly.
+  const [ranEmptyKey, setRanEmptyKey] = useState<string | null>(null);
   const [saveDestView, setSaveDestView] = useState<"menu" | "tables">("menu");
   // LAND-41: opened from a store page's Find button (?toStore=1) — the
   // save panel's destination starts on the saved store, per the owner's
@@ -1163,6 +1169,10 @@ export default function FindForm({ kind, variant = "standard", rerunTableId, fro
       sourceTableIds,
     };
   }, [f, groups, industryGroups, topCountry, targetMode, kind, variant, termSources]);
+  // LAND-51: true while the zero state belongs to a search that has
+  // actually been RUN (a save attempt) and came back empty on the
+  // filters still on screen.
+  const ranEmpty = ranEmptyKey !== null && ranEmptyKey === JSON.stringify(filters);
   // LAND-34: lookalikes panel derivations — the seed source the panel
   // shows (List of URLs until one is picked, as in Clay's capture), the
   // effective seed terms (a pre-LAND-34 record's Seed company / Seed
@@ -1442,8 +1452,9 @@ export default function FindForm({ kind, variant = "standard", rerunTableId, fro
   // model): the preview is a SAMPLE of the supplier data, so a
   // sample-zero is not a zero. The dead-filter verdicts ("has no
   // companies in the results at all") are GONE — no surface may state
-  // them — and the removal counts that remain are labelled as the
-  // sample's. A DIMENSION is one removable filter slice of this search;
+  // them. LAND-51 (owner correction 2 Dec 19:27): the removal buttons
+  // no longer carry "in the sample" labels either — the counts are
+  // plain counts. A DIMENSION is one removable filter slice of this search;
   // each knows how to clear itself from a candidate filter set and how
   // to clear itself from the real state.
   type ZeroDim = {
@@ -1591,18 +1602,28 @@ export default function FindForm({ kind, variant = "standard", rerunTableId, fro
   const showField = (label: string) => !criteriaQuery || label.toLowerCase().includes(criteriaQuery.toLowerCase());
 
   async function createTable() {
-    // AUD-243: no preview rows, no table — the save control is disabled
-    // at 0 rows, and this guard covers any other path that reaches here.
-    // LAND-35: the wording states the sample truth — the filters may be
-    // fine; it is the sample that is empty.
-    if (previewRows.length === 0) { push("Nothing to save", "The preview sample has no rows for this search yet."); return; }
+    // AUD-243's persistence rule stands — a search with no matching
+    // rows creates no table and no job (the /api/find route answers
+    // no_rows) — but LAND-51 (owner correction 2 Dec 19:27) removes the
+    // dead end that grew around it: the control is no longer disabled
+    // at 0 rows and this function no longer refuses. Save RUNS the
+    // search; an empty run is a stated outcome, never a silent nothing.
     setCreating(true);
     const res = await fetch("/api/find", {
       method: "POST", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ kind, name: autoTableName, filters, limit, perCompany }),
     });
     const j = await res.json().catch(() => ({}));
-    if (!res.ok) { setCreating(false); push("Could not create table", j.error || ""); return; }
+    if (!res.ok) {
+      setCreating(false);
+      if (j.error === "no_rows") {
+        setRanEmptyKey(JSON.stringify(filters));
+        push(`No ${kind === "people" ? "people" : "companies"} matched this search`, "Nothing was saved.");
+      } else {
+        push("Could not create table", j.error || "");
+      }
+      return;
+    }
     const rowsSaved = j.rows ?? saveCount;
     // AUD-294, save panel block 3: ticked enrichments run on the new
     // table's rows before navigating, through the same column + per-cell
@@ -1737,8 +1758,11 @@ export default function FindForm({ kind, variant = "standard", rerunTableId, fro
   // (Flow C2 step 3).
   async function saveToStoreAction() {
     const unit = storeKind === "person" ? "people" : "companies";
-    if (previewRows.length === 0) { push("Nothing to save", "The preview sample has no rows for this search yet."); return; }
-    if (storePlan && storePlan.added === 0) {
+    // LAND-51: no zero-guard — Save runs the search at 0 rows too; an
+    // empty run answers no_rows and is stated plainly (below). The
+    // all-owned shortcut requires a non-empty plan: at total 0 it would
+    // claim "All 0 already in …", which is not what happened.
+    if (storePlan && storePlan.added === 0 && storePlan.total > 0) {
       closeSavePanel();
       push(`All ${storePlan.total} already in ${shelfNoun}`, "Nothing new to save — and saving is free either way.");
       return;
@@ -1750,7 +1774,15 @@ export default function FindForm({ kind, variant = "standard", rerunTableId, fro
         body: JSON.stringify({ kind, filters }),
       });
       const j = await res.json().catch(() => ({}));
-      if (!res.ok) { push("Could not save", j.message || j.error || "Try again."); return; }
+      if (!res.ok) {
+        if (j.error === "no_rows") {
+          setRanEmptyKey(JSON.stringify(filters));
+          push(`No ${unit} matched this search`, `Nothing was saved to ${shelfNoun}.`);
+        } else {
+          push("Could not save", j.message || j.error || "Try again.");
+        }
+        return;
+      }
       closeSavePanel();
       const unkeyedNote = j.unkeyed > 0
         ? ` ${j.unkeyed} ${j.unkeyed === 1 ? "record has" : "records have"} no email, LinkedIn or company domain — they can't be recognised as duplicates later.`
@@ -1803,7 +1835,8 @@ export default function FindForm({ kind, variant = "standard", rerunTableId, fro
   // and opens the confirm dialog. A failed check charges nothing and
   // leaves the menu usable (no silent fallback to a blind append).
   async function requestAppendPreview(tableId: string) {
-    if (previewRows.length === 0) { push("Nothing to save", "The preview sample has no rows for this search yet."); return; }
+    // LAND-51: no zero-guard — the check runs at 0 rows too and an
+    // empty run is stated plainly, not refused before it happens.
     setPreviewingId(tableId);
     try {
       const res = await fetch("/api/find/append-preview", {
@@ -1811,7 +1844,16 @@ export default function FindForm({ kind, variant = "standard", rerunTableId, fro
         body: JSON.stringify({ kind, tableId, filters }),
       });
       const j = await res.json().catch(() => ({}));
-      if (!res.ok) { push("Could not check this table", j.message || j.error || "Try again."); return; }
+      if (!res.ok) {
+        if (j.error === "no_rows") {
+          setRanEmptyKey(JSON.stringify(filters));
+          const tName = tablesList.find((t) => t.id === tableId)?.name;
+          push(`No ${kind === "people" ? "people" : "companies"} matched this search`, tName ? `Nothing was added to “${tName}”.` : "Nothing was added.");
+        } else {
+          push("Could not check this table", j.message || j.error || "Try again.");
+        }
+        return;
+      }
       closeSavePanel();
       setAppendPreview({ tableId: j.tableId, tableName: j.tableName, tableRows: j.tableRows, total: j.total, added: j.added, skipped: j.skipped, perRow: j.perRow, charged: j.charged, balance: j.balance });
     } finally {
@@ -1843,8 +1885,12 @@ export default function FindForm({ kind, variant = "standard", rerunTableId, fro
           method: "POST", headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ kind, tableId: rerunTable.id, filters, limit, perCompany, rerun: true }),
         });
-        const data = (await res.json().catch(() => ({}))) as { added?: number; skipped?: number; message?: string; autoRun?: { ran?: number; charged?: number; stopped?: string } | null };
-        if (!res.ok) { push("Could not add the results", data.message || "Something went wrong — the table was not changed."); return; }
+        const data = (await res.json().catch(() => ({}))) as { added?: number; skipped?: number; message?: string; error?: string; autoRun?: { ran?: number; charged?: number; stopped?: string } | null };
+        if (!res.ok) {
+          // LAND-51: an empty re-run is an outcome, not a failure.
+          if (data.error === "no_rows") { push("Nothing new to add", "No rows match the latest filters — the table was not changed."); return; }
+          push("Could not add the results", data.message || "Something went wrong — the table was not changed."); return;
+        }
         if ((data.added ?? 0) > 0) {
           push("Results added", `${data.added} new ${data.added === 1 ? "row" : "rows"} added to “${rerunTable.name}” · ${data.skipped ?? 0} already in the table — skipped · Free.${autoRunNote(data.autoRun)}`);
         } else {
@@ -1869,7 +1915,8 @@ export default function FindForm({ kind, variant = "standard", rerunTableId, fro
     }
   }
   async function appendToTable(tableId: string, tableName: string) {
-    if (previewRows.length === 0) { push("Nothing to save", "The preview sample has no rows for this search yet."); return; }
+    // LAND-51: no zero-guard (see createTable) — the append runs and
+    // an empty run is stated plainly.
     setAppendPreview(null);
     setAppendingId(tableId);
     const res = await fetch("/api/find/append", {
@@ -1879,7 +1926,15 @@ export default function FindForm({ kind, variant = "standard", rerunTableId, fro
     const j = await res.json().catch(() => ({}));
     setAppendingId(null);
     closeSavePanel();
-    if (!res.ok) { push("Could not save rows", j.error || ""); return; }
+    if (!res.ok) {
+      if (j.error === "no_rows") {
+        setRanEmptyKey(JSON.stringify(filters));
+        push(`No ${kind === "people" ? "people" : "companies"} matched this search`, `Nothing was added to “${tableName}”.`);
+      } else {
+        push("Could not save rows", j.error || "");
+      }
+      return;
+    }
     if (j.added === 0) {
       push("Already in this table", `All ${j.skipped} ${j.skipped === 1 ? "row is" : "rows are"} already in “${tableName}”. Nothing was added.`);
     } else {
@@ -2054,7 +2109,7 @@ export default function FindForm({ kind, variant = "standard", rerunTableId, fro
           <input type="radio" name="find-limit" checked={limitMode === "max"} onChange={() => setLimitMode("max")} className="mt-1 h-3.5 w-3.5 shrink-0 accent-[#0177f1]" />
           <span>
             <span className="block">Max available</span>
-            <span className="mt-0.5 block text-xs text-ink-soft">{maxCount} of {previewMatched} in the preview sample</span>
+            <span className="mt-0.5 block text-xs text-ink-soft">{maxCount} of {previewMatched} total results</span>
           </span>
         </label>
         <label className="mt-2 flex cursor-pointer items-start gap-2">
@@ -2074,9 +2129,13 @@ export default function FindForm({ kind, variant = "standard", rerunTableId, fro
               className="h-8 w-20 rounded-md border border-line bg-white px-2 text-sm text-ink" />
           </label>
         )}
-        {previewMatched === 0 && (
-          <p className="mt-1.5 text-xs leading-relaxed text-ink-soft">The preview sample shows no rows for this combination — an empty sample is not an empty search; the full search covers all the data, not just the sample.</p>
-        )}
+        {/* LAND-51: the old zero note ("The preview sample shows no rows
+            for this combination — … the full search covers all the data,
+            not just the sample") is DELETED. It was plumbing, and its
+            corpus claim was false as shipped: the search reads the same
+            base the preview does (lib/demo.ts previewBase()). At zero,
+            Save runs the search and the outcome is stated by the zero
+            panel + toast; this block needs no paragraph. */}
         {previewMatched > previewRows.length && (
           <p className="mt-1.5 text-xs leading-relaxed text-ink-soft">{rerun ? `A re-run takes up to ${previewRows.length} rows from one search.` : `A new table takes up to ${previewRows.length} rows from one search.`}</p>
         )}
@@ -2364,17 +2423,11 @@ export default function FindForm({ kind, variant = "standard", rerunTableId, fro
             Hide setup
           </button>
         )}
-        <span className="text-ink-soft">
-          Preview sample · {previewRows.length} of {previewMatched}
-        </span>
-        {/* AUD-266 SP-05 + SW-02: one count story, one source — the header
-            states shown-of-matched from the preview set, the footer states
-            the matched total and the shown rows, and the Save control
-            states the rows it will create. No universe figure anywhere:
-            the old "(~48.4M found)" parenthetical sat next to "16" and
-            read as a contradiction. LAND-35: the header names the set a
-            sample — every count on this screen is the sample's, never
-            the full search's. */}
+        {/* LAND-51 (owner correction 2 Dec 19:27): the toolbar no longer
+            carries a count. The old "Preview sample · {shown} of
+            {matched}" span was plumbing — the user never asked how big
+            the preview pool is. The one count story lives in the footer
+            below the preview (SW-02): how many rows match. */}
       </div>
 
       {/* Clear search confirmation — Clay's verbatim text (AUD-138). */}
@@ -2959,13 +3012,16 @@ export default function FindForm({ kind, variant = "standard", rerunTableId, fro
                 </div>
                 {/* Alignment item 13 — dedupe transparency (display only):
                     the found / already-owned / new split from the store
-                    check, plus the identity key a duplicate is matched
-                    by. Numbers are storePlan's own — the same figures
-                    the destination rows above are built from. */}
+                    check. Numbers are storePlan's own — the same figures
+                    the destination rows above are built from. LAND-51
+                    trimmed the explainer sentence ("Duplicates are
+                    matched by email, LinkedIn profile, or company
+                    domain + name") — how dedupe matches is plumbing;
+                    the counts stay. */}
                 {storePlan && (
                   <p className="px-1 pt-1 text-xs text-ink-soft">
-                    Dedupe: {storePlan.total} found · {storePlan.alreadyOwned} already in {shelfNoun} · {storePlan.added} new. Duplicates are matched by email, LinkedIn profile, or company domain + name.
-                    {storePlan.unkeyed > 0 && <> {storePlan.unkeyed} {storePlan.unkeyed === 1 ? "record has" : "records have"} no email, LinkedIn or company domain — they can&rsquo;t be recognised as duplicates.</>}
+                    Dedupe: {storePlan.total} found · {storePlan.alreadyOwned} already in {shelfNoun} · {storePlan.added} new.
+                    {storePlan.unkeyed > 0 && <> {storePlan.unkeyed} can&rsquo;t be deduped — no email, LinkedIn or domain.</>}
                   </p>
                 )}
                 {/* Block 3 — enrichments (AUD-294). LAND-23 (owner
@@ -3075,33 +3131,40 @@ export default function FindForm({ kind, variant = "standard", rerunTableId, fro
                         </div>
                       ) : hasFilters ? (
                         <div className="mx-auto max-w-md">
-                          {/* LAND-35 (owner correction, 2 Dec): the preview
-                              is a SAMPLE of the full data — an empty
-                              sample is not an empty search, and no
-                              surface may claim it is. The AUD-294
-                              dead-filter verdicts are gone; the removal
-                              aids stay, with their counts labelled as
-                              the sample's. The full search runs on
-                              Continue; its results appear on the next
-                              screen. */}
-                          <p className="font-medium text-ink">No {kind === "people" ? "people" : "companies"} in the preview sample match this combination of filters.</p>
+                          {/* LAND-35's honesty core stands (owner rule
+                              2 Dec 11:22): a preview zero never claims an
+                              absolute "no companies match" — the preview
+                              is a few rows, not the full data. LAND-51
+                              (owner correction 2 Dec 19:27) strips the
+                              surface framing: no "sample" counts, no
+                              paragraph of plumbing. The body names THIS
+                              panel's own primary action (button-truth:
+                              Continue exists on the criteria stage, Save
+                              on the save stage) — or, once the search has
+                              actually run empty on these filters
+                              (ranEmpty), states the outcome in one line. */}
+                          <p className="font-medium text-ink">No {kind === "people" ? "people" : "companies"} in the preview match this combination of filters.</p>
                           <p className="mt-1 text-ink-soft">
-                            The preview shows only a sample of the full data, so an empty sample doesn&rsquo;t mean the search itself is empty. Press Continue to run the full search — the results appear on the next screen.
+                            {ranEmpty
+                              ? <>No {kind === "people" ? "people" : "companies"} matched this search. Nothing was saved.</>
+                              : findStage === "save"
+                                ? <>Press Save to run this search.</>
+                                : <>Press Continue to run this search.</>}
                           </p>
                           {(zeroMatch.single || zeroMatch.pair) && (
-                            <p className="mt-1 text-ink-soft">In the sample, removing a filter brings rows back:</p>
+                            <p className="mt-1 text-ink-soft">Removing a filter brings rows back:</p>
                           )}
                           <div className="mt-3 flex flex-wrap justify-center gap-2">
                             {zeroMatch.single && (
                               <button type="button" onClick={zeroMatch.single.apply}
                                 className="flex h-8 items-center rounded-md border border-line bg-white px-3 text-sm font-medium hover:bg-[#f9f8f6]">
-                                Remove the {zeroMatch.single.label} filter · {zeroMatch.single.count} in the sample
+                                Remove the {zeroMatch.single.label} filter · {zeroMatch.single.count}
                               </button>
                             )}
                             {!zeroMatch.single && zeroMatch.pair && (
                               <button type="button" onClick={zeroMatch.pair.apply}
                                 className="flex h-8 items-center rounded-md border border-line bg-white px-3 text-sm font-medium hover:bg-[#f9f8f6]">
-                                Remove {zeroMatch.pair.labelA} and {zeroMatch.pair.labelB} · {zeroMatch.pair.count} in the sample
+                                Remove {zeroMatch.pair.labelA} and {zeroMatch.pair.labelB} · {zeroMatch.pair.count}
                               </button>
                             )}
                             <button type="button" onClick={clearAll}
@@ -3111,7 +3174,7 @@ export default function FindForm({ kind, variant = "standard", rerunTableId, fro
                           </div>
                         </div>
                       ) : (
-                        <span className="text-ink-soft">No rows in the preview sample</span>
+                        <span className="text-ink-soft">No rows to show.</span>
                       )}
                     </td>
                   </tr>
@@ -3151,8 +3214,11 @@ export default function FindForm({ kind, variant = "standard", rerunTableId, fro
               since AUD-299 moved the save controls out. */}
           <div className="mt-3 flex flex-wrap items-center gap-4 border-t border-line px-1 py-3 text-ink">
             <div>
-              <div className="text-base font-semibold">{previewMatched} {previewMatched === 1 ? "match" : "matches"} in the preview sample</div>
-              <div className="text-xs text-ink-soft">Showing {previewRows.length} {previewRows.length === 1 ? "row" : "rows"} in the preview{storeOwnedCount > 0 ? ` · ${storeOwnedCount} already in your ${shelfNoun}` : ""}</div>
+              <div className="text-base font-semibold">{previewMatched} {previewMatched === 1 ? "match" : "matches"}{storeOwnedCount > 0 ? ` · ${storeOwnedCount} already in your ${shelfNoun}` : ""}</div>
+              {/* LAND-51: the ONE honest line about the preview — the
+                  only place its nature is stated. No pool size, no
+                  "sample" counts anywhere else on the surface. */}
+              <div className="text-xs text-ink-soft">Preview shows a few rows — the full results load when you save.</div>
             </div>
             {/* AUD-299: the save controls that lived here (the
                 "Create table" split button + its destination popover)
@@ -3168,12 +3234,13 @@ export default function FindForm({ kind, variant = "standard", rerunTableId, fro
       {/* AUD-299: Clay's fixed bottom-right action bar (owner screenshots
           55/56). Criteria stage: one blue Continue — no price or count on
           it, disabled only when the search has no criteria at all
-          (LAND-35 supersedes the AUD-243 0-match gate: the preview is a
-          sample, so a sample-zero never blocks Continue — the full
-          search runs from the save panel). Save stage:
-          Back + Save, where Save is the confirm and restates its scope
-          (AUD-266) — rows + total for a new table, new-count + Free for
-          the store. The blue is Clay's button blue sampled from the
+          (LAND-35 superseded the AUD-243 0-match gate on Continue).
+          Save stage: Back + Save, where Save is the confirm and restates
+          its scope (AUD-266) — rows + total for a new table, new-count +
+          Free for the store. LAND-51: Save (and the re-run Apply) are
+          no longer disabled at 0 rows — pressing Save runs the search
+          and an empty run is stated plainly, so no state of this panel
+          is a dead end. The blue is Clay's button blue sampled from the
           owner's captures 55/56: (1, 119, 241) #0177F1. */}
       <div className="fixed bottom-4 right-4 z-40 flex gap-2">
         {findStage === "criteria" ? (
@@ -3192,7 +3259,7 @@ export default function FindForm({ kind, variant = "standard", rerunTableId, fro
                 and the menu's own Apply is pressed. */}
             <span className="relative" data-popover="find-rerun-apply">
               <button type="button" onClick={() => setApplyMenuOpen((v) => !v)} aria-expanded={applyMenuOpen} aria-haspopup="menu"
-                disabled={applying || previewRows.length === 0}
+                disabled={applying}
                 className="flex h-8 items-center rounded-md bg-[#0177f1] px-4 text-sm font-medium text-white shadow-md hover:bg-[#0166cc] disabled:opacity-50">
                 Apply ▾
               </button>
@@ -3232,7 +3299,7 @@ export default function FindForm({ kind, variant = "standard", rerunTableId, fro
               Back
             </button>
             {saveDestView === "menu" && (
-              <button type="button" disabled={creating || storeSaving || appendingId !== null || previewRows.length === 0}
+              <button type="button" disabled={creating || storeSaving || appendingId !== null}
                 onClick={() => { if (destSel === "store") void saveToStoreAction(); else void createTable(); }}
                 className="flex h-8 items-center rounded-md bg-[#0177f1] px-4 text-sm font-medium text-white shadow-md hover:bg-[#0166cc] disabled:opacity-50">
                 {creating || storeSaving
