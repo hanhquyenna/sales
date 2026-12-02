@@ -41,7 +41,7 @@ function HeroSearchMock() {
             ]} />
           </div>
           <div className="mt-5 border-t border-line pt-4">
-            <span className="text-[13px] font-semibold text-accent">1,284 companies match</span>
+            <span className="text-[13px] font-semibold text-accent">3,642 companies match</span>
             <span className="block text-[13px] text-ink-soft">The count updates as you set the filters. Searching is free.</span>
           </div>
         </div>

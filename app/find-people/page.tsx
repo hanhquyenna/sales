@@ -22,7 +22,7 @@ function HeroSearchMock() {
           </div>
           <div className="mt-4 space-y-3">
             {[
-              ["Job title", "Hiring Manager, HR Director"],
+              ["Job title", "is similar to: Hiring Manager, HR Director"],
               ["Seniority", "Manager, Director, Head"],
               ["Location", "North West, West Midlands"],
               ["Company", "Engineering, Construction"],
@@ -183,9 +183,9 @@ function ActionsMock() {
 const ROWS: Array<{ eyebrow: string; title: string; body: string; points: string[]; visual: React.ReactNode; flip?: boolean }> = [
   {
     eyebrow: "Search by role",
-    title: "Search by the job, not by keywords",
-    body: "Pick from real job levels, owner, C-suite, director, head, manager, and combine them with job title, location and company filters. The list matches the people who actually decide, instead of everyone whose profile happens to contain a word.",
-    points: ["Title, seniority, location and company filters", "Seniority in plain levels you pick from a list", "Live match count before you save anything"],
+    title: "Search by the job title, matched your way",
+    body: "Start with the job title and pick how it matches: is similar to finds synonyms and variations, contains needs your words in the title, is exactly matches only the precise title. Seniority levels, location and company narrow the list further, so you get the people who actually decide, instead of everyone whose profile happens to contain a word.",
+    points: ["Job title with three match modes: is similar to, contains, is exactly", "Seniority levels narrow the list further", "Live match count before you save anything"],
     visual: <SeniorityMock />,
   },
   {
