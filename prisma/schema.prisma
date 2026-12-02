@@ -121,6 +121,7 @@ model Workspace {
   referredByCode String? // the referral code this workspace signed up through, if any
   createdAt      DateTime       @default(now())
   tables         DataTable[]
+  savedFunctions SavedFunction[]
   folders        Folder[]
   ledger         CreditLedger[]
   subscription   Subscription?
@@ -274,6 +275,30 @@ model TableColumn {
   // "{}" = defaults for the column's action.
   config    String    @default("{}")
   createdAt DateTime  @default(now())
+}
+
+// LAND-44 (alignment item 9): a column's configuration saved as a
+// reusable, workspace-scoped function — Clay's "Save as function"
+// (column header menu, after Duplicate; proven on a plain column and
+// on the Enrich Company action column in clay2/table/column-menu-
+// domain.jpg + column-menu-enrich.jpg; Clay's Tools panel carries a
+// Functions tab where saved functions are applied to a table). The
+// function carries the source column's actionKey + config verbatim;
+// applying it creates a TableColumn through the same columns route as
+// a manual add, so a function-created column runs and charges exactly
+// like any other column (lib/pricing.ts is the only price truth).
+// Saving a function is free — no capture shows a charge for the save
+// itself; Clay attributes credits to functions only when they run
+// (Settings > Usage > Functions: Name / Credits used / Actions used).
+model SavedFunction {
+  id          String    @id @default(cuid())
+  workspaceId String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  name        String
+  actionKey   String
+  config      String    @default("{}") // JSON — the source column's config verbatim
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
 }
 
 // AUD-287 (saved store): one canonical record per real-world entity the

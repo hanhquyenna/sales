@@ -19,13 +19,17 @@ import { BALANCE_UPDATED_EVENT } from "@/lib/shell-data";
 
 export interface RowData { id: string; position: number; data: Record<string, any> }
 interface ColDef { id: string; actionKey: string; label: string; config?: string }
+// LAND-44: a saved function (Clay's "Save as function") as the API
+// returns it — a named, workspace-scoped copy of a column's action +
+// config, applied from the Tools panel's Functions tab.
+interface SavedFn { id: string; name: string; actionKey: string; config: string }
 
 const BASE_ORDER = ["company", "domain", "industry", "size", "location", "type", "description", "person", "title", "seniority", "linkedin"];
 const BASE_LABELS: Record<string, string> = {
   company: "Company", domain: "Domain", industry: "Industry", size: "Size", location: "Location",
   type: "Type", description: "Description", person: "Name", title: "Title", seniority: "Seniority", linkedin: "LinkedIn URL",
 };
-const TOOLS_TABS = ["For you", "Sources", "Enrich", "Signals", "Exports"] as const;
+const TOOLS_TABS = ["For you", "Sources", "Enrich", "Signals", "Functions", "Exports"] as const;
 
 // Provider grouping for the Enrich tab's "Browse by provider" section -
 // provider names come from the action descriptions in lib/pricing.ts.
@@ -51,7 +55,7 @@ const MENU_ITEM = "menu-item"; /* FIX WAVE F: shared menu-item token (28px rows)
 const MENU_ITEM_DANGER = "menu-item text-[#b3261e]";
 const MENU_PANEL = "menu-panel"; /* FIX WAVE F: shared overlay shell token */
 
-function MenuIcon({ name }: { name: "rename" | "edit" | "run" | "left" | "right" | "duplicate" | "sortAsc" | "sortDesc" | "filter" | "pin" | "hide" | "delete" | "copy" | "cut" | "paste" | "insertRow" }) {
+function MenuIcon({ name }: { name: "rename" | "edit" | "run" | "left" | "right" | "duplicate" | "function" | "sortAsc" | "sortDesc" | "filter" | "pin" | "hide" | "delete" | "copy" | "cut" | "paste" | "insertRow" }) {
   const paths: Record<string, React.ReactNode> = {
     rename: (<><path d="M12 20h9" /><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z" /></>),
     run: (<path d="M8 5v14l11-7z" />),
@@ -59,6 +63,7 @@ function MenuIcon({ name }: { name: "rename" | "edit" | "run" | "left" | "right"
     left: (<><path d="M19 12H5" /><path d="M11 18l-6-6 6-6" /></>),
     right: (<><path d="M5 12h14" /><path d="M13 6l6 6-6 6" /></>),
     duplicate: (<><rect x="9" y="9" width="11" height="11" rx="2" /><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" /></>),
+    function: (<><path d="M16 4.6c-.7-.9-1.7-1.3-2.7-1-1.2.3-2 1.5-2 2.9V20" /><path d="M8 10.2h6.5" /></>),
     sortAsc: (<><path d="M6 3v18" /><path d="M3 18l3 3 3-3" /><path d="M12 8h9M12 16h6" /></>),
     sortDesc: (<><path d="M6 21V3" /><path d="M3 6l3-3 3 3" /><path d="M12 8h9M12 16h6" /></>),
     filter: (<><path d="M3 5h18l-7 8v5l-4 2v-7L3 5z" /></>),
@@ -718,6 +723,19 @@ export default function TableView({
       localStorage.setItem(VIEW_STATE_KEY, JSON.stringify({ q: rowQuery, status: statusFilter, filters: rowFilters, sort: sortSpec }));
     } catch { /* private mode — view state just does not survive */ }
   }, [rowQuery, statusFilter, rowFilters, sortSpec]);
+  // LAND-44: keep the Tools panel's Functions tab current — reload the
+  // workspace's saved functions every time the panel opens.
+  async function refreshFunctions() {
+    try {
+      const res = await fetch("/api/functions");
+      const j = await res.json().catch(() => ({}));
+      if (res.ok && Array.isArray(j.functions)) setSavedFunctions(j.functions as SavedFn[]);
+    } catch { /* the tab keeps its last list / empty state */ }
+  }
+  useEffect(() => {
+    if (toolsOpen) void refreshFunctions();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [toolsOpen]);
   const [sculptorOpen, setSculptorOpen] = useState(false);
   // Sculptor chat: the input genuinely matches typed text to the SAME
   // add-column actions the suggestion cards run (Build), or answers with
@@ -893,11 +911,17 @@ export default function TableView({
     | { kind: "delete-row"; row: RowData }
     | { kind: "delete-table" }
     | { kind: "rename-table" }
+    | { kind: "save-function"; col: UniCol }
     | null;
   const [tableDialog, setTableDialog] = useState<TableDialog>(null);
   const [tableDialogBusy, setTableDialogBusy] = useState(false);
   const [deleteTableName, setDeleteTableName] = useState("");
   const [renameDraft, setRenameDraft] = useState("");
+  // LAND-44: the name field of the Save-as-function dialog (prefilled
+  // with the column's label) and the workspace's saved functions,
+  // loaded when the Tools panel opens.
+  const [saveFnName, setSaveFnName] = useState("");
+  const [savedFunctions, setSavedFunctions] = useState<SavedFn[]>([]);
   // The busy STATE above drives the buttons' disabled look, but state
   // updates land after the current task - two confirm clicks dispatched
   // back-to-back would both read busy=false and fire twice (the second
@@ -1686,6 +1710,38 @@ export default function TableView({
     push("Column duplicated", c.label);
   }
 
+  // LAND-44: Clay's "Save as function" (column menu, after Duplicate).
+  // Only action columns carry a runnable configuration in our model,
+  // so the item exists for them only. The dialog names the function
+  // (prefilled with the column's label); the POST copies the column's
+  // action + config server-side. Saving is free.
+  function requestSaveAsFunction(c: UniCol) {
+    setColMenuId(null);
+    setSaveFnName(c.label);
+    setTableDialog({ kind: "save-function", col: c });
+  }
+
+  async function saveAsFunction() {
+    if (!tableDialog || tableDialog.kind !== "save-function") return;
+    if (!beginTableDialogAction()) return;
+    const c = tableDialog.col;
+    try {
+      const res = await fetch("/api/functions", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ tableId: table.id, columnId: c.col!.id, name: saveFnName.trim() || c.label }),
+      });
+      const j = await res.json().catch(() => ({}));
+      if (!res.ok || !j.function) { push("Save as function failed", j.error || ""); return; }
+      setSavedFunctions((fs) => [...fs.filter((f) => f.id !== j.function.id), j.function as SavedFn]);
+      setTableDialog(null);
+      push("Saved as function", `“${j.function.name}” — add it to any table from Tools → Functions.`);
+    } catch {
+      push("Save as function failed", "");
+    } finally {
+      endTableDialogAction();
+    }
+  }
+
   // SP-01: the column menu opens the in-app confirm dialog; this
   // performer runs only after the user confirms there. The busy guard
   // makes a double-click on Confirm fire one DELETE.
@@ -1875,6 +1931,47 @@ export default function TableView({
       return;
     }
     push(`Added column “${def.label}”`, def.credits === 0 ? "Free. Press ▶ at the top of the column to run it." : `${fmtCredits(def.credits)} ${creditWord(def.credits)}/row. Press ▶ at the top of the column to run it.`);
+  }
+
+  // LAND-44: apply a saved function to this table. Goes through the
+  // same columns route as a manual add ({ functionId }), so the new
+  // column is an ordinary column — same Auto-run behaviour, same
+  // prices when it runs. Unlike a fresh Write with AI add, the config
+  // modal does not open: the setup comes with the function.
+  async function applyFunction(fn: SavedFn) {
+    const def = ACTIONS[fn.actionKey as ActionKey];
+    if (!def) { push("Add column failed", "This function points at an action that no longer exists."); return; }
+    if (!def.sellable) { push(def.label, "This action is not available yet."); return; }
+    const res = await fetch(`/api/tables/${table.id}/columns`, {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ functionId: fn.id }),
+    });
+    const j = await res.json().catch(() => ({}));
+    if (!res.ok || !j.column) { push("Add column failed", j.error || ""); return; }
+    const newCol: ColDef = { id: j.column.id, actionKey: j.column.actionKey, label: j.column.label, config: j.column.config ?? "{}" };
+    setColumns((cs) => [...cs, newCol]);
+    setToolsOpen(false);
+    if (j.autoRun && j.autoRun.ran > 0) {
+      push(
+        `Added column “${newCol.label}”`,
+        `Auto-run: ${j.autoRun.ran} ${j.autoRun.ran === 1 ? "cell" : "cells"} ran — ${j.autoRun.charged > 0 ? `charged ${fmtCredits(j.autoRun.charged)} ${creditWord(j.autoRun.charged)}` : "free"}${j.autoRun.stopped === "insufficient_credits" ? " · stopped early: out of credits" : ""}.`,
+      );
+      refreshBalance();
+      void refreshRows();
+      router.refresh();
+      return;
+    }
+    push(`Added column “${newCol.label}”`, def.credits === 0 ? "Free. Press ▶ at the top of the column to run it." : `${fmtCredits(def.credits)} ${creditWord(def.credits)}/row. Press ▶ at the top of the column to run it.`);
+  }
+
+  async function removeFunction(fn: SavedFn) {
+    const res = await fetch("/api/functions", {
+      method: "DELETE", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id: fn.id }),
+    });
+    if (!res.ok) { const j = await res.json().catch(() => ({})); push("Could not remove the function", j.error || ""); return; }
+    setSavedFunctions((fs) => fs.filter((f) => f.id !== fn.id));
+    push("Function removed", fn.name);
   }
 
   // AUD-146: a cell whose last run came back "not_found" is NOT a finished
@@ -2858,6 +2955,9 @@ export default function TableView({
                       <button onClick={() => insertColumn(c, "left")} className={MENU_ITEM}><MenuIcon name="left" />Insert column left</button>
                       <button onClick={() => insertColumn(c, "right")} className={MENU_ITEM}><MenuIcon name="right" />Insert column right</button>
                       <button onClick={() => duplicateColumn(c)} className={MENU_ITEM}><MenuIcon name="duplicate" />Duplicate</button>
+                      {c.kind === "action" && (
+                        <button onClick={() => requestSaveAsFunction(c)} className={MENU_ITEM}><MenuIcon name="function" />Save as function</button>
+                      )}
                       <button onClick={() => sortByColumn(c, 1)} className={MENU_ITEM}><MenuIcon name="sortAsc" />Sort A → Z</button>
                       <button onClick={() => sortByColumn(c, -1)} className={MENU_ITEM}><MenuIcon name="sortDesc" />Sort Z → A</button>
                       <button onClick={() => filterByColumn(c)} className={MENU_ITEM}><MenuIcon name="filter" />Filter on this column</button>
@@ -3314,6 +3414,26 @@ export default function TableView({
                 <div className="mt-5 flex gap-2">
                   <button onClick={() => void renameTable()} disabled={tableDialogBusy || !renameDraft.trim() || renameDraft.trim() === table.name} className="flex-1 rounded-md bg-accent px-4 py-2 font-medium text-white hover:bg-accent-dark disabled:opacity-50">
                     {tableDialogBusy ? "Saving…" : "Save"}
+                  </button>
+                  <button onClick={() => setTableDialog(null)} disabled={tableDialogBusy} className="rounded-md border border-line bg-white px-4 py-2 font-medium">Cancel</button>
+                </div>
+              </>
+            )}
+            {tableDialog.kind === "save-function" && (
+              <>
+                <div className="text-lg font-bold">Save as function</div>
+                <p className="mt-2 text-sm leading-relaxed text-ink-soft">
+                  Save the “{tableDialog.col.label}” column&apos;s setup as a reusable function. You can add it to any table from Tools → Functions — it runs and charges exactly like this column. Saving is free.
+                </p>
+                <label className="mt-4 block text-sm">
+                  <span className="font-semibold">Function name</span>
+                  <input autoFocus onFocus={(e) => e.target.select()} value={saveFnName} onChange={(e) => setSaveFnName(e.target.value)}
+                    onKeyDown={(e) => { if (e.key === "Enter") void saveAsFunction(); }}
+                    className="mt-1 w-full rounded-md border border-line bg-white px-2.5 py-1.5 outline-none" />
+                </label>
+                <div className="mt-5 flex gap-2">
+                  <button onClick={() => void saveAsFunction()} disabled={tableDialogBusy || !saveFnName.trim()} className="flex-1 rounded-md bg-accent px-4 py-2 font-medium text-white hover:bg-accent-dark disabled:opacity-50">
+                    {tableDialogBusy ? "Saving…" : "Save function"}
                   </button>
                   <button onClick={() => setTableDialog(null)} disabled={tableDialogBusy} className="rounded-md border border-line bg-white px-4 py-2 font-medium">Cancel</button>
                 </div>
@@ -3852,6 +3972,57 @@ export default function TableView({
                     </div>
                   ))}
                   <p className="px-3 pt-2 text-xs text-ink-soft">Signals are gated on paid plans - see Pricing.</p>
+                </div>
+              )}
+              {toolsTab === "Functions" && (
+                <div>
+                  <p className="text-sm text-ink-soft">Column setups you saved with “Save as function” in a column&apos;s menu. Adding one puts a column with that setup on this table — it runs and charges exactly like the original column.</p>
+                  {(() => {
+                    const q = toolsQuery.trim().toLowerCase();
+                    const list = savedFunctions.filter((fn) => {
+                      if (!q) return true;
+                      const a = ACTIONS[fn.actionKey as ActionKey];
+                      return fn.name.toLowerCase().includes(q) || (a ? a.label.toLowerCase().includes(q) : false);
+                    });
+                    if (list.length === 0) {
+                      return (
+                        <div className="mt-4 py-8 text-center text-sm text-ink-soft">
+                          {savedFunctions.length === 0
+                            ? "No saved functions yet — open a column's menu and choose “Save as function” to save its setup here."
+                            : "No functions match your search."}
+                        </div>
+                      );
+                    }
+                    return (
+                      <div className="mt-4 space-y-1">
+                        {list.map((fn) => {
+                          const a = ACTIONS[fn.actionKey as ActionKey];
+                          if (!a) return null;
+                          return (
+                            <div key={fn.id} className="flex w-full items-center gap-2 rounded-2xl px-3 py-2.5 hover:bg-cream">
+                              <button onClick={() => void applyFunction(fn)} className="flex min-w-0 flex-1 items-center gap-3 text-left">
+                                <span className="min-w-0 flex-1">
+                                  <span className="block truncate text-sm font-semibold">{fn.name}</span>
+                                  <span className="block truncate text-xs text-ink-soft">{a.typeLine}</span>
+                                  <span className="mt-0.5 block text-xs leading-snug text-ink-soft">
+                                    {a.label} · {a.credits === 0 ? "Free" : `${fmtCredits(a.credits)} ${creditWord(a.credits)}/row`}
+                                  </span>
+                                </span>
+                              </button>
+                              <button
+                                onClick={() => void removeFunction(fn)}
+                                title={`Remove function “${fn.name}”`}
+                                aria-label={`Remove function ${fn.name}`}
+                                className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-ink-soft hover:bg-[#efede8] hover:text-ink"
+                              >
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" className="h-3.5 w-3.5" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+                              </button>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    );
+                  })()}
                 </div>
               )}
               {toolsTab === "Exports" && (

@@ -56,6 +56,31 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     return NextResponse.json({ ok: true, key: body.newKey });
   }
 
+  // LAND-44: apply a saved function (see app/api/functions). The new
+  // column carries the function's action + config verbatim and its
+  // name; from here it is an ordinary column — same sellable check and
+  // Auto-run behaviour as a manual add below, so it runs and charges
+  // exactly like one (lib/pricing.ts is the only price truth).
+  if (typeof body.functionId === "string") {
+    const fn = await prisma.savedFunction.findFirst({
+      where: { id: body.functionId, workspaceId: ctx.workspace.id },
+    });
+    if (!fn) return NextResponse.json({ error: "function not found" }, { status: 404 });
+    const def = ACTIONS[fn.actionKey as ActionKey];
+    if (!def) return NextResponse.json({ error: "unknown action" }, { status: 400 });
+    if (!def.sellable) return NextResponse.json({ error: "This action is not available yet" }, { status: 400 });
+    const column = await prisma.tableColumn.create({
+      data: { tableId: id, actionKey: def.key, label: fn.name, config: fn.config },
+    });
+    const autoRun = body.suppressAutoRun === true
+      ? null
+      : await autoRunNewColumn(ctx.workspace.id, id, column.id).catch((e) => {
+          console.error("auto-run after function apply failed", e);
+          return null;
+        });
+    return NextResponse.json({ column, autoRun });
+  }
+
   const { actionKey } = body as { actionKey?: string };
   const def = ACTIONS[actionKey as ActionKey];
   if (!def) return NextResponse.json({ error: "unknown action" }, { status: 400 });
