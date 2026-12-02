@@ -2594,13 +2594,13 @@ export default function TableView({
               </span>
             )}
           </span>
-          <button onClick={addTable} title="Add a new table" className="rounded-md border border-line bg-white px-3 py-1.5 font-medium hover:bg-[#f7f7f5]">+ Add</button>
+          <button onClick={addTable} title="Add a new table" className="whitespace-nowrap rounded-md border border-line bg-white px-3 py-1.5 font-medium hover:bg-[#f7f7f5]">+ Add</button>
         </span>
         <span className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-2.5">
-          <span className="text-ink-soft">{columns.length === 0 ? "No enrichment columns yet" : `${doneCells} of ${totalCells} enrichment cells filled`}</span>
-          <span className="h-2 w-24 overflow-hidden rounded-full bg-cream-dark sm:w-32">
-            <span className="block h-full bg-accent" style={{ width: `${pct}%` }} />
-          </span>
+          {/* AUD-316: Clay's footer reads "0% of table completed" (one percentage,
+              no bar — clay2/table/table-view.jpg); the counts wording + progress
+              bar were ours, not Clay's. pct is 0 when there are no columns. */}
+          <span className="text-ink-soft">{pct}% of table completed</span>
           <button
             onClick={() => { stopRef.current = true; push("Stopped", "The column run will stop after the current row."); }}
             disabled={!runningCol}
