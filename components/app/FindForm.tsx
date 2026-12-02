@@ -27,6 +27,13 @@ import { COUNTRIES, INDUSTRIES, JOB_TITLES, CITIES, REVENUE_RANGES, FOUNDED_OPTI
 const SENIORITY = ["Founder", "Owner", "Board member", "Partner", "C-suite", "VP", "Director", "Head", "Manager", "Senior", "Mid-level", "Entry"];
 const LOCATION_TYPES = ["City", "Country", "Metro area", "Postal code", "Region", "State or province"];
 
+// LAND-23 (owner decision 2 Dec 2026 — MIRROR CLAY): the people save
+// panel's AI-summary row — Clay's "Summarize LinkedIn profile". Ours is
+// the ai_write action (free, AUD-271), created with a summary brief
+// and labelled exactly as the panel names it.
+const AI_SUMMARY_LABEL = "Summarize LinkedIn profile";
+const AI_SUMMARY_BRIEF = "Summarize this person's LinkedIn profile in one or two sentences — their current role, background and experience.";
+
 export type FindVariant = "standard" | "jobs" | "local" | "lookalikes";
 
 const TITLES: Record<FindVariant, { companies: string; people: string }> = {
@@ -279,7 +286,14 @@ export default function FindForm({ kind, variant = "standard" }: { kind: "compan
   const [limitMode, setLimitMode] = useState<"max" | "custom">("max");
   const [customCount, setCustomCount] = useState("");
   const [perCompanyInput, setPerCompanyInput] = useState("10");
-  const [enrichSel, setEnrichSel] = useState<ReadonlySet<string>>(new Set());
+  // LAND-23 (owner decision 2 Dec 2026 — MIRROR CLAY): on the people
+  // panel, Enrich person starts ticked and is locked on (enforced in
+  // the effective selection at the block-3 defs, not just here), and
+  // the AI summary starts ticked. Companies keeps the AUD-294 default:
+  // nothing pre-ticked.
+  const [enrichSel, setEnrichSel] = useState<ReadonlySet<string>>(
+    () => (kind === "people" ? new Set(["enrich_person", "ai_write"]) : new Set()),
+  );
   const [tablesList, setTablesList] = useState<Array<{ id: string; name: string; rows: number; createdAt: string; kind: string }>>([]);
   const [tablesHidden, setTablesHidden] = useState(0);
   const [tablesLoaded, setTablesLoaded] = useState(false);
@@ -843,15 +857,25 @@ export default function FindForm({ kind, variant = "standard" }: { kind: "compan
   // the decided ACTIONS records. Display order is Clay's (enrich
   // first); execution order puts Find work email before Verify, so a
   // verified address is one the same create just found.
+  // LAND-23 (owner decision 2 Dec 2026 — MIRROR CLAY): on the people
+  // panel Enrich person is LOCKED ON (Clay: checked + greyed, cannot be
+  // unticked) and the AI summary starts ticked. The lock is enforced in
+  // the effective selection below, not just the initial state, so no
+  // path can untick it. Companies is unchanged: Clay's companies panel
+  // leaves Enrich company toggleable (1 Dec re-walk, divergence (a)3),
+  // so nothing is locked or pre-ticked there.
   const enrichOptions = kind === "people"
-    ? [ACTIONS.enrich_person, ACTIONS.find_email, ACTIONS.verify_email]
+    ? [ACTIONS.enrich_person, ACTIONS.ai_write, ACTIONS.find_email, ACTIONS.verify_email]
     : [ACTIONS.enrich_company];
-  const enrichRunOrder = kind === "people" ? ["find_email", "verify_email", "enrich_person"] : ["enrich_company"];
-  const enrichTicked = enrichRunOrder.filter((k) => enrichSel.has(k));
-  const enrichPerRow = enrichOptions.filter((a) => enrichSel.has(a.key)).reduce((s, a) => s + a.credits, 0);
+  const enrichRunOrder = kind === "people" ? ["find_email", "verify_email", "enrich_person", "ai_write"] : ["enrich_company"];
+  const enrichSelEff = kind === "people" ? new Set([...enrichSel, "enrich_person"]) : enrichSel;
+  const enrichTicked = enrichRunOrder.filter((k) => enrichSelEff.has(k));
+  const enrichPerRow = enrichOptions.filter((a) => enrichSelEff.has(a.key)).reduce((s, a) => s + a.credits, 0);
   const enrichTotal = enrichPerRow * saveCount;
-  const toggleEnrich = (key: string) =>
+  const toggleEnrich = (key: string) => {
+    if (kind === "people" && key === "enrich_person") return; // locked on (Mirror Clay)
     setEnrichSel((prev) => { const next = new Set(prev); if (next.has(key)) next.delete(key); else next.add(key); return next; });
+  };
   // AUD-294 (was SW-18): the zero-match state must answer "why 0?" and
   // hand back a way out that actually works. A DIMENSION is one
   // removable filter slice of this search; each knows how to clear
@@ -1041,6 +1065,30 @@ export default function FindForm({ kind, variant = "standard" }: { kind: "compan
       const rj = await rr.json().catch(() => ({}));
       const rows = (Array.isArray(rj.rows) ? rj.rows : []) as Array<{ id: string }>;
       for (const actionKey of actionKeys) {
+        // LAND-23: the AI summary column never runs through the per-row
+        // route (it refuses ai_write by design) — it is created with
+        // its summary brief, labelled as the panel named it, and run
+        // as ONE background job for the whole column, the table's own
+        // AI path. It is free, so it adds nothing to `charged`.
+        if (actionKey === "ai_write") {
+          const cr = await fetch(`/api/tables/${tableId}/columns`, {
+            method: "POST", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ actionKey, config: { brief: AI_SUMMARY_BRIEF, mode: "snippet" } }),
+          });
+          const cj = await cr.json().catch(() => ({}));
+          const aiColumnId = cj.column?.id as string | undefined;
+          if (!cr.ok || !aiColumnId) return { charged, stopped: `“${AI_SUMMARY_LABEL}” could not be added.` };
+          await fetch(`/api/tables/${tableId}/columns`, {
+            method: "PATCH", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ columnId: aiColumnId, label: AI_SUMMARY_LABEL }),
+          }).catch(() => undefined);
+          const jr = await fetch(`/api/router-jobs`, {
+            method: "POST", headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ tableId, columnId: aiColumnId, rowIds: rows.map((r) => r.id), sample: false }),
+          });
+          if (!jr.ok) { const jj = await jr.json().catch(() => ({})); return { charged, stopped: jj.error || `“${AI_SUMMARY_LABEL}” could not start.` }; }
+          continue;
+        }
         const cr = await fetch(`/api/tables/${tableId}/columns`, {
           method: "POST", headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ actionKey }),
@@ -2051,18 +2099,25 @@ export default function FindForm({ kind, variant = "standard" }: { kind: "compan
                     </span>
                   </label>
                 </div>
-                {/* Block 3 — enrichments (AUD-294; nothing pre-ticked, per
-                    the owner's no-silent-spend rule). */}
+                {/* Block 3 — enrichments (AUD-294). LAND-23 (owner
+                    decision 2 Dec 2026 — MIRROR CLAY): on the people
+                    panel Enrich person is locked on (checked + greyed)
+                    and the AI summary starts ticked, exactly as Clay's
+                    panel presents them; companies keeps the AUD-294
+                    nothing-pre-ticked default. */}
                 <div className="mt-2 border-t border-line px-1 py-2.5">
                   <div className="font-medium">Enrich to add more data?</div>
                   <div className="mt-1.5 space-y-1.5">
-                    {enrichOptions.map((a) => (
-                      <label key={a.key} className="flex cursor-pointer items-center gap-2">
-                        <input type="checkbox" checked={enrichSel.has(a.key)} onChange={() => toggleEnrich(a.key)} className="h-4 w-4 shrink-0 accent-[#0177f1]" />
-                        <span className="flex-1">{a.label}</span>
-                        <span className="text-xs text-ink-soft">{fmtCredits(a.credits)} {creditWord(a.credits)} / row</span>
-                      </label>
-                    ))}
+                    {enrichOptions.map((a) => {
+                      const locked = kind === "people" && a.key === "enrich_person";
+                      return (
+                        <label key={a.key} className={`flex items-center gap-2 ${locked ? "cursor-not-allowed opacity-60" : "cursor-pointer"}`}>
+                          <input type="checkbox" checked={enrichSelEff.has(a.key)} disabled={locked} onChange={() => toggleEnrich(a.key)} className="h-4 w-4 shrink-0 accent-[#0177f1]" />
+                          <span className="flex-1">{a.key === "ai_write" ? AI_SUMMARY_LABEL : a.label}</span>
+                          <span className="text-xs text-ink-soft">{a.credits > 0 ? `${fmtCredits(a.credits)} ${creditWord(a.credits)} / row` : "Free"}</span>
+                        </label>
+                      );
+                    })}
                   </div>
                   <p className="mt-2 text-xs leading-relaxed text-ink-soft">
                     {enrichTicked.length > 0
