@@ -2,6 +2,26 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getCurrentWorkspace } from "@/lib/auth";
 
+// LAND-33 (AUD-333): validate a saved-views payload before it is stored.
+// Returns the cleaned { active, list } or null when the payload is not
+// the shape the table view writes.
+function cleanViews(raw: unknown): { active: string; list: Array<{ id: string; name: string; state: Record<string, unknown> }> } | null {
+  if (!raw || typeof raw !== "object") return null;
+  const r = raw as { active?: unknown; list?: unknown };
+  if (!Array.isArray(r.list) || r.list.length === 0 || r.list.length > 20) return null;
+  const list: Array<{ id: string; name: string; state: Record<string, unknown> }> = [];
+  for (const item of r.list) {
+    if (!item || typeof item !== "object") return null;
+    const v = item as { id?: unknown; name?: unknown; state?: unknown };
+    if (typeof v.id !== "string" || !v.id || v.id.length > 64) return null;
+    if (typeof v.name !== "string" || !v.name.trim() || v.name.trim().length > 60) return null;
+    if (!v.state || typeof v.state !== "object" || Array.isArray(v.state)) return null;
+    list.push({ id: v.id, name: v.name.trim(), state: v.state as Record<string, unknown> });
+  }
+  const active = typeof r.active === "string" && list.some((v) => v.id === r.active) ? r.active : list[0].id;
+  return { active, list };
+}
+
 // AUD-317: the Find form's re-run mode reads the table's stored setup
 // (its find filters record) to reopen the setup for that table. Only the
 // fields the setup needs — rows go through /rows.
@@ -36,6 +56,10 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
       // LAND-32: Clay's per-table Auto-run settings (run-mode popover).
       ...(body.runMode === "manual" || body.runMode === "automatic" ? { runMode: body.runMode } : {}),
       ...(typeof body.keepExistingResults === "boolean" ? { keepExistingResults: body.keepExistingResults } : {}),
+      // LAND-33 (AUD-333): saved views — stored only in the shape the
+      // table view itself writes ({ active, list: [{ id, name, state }] });
+      // anything else is ignored rather than stored.
+      ...(cleanViews(body.views) ? { views: JSON.stringify(cleanViews(body.views)) } : {}),
       ...(typeof body.description === "string" ? { description: body.description.trim() || null } : {}),
       ...(Array.isArray(body.tags) ? { tags: JSON.stringify(body.tags.filter((t: unknown) => typeof t === "string" && t.trim()).map((t: string) => t.trim()).slice(0, 20)) } : {}),
       ...(body.folderId === null ? { folderId: null } : typeof body.folderId === "string" && body.folderId.trim() ? { folderId: body.folderId.trim() } : {}),

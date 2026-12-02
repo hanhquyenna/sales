@@ -20,6 +20,18 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     where: { id: eventId, workspaceId: ctx.workspace.id, tableId, kind: "row_deleted" },
   });
   if (!event) return NextResponse.json({ error: "Nothing to restore — that delete is not on record." }, { status: 404 });
+  // LAND-33 (AUD-332): restoring the same delete twice would duplicate
+  // the row. A restore is on record as a row_restored event carrying
+  // restoredEventId — refuse a second one.
+  const priorRestores = await prisma.activityEvent.findMany({
+    where: { workspaceId: ctx.workspace.id, tableId, kind: "row_restored" },
+    select: { data: true },
+    take: 200,
+  });
+  const alreadyRestored = priorRestores.some((r) => {
+    try { return (JSON.parse(r.data) as { restoredEventId?: unknown }).restoredEventId === event.id; } catch { return false; }
+  });
+  if (alreadyRestored) return NextResponse.json({ error: "That row was already restored." }, { status: 409 });
   let payload: { rowData?: Record<string, unknown>; position?: number };
   try { payload = JSON.parse(event.data); } catch { return NextResponse.json({ error: "That delete cannot be restored." }, { status: 400 }); }
   if (!payload.rowData || typeof payload.rowData !== "object") {

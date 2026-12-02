@@ -163,6 +163,59 @@ function parseColumnState(raw: unknown): ColumnState {
   };
 }
 
+// LAND-33 (AUD-333): saved views. A view is a named snapshot of the
+// grid's display state — column layout (the persisted ColumnState),
+// sort, the filter-builder conditions and the status filter. Views are
+// stored server-side on the DataTable record (views JSON: { active,
+// list }); "Default view" is the always-present first entry and cannot
+// be deleted. Switching away from a view writes the live state back
+// into it first, so a view remembers how it was left.
+interface ViewSnapshot {
+  colState: ColumnState;
+  sortSpec: { key: string; dir: 1 | -1 } | null;
+  rowFilters: Array<{ id: string; colId: string; op: "contains" | "equals" | "starts" | "empty" | "not_empty"; value: string }>;
+  statusFilter: "all" | "with" | "without";
+}
+interface SavedView { id: string; name: string; state: ViewSnapshot }
+interface SavedViews { active: string; list: SavedView[] }
+
+function parseViewSnapshot(raw: unknown, fallbackColState: ColumnState): ViewSnapshot {
+  const r = (raw && typeof raw === "object" ? raw : {}) as Partial<ViewSnapshot>;
+  return {
+    colState: parseColumnState(r.colState ?? fallbackColState),
+    sortSpec: r.sortSpec && typeof r.sortSpec.key === "string" ? { key: r.sortSpec.key, dir: r.sortSpec.dir === -1 ? -1 : 1 } : null,
+    rowFilters: Array.isArray(r.rowFilters)
+      ? r.rowFilters.filter((f) => f && typeof f.colId === "string").map((f) => ({
+          id: typeof f.id === "string" ? f.id : `f-${f.colId}`,
+          colId: f.colId,
+          op: (["contains", "equals", "starts", "empty", "not_empty"].includes(f.op) ? f.op : "contains") as ViewSnapshot["rowFilters"][number]["op"],
+          value: typeof f.value === "string" ? f.value : "",
+        }))
+      : [],
+    statusFilter: r.statusFilter === "with" || r.statusFilter === "without" ? r.statusFilter : "all",
+  };
+}
+
+function parseSavedViews(raw: unknown, fallbackColState: ColumnState): SavedViews {
+  const seed: SavedViews = {
+    active: "default",
+    list: [{ id: "default", name: "Default view", state: { colState: fallbackColState, sortSpec: null, rowFilters: [], statusFilter: "all" } }],
+  };
+  if (!raw || typeof raw !== "object") return seed;
+  const r = raw as { active?: unknown; list?: unknown };
+  if (!Array.isArray(r.list) || r.list.length === 0) return seed;
+  const list: SavedView[] = [];
+  for (const item of r.list) {
+    if (!item || typeof item !== "object") continue;
+    const v = item as { id?: unknown; name?: unknown; state?: unknown };
+    if (typeof v.id !== "string" || !v.id || typeof v.name !== "string" || !v.name.trim()) continue;
+    list.push({ id: v.id, name: v.name, state: parseViewSnapshot(v.state, fallbackColState) });
+  }
+  if (!list.some((v) => v.id === "default")) list.unshift(seed.list[0]);
+  const active = typeof r.active === "string" && list.some((v) => v.id === r.active) ? r.active : "default";
+  return { active, list };
+}
+
 // AUD-271 price change (owner decision, 1 Dec 2026): a zero-price
 // action renders as "Free" wherever a per-row price is shown — never
 // "0 credits", and with no "/ row" tail. Write with AI is the free
@@ -420,7 +473,7 @@ function AiCellDetailModal({ row, col, onClose, onCopy }: {
 }
 
 export default function TableView({
-  table, initialRows, initialColumns, initialColumnState,
+  table, initialRows, initialColumns, initialColumnState, initialViews,
 }: {
   table: {
     id: string; name: string; sourceType: string; sandboxOf?: string;
@@ -436,12 +489,19 @@ export default function TableView({
   initialRows: RowData[];
   initialColumns: ColDef[];
   initialColumnState?: unknown;
+  // LAND-33 (AUD-333): the table's saved views ({ active, list }) as
+  // stored on the DataTable record; null when never saved.
+  initialViews?: unknown;
 }) {
   const router = useRouter();
   const { push } = useToasts();
   const [rows, setRows] = useState(initialRows);
   const [columns, setColumns] = useState(initialColumns);
   const [colState, setColState] = useState<ColumnState>(() => parseColumnState(initialColumnState));
+  // LAND-33 (AUD-333): saved views (server-stored on the table record).
+  const [savedViews, setSavedViews] = useState<SavedViews>(() => parseSavedViews(initialViews, parseColumnState(initialColumnState)));
+  const [creatingView, setCreatingView] = useState(false);
+  const [viewNameDraft, setViewNameDraft] = useState("");
   // Column-header menu (one at a time) + inline header rename.
   const [colMenuId, setColMenuId] = useState<string | null>(null);
   const [renamingColId, setRenamingColId] = useState<string | null>(null);
@@ -532,6 +592,7 @@ export default function TableView({
     );
   }
   const [historyOpen, setHistoryOpen] = useState(false);
+  const [historyLoading, setHistoryLoading] = useState(false);
   const [history, setHistory] = useState<any[]>([]);
   // BF-07: the table's real history — destructive actions beside jobs.
   const [activity, setActivity] = useState<any[]>([]);
@@ -670,13 +731,14 @@ export default function TableView({
   // the others by construction. usePopoverDismiss (below, once all state
   // exists) adds Escape + outside-click close for the menus, the row menu
   // and the filter/search bar.
-  type TableMenu = "wb" | "name" | "sort" | "switch" | "gear" | "runmode";
+  type TableMenu = "wb" | "name" | "sort" | "switch" | "gear" | "runmode" | "views";
   const [menu, setMenuState] = useState<TableMenu | null>(null);
   const wbOpen = menu === "wb";
   const switchOpen = menu === "switch";
   const nameMenuOpen = menu === "name";
   const sortOpen = menu === "sort";
   const gearOpen = menu === "gear";
+  const viewsOpen = menu === "views";
   function toggleMenu(m: TableMenu) {
     setRowMenuId(null);
     setColMenuId(null);
@@ -703,6 +765,67 @@ export default function TableView({
     setColVisOpen(false);
     setFilterOpen(false);
     setSearchOpen(false);
+  }
+  // LAND-33 (AUD-333): saved-view actions. The live grid state is the
+  // truth while you look at the table; a view's stored snapshot is
+  // refreshed from it whenever you leave that view (switch or create),
+  // and applied when you enter the view.
+  function snapshotLive(): ViewSnapshot {
+    return { colState, sortSpec, rowFilters, statusFilter };
+  }
+  async function persistViews(next: SavedViews) {
+    const res = await fetch(`/api/tables/${table.id}`, {
+      method: "PATCH", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ views: next }),
+    });
+    if (!res.ok) push("Could not save the view", "");
+  }
+  function applyViewSnapshot(s: ViewSnapshot) {
+    void saveColState(s.colState);
+    setSortSpec(s.sortSpec);
+    setRowFilters(s.rowFilters);
+    setStatusFilter(s.statusFilter);
+  }
+  function switchView(id: string) {
+    setMenuState(null);
+    setCreatingView(false);
+    if (id === savedViews.active) return;
+    const list = savedViews.list.map((v) => (v.id === savedViews.active ? { ...v, state: snapshotLive() } : v));
+    const target = list.find((v) => v.id === id);
+    if (!target) return;
+    const next: SavedViews = { list, active: id };
+    setSavedViews(next);
+    applyViewSnapshot(target.state);
+    void persistViews(next);
+  }
+  function createView() {
+    const name = viewNameDraft.trim() || `View ${savedViews.list.length}`;
+    const id = `view-${Date.now().toString(36)}`;
+    const list = savedViews.list.map((v) => (v.id === savedViews.active ? { ...v, state: snapshotLive() } : v));
+    const next: SavedViews = { list: [...list, { id, name, state: snapshotLive() }], active: id };
+    setSavedViews(next);
+    setCreatingView(false);
+    setViewNameDraft("");
+    setMenuState(null);
+    void persistViews(next);
+    push("View created", name);
+  }
+  function deleteView(id: string) {
+    if (id === "default") return;
+    const list = savedViews.list.filter((v) => v.id !== id);
+    if (savedViews.active === id) {
+      const fallback = list.find((v) => v.id === "default");
+      const next: SavedViews = { list, active: "default" };
+      setSavedViews(next);
+      if (fallback) applyViewSnapshot(fallback.state);
+      void persistViews(next);
+    } else {
+      const next: SavedViews = { list, active: savedViews.active };
+      setSavedViews(next);
+      void persistViews(next);
+    }
+    setMenuState(null);
+    push("View deleted", "");
   }
   const [bottomTab, setBottomTab] = useState<"table" | "overview">("table");
   const [tablesList, setTablesList] = useState<Array<{ id: string; name: string; favorite: boolean }>>([]);
@@ -1919,11 +2042,19 @@ export default function TableView({
   }
 
   async function openHistory() {
-    const res = await fetch(`/api/jobs?tableId=${table.id}`);
-    const j = await res.json().catch(() => ({}));
-    setHistory(j.jobs ?? []);
-    await refreshActivity();
+    // AUD-332: open FIRST, load second. The old shape awaited two
+    // sequential fetches before setHistoryOpen, so on the live site the
+    // panel took seconds to appear and the button read as dead (the
+    // alignment button sweep filed it as a dead control). The panel now
+    // opens on the click; jobs + activity load in parallel into it.
     setHistoryOpen(true);
+    setHistoryLoading(true);
+    const jobsP = fetch(`/api/jobs?tableId=${table.id}`).then((r) => r.json()).catch(() => ({}));
+    const actP = fetch(`/api/tables/${table.id}/activity`).then((r) => r.json()).catch(() => ({}));
+    const [j, a] = await Promise.all([jobsP, actP]);
+    setHistory(j.jobs ?? []);
+    setActivity(a.events ?? []);
+    setHistoryLoading(false);
   }
 
   function toggleRow(id: string) {
@@ -2300,7 +2431,53 @@ export default function TableView({
         {(selected.size > 0 || displayRows.length < rows.length) && (
           <span title="Pressing ▶ on a column runs only these rows" className="rounded-md border border-line bg-white px-2.5 py-1 text-xs text-ink-soft">▶ runs: {runScopeLabel}</span>
         )}
-        <span className="rounded-md border border-line bg-white px-2.5 py-1">Default view</span>
+        {/* LAND-33 (AUD-333): the view pill is a real menu — switch
+            between the table's saved views (active marked), create a
+            view from the current grid state, delete a non-default
+            view. It was a static span before: present like Clay's,
+            but it opened nothing. */}
+        <span className="relative" data-popover="views">
+          <button
+            onClick={() => { if (viewsOpen) setCreatingView(false); toggleMenu("views"); }}
+            title="Switch view"
+            className="rounded-md border border-line bg-white px-2.5 py-1 hover:bg-[#f7f7f5]"
+          >
+            {savedViews.list.find((v) => v.id === savedViews.active)?.name ?? "Default view"} ⌄
+          </button>
+          {viewsOpen && (
+            <span className={`absolute left-0 top-9 z-50 block w-60 ${MENU_PANEL}`}>
+              <span className="block px-2.5 py-1 text-[11px] font-bold uppercase tracking-wider text-ink-soft">Views</span>
+              {savedViews.list.map((v) => (
+                <span key={v.id} className="flex items-center gap-1 rounded-lg px-2.5 py-1 text-[13px] hover:bg-cream">
+                  <button onClick={() => switchView(v.id)} className={`min-w-0 flex-1 truncate text-left ${v.id === savedViews.active ? "font-semibold" : ""}`}>
+                    {v.name}{v.id === savedViews.active ? " ✓" : ""}
+                  </button>
+                  {v.id !== "default" && (
+                    <button onClick={() => deleteView(v.id)} title={`Delete ${v.name}`} className="shrink-0 px-1 text-xs text-ink-soft hover:text-ink">✕</button>
+                  )}
+                </span>
+              ))}
+              <span className="mt-1 block border-t border-line pt-1">
+                {creatingView ? (
+                  <span className="flex items-center gap-1.5 px-2.5 py-1">
+                    <input
+                      autoFocus
+                      value={viewNameDraft}
+                      onChange={(e) => setViewNameDraft(e.target.value)}
+                      onKeyDown={(e) => { if (e.key === "Enter") createView(); }}
+                      placeholder="View name…"
+                      aria-label="New view name"
+                      className="min-w-0 flex-1 rounded-md border border-line bg-white px-2 py-1 text-[13px] outline-none"
+                    />
+                    <button onClick={createView} className="shrink-0 rounded-md bg-ink px-2 py-1 text-xs font-medium text-white">Save</button>
+                  </span>
+                ) : (
+                  <button onClick={() => setCreatingView(true)} className={MENU_ITEM}>+ Create view</button>
+                )}
+              </span>
+            </span>
+          )}
+        </span>
         <span className="relative" data-popover="colvis">
           <button
             onClick={() => { setMenuState(null); setRowMenuId(null); setColMenuId(null); setFilterOpen(false); setSearchOpen(false); setColVisOpen((v) => !v); }}
@@ -3321,6 +3498,9 @@ export default function TableView({
             </div>
             <div className="flex-1 overflow-y-auto p-4">
               <div className="text-xs font-bold uppercase tracking-wider text-ink-soft">Activity</div>
+              {historyLoading && activity.length === 0 && history.length === 0 && (
+                <div className="py-6 text-center text-sm text-ink-soft">Loading…</div>
+              )}
               {activity.length === 0 ? (
                 <div className="py-6 text-center text-sm text-ink-soft">No changes yet — deleted rows show up here, with Undo.</div>
               ) : (
@@ -3329,9 +3509,11 @@ export default function TableView({
                     <li key={a.id} className="rounded-lg border border-line bg-[#f9f8f6] p-3.5">
                       <div className="flex items-center justify-between gap-2 text-sm font-semibold">
                         <span>{a.label}</span>
-                        {a.kind === "row_deleted" && (
+                        {a.kind === "row_deleted" && (a.restored ? (
+                          <span className="pill pill-grey shrink-0">Restored</span>
+                        ) : (
                           <button onClick={() => void restoreRow(a.id)} className="shrink-0 rounded-md bg-ink px-2.5 py-1 text-xs font-semibold text-white">Undo</button>
-                        )}
+                        ))}
                       </div>
                       <div className="mt-1 text-xs text-ink-soft">
                         {new Date(a.createdAt).toLocaleString("en-GB")}

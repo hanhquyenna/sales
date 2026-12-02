@@ -21,6 +21,10 @@ export default async function TablePage({ params }: { params: Promise<{ id: stri
   const rows: RowData[] = table.rows.map((r) => ({ id: r.id, position: r.position, data: JSON.parse(r.data) }));
   let columnState: unknown = {};
   try { columnState = JSON.parse(table.columnState || "{}"); } catch { columnState = {}; }
+  // LAND-33 (AUD-333): saved views ({ active, list }) — null when the
+  // table has never saved one; the client seeds its Default view then.
+  let savedViews: unknown = null;
+  try { savedViews = table.views ? JSON.parse(table.views) : null; } catch { savedViews = null; }
   // HubSpot sync state lives in the table's filters JSON (AUD-276:
   // every table can sync back, not just imported ones). Surface the
   // import origin (for the tooltip) and the last-sync record (for the
@@ -56,6 +60,7 @@ export default async function TablePage({ params }: { params: Promise<{ id: stri
       initialRows={rows}
       initialColumns={table.columns.map((c) => ({ id: c.id, actionKey: c.actionKey, label: c.label, config: c.config }))}
       initialColumnState={columnState}
+      initialViews={savedViews}
     />
   );
 }

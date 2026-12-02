@@ -221,6 +221,12 @@ model DataTable {
   // new cells; when false, a re-run overwrites existing results.
   runMode             String  @default("manual") // manual | automatic
   keepExistingResults Boolean @default(true)
+  // LAND-33 (AUD-333): saved table views, JSON { active, list } where each
+  // list item is { id, name, state: { colState, sortSpec, rowFilters,
+  // statusFilter } }. "" = never saved (the client seeds a single
+  // "Default view" from the table's columnState). The toolbar's view pill
+  // switches / creates / deletes these; there is no other views store.
+  views               String  @default("")
   sandboxOf   String        @default("") // when set, this table is a sandbox copy of the named table id
   favorite    Boolean       @default(false)
   // AUD-188/189/192 (HomeFiles slice): workbook description (details
