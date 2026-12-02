@@ -1,0 +1,219 @@
+import { prisma } from "@/lib/prisma";
+import { applyCredits, getBalance, rowEntityName, runReasonSuffix } from "@/lib/credits";
+import { ACTIONS, type ActionKey } from "@/lib/pricing";
+import {
+  DemoAdapter,
+  adapterFor,
+  findEmailWaterfallOrdered,
+  type PersonIdentity,
+  type SupplierResult,
+} from "@/lib/suppliers";
+import { createJob, finishJob, getWaterfall } from "@/lib/vendors";
+import { lookupCacheKey, findFirstEmail } from "@/lib/lookup-cache-key";
+import { splitPersonName } from "@/lib/names";
+import { writeBackRunResult } from "@/lib/store";
+import type { DataTable, TableColumn, TableRow } from "@prisma/client";
+
+// LAND-32: the per-cell run engine, extracted from POST
+// /api/tables/[id]/run so the manual route and the Auto-run helper
+// (lib/auto-run.ts) execute the IDENTICAL path — cache → waterfall →
+// ledger → row update — and an automatic run can never charge
+// differently from a manual one. The route maps the outcome onto its
+// historical response shapes; nothing about the charging, the cache
+// rules or the job lifecycle changed in the extraction.
+//
+// `autoRun: true` marks the run's traces as automatic: the Job payload
+// carries via: "auto-run" (History can name it) and the ledger reason
+// gains a trailing " · Auto-run" — appended AFTER the SP-20 suffix, so
+// Usage's label grouping (split on " - ") is untouched and the amounts
+// are the manual amounts to the cent.
+export type CellRunOutcome =
+  | {
+      ok: true;
+      result: SupplierResult & { cached?: boolean; sandbox?: boolean };
+      charged: number;
+      balance: number;
+      jobId: string | null;
+      errorNote?: string;
+    }
+  | { ok: false; status: number; error: string; balance?: number };
+
+export async function executeCellRun(args: {
+  wsId: string;
+  table: DataTable;
+  column: TableColumn;
+  row: TableRow;
+  sandbox?: boolean;
+  autoRun?: boolean;
+}): Promise<CellRunOutcome> {
+  const { wsId, table, column, row } = args;
+  const tableId = table.id;
+  const columnId = column.id;
+  const isSandbox = args.sandbox === true;
+  const autoMark = args.autoRun ? " · Auto-run" : "";
+
+  const def = ACTIONS[column.actionKey as ActionKey];
+  // AUD-271: Write with AI columns never run through this per-row
+  // path — they run as RouterJobs through the platform's AI runner.
+  if (column.actionKey === "ai_write") {
+    return {
+      ok: false,
+      status: 400,
+      error: "Write with AI columns run from the column's Run button — they are written in the background, not row by row here.",
+    };
+  }
+  const data = JSON.parse(row.data) as Record<string, any>;
+  // AUD-221: split the name with post-nominals stripped first (see the
+  // route's history) — the cache key is built by the shared helper
+  // (AUD-255) so the preview endpoint quotes exactly what a run charges.
+  const split = splitPersonName(data.person || data.name || "");
+  const identity: PersonIdentity = {
+    fullName: split.fullName,
+    firstName: split.firstName,
+    lastName: split.lastName,
+    domain: data.domain,
+    company: data.company,
+    linkedinUrl: data.linkedin,
+  };
+  // For verify_email the cache MUST be keyed on the email being verified.
+  const emailToVerify =
+    column.actionKey === "verify_email" ? (data.email || findFirstEmail(data)) : undefined;
+  const cacheKey = lookupCacheKey(column.actionKey, data, row.id);
+
+  // 1) Cache first - cached rows are charged the cached price and tagged CACHE.
+  // Sandbox runs bypass the cache entirely (fresh result, no charge, no write).
+  const cached = isSandbox ? null : await prisma.lookupCache.findUnique({
+    where: { workspaceId_cacheKey: { workspaceId: wsId, cacheKey } },
+  });
+  if (cached) {
+    const price = def.cachedCredits ?? def.credits;
+    const balance = await getBalance(wsId);
+    if (balance < price) return { ok: false, status: 402, error: "insufficient_credits", balance };
+    const payload = JSON.parse(cached.payload) as SupplierResult;
+    const newBalance = await prisma.$transaction(async (tx) => {
+      const b = await applyCredits(tx, wsId, -price, `${def.label} (cache) - row ${row.position + 1}${runReasonSuffix(table.name, rowEntityName(column.actionKey, data))}${autoMark}`);
+      data[`col_${columnId}`] = { ...payload, cached: true };
+      await tx.tableRow.update({ where: { id: row.id }, data: { data: JSON.stringify(data) } });
+      return b;
+    });
+    // AUD-287 Slice 3: a linked row's cached result writes back into
+    // its store record too — the store stays the richest copy.
+    await writeBackRunResult(wsId, data, column.actionKey, { ...payload, cached: true });
+    return { ok: true, result: { ...payload, cached: true }, charged: price, balance: newBalance, jobId: null };
+  }
+
+  // 2) Enqueue a Job, then process it in-process (v1 worker). The same Job
+  // queue can later be picked up by external agents.
+  const jobId = await createJob({
+    workspaceId: wsId,
+    type: column.actionKey,
+    payload: { tableId, columnId, rowId: row.id, sandbox: isSandbox, ...(args.autoRun ? { via: "auto-run" } : {}) },
+  });
+  await prisma.job.update({ where: { id: jobId }, data: { status: "running" } });
+  let result: SupplierResult;
+  // AUD-281: the vendor call must never escape as an uncaught 500 — that
+  // left the job orphaned in "running", the cell stuck on "Not run" and
+  // the user with no error. A vendor failure now fails the job with the
+  // error and returns a plain 500 at 0 charge.
+  try {
+    const order = await getWaterfall(column.actionKey);
+    // No vendor available (AUD-093): every vendor for this action is disabled
+    // in Admin (or the waterfall is empty). The run is refused at 0 charge -
+    // and the job must SAY so.
+    if (order.length === 0) {
+      await finishJob(jobId, { status: "failed", error: "No vendor available" });
+      result = { status: "not_found", payload: {}, supplier: "-", demo: false, costUsd: 0 };
+      data[`col_${columnId}`] = result;
+      await prisma.tableRow.update({ where: { id: row.id }, data: { data: JSON.stringify(data) } });
+      const balance = await getBalance(wsId);
+      return { ok: true, result, charged: 0, balance, jobId, errorNote: "no_vendor_available" };
+    }
+    switch (column.actionKey) {
+      case "find_email":
+        result = await findEmailWaterfallOrdered(order, identity);
+        break;
+      case "verify_email": {
+        const email = emailToVerify;
+        if (!email) {
+          result = { status: "not_found", payload: {}, supplier: "-", demo: false, costUsd: 0 };
+          break;
+        }
+        result = await adapterFor(order[0] ?? "MillionVerifier").verifyEmail(email);
+        break;
+      }
+      case "enrich_person":
+        result = await adapterFor(order[0] ?? "People Data Labs").enrichPerson(identity);
+        break;
+      case "enrich_company":
+        result = await adapterFor(order[0] ?? "People Data Labs").enrichCompany(data.domain || data.company || "");
+        break;
+      default:
+        result = await DemoAdapter.enrichPerson(identity);
+    }
+  } catch (err) {
+    console.error("run-cell: vendor call failed", err);
+    await finishJob(jobId, { status: "failed", error: err instanceof Error ? err.message : "vendor call failed" });
+    return {
+      ok: false,
+      status: 500,
+      error: "The run failed before any vendor answered — nothing was charged. Please try again.",
+    };
+  }
+  // Truthful lifecycle (AUD-093): a run that produced no result is a
+  // failed job with an error, never a silent "done".
+  if (result.status === "not_found") {
+    await finishJob(jobId, {
+      status: "failed",
+      vendor: result.supplier,
+      costUsd: result.costUsd,
+      error: "No results",
+    });
+  } else {
+    await finishJob(jobId, {
+      status: "done",
+      vendor: result.supplier,
+      costUsd: result.costUsd,
+    });
+  }
+
+  // Charge only on a billable outcome (Clay rule: no charge when an
+  // enrichment returns no result). Sandbox runs are never charged.
+  const billable = result.status === "found" || result.status === "verified" || result.status === "invalid" || result.status === "done";
+  const price = isSandbox ? 0 : billable ? def.credits : 0;
+  if (isSandbox) result = { ...result, sandbox: true };
+  const balance = await getBalance(wsId);
+  if (price > 0 && balance < price) {
+    return { ok: false, status: 402, error: "insufficient_credits", balance };
+  }
+
+  const newBalance = await prisma.$transaction(async (tx) => {
+    let b = balance;
+    if (price > 0) {
+      b = await applyCredits(tx, wsId, -price, `${def.label} - row ${row.position + 1}${runReasonSuffix(table.name, rowEntityName(column.actionKey, data))}${autoMark}`);
+    }
+    data[`col_${columnId}`] = result;
+    await tx.tableRow.update({ where: { id: row.id }, data: { data: JSON.stringify(data) } });
+    if (billable && !isSandbox) {
+      await tx.lookupCache.upsert({
+        where: { workspaceId_cacheKey: { workspaceId: wsId, cacheKey } },
+        create: {
+          workspaceId: wsId,
+          cacheKey,
+          payload: JSON.stringify(result),
+          supplier: result.supplier,
+          costUsd: result.costUsd,
+        },
+        update: { payload: JSON.stringify(result), supplier: result.supplier, costUsd: result.costUsd },
+      });
+    }
+    return b;
+  });
+
+  // AUD-287 Slice 3: a linked row's result writes back into its store
+  // record — the store stays the richest copy. Best-effort: the run
+  // already charged and wrote the row; a failed write-back never
+  // rewinds it. Sandbox runs never write back.
+  if (!isSandbox) await writeBackRunResult(wsId, data, column.actionKey, result);
+
+  return { ok: true, result, charged: price, balance: newBalance, jobId };
+}

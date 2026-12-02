@@ -4,6 +4,7 @@ import { getCurrentWorkspace } from "@/lib/auth";
 import { createJob, finishJob } from "@/lib/vendors";
 import { computeAppendPlan } from "@/lib/find-append";
 import { mergeStoredSetup, withSetupLimits } from "@/lib/find-setup";
+import { autoRunNewRows } from "@/lib/auto-run";
 
 // AUD-218: Find "Save to existing table" — appends the current find's
 // preview rows to a table the workspace already has, instead of creating
@@ -80,5 +81,18 @@ export async function POST(req: Request) {
     await tx.workspace.update({ where: { id: wsId }, data: { searchUsed: { increment: kept.length } } });
   });
   await finishJob(jobId, { status: "done", vendor: "Icypeas", costUsd: kind === "people" ? 0.0007 * kept.length : 0.0004 * kept.length });
-  return NextResponse.json({ tableId: target.id, tableName: target.name, added: kept.length, skipped, charged: 0, jobId });
+  // LAND-32: appended records are new records — in an Automatic table
+  // their action columns run now (Clay's Auto-run), at the manual
+  // prices. The save itself stays free (SP-07); only the column runs
+  // charge, and the summary rides the response so the client can say
+  // exactly what ran and what it cost.
+  const newRows = await prisma.tableRow.findMany({
+    where: { tableId: target.id, position: { gt: maxPos } },
+    select: { id: true },
+  });
+  const autoRun = await autoRunNewRows(wsId, target.id, newRows.map((r) => r.id)).catch((e) => {
+    console.error("auto-run after find append failed", e);
+    return null;
+  });
+  return NextResponse.json({ tableId: target.id, tableName: target.name, added: kept.length, skipped, charged: 0, jobId, autoRun });
 }

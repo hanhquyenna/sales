@@ -211,6 +211,16 @@ model DataTable {
   sourceType  String // companies | people | import | demo
   filters     String        @default("{}") // JSON
   columnState String        @default("{}") // JSON: table-view column list/order/hidden/pinned/labels
+  // LAND-32 (owner correction 2 Dec: match Clay): Clay's per-table
+  // Auto-run. "manual" = columns run only when the user presses ▶;
+  // "automatic" = cells run when new records are added (and ai_write
+  // columns re-run on config change). Existing tables keep "manual";
+  // find/import/blank creations set "automatic" in their routes (Clay
+  // creates tables with Auto-run ON). keepExistingResults is Clay's
+  // second toggle: when true, auto-runs touch only errored, empty or
+  // new cells; when false, a re-run overwrites existing results.
+  runMode             String  @default("manual") // manual | automatic
+  keepExistingResults Boolean @default(true)
   sandboxOf   String        @default("") // when set, this table is a sandbox copy of the named table id
   favorite    Boolean       @default(false)
   // AUD-188/189/192 (HomeFiles slice): workbook description (details

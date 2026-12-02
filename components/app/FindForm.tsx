@@ -1495,7 +1495,9 @@ export default function FindForm({ kind, variant = "standard", rerunTableId, fro
         if (actionKey === "ai_write") {
           const cr = await fetch(`/api/tables/${tableId}/columns`, {
             method: "POST", headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ actionKey, config: { brief: AI_SUMMARY_BRIEF, mode: "snippet" } }),
+            // LAND-32: this flow runs the column itself below — the
+            // column-add auto-run must not run it a second time.
+            body: JSON.stringify({ actionKey, config: { brief: AI_SUMMARY_BRIEF, mode: "snippet" }, suppressAutoRun: true }),
           });
           const cj = await cr.json().catch(() => ({}));
           const aiColumnId = cj.column?.id as string | undefined;
@@ -1513,7 +1515,8 @@ export default function FindForm({ kind, variant = "standard", rerunTableId, fro
         }
         const cr = await fetch(`/api/tables/${tableId}/columns`, {
           method: "POST", headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ actionKey }),
+          // LAND-32: suppressAutoRun — this loop runs the cells itself.
+          body: JSON.stringify({ actionKey, suppressAutoRun: true }),
         });
         const cj = await cr.json().catch(() => ({}));
         const columnId = cj.column?.id as string | undefined;
@@ -1670,6 +1673,15 @@ export default function FindForm({ kind, variant = "standard", rerunTableId, fro
       setPreviewingId(null);
     }
   }
+  // LAND-32: when the destination table is Automatic, the append /
+  // replace routes run the new rows' action columns and report it in
+  // `autoRun` — the toast must say so (no silent charging, ever).
+  function autoRunNote(autoRun?: { ran?: number; charged?: number; stopped?: string } | null): string {
+    if (!autoRun || !(autoRun.ran && autoRun.ran > 0)) return "";
+    const charged = autoRun.charged ?? 0;
+    return ` Auto-run: ${autoRun.ran} ${autoRun.ran === 1 ? "cell" : "cells"} ran — ${charged > 0 ? `charged ${fmtCredits(charged)} ${creditWord(charged)}` : "free"}${autoRun.stopped === "insufficient_credits" ? " · stopped early: out of credits" : ""}.`;
+  }
+
   // AUD-317: the Apply button of Clay's Add/Replace menu. Add appends
   // through the AUD-218 route (identity dedupe, free) flagged as a
   // re-run so the selection uses the setup's limits and the edited
@@ -1686,10 +1698,10 @@ export default function FindForm({ kind, variant = "standard", rerunTableId, fro
           method: "POST", headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ kind, tableId: rerunTable.id, filters, limit, perCompany, rerun: true }),
         });
-        const data = (await res.json().catch(() => ({}))) as { added?: number; skipped?: number; message?: string };
+        const data = (await res.json().catch(() => ({}))) as { added?: number; skipped?: number; message?: string; autoRun?: { ran?: number; charged?: number; stopped?: string } | null };
         if (!res.ok) { push("Could not add the results", data.message || "Something went wrong — the table was not changed."); return; }
         if ((data.added ?? 0) > 0) {
-          push("Results added", `${data.added} new ${data.added === 1 ? "row" : "rows"} added to “${rerunTable.name}” · ${data.skipped ?? 0} already in the table — skipped · Free`);
+          push("Results added", `${data.added} new ${data.added === 1 ? "row" : "rows"} added to “${rerunTable.name}” · ${data.skipped ?? 0} already in the table — skipped · Free.${autoRunNote(data.autoRun)}`);
         } else {
           push("Nothing new to add", `All ${data.skipped ?? 0} matching rows are already in “${rerunTable.name}”.`);
         }
@@ -1699,9 +1711,9 @@ export default function FindForm({ kind, variant = "standard", rerunTableId, fro
           method: "POST", headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ kind, tableId: rerunTable.id, filters, limit, perCompany }),
         });
-        const data = (await res.json().catch(() => ({}))) as { rows?: number; replaced?: number; message?: string };
+        const data = (await res.json().catch(() => ({}))) as { rows?: number; replaced?: number; message?: string; autoRun?: { ran?: number; charged?: number; stopped?: string } | null };
         if (!res.ok) { push("Could not replace the results", data.message || "Something went wrong — the table was not changed."); return; }
-        push("Table updated", `“${rerunTable.name}” now holds the ${data.rows ?? 0} ${(data.rows ?? 0) === 1 ? "result" : "results"} matching the latest filters — the ${data.replaced ?? 0} previous ${(data.replaced ?? 0) === 1 ? "row was" : "rows were"} replaced · Free`);
+        push("Table updated", `“${rerunTable.name}” now holds the ${data.rows ?? 0} ${(data.rows ?? 0) === 1 ? "result" : "results"} matching the latest filters — the ${data.replaced ?? 0} previous ${(data.replaced ?? 0) === 1 ? "row was" : "rows were"} replaced · Free.${autoRunNote(data.autoRun)}`);
         router.push(`/app/tables/${rerunTable.id}`);
       }
     } catch {
@@ -1726,7 +1738,7 @@ export default function FindForm({ kind, variant = "standard", rerunTableId, fro
     if (j.added === 0) {
       push("Already in this table", `All ${j.skipped} ${j.skipped === 1 ? "row is" : "rows are"} already in “${tableName}”. Nothing was added.`);
     } else {
-      push("Rows saved", `Added ${j.added} ${j.added === 1 ? "row" : "rows"} to “${tableName}”${j.skipped > 0 ? ` (${j.skipped} duplicate ${j.skipped === 1 ? "row" : "rows"} skipped)` : ""}. Saving is free.`);
+      push("Rows saved", `Added ${j.added} ${j.added === 1 ? "row" : "rows"} to “${tableName}”${j.skipped > 0 ? ` (${j.skipped} duplicate ${j.skipped === 1 ? "row" : "rows"} skipped)` : ""}. Saving is free.${autoRunNote(j.autoRun)}`);
     }
     router.push(`/app/tables/${j.tableId}`);
     router.refresh();

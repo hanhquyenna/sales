@@ -20,6 +20,10 @@ export async function POST(_req: Request, { params }: { params: Promise<{ id: st
       sourceType: src.sourceType,
       filters: src.filters,
       columnState: src.columnState,
+      // LAND-32: a duplicate is a copy — it keeps the source's
+      // run mode and Keep existing results setting.
+      runMode: src.runMode,
+      keepExistingResults: src.keepExistingResults,
       favorite: false,
       description: src.description,
       tags: src.tags,

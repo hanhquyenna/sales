@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { getCurrentWorkspace } from "@/lib/auth";
 import { ACTIONS, type ActionKey } from "@/lib/pricing";
 import { parseAiWriteConfig } from "@/lib/ai-write";
+import { autoRunNewColumn, autoRunColumnConfigChange } from "@/lib/auto-run";
 
 async function ownTable(wsId: string, tableId: string) {
   return prisma.dataTable.findFirst({ where: { id: tableId, workspaceId: wsId } });
@@ -68,7 +69,19 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   const column = await prisma.tableColumn.create({
     data: { tableId: id, actionKey: def.key, label: def.label, config },
   });
-  return NextResponse.json({ column });
+  // LAND-32: a new column's cells are new cells — in an Automatic
+  // table they run (Clay's Auto-run). The Find save flow opts out
+  // (suppressAutoRun): it creates the save panel's columns on a
+  // just-created table and runs them itself, cell by cell, quoting
+  // the total before it starts — a second run here would double the
+  // charge (the re-run would hit the cache at the cached price).
+  const autoRun = body.suppressAutoRun === true
+    ? null
+    : await autoRunNewColumn(ctx.workspace.id, id, column.id).catch((e) => {
+        console.error("auto-run after column add failed", e);
+        return null;
+      });
+  return NextResponse.json({ column, autoRun });
 }
 
 // Rename an action column (base-column labels live in the table's
@@ -92,17 +105,30 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
   }
   const existing = await prisma.tableColumn.findFirst({ where: { id: body.columnId, tableId: id } });
   if (!existing) return NextResponse.json({ error: "column not found" }, { status: 404 });
+  const nextConfig = hasConfig && existing.actionKey === "ai_write"
+    ? JSON.stringify(parseAiWriteConfig(JSON.stringify(body.config)))
+    : existing.config;
   const column = await prisma.tableColumn.updateMany({
     where: { id: body.columnId, tableId: id },
     data: {
       ...(hasLabel ? { label: body.label.trim() } : {}),
-      ...(hasConfig
-        ? { config: existing.actionKey === "ai_write" ? JSON.stringify(parseAiWriteConfig(JSON.stringify(body.config))) : existing.config }
-        : {}),
+      ...(hasConfig ? { config: nextConfig } : {}),
     },
   });
   if (column.count === 0) return NextResponse.json({ error: "column not found" }, { status: 404 });
-  return NextResponse.json({ ok: true });
+  // LAND-32: a Write with AI column whose config actually changed has
+  // new dependencies — in an Automatic table its cells re-run (Clay:
+  // "Columns won't re-run when configurations change" is what turning
+  // Auto-run OFF means). The helper scopes the re-run by the table's
+  // Keep existing results setting and no-ops when the column has
+  // never produced a result (a first-time setup is not a re-run).
+  const autoRun = hasConfig && existing.actionKey === "ai_write" && nextConfig !== existing.config
+    ? await autoRunColumnConfigChange(ctx.workspace.id, id, body.columnId).catch((e) => {
+        console.error("auto-run after column config change failed", e);
+        return null;
+      })
+    : null;
+  return NextResponse.json({ ok: true, autoRun });
 }
 
 // Delete a column: an action column (its TableColumn row plus the per-row

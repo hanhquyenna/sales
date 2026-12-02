@@ -52,7 +52,7 @@ export default async function TablePage({ params }: { params: Promise<{ id: stri
       : null;
   return (
     <TableView
-      table={{ id: table.id, name: table.name, sourceType: table.sourceType, sandboxOf: table.sandboxOf, hubspot, hubspotConnected, findKind }}
+      table={{ id: table.id, name: table.name, sourceType: table.sourceType, sandboxOf: table.sandboxOf, hubspot, hubspotConnected, findKind, runMode: table.runMode, keepExistingResults: table.keepExistingResults }}
       initialRows={rows}
       initialColumns={table.columns.map((c) => ({ id: c.id, actionKey: c.actionKey, label: c.label, config: c.config }))}
       initialColumnState={columnState}

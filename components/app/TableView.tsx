@@ -184,7 +184,7 @@ function AiWriteConfigModal({ tableId, col, baseKeys, onClose, onSaved }: {
   col: ColDef;
   baseKeys: string[];
   onClose: () => void;
-  onSaved: (config: AiWriteConfig) => void;
+  onSaved: (config: AiWriteConfig, autoRun?: { ran?: number; charged?: number } | null) => void;
 }) {
   const [cfg, setCfg] = useState<AiWriteConfig>(() => parseAiWriteConfig(col.config));
   const [hub, setHub] = useState<{ sections: Array<{ title: string; hasContent: boolean }>; files: Array<{ name: string; hasContent: boolean }> } | null>(null);
@@ -215,7 +215,7 @@ function AiWriteConfigModal({ tableId, col, baseKeys, onClose, onSaved }: {
     const j = await res.json().catch(() => ({}));
     setSaving(false);
     if (!res.ok) { setError(j.error || "Could not save the setup."); return; }
-    onSaved(cfg);
+    onSaved(cfg, j.autoRun ?? null);
   }
 
   const hubRow = (label: string, status: string, on: boolean, set: (v: boolean) => void) => (
@@ -424,6 +424,9 @@ export default function TableView({
 }: {
   table: {
     id: string; name: string; sourceType: string; sandboxOf?: string;
+    // LAND-32: Clay's per-table Auto-run settings (run-mode popover).
+    runMode?: string;
+    keepExistingResults?: boolean;
     hubspot?: { listName: string; lastSyncAt: string | null; lastSyncUpdated: number | null; lastSyncCreated: number | null };
     hubspotConnected?: boolean;
     // AUD-317: set when this table was created from a Find and still
@@ -545,6 +548,34 @@ export default function TableView({
   const [sandbox, setSandbox] = useState(isSandboxCopy);
   const [sandboxWelcome, setSandboxWelcome] = useState(false);
   const [sandboxBusy, setSandboxBusy] = useState(false);
+  // LAND-32: Clay's Auto-run — the run-mode popover's two toggles
+  // (Auto-run + Keep existing results), persisted per table through
+  // PATCH /api/tables/[id]. Turning Auto-run OFF goes through Clay's
+  // confirmation dialog ("Turn off auto-run?"); turning it on applies
+  // at once, like Clay's popover checkbox.
+  const [runMode, setRunModeState] = useState<"manual" | "automatic">(table.runMode === "automatic" ? "automatic" : "manual");
+  const [keepExisting, setKeepExisting] = useState<boolean>(table.keepExistingResults !== false);
+  const [turnOffAutoRun, setTurnOffAutoRun] = useState(false);
+  const [runModeBusy, setRunModeBusy] = useState(false);
+  async function saveRunSettings(next: { runMode?: "manual" | "automatic"; keepExistingResults?: boolean }): Promise<boolean> {
+    if (runModeBusy) return false;
+    setRunModeBusy(true);
+    try {
+      const res = await fetch(`/api/tables/${table.id}`, {
+        method: "PATCH", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(next),
+      });
+      if (!res.ok) { push("Could not save run settings", ""); return false; }
+      if (next.runMode) setRunModeState(next.runMode);
+      if (typeof next.keepExistingResults === "boolean") setKeepExisting(next.keepExistingResults);
+      return true;
+    } catch {
+      push("Could not save run settings", "");
+      return false;
+    } finally {
+      setRunModeBusy(false);
+    }
+  }
   // HubSpot sync-back state (AUD-276: every table can sync — the
   // button shows whenever the workspace has a HubSpot connection; the
   // last-sync line is live state written by the sync route, never
@@ -918,6 +949,21 @@ export default function TableView({
     setRows((rs) => rs.map((r) => (r.id === rowId ? { ...r, data: j.row.data } : r)));
   }
 
+  // LAND-32: an Automatic table runs a new row's cells on the server;
+  // the response says what ran — toast it and pull the results in, so
+  // an automatic charge is never silent.
+  function noteAutoRun(j: { autoRun?: { ran?: number; charged?: number; stopped?: string } | null }) {
+    const a = j.autoRun;
+    if (!a || !(a.ran && a.ran > 0)) return;
+    push(
+      "Auto-run",
+      `${a.ran} ${a.ran === 1 ? "cell" : "cells"} ran automatically — ${a.charged && a.charged > 0 ? `charged ${fmtCredits(a.charged)} ${creditWord(a.charged)}` : "free"}${a.stopped === "insufficient_credits" ? " · stopped early: out of credits" : ""}.`,
+    );
+    refreshBalance();
+    void refreshRows();
+    router.refresh();
+  }
+
   async function addRow() {
     const res = await fetch(`/api/tables/${table.id}/rows`, {
       method: "POST", headers: { "Content-Type": "application/json" },
@@ -928,6 +974,7 @@ export default function TableView({
     const newRow: RowData = { id: j.row.id, position: j.row.position, data: j.row.data };
     setRows((rs) => renumber([...rs, newRow]));
     if (baseKeys.length > 0) startEdit(newRow, baseKeys[0]);
+    noteAutoRun(j);
   }
 
   // SP-01: the row menu and the cell menu open the in-app confirm
@@ -1066,6 +1113,7 @@ export default function TableView({
     const newRow: RowData = { id: j.row.id, position: j.row.position, data: j.row.data };
     setRows((rs) => { const next = [...rs]; next.splice(row.position + 1, 0, newRow); return renumber(next); });
     if (baseKeys.length > 0) startEdit(newRow, baseKeys[0]);
+    noteAutoRun(j);
   }
 
   // AUD-255: ask the preview endpoint how many of the rows about to run
@@ -1683,6 +1731,18 @@ export default function TableView({
     // column (probe7). Sculptor suggestion cards pass keepToolsOpen: they
     // open the panel deliberately after adding.
     if (!opts?.keepToolsOpen) setToolsOpen(false);
+    // LAND-32: on an Automatic table the new column's cells already
+    // ran on the server — the toast says so instead of pointing at ▶.
+    if (j.autoRun && j.autoRun.ran > 0) {
+      push(
+        `Added column “${def.label}”`,
+        `Auto-run: ${j.autoRun.ran} ${j.autoRun.ran === 1 ? "cell" : "cells"} ran — ${j.autoRun.charged > 0 ? `charged ${fmtCredits(j.autoRun.charged)} ${creditWord(j.autoRun.charged)}` : "free"}${j.autoRun.stopped === "insufficient_credits" ? " · stopped early: out of credits" : ""}.`,
+      );
+      refreshBalance();
+      void refreshRows();
+      router.refresh();
+      return;
+    }
     push(`Added column “${def.label}”`, def.credits === 0 ? "Free. Press ▶ at the top of the column to run it." : `${fmtCredits(def.credits)} ${creditWord(def.credits)}/row. Press ▶ at the top of the column to run it.`);
   }
 
@@ -1886,6 +1946,7 @@ export default function TableView({
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return;
       if (tableDialog) { if (!tableDialogBusy) setTableDialog(null); }
+      else if (turnOffAutoRun) setTurnOffAutoRun(false);
       else if (runConfirm) setRunConfirm(null);
       else if (cellDetail) setCellDetail(null);
       else if (aiConfigCol) setAiConfigCol(null);
@@ -1898,7 +1959,7 @@ export default function TableView({
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, [tableDialog, tableDialogBusy, runConfirm, cellDetail, aiConfigCol, upgradeType, placingUpgrade, toolsOpen, sculptorOpen, historyOpen, sandboxWelcome, reviewOpen]);
+  }, [tableDialog, tableDialogBusy, turnOffAutoRun, runConfirm, cellDetail, aiConfigCol, upgradeType, placingUpgrade, toolsOpen, sculptorOpen, historyOpen, sandboxWelcome, reviewOpen]);
   const [rejections, setRejections] = useState<Array<{ person: string; reason: string }>>([]);
   // Hub-input Slice 3: the booking dialog is the registry confirm /
   // gap-fill screen (brief §4.3). It re-reads the Hub on every open
@@ -2186,15 +2247,53 @@ export default function TableView({
         <span className="relative" data-popover="runmode">
           <button
             onClick={() => toggleMenu("runmode")}
-            title="Run mode - columns run only when you press ▶"
+            title={runMode === "automatic" ? "Run mode — Auto-run is on: new rows run automatically" : "Run mode — columns run only when you press ▶"}
             className="rounded-md border border-line bg-white px-2.5 py-1 hover:bg-[#f7f7f5]"
-          >↻ Manual ▾</button>
+          >↻ {runMode === "automatic" ? "Automatic" : "Manual"} ▾</button>
           {menu === "runmode" && (
-            <span className={`absolute left-0 top-9 z-50 block w-72 ${MENU_PANEL}`}>
-              <button onClick={() => setMenuState(null)} className="block w-full rounded-md px-3 py-2 text-left text-sm hover:bg-cream">
-                ✓ Manual
-                <span className="block text-xs font-normal text-ink-soft">Runs only when you press ▶</span>
-              </button>
+            <span className={`absolute left-0 top-9 z-50 block w-80 ${MENU_PANEL}`}>
+              {/* LAND-32: Clay's Auto-run popover, verbatim from the
+                  live traces (people save walk Step 7): two toggles.
+                  Auto-run unchecked → Clay's "Turn off auto-run?"
+                  dialog; checked → applies at once. */}
+              <label className="flex cursor-pointer items-start gap-2.5 rounded-md px-3 py-2 hover:bg-cream">
+                <input
+                  type="checkbox"
+                  checked={runMode === "automatic"}
+                  disabled={isSandboxCopy || runModeBusy}
+                  onChange={(e) => {
+                    if (e.target.checked) {
+                      void saveRunSettings({ runMode: "automatic" }).then((ok) => {
+                        if (ok) push("Auto-run on", "New rows will run automatically — charged at the usual per-row prices.");
+                      });
+                    } else {
+                      setMenuState(null);
+                      setTurnOffAutoRun(true);
+                    }
+                  }}
+                  className="mt-0.5 shrink-0"
+                />
+                <span className="text-sm font-medium">
+                  Auto-run
+                  <span className="block text-xs font-normal text-ink-soft">Automatically run cells in this table when their dependencies change or when new records are added.</span>
+                </span>
+              </label>
+              <label className="flex cursor-pointer items-start gap-2.5 rounded-md px-3 py-2 hover:bg-cream">
+                <input
+                  type="checkbox"
+                  checked={keepExisting}
+                  disabled={isSandboxCopy || runModeBusy}
+                  onChange={(e) => { void saveRunSettings({ keepExistingResults: e.target.checked }); }}
+                  className="mt-0.5 shrink-0"
+                />
+                <span className="text-sm font-medium">
+                  Keep existing results
+                  <span className="block text-xs font-normal text-ink-soft">Only errored, empty, or new cells will run.</span>
+                </span>
+              </label>
+              {isSandboxCopy && (
+                <span className="block px-3 py-2 text-xs text-ink-soft">Sandbox copies don&apos;t run automatically — runs here are free tests.</span>
+              )}
             </span>
           )}
         </span>
@@ -2952,16 +3051,52 @@ export default function TableView({
           col={aiConfigCol}
           baseKeys={baseKeys}
           onClose={() => setAiConfigCol(null)}
-          onSaved={(config) => {
+          onSaved={(config, autoRun) => {
             const saved = JSON.stringify(config);
             setColumns((cs) => cs.map((c) => (c.id === aiConfigCol.id ? { ...c, config: saved } : c)));
             setAiConfigCol(null);
-            push("Writing setup saved", config.brief.trim() ? "Press ▶ at the top of the column to write the rows." : "Add a brief before running this column.");
+            // LAND-32: on an Automatic table a changed setup re-runs
+            // the column on the server — say so, and pull the new
+            // texts in when they've had a moment to land.
+            if (autoRun && autoRun.ran && autoRun.ran > 0) {
+              push("Writing setup saved", `Auto-run: re-writing ${autoRun.ran} ${autoRun.ran === 1 ? "cell" : "cells"} with the new setup — free.`);
+              window.setTimeout(() => { void refreshRows(); }, 5000);
+            } else {
+              push("Writing setup saved", config.brief.trim() ? "Press ▶ at the top of the column to write the rows." : "Add a brief before running this column.");
+            }
           }}
         />
       )}
 
       {/* Cost preview - shown before any column run charges credits (F11) */}
+      {turnOffAutoRun && (
+        <div className="fixed inset-0 z-[80] flex items-center justify-center p-4">
+          <div className="absolute inset-0 bg-ink/40" onClick={() => setTurnOffAutoRun(false)} />
+          <div className="relative w-full max-w-md rounded-2xl bg-white p-5 shadow-2xl">
+            {/* LAND-32: Clay's dialog, verbatim from the live traces. */}
+            <div className="text-lg font-bold">Turn off auto-run?</div>
+            <div className="mt-3 text-sm">When auto-run is off:</div>
+            <ul className="mt-1 list-disc space-y-1 pl-5 text-sm">
+              <li>New rows won&apos;t run automatically.</li>
+              <li>Columns won&apos;t re-run when configurations change.</li>
+            </ul>
+            <div className="mt-5 flex gap-2">
+              <button
+                onClick={async () => {
+                  const ok = await saveRunSettings({ runMode: "manual" });
+                  if (ok) {
+                    setTurnOffAutoRun(false);
+                    push("Auto-run off", "Columns now run only when you press ▶.");
+                  }
+                }}
+                disabled={runModeBusy}
+                className="flex-1 rounded-md bg-accent px-4 py-2 font-medium text-white hover:bg-accent-dark"
+              >Turn off auto-run</button>
+              <button onClick={() => setTurnOffAutoRun(false)} className="rounded-md border border-line bg-white px-4 py-2 font-medium">Cancel</button>
+            </div>
+          </div>
+        </div>
+      )}
       {runConfirm && (
         <div className="fixed inset-0 z-[80] flex items-center justify-center p-4">
           <div className="absolute inset-0 bg-ink/40" onClick={() => setRunConfirm(null)} />

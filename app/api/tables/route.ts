@@ -48,6 +48,10 @@ export async function POST(req: Request) {
       name: String(name || "Untitled table"),
       sourceType: String(sourceType || "import"),
       filters: "{}",
+      // LAND-32: Clay creates tables with Auto-run ON — a new table
+      // is born Automatic; the user can turn it off from the run-mode
+      // popover (with Clay's confirmation dialog).
+      runMode: "automatic",
       // AUD-188: "+ New → Folder" can hold a workbook created inside it.
       ...(typeof folderId === "string" && folderId.trim() ? { folderId: folderId.trim() } : {}),
     },

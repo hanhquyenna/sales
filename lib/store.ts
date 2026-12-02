@@ -352,6 +352,19 @@ export async function sendRecordsToTable(
     await prisma.tableRow.createMany({
       data: kept.map((row, i) => ({ tableId: target.id, position: maxPos + 1 + i, data: JSON.stringify(row) })),
     });
+    // LAND-32: records sent into an EXISTING Automatic table are new
+    // records — their action columns run (Clay's Auto-run). Dynamic
+    // import: lib/auto-run reaches lib/run-cell, which reaches this
+    // module for write-backs; a static import would close the cycle.
+    const newRows = await prisma.tableRow.findMany({
+      where: { tableId: target.id, position: { gt: maxPos } },
+      select: { id: true },
+    });
+    const { autoRunNewRows } = await import("@/lib/auto-run");
+    await autoRunNewRows(wsId, target.id, newRows.map((r) => r.id)).catch((e) => {
+      console.error("auto-run after store send failed", e);
+      return null;
+    });
   }
   return { tableId: target.id, tableName: target.name, added: kept.length, skipped: rows.length - kept.length, charged: 0 };
 }

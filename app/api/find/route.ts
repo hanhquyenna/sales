@@ -52,6 +52,12 @@ export async function POST(req: Request) {
         workspaceId: wsId,
         name: tableName,
         sourceType: kind === "people" ? "people" : "companies",
+        // LAND-32: Clay creates tables with Auto-run ON (workflow
+        // trace Step 4) — a find-created table is born Automatic. The
+        // save panel's own columns still run through the client's
+        // create flow (it suppresses the column-add auto-run and runs
+        // them itself, quoting the total first).
+        runMode: "automatic",
         // AUD-317: the stored setup carries the result limits too, so
         // reopening this table's Find setup shows the numbers it was
         // created with (Clay reopens Total / People per company).

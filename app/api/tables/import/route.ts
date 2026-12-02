@@ -124,6 +124,8 @@ export async function POST(req: Request) {
           name: String(name || `${src.name} (import)`),
           sourceType: "import",
           filters: JSON.stringify({ importedFrom: src.id }),
+          // LAND-32: Clay creates tables with Auto-run ON.
+          runMode: "automatic",
         },
       });
       await tx.tableRow.createMany({
@@ -187,6 +189,8 @@ export async function POST(req: Request) {
             hubspotListName: listName,
             hubspotConnectionId: conn.id,
           }),
+          // LAND-32: Clay creates tables with Auto-run ON.
+          runMode: "automatic",
         },
       });
       if (kept.length > 0) {
@@ -264,6 +268,8 @@ export async function POST(req: Request) {
         name: String(name || "CSV import"),
         sourceType: "import",
         filters: JSON.stringify({ importedFrom: "csv" }),
+        // LAND-32: Clay creates tables with Auto-run ON.
+        runMode: "automatic",
       },
     });
     if (kept.length > 0) {

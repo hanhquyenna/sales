@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getCurrentWorkspace } from "@/lib/auth";
+import { autoRunNewRows } from "@/lib/auto-run";
 
 // Row-level CRUD for one table (Clay parity: rows are real, editable
 // data - add a row, edit a cell inline, delete a row from its menu).
@@ -82,7 +83,16 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
       },
     });
   });
-  return NextResponse.json({ row: { id: row.id, position: row.position, data: JSON.parse(row.data) } });
+  // LAND-32: a new record in an Automatic table runs its action
+  // columns (Clay's Auto-run). The summary rides the response so the
+  // grid can say what ran and what it charged — never silent. A
+  // failure here must not fail the row add itself; the row exists and
+  // its cells can still be run manually.
+  const autoRun = await autoRunNewRows(ctx.workspace.id, tableId, [row.id]).catch((e) => {
+    console.error("auto-run after row add failed", e);
+    return null;
+  });
+  return NextResponse.json({ row: { id: row.id, position: row.position, data: JSON.parse(row.data) }, autoRun });
 }
 
 // Edit a row's base fields (inline cell editing sends one field at a

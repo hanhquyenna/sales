@@ -5,6 +5,7 @@ import { createJob, finishJob } from "@/lib/vendors";
 import { selectFindRows } from "@/lib/demo";
 import { resolveTableKind, tableKindForFind } from "@/lib/table-kind";
 import { mergeStoredSetup, withSetupLimits } from "@/lib/find-setup";
+import { autoRunNewRows } from "@/lib/auto-run";
 
 // AUD-317 (land-24): Find re-run "Replace existing results in table" —
 // Clay's second Apply choice: delete all results already in the table,
@@ -68,5 +69,17 @@ export async function POST(req: Request) {
     await tx.workspace.update({ where: { id: wsId }, data: { searchUsed: { increment: rows.length } } });
   });
   await finishJob(jobId, { status: "done", vendor: "Icypeas", costUsd: findKind === "people" ? 0.0007 * rows.length : 0.0004 * rows.length });
-  return NextResponse.json({ tableId: target.id, tableName: target.name, replaced, rows: rows.length, charged: 0, jobId });
+  // LAND-32: the replacement rows are new records — in an Automatic
+  // table their action columns run now (Clay's Auto-run), at the
+  // manual prices. The replace itself stays free (SP-07); only the
+  // column runs charge, and the summary rides the response.
+  const newRows = await prisma.tableRow.findMany({
+    where: { tableId: target.id },
+    select: { id: true },
+  });
+  const autoRun = await autoRunNewRows(wsId, target.id, newRows.map((r) => r.id)).catch((e) => {
+    console.error("auto-run after find replace failed", e);
+    return null;
+  });
+  return NextResponse.json({ tableId: target.id, tableName: target.name, replaced, rows: rows.length, charged: 0, jobId, autoRun });
 }
