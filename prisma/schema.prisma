@@ -122,6 +122,7 @@ model Workspace {
   createdAt      DateTime       @default(now())
   tables         DataTable[]
   savedFunctions SavedFunction[]
+  resultReports  ResultReport[]
   folders        Folder[]
   ledger         CreditLedger[]
   subscription   Subscription?
@@ -299,6 +300,43 @@ model SavedFunction {
   config      String    @default("{}") // JSON — the source column's config verbatim
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
+}
+
+// LAND-49 (AUD-372): a customer's Report on a delivered result ("this
+// email/contact doesn't work"). The decided rule (owner, 2 Dec 2026)
+// is stricter than Clay's Leave Feedback, which publishes no
+// consequence (clay-bad-data-handling-20261201.md Q4): a bad-data
+// report (a) credits back exactly what that result cost — once per
+// result instance, guarded by the unique fingerprint below — and
+// (b) lands here as the internal vendor quality record: supplier (the
+// internal adapter name, NEVER shown to customers — providers stay
+// hidden) + actionKey per report, so report-driven bad rates can feed
+// the AUD-226 quality floor. The customer's own view of their report
+// lives on the cell itself (result.reported in TableRow.data).
+model ResultReport {
+  id          String    @id @default(cuid())
+  workspaceId String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  tableId     String
+  columnId    String
+  rowId       String
+  actionKey   String
+  supplier    String // internal only — the adapter that produced the result
+  reason      String // wrong_person | email_bounces | not_at_company | other (lib/report-shared.ts)
+  note        String?
+  // SHA-256 of the reported result's {status, value, supplier,
+  // payload, cached, chargedCredits} (lib/result-report.ts) — one
+  // report (and one refund) per result instance; a re-run that
+  // produces a new result carries a new fingerprint and can be
+  // reported again.
+  resultFingerprint String
+  chargedCredits  Float @default(0) // what the result cost when reported
+  refundedCredits Float @default(0) // what was credited back (== chargedCredits)
+  createdAt   DateTime  @default(now())
+
+  @@unique([workspaceId, tableId, columnId, rowId, resultFingerprint])
+  @@index([supplier, actionKey])
+  @@index([workspaceId])
 }
 
 // AUD-287 (saved store): one canonical record per real-world entity the

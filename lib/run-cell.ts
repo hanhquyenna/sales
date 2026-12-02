@@ -127,10 +127,13 @@ export async function executeCellRun(args: {
               : result.status,
       });
     }
-    data[`col_${columnId}`] = result;
+    // LAND-49: stamp the (zero) charge on the stored copy — uniform
+    // with the charged paths below (see lib/report-shared.ts).
+    const stamped = { ...result, chargedCredits: 0 };
+    data[`col_${columnId}`] = stamped;
     await prisma.tableRow.update({ where: { id: row.id }, data: { data: JSON.stringify(data) } });
     const balance = await getBalance(wsId);
-    return { ok: true, result, charged: 0, balance, jobId };
+    return { ok: true, result: stamped, charged: 0, balance, jobId };
   }
   // AUD-221: split the name with post-nominals stripped first (see the
   // route's history) — the cache key is built by the shared helper
@@ -168,14 +171,16 @@ export async function executeCellRun(args: {
       if (price > 0) {
         b = await applyCredits(tx, wsId, -price, `${def.label} (cache) - row ${row.position + 1}${runReasonSuffix(table.name, rowEntityName(column.actionKey, data))}${autoMark}`);
       }
-      data[`col_${columnId}`] = { ...payload, cached: true };
+      // LAND-49: stamp what this result cost on the stored copy, so a
+      // later Report refunds the exact charge (lib/report-shared.ts).
+      data[`col_${columnId}`] = { ...payload, cached: true, chargedCredits: price };
       await tx.tableRow.update({ where: { id: row.id }, data: { data: JSON.stringify(data) } });
       return b;
     });
     // AUD-287 Slice 3: a linked row's cached result writes back into
     // its store record too — the store stays the richest copy.
     await writeBackRunResult(wsId, data, column.actionKey, { ...payload, cached: true });
-    return { ok: true, result: { ...payload, cached: true }, charged: price, balance: newBalance, jobId: null };
+    return { ok: true, result: { ...payload, cached: true, chargedCredits: price }, charged: price, balance: newBalance, jobId: null };
   }
 
   // 2) Enqueue a Job, then process it in-process (v1 worker). The same Job
@@ -199,7 +204,7 @@ export async function executeCellRun(args: {
     if (order.length === 0) {
       await finishJob(jobId, { status: "failed", error: "No vendor available" });
       result = { status: "not_found", payload: {}, supplier: "-", demo: false, costUsd: 0 };
-      data[`col_${columnId}`] = result;
+      data[`col_${columnId}`] = { ...result, chargedCredits: 0 };
       await prisma.tableRow.update({ where: { id: row.id }, data: { data: JSON.stringify(data) } });
       const balance = await getBalance(wsId);
       return { ok: true, result, charged: 0, balance, jobId, errorNote: "no_vendor_available" };
@@ -266,12 +271,17 @@ export async function executeCellRun(args: {
     return { ok: false, status: 402, error: "insufficient_credits", balance };
   }
 
+  // LAND-49: the stored copy carries what this result cost, so a later
+  // Report refunds the exact charge (lib/report-shared.ts). The cache
+  // upsert and the store write-back keep the raw result — the stamp is
+  // per-cell billing state, not part of the shared answer.
+  const stampedResult = { ...result, chargedCredits: price };
   const newBalance = await prisma.$transaction(async (tx) => {
     let b = balance;
     if (price > 0) {
       b = await applyCredits(tx, wsId, -price, `${def.label} - row ${row.position + 1}${runReasonSuffix(table.name, rowEntityName(column.actionKey, data))}${autoMark}`);
     }
-    data[`col_${columnId}`] = result;
+    data[`col_${columnId}`] = stampedResult;
     await tx.tableRow.update({ where: { id: row.id }, data: { data: JSON.stringify(data) } });
     if (billable && !isSandbox) {
       await tx.lookupCache.upsert({
@@ -302,5 +312,5 @@ export async function executeCellRun(args: {
   // rewinds it. Sandbox runs never write back.
   if (!isSandbox) await writeBackRunResult(wsId, data, column.actionKey, result);
 
-  return { ok: true, result, charged: price, balance: newBalance, jobId };
+  return { ok: true, result: stampedResult, charged: price, balance: newBalance, jobId };
 }

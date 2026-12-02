@@ -5,6 +5,7 @@ import Badge from "@/components/ui/Badge";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ACTIONS, COLUMN_ACTIONS, UPGRADES, creditWord, fmtCredits, type ActionKey } from "@/lib/pricing";
+import { REPORT_REASONS, isDeliveredResult, reportReasonLabel, resultChargeCredits, type ReportReasonKey } from "@/lib/report-shared";
 import {
   STANDARD_FIELDS, STANDARD_FIELDS_BY_KEY, isStandardFieldEmpty,
   type StandardFieldState,
@@ -56,7 +57,7 @@ const MENU_ITEM = "menu-item"; /* FIX WAVE F: shared menu-item token (28px rows)
 const MENU_ITEM_DANGER = "menu-item text-[#b3261e]";
 const MENU_PANEL = "menu-panel"; /* FIX WAVE F: shared overlay shell token */
 
-function MenuIcon({ name }: { name: "rename" | "edit" | "run" | "left" | "right" | "duplicate" | "function" | "sortAsc" | "sortDesc" | "filter" | "pin" | "hide" | "delete" | "copy" | "cut" | "paste" | "insertRow" }) {
+function MenuIcon({ name }: { name: "rename" | "edit" | "run" | "left" | "right" | "duplicate" | "function" | "sortAsc" | "sortDesc" | "filter" | "pin" | "hide" | "delete" | "copy" | "cut" | "paste" | "insertRow" | "flag" }) {
   const paths: Record<string, React.ReactNode> = {
     rename: (<><path d="M12 20h9" /><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z" /></>),
     run: (<path d="M8 5v14l11-7z" />),
@@ -75,6 +76,7 @@ function MenuIcon({ name }: { name: "rename" | "edit" | "run" | "left" | "right"
     cut: (<><circle cx="6" cy="6" r="3" /><circle cx="6" cy="18" r="3" /><path d="M20 4L8.12 15.88" /><path d="M14.47 14.48L20 20" /><path d="M8.12 8.12L12 12" /></>),
     paste: (<><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2" /><rect x="8" y="2" width="8" height="4" rx="1" /></>),
     insertRow: (<><path d="M3 5h18" /><path d="M3 10h18" /><path d="M12 13v6" /><path d="M9 16h6" /></>),
+    flag: (<><path d="M4 22V3" /><path d="M4 4.5c4-2 8 2 12 0v9c-4 2-8-2-12 0" /></>),
   };
   return (
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" className="h-3.5 w-3.5 shrink-0 text-ink-soft" aria-hidden="true">{paths[name]}</svg>
@@ -139,6 +141,9 @@ function StatusPill({ result, running, progress }: { result?: any; running?: boo
       {result.cached && <span className="pill pill-cache">CACHE</span>}
       {result.sandbox && <span className="tag-beta">SANDBOX</span>}
       {result.demo && <span className="tag-beta" title="Sample result — a simulated example, not a real lookup. No supplier was called.">SAMPLE</span>}
+      {result.reported && (
+        <span className="pill pill-grey" title={`You reported this result as bad data (${reportReasonLabel(result.reported.reason)})${result.reported.refundedCredits > 0 ? ` — ${fmtCredits(result.reported.refundedCredits)} credits credited back` : ""}`}>Reported</span>
+      )}
     </span>
   );
 }
@@ -1045,6 +1050,7 @@ export default function TableView({
     | { kind: "delete-table" }
     | { kind: "rename-table" }
     | { kind: "save-function"; col: UniCol }
+    | { kind: "report-result"; row: RowData; col: ColDef }
     | null;
   const [tableDialog, setTableDialog] = useState<TableDialog>(null);
   const [tableDialogBusy, setTableDialogBusy] = useState(false);
@@ -1055,6 +1061,9 @@ export default function TableView({
   // loaded when the Tools panel opens.
   const [saveFnName, setSaveFnName] = useState("");
   const [savedFunctions, setSavedFunctions] = useState<SavedFn[]>([]);
+  // LAND-49: the Report dialog's fields (reason + optional note).
+  const [reportReason, setReportReason] = useState<ReportReasonKey>("wrong_person");
+  const [reportNote, setReportNote] = useState("");
   // The busy STATE above drives the buttons' disabled look, but state
   // updates land after the current task - two confirm clicks dispatched
   // back-to-back would both read busy=false and fire twice (the second
@@ -1323,10 +1332,13 @@ export default function TableView({
 
   // AUD-220: cell context menu — Clay's cell right-click menu
   // (40-cell-right-click-menu.jpg): Run 1 cell / Cut / Copy / Paste /
-  // Insert row / Delete 1 row. "Leave feedback" is deliberately NOT built:
-  // there is no feedback channel in the product, and a dead menu item
-  // would be worse than an absent one. Cut / Copy / Paste apply to base
+  // Insert row / Delete 1 row. Cut / Copy / Paste apply to base
   // (editable) cells; action cells offer Run 1 cell + Copy of the result.
+  // LAND-49 (AUD-372): the menu now also carries the Report action on
+  // delivered results — the feedback channel AUD-220 found missing.
+  // Ours is Clay's "Leave Feedback" slot with the decided consequence
+  // Clay doesn't publish: the result is credited back and the report
+  // feeds the internal vendor quality record (see the report dialog).
   function openCellMenu(e: React.MouseEvent, row: RowData, colId: string | null, baseKey: string | null) {
     e.preventDefault();
     e.stopPropagation();
@@ -1890,6 +1902,46 @@ export default function TableView({
       push("Saved as function", `“${j.function.name}” — add it to any table from Tools → Functions.`);
     } catch {
       push("Save as function failed", "");
+    } finally {
+      endTableDialogAction();
+    }
+  }
+
+  // LAND-49 (AUD-372): the Report action — Clay's "Leave Feedback"
+  // slot in the cell menu, with our decided consequence: the result is
+  // credited back exactly once and the report feeds the internal
+  // vendor quality record (POST /api/tables/[id]/report). The dialog
+  // states the credit figure up front, computed by the same helper
+  // the server refunds with (lib/report-shared.ts).
+  function requestReportResult(row: RowData, col: ColDef) {
+    setReportReason("wrong_person");
+    setReportNote("");
+    setTableDialog({ kind: "report-result", row, col });
+  }
+
+  async function submitReport() {
+    if (!tableDialog || tableDialog.kind !== "report-result") return;
+    if (!beginTableDialogAction()) return;
+    const { row, col } = tableDialog;
+    try {
+      const res = await fetch(`/api/tables/${table.id}/report`, {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ columnId: col.id, rowId: row.id, reason: reportReason, note: reportNote.trim() || undefined }),
+      });
+      const j = await res.json().catch(() => ({}));
+      if (!res.ok) { push("Report failed", j.error || ""); return; }
+      if (j.result) {
+        setRows((rs) => rs.map((r) => (r.id === row.id ? { ...r, data: { ...r.data, [`col_${col.id}`]: j.result } } : r)));
+      }
+      if (typeof j.balance === "number") {
+        window.dispatchEvent(new CustomEvent(BALANCE_UPDATED_EVENT, { detail: { balance: j.balance } }));
+      }
+      setTableDialog(null);
+      if (j.alreadyReported) push("Already reported", "This result was already reported — it is credited back only once.");
+      else if (j.refunded > 0) push("Result reported", `${fmtCredits(j.refunded)} ${creditWord(j.refunded)} credited back to your balance.`);
+      else push("Result reported", "Thanks — this goes into our quality checks.");
+    } catch {
+      push("Report failed", "");
     } finally {
       endTableDialogAction();
     }
@@ -3486,10 +3538,18 @@ export default function TableView({
         if (!row) return null;
         const col = cellMenu.colId ? columns.find((c) => c.id === cellMenu.colId) ?? null : null;
         const needsRun = col ? cellNeedsRun(row, col.id) : false;
+        const cellResult = col ? row.data[`col_${col.id}`] : null;
         return (
           <div data-popover="cellmenu" className={`fixed z-[90] w-56 ${MENU_PANEL}`} style={{ left: cellMenu.x, top: cellMenu.y }}>
             {col && needsRun && (
               <button onClick={() => { setCellMenu(null); requestRunCell(col, row); }} className={MENU_ITEM}><MenuIcon name="run" />Run 1 cell</button>
+            )}
+            {col && isDeliveredResult(cellResult) && (
+              cellResult.reported ? (
+                <button disabled className={`${MENU_ITEM} cursor-default opacity-60`}><MenuIcon name="flag" />Result reported</button>
+              ) : (
+                <button onClick={() => { setCellMenu(null); requestReportResult(row, col); }} className={MENU_ITEM}><MenuIcon name="flag" />Report result</button>
+              )
             )}
             {cellMenu.baseKey && (
               <button onClick={() => { setCellMenu(null); void cutCell(row, cellMenu.baseKey!); }} className={MENU_ITEM}><MenuIcon name="cut" />Cut</button>
@@ -3597,6 +3657,44 @@ export default function TableView({
                 </div>
               </>
             )}
+            {tableDialog.kind === "report-result" && (() => {
+              const res = tableDialog.row.data[`col_${tableDialog.col.id}`];
+              const charge = resultChargeCredits(tableDialog.col.actionKey, res);
+              return (
+                <>
+                  <div className="text-lg font-bold">Report this result</div>
+                  <p className="mt-2 text-sm leading-relaxed text-ink-soft">
+                    {res?.value ? <>“{yearText(res.value)}” — </> : null}
+                    tell us what&apos;s wrong with it. Bad data is on us:{" "}
+                    {charge > 0 ? (
+                      <>reporting it credits back the <b>{fmtCredits(charge)} {creditWord(charge)}</b> it cost, and your report goes into our quality checks.</>
+                    ) : (
+                      <>your report goes into our quality checks. This result was free, so there&apos;s nothing to credit back.</>
+                    )}
+                  </p>
+                  <div className="mt-4 space-y-2">
+                    {REPORT_REASONS.map((r) => (
+                      <label key={r.key} className="flex cursor-pointer items-center gap-2 text-sm">
+                        <input type="radio" name="report-reason" checked={reportReason === r.key} onChange={() => setReportReason(r.key)} className="h-3.5 w-3.5 shrink-0 accent-[#0177f1]" />
+                        {r.label}
+                      </label>
+                    ))}
+                  </div>
+                  <label className="mt-4 block text-sm">
+                    <span className="font-semibold">Anything else? (optional)</span>
+                    <textarea value={reportNote} onChange={(e) => setReportNote(e.target.value)} rows={2} maxLength={500}
+                      placeholder="e.g. Left the company in March"
+                      className="mt-1 w-full rounded-md border border-line bg-white px-2.5 py-1.5 outline-none" />
+                  </label>
+                  <div className="mt-5 flex gap-2">
+                    <button onClick={() => void submitReport()} disabled={tableDialogBusy} className="flex-1 rounded-md bg-accent px-4 py-2 font-medium text-white hover:bg-accent-dark disabled:opacity-50">
+                      {tableDialogBusy ? "Reporting…" : charge > 0 ? "Report & credit back" : "Report result"}
+                    </button>
+                    <button autoFocus onClick={() => setTableDialog(null)} disabled={tableDialogBusy} className="rounded-md border border-line bg-white px-4 py-2 font-medium">Cancel</button>
+                  </div>
+                </>
+              );
+            })()}
           </div>
         </div>
       )}

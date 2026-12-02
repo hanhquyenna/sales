@@ -25,6 +25,16 @@ export interface SupplierResult {
   costUsd: number; // our true cost per credit-price-book.csv
   cached?: boolean; // set by the runner when served from LookupCache
   sandbox?: boolean; // set by the runner for sandbox runs (no charge, no cache)
+  // LAND-49 (AUD-372): what this result cost the customer, stamped by
+  // lib/run-cell.ts at run time so a later Report refunds the exact
+  // charge (lib/report-shared.ts resultChargeCredits falls back to
+  // reconstructing it from lib/pricing.ts for results stored before
+  // the stamp existed).
+  chargedCredits?: number;
+  // LAND-49 (AUD-372): the customer's bad-data report on this result,
+  // written by POST /api/tables/[id]/report. Presence = reported;
+  // refundedCredits is what was credited back (0 for a free result).
+  reported?: { reason: string; note?: string | null; at: string; refundedCredits: number };
 }
 
 export interface SupplierAdapter {
