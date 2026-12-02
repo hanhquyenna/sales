@@ -1378,6 +1378,36 @@ export default function TableView({
     return n;
   }, [rows, columns]);
   const pct = columns.length === 0 ? 0 : Math.round((doneCells / totalCells) * 100);
+  // LAND-26 (external audit, P0): per-column status for the Clay-style
+  // status row under the headers — computed from the table's real rows.
+  // "Filled" uses the same counting as the footer's completion % above:
+  // a base cell counts when it holds a value; an action cell counts when
+  // it holds any stored result (a "not found" result is a completed run,
+  // exactly as the footer counts it).
+  const colStatuses = useMemo(() => {
+    const total = rows.length;
+    const map = new Map<string, { filled: number; total: number; pct: number; state: "full" | "partial" | "none" }>();
+    for (const c of uniCols) {
+      let filled = 0;
+      if (c.kind === "action") {
+        const key = `col_${c.col!.id}`;
+        for (const r of rows) if (r.data[key]) filled++;
+      } else {
+        const key = c.baseKey!;
+        for (const r of rows) {
+          const v = r.data[key];
+          if (v !== undefined && v !== null && v !== "") filled++;
+        }
+      }
+      map.set(c.id, {
+        filled,
+        total,
+        pct: total === 0 ? 0 : Math.round((filled / total) * 100),
+        state: total > 0 && filled === total ? "full" : filled === 0 ? "none" : "partial",
+      });
+    }
+    return map;
+  }, [rows, uniCols]);
   // SP-13: the table holds a simulated result when any action cell was
   // produced by the Demo adapter (no supplier called). The legend under
   // the toolbar explains SAMPLE only then — live tables stay clean.
@@ -1516,6 +1546,14 @@ export default function TableView({
   async function togglePinColumn(c: UniCol) {
     setColMenuId(null);
     const st = explicitState();
+    // LAND-26: explicitState() snapshots the VISUAL order, in which a
+    // pinned column already sits at the front. Saving that on unpin
+    // baked the pinned position into the arrangement, so "Unpin" never
+    // restored the column's place. Keep the persisted arrangement
+    // instead — it is the order the pin was applied to; ids it does not
+    // know yet (a column added since) keep their visual place at the end.
+    const persisted = colState.order.filter((id) => st.order.includes(id));
+    st.order = [...persisted, ...st.order.filter((id) => !persisted.includes(id))];
     st.pinned = st.pinned.includes(c.id) ? st.pinned.filter((x) => x !== c.id) : [...st.pinned, c.id];
     await saveColState(st);
   }
@@ -2153,10 +2191,6 @@ export default function TableView({
                 ✓ Manual
                 <span className="block text-xs font-normal text-ink-soft">Runs only when you press ▶</span>
               </button>
-              <button disabled title="Automatic runs are not available yet" className="block w-full cursor-not-allowed rounded-md px-3 py-2 text-left text-sm opacity-50">
-                Automatic
-                <span className="block text-xs font-normal text-ink-soft">Not available yet - new rows are not run automatically</span>
-              </button>
             </span>
           )}
         </span>
@@ -2432,6 +2466,30 @@ export default function TableView({
                   className="flex h-7 w-7 items-center justify-center rounded-md bg-accent text-base font-bold text-white"
                 >+</button>
               </th>
+            </tr>
+            {/* LAND-26: per-column status row — Clay table-view.jpg shows
+                "✓ Up to date" / "0%" / "✓" under each header. Ours states
+                the same truth per column from colStatuses: full = "✓ Up
+                to date", partial = the filled %, an action column with
+                no results yet = "Not run", an empty base column = "0%". */}
+            <tr className="border-b border-line text-left">
+              <th className="px-3 py-1"></th>
+              <th className="px-2 py-1"></th>
+              {visibleCols.map((c) => {
+                const s = colStatuses.get(c.id);
+                return (
+                  <th key={c.id} data-status-for={c.id} className="px-3 py-1 text-[11px] font-normal text-ink-soft">
+                    {!s ? "" : s.state === "full" ? (
+                      <span className="whitespace-nowrap"><span className="font-semibold text-accent">✓</span> Up to date</span>
+                    ) : s.state === "none" && c.kind === "action" ? (
+                      "Not run"
+                    ) : (
+                      `${s.pct}%`
+                    )}
+                  </th>
+                );
+              })}
+              <th className="w-12 px-2 py-1"></th>
             </tr>
           </thead>
           <tbody>
