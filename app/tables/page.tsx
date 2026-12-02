@@ -31,26 +31,26 @@ function HeroTableMock() {
       <div className="overflow-hidden rounded-[12px] bg-white ring-1 ring-black/5">
         <div className="flex flex-wrap items-center gap-2 border-b border-line px-5 py-3.5">
           <span className="rounded-full bg-cream px-3 py-1.5 text-[13.5px] font-semibold ring-1 ring-line">Manual view</span>
-          <span className="rounded-full bg-cream px-3 py-1.5 text-[13.5px] font-semibold ring-1 ring-line">9/9 columns</span>
-          <span className="rounded-full bg-cream px-3 py-1.5 text-[13.5px] font-semibold ring-1 ring-line">10/10 rows</span>
+          <span className="rounded-full bg-cream px-3 py-1.5 text-[13.5px] font-semibold ring-1 ring-line">4/4 columns</span>
+          <span className="rounded-full bg-cream px-3 py-1.5 text-[13.5px] font-semibold ring-1 ring-line">4/4 rows</span>
           <span className="ml-auto rounded-full bg-accent px-4 py-1.5 text-[13.5px] font-semibold text-white">Tools</span>
         </div>
-        <table className="w-full text-left text-[13.5px]">
+        <table className="w-full text-left text-[12.5px] max-sm:table-fixed sm:text-[13.5px]">
           <thead>
             <tr className="tbl-head">
-              <th className="px-5 py-3 font-semibold">Company</th>
-              <th className="hidden px-5 py-3 font-semibold md:table-cell">Domain</th>
-              <th className="px-5 py-3 font-semibold">Work email</th>
-              <th className="px-5 py-3 font-semibold">Status</th>
+              <th className="px-3 py-3 font-semibold sm:px-5 sm:py-3">Company</th>
+              <th className="hidden px-3 py-3 font-semibold sm:px-5 sm:py-3 md:table-cell">Domain</th>
+              <th className="px-3 py-3 font-semibold sm:px-5 sm:py-3">Work email</th>
+              <th className="whitespace-nowrap px-3 py-3 font-semibold sm:px-5 sm:py-3">Status</th>
             </tr>
           </thead>
           <tbody>
             {rows.map(([c, d, e, s]) => (
               <tr key={c} className="border-b border-line/60 last:border-0">
-                <td className="px-5 py-3.5 font-semibold">{c}</td>
-                <td className="hidden px-5 py-3.5 text-ink-soft md:table-cell">{d}</td>
-                <td className="px-5 py-3.5 text-ink-soft">{e}</td>
-                <td className="px-5 py-3.5"><Pill value={s} /></td>
+                <td className="px-3 py-3.5 font-semibold sm:px-5">{c}</td>
+                <td className="hidden px-3 py-3.5 text-ink-soft max-sm:break-words sm:px-5 md:table-cell">{d}</td>
+                <td className="px-3 py-3.5 text-ink-soft max-sm:break-words sm:px-5">{e}</td>
+                <td className="px-3 py-3.5 sm:px-5"><Pill value={s} /></td>
               </tr>
             ))}
           </tbody>
@@ -94,6 +94,42 @@ function ToolsPanelMock() {
           Add any of these as a column. The price sits on the column before you run it, and a row that comes back empty is never charged.
         </p>
       </div>
+    </div>
+  );
+}
+
+function RunProgressMock() {
+  const rows: Array<[string, string, string]> = [
+    ["Forge and Beam", "k.okafor@forgeandbeam.co.uk", "Found"],
+    ["Pennine Construction", "d.webb@pennineconstruction.co.uk", "CACHE"],
+    ["Harbourline Group", "No address found", "Not found"],
+    ["Crestmoor Ltd", "r.patel@crestmoor.co.uk", "Found"],
+  ];
+  return (
+    <div aria-hidden className="overflow-hidden rounded-[12px] bg-white ring-1 ring-black/5 pointer-events-none">
+      <div className="flex items-center gap-2 border-b border-line px-5 py-3.5">
+        <span className="text-[13px] font-bold">Work email · run finished</span>
+        <span className="ml-auto rounded-full bg-accent px-3 py-1 text-[12px] font-semibold text-white">Run columns</span>
+      </div>
+      <table className="w-full text-left text-[12.5px] max-sm:table-fixed sm:text-[13.5px]">
+        <thead>
+          <tr className="tbl-head">
+            <th className="px-3 py-3 font-semibold sm:px-5 sm:py-3">Company</th>
+            <th className="px-3 py-3 font-semibold sm:px-5 sm:py-3">Work email</th>
+            <th className="whitespace-nowrap px-3 py-3 font-semibold sm:px-5 sm:py-3">Status</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map(([c, e, s]) => (
+            <tr key={c} className="border-b border-line/60 last:border-0">
+              <td className="px-3 py-3 font-semibold sm:px-5 sm:py-3.5">{c}</td>
+              <td className="px-3 py-3 text-ink-soft max-sm:break-words sm:px-5 sm:py-3.5">{e}</td>
+              <td className="px-3 py-3 sm:px-5 sm:py-3.5"><Pill value={s} /></td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <div className="border-t border-line px-5 py-3.5 text-[13.5px] text-ink-soft">2 found · 1 served from CACHE · 1 empty, never charged.</div>
     </div>
   );
 }
@@ -237,7 +273,7 @@ export default function TablesPage() {
               </div>
             </Reveal>
             <Reveal delay={120}>
-              <ToolsPanelMock />
+              <RunProgressMock />
             </Reveal>
           </div>
         </section>

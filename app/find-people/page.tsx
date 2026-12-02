@@ -103,6 +103,32 @@ function SeniorityMock() {
   );
 }
 
+function FlowStepsMock() {
+  const steps: Array<[string, string, string]> = [
+    ["1", "Set the filters", "Job title, seniority, location, company"],
+    ["2", "See the count", "1,284 people match — searching is free"],
+    ["3", "Save as a table", "Create table · 0.1 credits / row"],
+  ];
+  return (
+    <div aria-hidden className="overflow-hidden rounded-[12px] bg-white ring-1 ring-black/5 pointer-events-none">
+      <div className="border-b border-line px-5 py-3.5 text-[13px] font-bold">From filters to people you can contact</div>
+      <div className="px-5 py-4">
+        {steps.map(([n, t, s], i) => (
+          <div key={n} className="relative flex gap-3.5 pb-5 last:pb-0">
+            {i < steps.length - 1 && <span aria-hidden className="absolute left-[15px] top-[34px] h-[calc(100%-34px)] w-px bg-line" />}
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-accent text-[13px] font-bold text-white">{n}</span>
+            <span className="pt-0.5">
+              <span className="block text-[14px] font-bold">{t}</span>
+              <span className="mt-0.5 block text-[13px] text-ink-soft">{s}</span>
+            </span>
+          </div>
+        ))}
+      </div>
+      <div className="border-t border-line px-5 py-3.5 text-[13.5px] text-ink-soft">The table takes over from here: find emails, verify them, book calls.</div>
+    </div>
+  );
+}
+
 function DedupMock() {
   return (
     <div aria-hidden className="overflow-hidden rounded-[12px] bg-white ring-1 ring-black/5 pointer-events-none">
@@ -246,7 +272,7 @@ export default function FindPeoplePage() {
               </div>
             </Reveal>
             <Reveal delay={120}>
-              <SeniorityMock />
+              <FlowStepsMock />
             </Reveal>
           </div>
         </section>

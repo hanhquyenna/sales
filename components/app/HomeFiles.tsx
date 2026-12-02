@@ -74,6 +74,35 @@ export default function HomeFiles({ firstName, files, folders, showCreditStrip, 
     router.push(`/app/find/people?title=${encodeURIComponent(q)}`);
   }
   const [tab, setTab] = useState<"all" | "recent" | "favorites">("all");
+  // Clone-map row 35 (Recent tab): Clay deep-links the tab via the URL
+  // (/home?view=recents&resourceType=Workbooks). Ours kept the tab in local
+  // state only, so a shared/refreshed link always landed on All files.
+  // applyTab keeps the URL in sync (replaceState — no reload, no history
+  // spam) and the mount effect reads it back, so /app?view=recents opens
+  // the Recent tab directly. Clay's resourceType=Workbooks has no
+  // counterpart in our taxonomy (Companies/People/Sample/Import), so only
+  // the view param is synced; other query params are preserved untouched.
+  function tabFromView(v: string | null): "all" | "recent" | "favorites" {
+    if (v === "recents" || v === "recent") return "recent";
+    if (v === "favorites") return "favorites";
+    return "all";
+  }
+  function applyTab(t: "all" | "recent" | "favorites") {
+    setTab(t);
+    if (typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    if (t === "all") params.delete("view");
+    else params.set("view", t === "recent" ? "recents" : "favorites");
+    const qs = params.toString();
+    window.history.replaceState(null, "", window.location.pathname + (qs ? `?${qs}` : ""));
+  }
+  useEffect(() => {
+    const read = () => setTab(tabFromView(new URLSearchParams(window.location.search).get("view")));
+    read();
+    window.addEventListener("popstate", read);
+    return () => window.removeEventListener("popstate", read);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const [query, setQuery] = useState("");
   const [ownerFilter, setOwnerFilter] = useState<"all" | "me">("all");
   const [typeFilter, setTypeFilter] = useState<string>("all");
@@ -116,6 +145,46 @@ export default function HomeFiles({ firstName, files, folders, showCreditStrip, 
   const [creditTarget, setCreditTarget] = useState<FileRow | null>(null);
   const [creditData, setCreditData] = useState<{ runs: Array<{ type: string; label: string; count: number; creditsPerRun: number; credits: number }>; totalCredits: number; orders: Array<{ id: string; type: string; personName: string; companyName: string; credits: number }> } | null>(null);
   const [folderMenuId, setFolderMenuId] = useState<string | null>(null);
+  // AUD-356 (LAND-37): the All Files table scrolls horizontally at narrow
+  // widths (overflow-x-auto wrapper below), and a scroll wrapper computes
+  // overflow-y:auto — an absolute row menu inside it is clipped at the
+  // wrapper's edge (same lesson as AUD-200 in ConnectionsClient). The
+  // row menus are therefore fixed-positioned, anchored to the •••
+  // button's viewport rect at open time, flipping up near the bottom.
+  // (Menu delta from loop branch fix-x-aud355-20261202 @ 56025cd; the
+  // branch's scroll hunk is NOT taken — this train already carries its
+  // own max-lg scroll wrapper.)
+  type MenuAnchor = { top: number; left: number };
+  const [menuAnchor, setMenuAnchor] = useState<MenuAnchor | null>(null);
+  const [folderMenuAnchor, setFolderMenuAnchor] = useState<MenuAnchor | null>(null);
+  function anchorFor(button: HTMLElement, menuHeight: number, menuWidth: number): MenuAnchor {
+    const r = button.getBoundingClientRect();
+    const below = r.bottom + 4;
+    const top = below + menuHeight > window.innerHeight - 8
+      ? Math.max(8, r.top - menuHeight - 4)
+      : below;
+    const left = Math.max(8, Math.min(r.right - menuWidth, window.innerWidth - menuWidth - 8));
+    return { top, left };
+  }
+  function openRowMenu(id: string, e: React.MouseEvent<HTMLButtonElement>) {
+    if (menuId === id) { setMenuId(null); setMenuAnchor(null); return; }
+    setMoveTarget(null);
+    setMenuAnchor(anchorFor(e.currentTarget, 320, 192));
+    setMenuId(id);
+  }
+  function openFolderMenu(id: string, e: React.MouseEvent<HTMLButtonElement>) {
+    if (folderMenuId === id) { setFolderMenuId(null); setFolderMenuAnchor(null); return; }
+    setFolderMenuAnchor(anchorFor(e.currentTarget, 100, 176));
+    setFolderMenuId(id);
+  }
+  // A fixed menu detaches from its button on scroll/resize — close it.
+  useEffect(() => {
+    if (!menuId && !folderMenuId) return;
+    const close = () => { setMenuId(null); setMenuAnchor(null); setFolderMenuId(null); setFolderMenuAnchor(null); };
+    window.addEventListener("scroll", close, true);
+    window.addEventListener("resize", close);
+    return () => { window.removeEventListener("scroll", close, true); window.removeEventListener("resize", close); };
+  }, [menuId, folderMenuId]);
 
   const allTags = useMemo(() => {
     const s = new Set<string>();
@@ -355,7 +424,7 @@ export default function HomeFiles({ firstName, files, folders, showCreditStrip, 
 
   function clearAllFilters() {
     setFavOnly(false); setTypeFilter("all"); setOwnerFilter("all"); setQuery("");
-    setTagFilter(null); setCurrentFolder(null); setTab("all");
+    setTagFilter(null); setCurrentFolder(null); applyTab("all");
   }
 
   const currentFolderName = currentFolder ? localFolders.find((f) => f.id === currentFolder)?.name : null;
@@ -571,7 +640,7 @@ export default function HomeFiles({ firstName, files, folders, showCreditStrip, 
       <div className="relative mt-3">
         <div className="inline-flex gap-1 rounded-full bg-[#f0f0ea] p-0.5 dark:bg-[#222221]">
           {(["all", "recent", "favorites"] as const).map((t) => (
-            <button key={t} onClick={() => setTab(t)}
+            <button key={t} onClick={() => applyTab(t)}
               className={`rounded-full px-3.5 py-1.5 text-sm font-medium ${tab === t ? "bg-white text-ink shadow-sm dark:bg-[#2c2c2b] dark:text-[#f2f1ec]" : "text-ink-soft dark:text-[#a3a29b]"}`}>
               {t === "all" ? "All files" : t === "recent" ? "Recent" : "Favorites"}
             </button>
@@ -764,6 +833,14 @@ export default function HomeFiles({ firstName, files, folders, showCreditStrip, 
             <EmptyLine>No results</EmptyLine>
           )
         ) : (
+          // AUD-355: the 8-column table is ~712px wide; below the lg
+          // breakpoint its container is narrower, so it was clipped by the
+          // root overflow-x:clip with no scroll ancestor, leaving Owner /
+          // Access / ••• unreachable. Below lg the table region scrolls
+          // horizontally on its own (the page never scrolls sideways); at
+          // lg and up the wrapper is inert. The row menus are fixed
+          // (AUD-356) so the scroll region can never clip them.
+          <div className="max-lg:overflow-x-auto">
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b border-line text-left text-xs text-ink-soft dark:border-[#2c2c2b] dark:text-[#a3a29b]">
@@ -806,11 +883,11 @@ export default function HomeFiles({ firstName, files, folders, showCreditStrip, 
                   <td className="px-5 py-2 text-ink-soft dark:text-[#a3a29b]">-</td>
                   <td className="px-5 py-2 text-ink-soft dark:text-[#a3a29b]">-</td>
                   <td className="relative px-5 py-2">
-                    <button onClick={() => setFolderMenuId(folderMenuId === fo.id ? null : fo.id)} className="text-ink-soft dark:text-[#a3a29b]">•••</button>
+                    <button onClick={(e) => openFolderMenu(fo.id, e)} className="text-ink-soft dark:text-[#a3a29b]">•••</button>
                     {folderMenuId === fo.id && (
                       <>
-                        <div className="fixed inset-0 z-30" onClick={() => setFolderMenuId(null)} aria-hidden="true" />
-                        <div className="absolute right-4 top-9 z-40 w-44 rounded-2xl bg-white p-1.5 shadow-2xl ring-1 ring-line dark:bg-[#222221] dark:ring-[#2c2c2b]">
+                        <div className="fixed inset-0 z-30" onClick={() => { setFolderMenuId(null); setFolderMenuAnchor(null); }} aria-hidden="true" />
+                        <div className="fixed z-40 max-h-[calc(100vh-16px)] w-44 overflow-y-auto rounded-2xl bg-white p-1.5 shadow-2xl ring-1 ring-line dark:bg-[#222221] dark:ring-[#2c2c2b]" style={folderMenuAnchor ? { top: folderMenuAnchor.top, left: folderMenuAnchor.left } : undefined}>
                           <button onClick={() => { setFolderMenuId(null); setRenameName(fo.name); setRenameTarget({ kind: "folder", id: fo.id, name: fo.name }); }} className="block w-full rounded-xl px-3 py-2 text-left text-sm hover:bg-cream dark:hover:bg-[#2c2c2b]">Rename</button>
                           <button onClick={() => requestDeleteFolder(fo)} className="block w-full rounded-xl px-3 py-2 text-left text-sm text-[#b3261e] hover:bg-cream dark:text-[#f28b82] dark:hover:bg-[#2c2c2b]">Delete</button>
                         </div>
@@ -853,12 +930,12 @@ export default function HomeFiles({ firstName, files, folders, showCreditStrip, 
                   </td>
                   <td className="px-5 py-2">Edit</td>
                   <td className="relative px-5 py-2">
-                    <button onClick={() => setMenuId(menuId === t.id ? null : t.id)} className="text-ink-soft dark:text-[#a3a29b]">•••</button>
+                    <button onClick={(e) => openRowMenu(t.id, e)} className="text-ink-soft dark:text-[#a3a29b]">•••</button>
                     {menuId === t.id && (
                       <>
-                        <div className="fixed inset-0 z-30" onClick={() => { setMenuId(null); setMoveTarget(null); }} aria-hidden="true" />
+                        <div className="fixed inset-0 z-30" onClick={() => { setMenuId(null); setMenuAnchor(null); setMoveTarget(null); }} aria-hidden="true" />
                         {/* AUD-189: Clay's 8-item row menu, in Clay's order. */}
-                        <div className="absolute right-4 top-9 z-40 w-48 rounded-2xl bg-white p-1.5 shadow-2xl ring-1 ring-line dark:bg-[#222221] dark:ring-[#2c2c2b]">
+                        <div className="fixed z-40 max-h-[calc(100vh-16px)] w-48 overflow-y-auto rounded-2xl bg-white p-1.5 shadow-2xl ring-1 ring-line dark:bg-[#222221] dark:ring-[#2c2c2b]" style={menuAnchor ? { top: menuAnchor.top, left: menuAnchor.left } : undefined}>
                         <button onClick={() => { setMenuId(null); setDetailsTable(t); }} className="block w-full rounded-xl px-3 py-2 text-left text-sm hover:bg-cream dark:hover:bg-[#2c2c2b]">Workbook details</button>
                         <button onClick={() => { setMenuId(null); setRenameName(t.name); setRenameTarget({ kind: "table", id: t.id, name: t.name }); }} className="block w-full rounded-xl px-3 py-2 text-left text-sm hover:bg-cream dark:hover:bg-[#2c2c2b]">Rename</button>
                         <button onClick={() => { setMenuId(null); toggleFavorite(t); }} className="block w-full rounded-xl px-3 py-2 text-left text-sm hover:bg-cream dark:hover:bg-[#2c2c2b]">
@@ -890,6 +967,7 @@ export default function HomeFiles({ firstName, files, folders, showCreditStrip, 
               ))}
             </tbody>
           </table>
+          </div>
         )}
       </div>
 
