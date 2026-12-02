@@ -1,0 +1,46 @@
+name: Diag - read Cloud Run logs (LAND-31, temporary)
+
+# Temporary diagnostic for the Refine-chat (LB) investigation.
+# workflow_dispatch ONLY. Reads the beeblast service env (VERTEX_*
+# names/values only — non-secret config) and the app's own
+# [vertex] / [refine] log lines. Removed by the same train.
+
+on:
+  workflow_dispatch:
+    inputs:
+      freshness:
+        description: "Log freshness window (e.g. 6h)"
+        required: false
+        type: string
+        default: "6h"
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  diag:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Authenticate to Google Cloud (keyless WIF)
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: projects/373662596755/locations/global/workloadIdentityPools/github-pool/providers/github-provider
+          service_account: beeblast-deployer@project-37833edc-bc1d-4627-a2d.iam.gserviceaccount.com
+
+      - name: Set up gcloud
+        uses: google-github-actions/setup-gcloud@v2
+
+      - name: Service env (VERTEX_* only)
+        run: |
+          gcloud run services describe beeblast --region europe-west4 --project project-37833edc-bc1d-4627-a2d \
+            --format='value(spec.template.spec.containers[0].env)' | tr ',' '\n' | grep -i '^VERTEX' || echo "no VERTEX_* env listed"
+          echo "--- revision ---"
+          gcloud run services describe beeblast --region europe-west4 --project project-37833edc-bc1d-4627-a2d \
+            --format='value(status.latestReadyRevisionName)'
+
+      - name: App AI log lines ([vertex] / [refine])
+        run: |
+          gcloud logging read 'resource.type="cloud_run_revision" AND resource.labels.service_name="beeblast" AND (textPayload:"[vertex]" OR textPayload:"[refine]")' \
+            --project project-37833edc-bc1d-4627-a2d --freshness=${{ inputs.freshness }} --limit=300 --order=asc \
+            --format='value(timestamp, textPayload)' || echo "LOGGING READ FAILED (see error above)"
