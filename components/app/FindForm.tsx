@@ -16,7 +16,6 @@ import {
 
 
 import { useToasts } from "./Toasts";
-import FilterCatalog, { type CatalogDraft, type CatalogEntry, type CatalogRail } from "./FilterCatalog";
 import { usePopoverDismiss } from "./usePopoverDismiss";
 import { MultiTypeahead, SingleTypeahead } from "./Typeahead";
 import { COUNTRIES, INDUSTRIES, JOB_TITLES, CITIES, REVENUE_RANGES, FOUNDED_OPTIONS, LANGUAGES } from "@/lib/find-fields";
@@ -27,10 +26,6 @@ import { COUNTRIES, INDUSTRIES, JOB_TITLES, CITIES, REVENUE_RANGES, FOUNDED_OPTI
 // Director as seniority values. Positioned after VP, before Head, per the
 // trace's live order.
 const SENIORITY = ["Founder", "Owner", "Board member", "Partner", "C-suite", "VP", "Director", "Head", "Manager", "Senior", "Mid-level", "Entry"];
-// The Company size / Company type value lists, shared by the flat form
-// fields and the LAND-29 filter catalogue (one list, two surfaces).
-const COMPANY_SIZES = ["1-10", "11-50", "51-200", "201-500", "501-1000", "1001-5000", "5001+"];
-const COMPANY_TYPES = ["Private company", "Private limited company", "Public company", "Non-profit", "Partnership"];
 const LOCATION_TYPES = ["City", "Country", "Metro area", "Postal code", "Region", "State or province"];
 
 // LAND-23 (owner decision 2 Dec 2026 — MIRROR CLAY): the people save
@@ -347,10 +342,6 @@ export default function FindForm({ kind, variant = "standard", rerunTableId, fro
   const [suggestedHidden, setSuggestedHidden] = useState(false);
   const [queryOpen, setQueryOpen] = useState(false);
   const [criteriaQuery, setCriteriaQuery] = useState("");
-  // LAND-29: the "Search filters" box opens Clay's filter catalogue
-  // (standard variant only — the other variants' catalogues were never
-  // captured, so their box keeps the type-to-hide-fields behaviour).
-  const [catalogOpen, setCatalogOpen] = useState(false);
   const [editorMode, setEditorMode] = useState<"filters" | "query">("filters");
   const [openMenu, setOpenMenu] = useState<string | null>(null);
   const [editingChip, setEditingChip] = useState<{ groupId: string; chipId: string } | null>(null);
@@ -382,11 +373,9 @@ export default function FindForm({ kind, variant = "standard", rerunTableId, fro
   usePopoverDismiss(applyMenuOpen, () => setApplyMenuOpen(false), "find-rerun-apply");
   usePopoverDismiss(targetAddOpen, () => setTargetAddOpen(false), "find-target-add");
   usePopoverDismiss(settingsOpen, () => setSettingsOpen(false), "find-search-settings");
-  usePopoverDismiss(catalogOpen, () => setCatalogOpen(false), "find-filter-catalog");
   // AUD-299: the save panel is not a popover — like Clay's, it stays until
   // Back or Save, so it has no outside-click/Escape dismissal.
   const openSavePanel = () => {
-    setCatalogOpen(false);
     setSaveDestView("menu");
     setDestSel("new");
     setCriteriaOpen(true);
@@ -1002,172 +991,6 @@ export default function FindForm({ kind, variant = "standard", rerunTableId, fro
       ...(f.targetCompanies?.trim() ? { targetCompaniesMode: targetMode } : {}),
     };
   }, [f, groups, industryGroups, topCountry, targetMode, kind, variant]);
-  // --- LAND-29: the filter catalogue's entries ----------------------------
-  // Every entry reads and writes the SAME state the fixed fields use
-  // (groups / industryGroups / topCountry / the flat f record), so the
-  // catalogue and the form can never disagree. Only filters the find
-  // evaluator honestly honours appear here (Step-0 inventory:
-  // quarry-shots/land29-catalog/STEP0-INVENTORY.md) — e.g. Annual
-  // revenue and Year founded are absent because filterPreviewRows never
-  // reads them, and the Job openings rail is absent because no
-  // job-openings filter can be honoured.
-  type DraftChips = Extract<CatalogDraft, { kind: "chips" }>["chips"];
-  const chipsToDraft = (chips: Chip[]): DraftChips =>
-    chips.map((c) => ({ id: c.id, operator: c.operator, value: c.value, disabled: c.disabled }));
-  const draftToChips = (draft: DraftChips, field: ChipField): Chip[] =>
-    draft.filter((c) => c.value.trim() !== "").map((c) => ({
-      id: c.id, field, operator: (c.operator || "is") as TextOperator, value: c.value, disabled: c.disabled ?? false,
-    }));
-  // Replace one field's chips in the PRIMARY group of a group list,
-  // keeping the group's qualifier and its other fields' chips.
-  const replaceChipsIn = (list: MatchGroup[], field: ChipField, chips: Chip[]): MatchGroup[] => {
-    const base = list.length > 0 ? list : [newGroup()];
-    const g0 = base[0];
-    const others = g0.chips.filter((c) => c.field !== field);
-    return pruneEmpty([{ ...g0, chips: [...others, ...chips] }, ...base.slice(1)]);
-  };
-  const groupChips = (list: MatchGroup[], field: ChipField): Chip[] =>
-    (list[0]?.chips ?? []).filter((c) => c.field === field);
-  const hasLiveChip = (list: MatchGroup[], field: ChipField): boolean =>
-    groupChips(list, field).some((c) => c.value.trim() !== "");
-
-  const catalogRails: CatalogRail[] = kind === "people"
-    ? [{ id: "people", label: "People" }, { id: "company", label: "Company" }]
-    : [{ id: "company", label: "Company" }];
-
-  // A flat free-text filter (companies): one f key, "contains" semantics
-  // in the evaluator, no operator choice to offer.
-  const flatTextEntry = (id: string, label: string, group: string, key: string, placeholder: string, options?: string[]): CatalogEntry => ({
-    id, label, breadcrumb: "Company", group, rail: "company", glyph: "text", editorKind: "text",
-    placeholder, options,
-    applied: (f[key] ?? "").trim() !== "",
-    readDraft: () => ({ kind: "text", value: f[key] ?? "" }),
-    commit: (d) => { if (d.kind === "text") setF((prev) => ({ ...prev, [key]: d.value })); },
-    clear: () => setF((prev) => ({ ...prev, [key]: "" })),
-  });
-  // A flat multi-value filter (companies): one f key stored
-  // comma-separated, "is any of" in the evaluator.
-  const flatValuesEntry = (id: string, label: string, group: string, key: string, options: string[]): CatalogEntry => ({
-    id, label, breadcrumb: "Company", group, rail: "company", glyph: "select", editorKind: "values",
-    options,
-    applied: csvValues(f[key]).length > 0,
-    readDraft: () => ({ kind: "values", values: csvValues(f[key]), operator: "" }),
-    commit: (d) => { if (d.kind === "values") setCsv(key)(d.values); },
-    clear: () => setCsv(key)([]),
-  });
-  // A flat single-select filter (companies + people size): one f key,
-  // exact match in the evaluator.
-  const flatSingleEntry = (id: string, label: string, group: string, key: string, options: string[], anyLabel: string): CatalogEntry => ({
-    id, label, breadcrumb: "Company", group, rail: "company", glyph: "select", editorKind: "single",
-    options, anyLabel,
-    applied: (f[key] ?? "") !== "",
-    readDraft: () => ({ kind: "single", value: f[key] ?? "" }),
-    commit: (d) => { if (d.kind === "single") setF((prev) => ({ ...prev, [key]: d.value })); },
-    clear: () => setF((prev) => ({ ...prev, [key]: "" })),
-  });
-
-  const catalogEntries: CatalogEntry[] = kind === "people" ? [
-    {
-      id: "title", label: "Job title", breadcrumb: "People › Experience", group: "Popular", rail: "people",
-      glyph: "text", editorKind: "chips", operators: TEXT_OPERATORS, defaultOperator: "is similar to",
-      options: JOB_TITLES, placeholder: "Software engineer, etc.",
-      applied: hasLiveChip(groups, "title"),
-      readDraft: () => ({ kind: "chips", chips: chipsToDraft(groupChips(groups, "title")) }),
-      commit: (d) => { if (d.kind === "chips") setGroups((prev) => replaceChipsIn(prev, "title", draftToChips(d.chips, "title"))); },
-      clear: () => setGroups((prev) => replaceChipsIn(prev, "title", [])),
-    },
-    {
-      id: "seniority", label: "Seniority", breadcrumb: "People › Experience", group: "Popular", rail: "people",
-      glyph: "select", editorKind: "values", options: SENIORITY,
-      applied: hasLiveChip(groups, "seniority"),
-      readDraft: () => ({ kind: "values", values: groupChips(groups, "seniority").map((c) => c.value), operator: "" }),
-      commit: (d) => {
-        if (d.kind !== "values") return;
-        const existing = groupChips(groups, "seniority");
-        setGroups((prev) => replaceChipsIn(prev, "seniority", d.values.map((v) => {
-          const ex = existing.find((c) => c.value === v);
-          return { id: ex?.id ?? newId(), field: "seniority" as ChipField, operator: "is" as TextOperator, value: v, disabled: ex?.disabled ?? false };
-        })));
-      },
-      clear: () => setGroups((prev) => replaceChipsIn(prev, "seniority", [])),
-    },
-    {
-      id: "country", label: "Country", breadcrumb: "People › Location", group: "Popular", rail: "people",
-      glyph: "select", editorKind: "values", options: COUNTRIES, operators: COUNTRY_OPERATORS,
-      applied: topCountry.some((c) => c.value.trim() !== ""),
-      readDraft: () => ({ kind: "values", values: topCountry.map((c) => c.value), operator: topCountry[0]?.operator ?? "is" }),
-      commit: (d) => {
-        if (d.kind !== "values") return;
-        setTopCountry(d.values.map((v) => {
-          const ex = topCountry.find((c) => c.value === v);
-          return { id: ex?.id ?? newId(), field: "country" as const, operator: d.operator as TextOperator, value: v, disabled: ex?.disabled ?? false };
-        }));
-      },
-      clear: () => setTopCountry([]),
-    },
-    {
-      id: "industry", label: "Company industry", breadcrumb: "Company", group: "Popular", rail: "company",
-      glyph: "text", editorKind: "chips", operators: TEXT_OPERATORS, defaultOperator: "is",
-      options: INDUSTRIES, placeholder: "e.g. Accounting",
-      applied: hasLiveChip(industryGroups, "industry"),
-      readDraft: () => ({ kind: "chips", chips: chipsToDraft(groupChips(industryGroups, "industry")) }),
-      commit: (d) => { if (d.kind === "chips") setIndustryGroups((prev) => replaceChipsIn(prev, "industry", draftToChips(d.chips, "industry"))); },
-      clear: () => setIndustryGroups((prev) => replaceChipsIn(prev, "industry", [])),
-    },
-    {
-      id: "languages", label: "Languages", breadcrumb: "People", group: "People", rail: "people",
-      glyph: "text", editorKind: "values", options: LANGUAGES,
-      applied: csvValues(f.languages).length > 0,
-      readDraft: () => ({ kind: "values", values: csvValues(f.languages), operator: "" }),
-      commit: (d) => { if (d.kind === "values") setCsv("languages")(d.values); },
-      clear: () => setCsv("languages")([]),
-    },
-    {
-      id: "excluded", label: "Excluded people", breadcrumb: "People", group: "People", rail: "people",
-      glyph: "text", editorKind: "chips", placeholder: "e.g. Jane Smith",
-      applied: csvValues(f.excludedPeople).length > 0,
-      readDraft: () => ({
-        kind: "chips",
-        chips: csvValues(f.excludedPeople).map((v, i) => ({ id: `ex${i}`, operator: "", value: v })),
-      }),
-      commit: (d) => {
-        if (d.kind !== "chips") return;
-        const vals = d.chips.map((c) => c.value.trim()).filter(Boolean);
-        setF((prev) => ({ ...prev, excludedPeople: vals.join(", ") }));
-      },
-      clear: () => setF((prev) => ({ ...prev, excludedPeople: "" })),
-    },
-    flatSingleEntry("size", "Company size", "Company", "size", COMPANY_SIZES, "Any size"),
-    {
-      id: "target", label: "Target companies", breadcrumb: "Company", group: "Company", rail: "company",
-      glyph: "text", editorKind: "target", modes: TARGET_MODES,
-      applied: (f.targetCompanies ?? "").trim() !== "",
-      readDraft: () => ({ kind: "target", text: csvValues(f.targetCompanies).join("\n"), mode: targetMode }),
-      commit: (d) => {
-        if (d.kind !== "target") return;
-        const seen = new Set<string>();
-        const terms: string[] = [];
-        for (const raw of d.text.split(/[\n,]+/)) {
-          const t = normalizeTargetTerm(raw);
-          if (t && !seen.has(t.toLowerCase())) { seen.add(t.toLowerCase()); terms.push(t); }
-        }
-        setF((prev) => ({ ...prev, targetCompanies: terms.join(", ") }));
-        setTargetMode(d.mode as Tenure);
-      },
-      clear: () => setF((prev) => ({ ...prev, targetCompanies: "" })),
-    },
-  ] : [
-    flatValuesEntry("industry", "Industry", "Popular", "industry", INDUSTRIES),
-    flatValuesEntry("country", "Country", "Popular", "country", COUNTRIES),
-    flatTextEntry("location", "Location", "Popular", "location", "e.g. Manchester", CITIES),
-    flatSingleEntry("size", "Company size", "Popular", "size", COMPANY_SIZES, "Any size"),
-    flatTextEntry("description", "Description", "Popular", "description", "Keywords in the company description"),
-    flatSingleEntry("type", "Company type", "Company", "type", COMPANY_TYPES, "Any type"),
-    flatTextEntry("companyName", "Company name", "Company", "companyName", "e.g. Tata Consultancy Services"),
-    flatTextEntry("domain", "Domain", "Company", "domain", "e.g. acme.co.uk"),
-    flatTextEntry("title", "Job title", "Company", "title", "e.g. Hiring Manager"),
-  ];
-
   const autoTableName = useMemo(
     () => findTableName(kind, filters as Parameters<typeof findTableName>[1]) ?? title,
     [kind, filters, title],
@@ -1188,7 +1011,7 @@ export default function FindForm({ kind, variant = "standard", rerunTableId, fro
       return groups.some((g) => !g.disabled && g.chips.some(live)) ||
         industryGroups.some((g) => !g.disabled && g.chips.some(live)) ||
         topCountry.some(live) ||
-        ["languages", "targetCompanies", "excludedPeople", "size"].some((k) => (f[k] ?? "").trim() !== "");
+        ["languages", "targetCompanies", "excludedPeople"].some((k) => (f[k] ?? "").trim() !== "");
     }
     return Object.entries(f).some(([, v]) => typeof v === "string" && v.trim() !== "");
   }, [f, groups, industryGroups, topCountry, kind]);
@@ -2307,22 +2130,15 @@ export default function FindForm({ kind, variant = "standard", rerunTableId, fro
             ) : (
               criteriaBodyOpen && (
               <>
-            <div className="relative mt-2" data-popover="find-filter-catalog">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" className="pointer-events-none absolute left-2.5 top-1/2 z-10 h-3.5 w-3.5 -translate-y-1/2 text-ink-soft" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
+            <div className="relative mt-2">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-ink-soft" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
               <input
                 ref={criteriaSearchRef}
                 value={criteriaQuery}
                 onChange={(e) => setCriteriaQuery(e.target.value)}
-                onFocus={() => { if (variant === "standard") setCatalogOpen(true); }}
-                onClick={() => { if (variant === "standard") setCatalogOpen(true); }}
                 placeholder="Search filters"
                 className={`${inputCls} field-app-icon`}
               />
-              {/* LAND-29: Clay's filter catalogue opens from this box
-                  (standard variant; see the catalogOpen state note). */}
-              {catalogOpen && variant === "standard" && (
-                <FilterCatalog entries={catalogEntries} rails={catalogRails} query={criteriaQuery} onQueryChange={setCriteriaQuery} />
-              )}
             </div>
 
             {kind === "companies" && variant === "standard" && (
@@ -2400,22 +2216,6 @@ export default function FindForm({ kind, variant = "standard", rerunTableId, fro
             <div className="mt-4 space-y-3">
               {kind === "companies" && variant === "standard" && (
                 <>
-                  {/* LAND-29: Job title has no fixed field on this form,
-                      but the evaluator honours it and the filter
-                      catalogue can set it — render it as a removable
-                      chip so an applied catalogue filter is always
-                      visible in the setup. */}
-                  {showField("Job title") && (f.title ?? "").trim() !== "" && (
-                    <div id="f-title" className="scroll-mt-4">
-                      <span className="text-sm font-medium">Job title</span>
-                      <div className="mt-1">
-                        <span className="inline-flex max-w-full items-center gap-1.5 rounded-md border border-line bg-[#f9f8f6] px-2 py-1 text-xs font-medium">
-                          <span className="truncate">contains: {f.title}</span>
-                          <button type="button" aria-label="Remove job title filter" onClick={() => setF({ ...f, title: "" })} className="shrink-0 text-ink-soft hover:text-ink">×</button>
-                        </span>
-                      </div>
-                    </div>
-                  )}
                   {showField("Industry") && (
                     <FieldDiv id="industry" label="Industry">
                       <MultiTypeahead options={INDUSTRIES} values={csvValues(f.industry)} onChange={setCsv("industry")} placeholder="Search industries" ariaLabel="Industry" />
@@ -2539,20 +2339,6 @@ export default function FindForm({ kind, variant = "standard", rerunTableId, fro
 
               {kind === "people" && (
                 <>
-                  {/* LAND-29: Company size likewise has no fixed field
-                      on Find People; the catalogue can set it, so it
-                      renders here as a removable chip. */}
-                  {showField("Company size") && (f.size ?? "") !== "" && (
-                    <div id="f-size" className="scroll-mt-4">
-                      <span className="text-sm font-medium">Company size</span>
-                      <div className="mt-1">
-                        <span className="inline-flex max-w-full items-center gap-1.5 rounded-md border border-line bg-[#f9f8f6] px-2 py-1 text-xs font-medium">
-                          <span className="truncate">is: {f.size} employees</span>
-                          <button type="button" aria-label="Remove company size filter" onClick={() => setF({ ...f, size: "" })} className="shrink-0 text-ink-soft hover:text-ink">×</button>
-                        </span>
-                      </div>
-                    </div>
-                  )}
                   {showField("Job title") && (
                     <Field id="title" label="Job title">
                       <SingleTypeahead options={JOB_TITLES} value={flatValue("title")} onChange={(v) => upsertChip("title", v)} placeholder="e.g. Hiring Manager, HR Director" ariaLabel="Job title" />
@@ -2667,6 +2453,18 @@ export default function FindForm({ kind, variant = "standard", rerunTableId, fro
                       <span className="mt-0.5 block text-xs text-ink-soft">{saveCount} {saveCount === 1 ? "row" : "rows"} · {enrichTotal > 0 ? `${fmtCredits(enrichTotal)} ${creditWord(enrichTotal)} with enrichments` : "Free"}</span>
                     </span>
                   </label>
+                  {/* Alignment pass 1 (audit, Duplicates & CRM): the dedupe
+                      breakdown + the match key, stated before Save — the
+                      same storePlan numbers the destinations above quote.
+                      Display only; shown only when the plan loaded (the
+                      panel never guesses counts). */}
+                  {storePlan && (
+                    <p className="px-1 pb-1 pt-1.5 text-xs leading-relaxed text-ink-soft">
+                      Dedupe: {storePlan.total} found · {storePlan.alreadyOwned} already in {shelfNoun} · {storePlan.added} new.
+                      Duplicates are matched by email, LinkedIn profile, or company domain + name.
+                      {storePlan.unkeyed > 0 && ` ${storePlan.unkeyed} ${storePlan.unkeyed === 1 ? "record has" : "records have"} no email, LinkedIn or company domain — they can't be recognised as duplicates.`}
+                    </p>
+                  )}
                 </div>
                 {/* Block 3 — enrichments (AUD-294). LAND-23 (owner
                     decision 2 Dec 2026 — MIRROR CLAY): on the people
