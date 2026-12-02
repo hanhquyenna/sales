@@ -6,6 +6,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { creditWord, fmtCredits, isLowBalance, TOPUP_PACKS, UPGRADES } from "@/lib/pricing";
 import type { ShellNotification } from "@/lib/shell-data";
+import { BALANCE_UPDATED_EVENT } from "@/lib/shell-data";
 import { GuideOverlay } from "./Guide";
 import { useToasts } from "./Toasts";
 import { usePopoverDismiss } from "./usePopoverDismiss";
@@ -191,6 +192,18 @@ export default function AppShell({ data, children }: { data: ShellData; children
   const [guideOpen, setGuideOpen] = useState(false);
   const [balance, setBalance] = useState(data.balance);
   useEffect(() => { setBalance(data.balance); }, [data.balance]);
+  // OBS-3: the sidebar balance is a page-load snapshot — a run charges
+  // in a child view without re-rendering the shell, so the sidebar kept
+  // showing the pre-run value until a reload. Runs publish the fresh
+  // balance on BALANCE_UPDATED_EVENT; the shell applies it at once.
+  useEffect(() => {
+    const onBalance = (e: Event) => {
+      const b = (e as CustomEvent<{ balance?: unknown }>).detail?.balance;
+      if (typeof b === "number" && Number.isFinite(b)) setBalance(b);
+    };
+    window.addEventListener(BALANCE_UPDATED_EVENT, onBalance);
+    return () => window.removeEventListener(BALANCE_UPDATED_EVENT, onBalance);
+  }, []);
   // AUD-185: low = nearly exhausted relative to the plan's monthly grant
   // (lib/pricing isLowBalance). A fresh signup grant is never "low".
   const lowBalance = isLowBalance(balance, data.monthlyGrant);

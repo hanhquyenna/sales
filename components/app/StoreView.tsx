@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useToasts } from "./Toasts";
 import type { StoreKind } from "@/lib/store-shared";
+import { BALANCE_UPDATED_EVENT } from "@/lib/shell-data";
 
 // AUD-287 Slice 2: the Companies/People sections ARE the saved store
 // (brief §3.3). One component renders both shelves: the live count
@@ -200,6 +201,18 @@ export default function StoreView({ kind }: { kind: StoreKind }) {
         );
       } catch { /* storage unavailable — the table just opens without the line */ }
     }
+    // OBS-3: the sidebar balance is a page-load snapshot and the run
+    // just charged — publish the fresh balance before navigating, so
+    // the sidebar shows the new value the moment the table lands
+    // instead of waiting for a reload. (The table's own refreshBalance
+    // only updates the table chip, not the sidebar.)
+    try {
+      const bRes = await fetch("/api/workspace");
+      const bJson = await bRes.json().catch(() => ({}));
+      if (bRes.ok && typeof bJson.balance === "number") {
+        window.dispatchEvent(new CustomEvent(BALANCE_UPDATED_EVENT, { detail: { balance: bJson.balance } }));
+      }
+    } catch { /* sidebar keeps the old value until the next load */ }
     setRunBusy(false);
     setRunPreview(null);
     push("Running — opening your table", `The ${a.label.toLowerCase()} results land in “${j.tableName}”.`);

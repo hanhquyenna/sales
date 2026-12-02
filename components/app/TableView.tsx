@@ -14,6 +14,7 @@ import { resolveTableKind } from "@/lib/table-kind";
 import { aiWriteFieldLabel, parseAiWriteConfig, STANDARD_LEAD_FIELDS, type AiWriteConfig } from "@/lib/ai-write-config";
 import { useToasts } from "./Toasts";
 import { usePopoverDismiss } from "./usePopoverDismiss";
+import { BALANCE_UPDATED_EVENT } from "@/lib/shell-data";
 
 export interface RowData { id: string; position: number; data: Record<string, any> }
 interface ColDef { id: string; actionKey: string; label: string; config?: string }
@@ -761,7 +762,14 @@ export default function TableView({
     try {
       const res = await fetch("/api/workspace");
       const j = await res.json();
-      if (res.ok) setBalance(j.balance);
+      if (res.ok && typeof j.balance === "number") {
+        setBalance(j.balance);
+        // OBS-3: this chip is not the sidebar — publish the fresh
+        // balance so the shell shows the new value at once instead of
+        // waiting for a reload. Every run path in this file funnels
+        // through here, so one dispatch covers them all.
+        window.dispatchEvent(new CustomEvent(BALANCE_UPDATED_EVENT, { detail: { balance: j.balance } }));
+      }
     } catch { /* balance stays as-is */ }
   }
 

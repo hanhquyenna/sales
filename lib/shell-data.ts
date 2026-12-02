@@ -1,6 +1,15 @@
 import { prisma } from "@/lib/prisma";
 import { creditWord, fmtCredits, isLowBalance, PLANS, type PlanKey } from "@/lib/pricing";
 
+// OBS-3: runs charge in child views (TableView / StoreView) without
+// re-rendering the shell, so the sidebar balance kept showing the
+// pre-run value until a reload. A run publishes the fresh workspace
+// balance on this window event and AppShell applies it at once. The
+// detail carries the authoritative balance from GET /api/workspace —
+// never a locally computed delta, so the sidebar can never drift from
+// the ledger.
+export const BALANCE_UPDATED_EVENT = "beeblast:balance-updated";
+
 export interface ShellNotification {
   id: string;
   title: string;
