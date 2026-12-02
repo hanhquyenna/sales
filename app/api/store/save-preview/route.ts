@@ -19,9 +19,11 @@ export async function POST(req: Request) {
   // The saved set is the SAME filtered preview subset the Find screen
   // shows and a created table starts with (AUD-136).
   const rows = filterPreviewRows(findKind, (filters || {}) as Record<string, string | string[] | undefined>);
-  if (rows.length === 0) {
-    return NextResponse.json({ error: "no_rows", message: "No rows match these filters." }, { status: 400 });
-  }
+  // LAND-35: an empty preview sample is a valid state, not an error —
+  // the save panel must be able to quote the empty plan (0 found in the
+  // sample) exactly like any other setup, so the plan computes over
+  // zero rows instead of 400ing. (The save itself still persists
+  // nothing at 0 rows — AUD-243, unchanged.)
   const plan = await computeStoreSavePlan(ctx.workspace.id, storeKindForFind(findKind), rows);
   const { inserts: _inserts, refreshes: _refreshes, ...rest } = plan;
   return NextResponse.json(rest);
