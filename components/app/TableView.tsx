@@ -2108,6 +2108,9 @@ export default function TableView({
               {table.findKind && (
                 <Link href={`/app/find/${table.findKind}?table=${table.id}`} className="block w-full rounded-md px-3 py-2 text-left text-sm hover:bg-cream">Find setup</Link>
               )}
+              {storeKind === "company" && (
+                <Link href={`/app/find/people?fromTable=${table.id}`} className="block w-full rounded-md px-3 py-2 text-left text-sm hover:bg-cream">Find people</Link>
+              )}
               <button onClick={requestRenameTable} className="block w-full rounded-md px-3 py-2 text-left text-sm hover:bg-cream">Rename table</button>
               <button onClick={toggleTableFavorite} className="block w-full rounded-md px-3 py-2 text-left text-sm hover:bg-cream">Toggle favorite</button>
               {storeNoun && (
@@ -2679,6 +2682,9 @@ export default function TableView({
                 <span className="block px-3 py-1.5 text-xs font-bold uppercase tracking-wider text-ink-soft">Table settings</span>
                 {table.findKind && (
                   <Link href={`/app/find/${table.findKind}?table=${table.id}`} className="block w-full rounded-md px-3 py-2 text-left text-sm hover:bg-cream">Find setup</Link>
+                )}
+                {storeKind === "company" && (
+                  <Link href={`/app/find/people?fromTable=${table.id}`} className="block w-full rounded-md px-3 py-2 text-left text-sm hover:bg-cream">Find people</Link>
                 )}
                 <button onClick={requestRenameTable} className="block w-full rounded-md px-3 py-2 text-left text-sm hover:bg-cream">Rename table</button>
                 <button onClick={toggleTableFavorite} className="block w-full rounded-md px-3 py-2 text-left text-sm hover:bg-cream">

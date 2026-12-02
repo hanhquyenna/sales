@@ -245,7 +245,7 @@ function FilterGroup({ title, pill, forceOpen, children }: {
   );
 }
 
-export default function FindForm({ kind, variant = "standard", rerunTableId }: { kind: "companies" | "people"; variant?: FindVariant; rerunTableId?: string }) {
+export default function FindForm({ kind, variant = "standard", rerunTableId, fromTableId }: { kind: "companies" | "people"; variant?: FindVariant; rerunTableId?: string; fromTableId?: string }) {
   const router = useRouter();
   const { push } = useToasts();
   const [f, setF] = useState<Record<string, string>>({});
@@ -275,6 +275,11 @@ export default function FindForm({ kind, variant = "standard", rerunTableId }: {
   const [applyMenuOpen, setApplyMenuOpen] = useState(false);
   const [applying, setApplying] = useState(false);
   const rerunLoadedRef = useRef(false);
+  // AUD-265 Slice B: the companies→people bridge — a Companies table's
+  // "Find people" action opens this form with ?fromTable=<id>; the
+  // table's companies load into Target companies once, through the
+  // same rows → terms path as "+ Add → Select table" (AUD-318).
+  const fromTableLoadedRef = useRef(false);
   // AUD-318: Target companies "+ Add" sources (Select table / Select
   // segment / Enter list of URLs).
   const [targetAddOpen, setTargetAddOpen] = useState(false);
@@ -645,6 +650,21 @@ export default function FindForm({ kind, variant = "standard", rerunTableId }: {
     if (res.ok && Array.isArray(data.searches)) setTargetSearches(data.searches);
     setTargetSearchesLoaded(true);
   }
+  // One rows → target-terms path, shared by "+ Add → Select table"
+  // (AUD-318) and the companies-table bridge (AUD-265 Slice B): each
+  // row contributes its domain, or its name when it has no domain.
+  function targetTermsFromTableRows(rows: Array<{ data: unknown }>): string[] {
+    const terms: string[] = [];
+    for (const r of rows) {
+      try {
+        // The rows route returns each row's data already parsed.
+        const d = (typeof r.data === "string" ? JSON.parse(r.data) : r.data) as Record<string, unknown>;
+        const term = (typeof d.domain === "string" && d.domain.trim()) || (typeof d.company === "string" && d.company.trim()) || "";
+        if (term) terms.push(term);
+      } catch { /* skip unreadable rows */ }
+    }
+    return terms;
+  }
   // "Select table": the chosen Companies table's companies become
   // targets — each row contributes its domain, or its name when it has
   // no domain.
@@ -654,16 +674,7 @@ export default function FindForm({ kind, variant = "standard", rerunTableId }: {
       const res = await fetch(`/api/tables/${t.id}/rows`);
       const data = (await res.json().catch(() => ({}))) as { rows?: Array<{ data: unknown }> };
       if (!res.ok || !Array.isArray(data.rows)) { push("Could not read that table", "Its companies could not be loaded."); return; }
-      const terms: string[] = [];
-      for (const r of data.rows) {
-        try {
-          // The rows route returns each row's data already parsed.
-          const d = (typeof r.data === "string" ? JSON.parse(r.data) : r.data) as Record<string, unknown>;
-          const term = (typeof d.domain === "string" && d.domain.trim()) || (typeof d.company === "string" && d.company.trim()) || "";
-          if (term) terms.push(term);
-        } catch { /* skip unreadable rows */ }
-      }
-      const added = addTargetTerms(terms);
+      const added = addTargetTerms(targetTermsFromTableRows(data.rows));
       setTargetAddView(null);
       if (added === 0) push("Nothing new to add", `Every company in “${t.name}” is already in Target companies.`);
     } catch {
@@ -874,6 +885,29 @@ export default function FindForm({ kind, variant = "standard", rerunTableId }: {
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rerunTableId]);
+
+  // AUD-265 Slice B: bridge load — the source Companies table's
+  // companies become Target companies chips, exactly as if the user
+  // had picked the table under "+ Add → Select table". The employment
+  // radio keeps its default ("Currently work at"). A re-run setup
+  // (?table=) wins if both were ever present — the menus never send
+  // both. Failure reuses the Select-table wording; success needs no
+  // toast — the chips are the feedback.
+  useEffect(() => {
+    if (!fromTableId || kind !== "people" || rerunTableId || fromTableLoadedRef.current) return;
+    fromTableLoadedRef.current = true;
+    void (async () => {
+      try {
+        const res = await fetch(`/api/tables/${fromTableId}/rows`);
+        const data = (await res.json().catch(() => ({}))) as { rows?: Array<{ data: unknown }> };
+        if (!res.ok || !Array.isArray(data.rows)) { push("Could not read that table", "Its companies could not be loaded."); return; }
+        addTargetTerms(targetTermsFromTableRows(data.rows));
+      } catch {
+        push("Could not read that table", "Check your connection and try again.");
+      }
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fromTableId]);
 
   async function saveCurrentSearch() {
     if (!saveName.trim()) { setSaveError("Give the search a name."); return; }
