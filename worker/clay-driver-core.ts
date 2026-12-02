@@ -7,8 +7,8 @@ import type { RouterActionKey, RowInput } from "../lib/router/types";
 
 // Clay driver — PURE CORE (AUD-253 unattended driver, owner order
 // 2 Dec 2026). Everything in this file is deterministic logic the
-// harness proves without a browser: the run plan as data, the spend
-// guard, the CSV the ephemeral table is built from, the harvest
+// harness proves without a browser: the run plan as data, the CSV
+// the ephemeral table is built from, the harvest
 // mapping (Clay export rows -> package rows, by identity), and the
 // WorkerReport the results are posted back as. The browser mechanics
 // live behind the adapter interface in worker/clay-driver.ts; the
@@ -29,8 +29,6 @@ export type ClayDriverReason =
   | "session_expired"
   | "session_unreachable"
   | "session_never_checked"
-  | "balance_unreadable"
-  | "spend_guard_refused"
   | "action_not_supported"
   | "package_not_ready"
   | "table_create_failed"
@@ -66,8 +64,6 @@ export interface ClayColumnPlan {
   clayToolName: string;
   // Header patterns the result column may carry in the CSV export.
   resultHeaderPatterns: RegExp[];
-  // Traced per-row cost in Clay credits — the spend-guard estimate.
-  estimatePerRow: number;
   // Where the mechanic + price come from (our traces, not Clay docs).
   mechanic: string;
 }
@@ -77,21 +73,17 @@ export const CLAY_COLUMN_PLANS: Partial<Record<RouterActionKey, ClayColumnPlan>>
     actionKey: "find_email",
     clayToolName: "Work Email",
     resultHeaderPatterns: [/work\s*email/i, /find\s*work\s*email/i],
-    // Trace Step 7/9: the wizard quoted ~0.6–1.1/row; the billed
-    // actual for the waterfall leg was LeadMagic 0.30 + Findymail
-    // validation 0.10, and the full people wizard (with Enrich
-    // person) resolved to 0.90/row. 0.9 is the conservative traced
-    // figure for the email column run on its own.
-    estimatePerRow: 0.9,
+    // Trace Step 7/9 (cost context only — nothing gates on it):
+    // the wizard quoted ~0.6–1.1/row; the billed actual for the
+    // waterfall leg was LeadMagic 0.30 + Findymail validation 0.10,
+    // and the full people wizard (with Enrich person) resolved to
+    // 0.90/row.
     mechanic: "Trace Steps 7–8: 'Find work email' waterfall column (providers cascade, validation inside the waterfall); run via the column / Enrich people wizard's Work email item.",
   },
   enrich_person: {
     actionKey: "enrich_person",
     clayToolName: "Enrich person",
     resultHeaderPatterns: [/enrich\s*person/i],
-    // Trace Step 9 usage history: Enrich person billed exactly
-    // 0.50/cell on 5 cells.
-    estimatePerRow: 0.5,
     mechanic: "Trace Step 7: 'Enrich person' enrichment column, 0.5/row, pre-checked in the Enrich people wizard.",
   },
   enrich_company: {
@@ -103,7 +95,6 @@ export const CLAY_COLUMN_PLANS: Partial<Record<RouterActionKey, ClayColumnPlan>>
     // column is deliberately NOT part of this plan: the save panel
     // advertised it at 0.1/row and usage billed 3.00/cell (30x) —
     // the driver never adds it.
-    estimatePerRow: 0.5,
     mechanic: "Trace Steps 3+9: 'Enrich company' enrichment column, 0.5/row. Research-ICP column excluded on purpose (advertised 0.1, billed 3.00/cell).",
   },
 };
@@ -121,7 +112,7 @@ export interface DriverStep {
 }
 
 export type DriverPlanResult =
-  | { ok: true; column: ClayColumnPlan; steps: DriverStep[]; estimateNative: number }
+  | { ok: true; column: ClayColumnPlan; steps: DriverStep[] }
   | { ok: false; reason: ClayDriverReason; detail: string };
 
 export function buildDriverPlan(pkg: ClayJobPackage): DriverPlanResult {
@@ -140,7 +131,6 @@ export function buildDriverPlan(pkg: ClayJobPackage): DriverPlanResult {
   const steps: DriverStep[] = [
     { id: "precheck_session", title: "Confirm the Clay session is alive", mechanic: "worker/clay-session.ts classification of the dedicated profile (login wall = expired, signed-in shell = alive) — never run on an unseen session" },
     { id: "read_balance_before", title: "Read the Clay credit balance", mechanic: "Billing menu line 'N / 2K credits available' (trace Step 9 / save-walk billing check), parsed by extractClayCredits" },
-    { id: "spend_guard", title: "Refuse the job if the estimate exceeds the balance", mechanic: `estimate = ${column.estimatePerRow} credits/row (traced) x ${pkg.rows.length} rows` },
     { id: "create_table", title: `Create the ephemeral table "${table}" from the package rows`, mechanic: "Clay Import data flow (trace Step 0.5: 'Import data — Add a list from your CRM or a CSV file') fed with the package CSV; renamed to the job name via the table-name menu (trace Step 5)" },
     { id: "set_manual", title: "Turn auto-run OFF on the ephemeral table", mechanic: "Trace Step 4: run-mode toggle -> 'Turn off auto-run?' confirm, so nothing runs twice or unplanned" },
     { id: "add_column", title: `Add the "${column.clayToolName}" column and run it on all rows`, mechanic: column.mechanic },
@@ -150,28 +140,7 @@ export function buildDriverPlan(pkg: ClayJobPackage): DriverPlanResult {
     { id: "read_balance_after", title: "Read the balance again — the delta is the job's Clay spend", mechanic: "Same billing line as read_balance_before; an unreadable after-balance reports the spend as unmeasured, never estimated" },
     { id: "post_results", title: "Post the results back to the platform", mechanic: "POST /api/worker/jobs/<id>/clay-results -> applyWorkerReport (the same write-back API-vendor jobs use: results land in the customer's table, charges post, the job completes)" },
   ];
-  return { ok: true, column, steps, estimateNative: Math.round(column.estimatePerRow * pkg.rows.length * 100) / 100 };
-}
-
-// ---- Spend guard ------------------------------------------------------
-
-export type SpendGuardResult =
-  | { ok: true; estimateNative: number }
-  | { ok: false; reason: "balance_unreadable" | "spend_guard_refused"; detail: string };
-
-export function checkSpendGuard(args: { plan: ClayColumnPlan; rowCount: number; balanceNative: number | null }): SpendGuardResult {
-  const estimateNative = Math.round(args.plan.estimatePerRow * args.rowCount * 100) / 100;
-  if (args.balanceNative == null) {
-    return { ok: false, reason: "balance_unreadable", detail: "The Clay credit balance could not be read, so the spend guard cannot clear this job" };
-  }
-  if (estimateNative > args.balanceNative) {
-    return {
-      ok: false,
-      reason: "spend_guard_refused",
-      detail: `Estimated Clay cost ${estimateNative} credits (${args.plan.estimatePerRow}/row x ${args.rowCount}) exceeds the session balance ${args.balanceNative}`,
-    };
-  }
-  return { ok: true, estimateNative };
+  return { ok: true, column, steps };
 }
 
 // ---- CSV (the ephemeral table's import + the harvest export) ---------

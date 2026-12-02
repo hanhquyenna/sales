@@ -10,11 +10,16 @@ import type { StoreKind } from "@/lib/store-shared";
 // header, search, record rows, remove, and send-to-table. Slice 3 adds
 // the run-from-store actions — Find work emails (people) / Enrich
 // companies (companies) — which stage a table from the selection and
-// run it through the normal per-row run route. Sync to HubSpot is
-// Slice 4 and is still NOT rendered: a control that does nothing yet
-// would be a dead button, and the stupid-proof rule says a careless
-// user must never meet one. The bar carries only what works: run +
-// Send to table + Remove.
+// run it through the normal per-row run route. Slice 4 adds Sync to
+// HubSpot (brief §5 / Flow C3 step 4, C4 sync leg): the control syncs
+// the selection when one exists, else the whole shelf (the current
+// filtered set when a search is active); the confirm quotes the
+// preview counts and states Free; the result toast carries the real
+// counts. Unconnected workspaces get the connect door (HubSpot logo +
+// "Connect HubSpot", scopes stated before the redirect) in the same
+// spot — never a sync button that fails after the click. A connect
+// started from the store saves the selection first, so it is intact
+// on return.
 //
 // Removing is PLAIN REMOVE (brief §8 Q1 default — the owner's answer
 // is still outstanding): the record leaves the store, tables and
@@ -96,6 +101,34 @@ export default function StoreView({ kind }: { kind: StoreKind }) {
     est: number; balance: number; actionLabel: string; tableName: string;
   }>(null);
   const [runBusy, setRunBusy] = useState(false);
+  // AUD-287 Slice 4: HubSpot sync state. hubspotConnected + lastSync
+  // come from /api/store/records (the same wording family as the
+  // table view's "Last synced …" line). syncPreview is the
+  // hubspot-sync preview — the counts the confirm quotes before
+  // anything is pushed.
+  const [hubspotConnected, setHubspotConnected] = useState(false);
+  const [lastSync, setLastSync] = useState<null | { at: string; updated: number; created: number }>(null);
+  const [syncPreview, setSyncPreview] = useState<null | {
+    total: number; toUpdate: number; toCreate: number; unchanged: number;
+    skipped: { reason: string; count: number }[];
+  }>(null);
+  const [syncBusy, setSyncBusy] = useState(false);
+  const [connectOpen, setConnectOpen] = useState(false);
+
+  // A connect started from the store saves the selection first
+  // (Flow C3 step 4, Tom's variant): it is restored on return.
+  const selectionKey = `store-sync-selection-${kind}`;
+  function stashSelection(ids: string[]) {
+    try { sessionStorage.setItem(selectionKey, JSON.stringify(ids)); } catch { /* storage unavailable */ }
+  }
+  function restoreSelection(): string[] {
+    try {
+      const raw = sessionStorage.getItem(selectionKey);
+      sessionStorage.removeItem(selectionKey);
+      const ids = raw ? (JSON.parse(raw) as unknown) : [];
+      return Array.isArray(ids) ? ids.filter((v): v is string => typeof v === "string") : [];
+    } catch { return []; }
+  }
 
   async function openRunPreview() {
     const a = RUN_ACTION[kind];
@@ -149,19 +182,84 @@ export default function StoreView({ kind }: { kind: StoreKind }) {
     router.push(`/app/tables/${j.tableId}`);
   }
 
+  // AUD-287 Slice 4: the store -> HubSpot sync (Flow C3 step 4 /
+  // C4 sync leg). Scope = the selection when one exists, else the
+  // current filtered set (all records when no search is active) —
+  // the confirm quotes the exact count either way. The preview is
+  // read-only; the confirm states scope + Free before the click, and
+  // the result toast carries the real counts. Syncing is free — no
+  // credits are charged, ever.
+  async function openSyncPreview() {
+    const ids = selected.size > 0 ? [...selected] : filtered.map((r) => r.id);
+    if (ids.length === 0) return;
+    const res = await fetch("/api/store/hubspot-sync", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ kind, recordIds: ids, preview: true }),
+    });
+    const j = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      if (j.code === "not_connected") { setConnectOpen(true); return; }
+      push("Couldn't check HubSpot", j.error ?? "Something went wrong.");
+      return;
+    }
+    setSyncPreview(j);
+  }
+
+  async function confirmSync() {
+    if (!syncPreview) return;
+    const ids = selected.size > 0 ? [...selected] : filtered.map((r) => r.id);
+    setSyncBusy(true);
+    const res = await fetch("/api/store/hubspot-sync", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ kind, recordIds: ids }),
+    });
+    const j = await res.json().catch(() => ({}));
+    setSyncBusy(false);
+    setSyncPreview(null);
+    if (!res.ok) {
+      if (j.code === "not_connected") { setConnectOpen(true); return; }
+      push("HubSpot sync failed", j.error ?? "Something went wrong.");
+      return;
+    }
+    // The pushed records show "Synced to HubSpot" on the row at once:
+    // the response names them, so the view merges the link in without
+    // a reload (and without a refetch).
+    if (Array.isArray(j.syncedRecordIds) && j.syncedRecordIds.length > 0) {
+      const done = new Set<string>(j.syncedRecordIds as string[]);
+      setRecords((prev) => prev.map((r) => (done.has(r.id) ? { ...r, hubspotId: r.hubspotId || "synced" } : r)));
+    }
+    if (j.syncedAt) setLastSync({ at: j.syncedAt, updated: j.updated ?? 0, created: j.created ?? 0 });
+    setSelected(new Set());
+    if ((j.updated ?? 0) === 0 && (j.created ?? 0) === 0 && (j.unchanged ?? 0) > 0) {
+      push("Nothing to send — already up to date", "Every selected record is already up to date in HubSpot.");
+      return;
+    }
+    const parts: string[] = [];
+    if (j.updated) parts.push(`${j.updated} updated`);
+    if (j.created) parts.push(`${j.created} created`);
+    for (const s of (j.skipped ?? []) as { reason: string; count: number }[]) {
+      parts.push(`${s.count} skipped (${s.reason})`);
+    }
+    push("Synced to HubSpot", parts.join(" · "));
+  }
+
   const load = useCallback(async () => {
     const res = await fetch(`/api/store/records?kind=${kind}`);
     const j = await res.json().catch(() => ({}));
     if (res.ok) {
       setRecords(j.records ?? []);
       setCounts(j.counts ?? { person: 0, company: 0 });
+      setHubspotConnected(Boolean(j.hubspotConnected));
+      setLastSync(j.lastSync ?? null);
     }
     setLoading(false);
   }, [kind]);
 
   useEffect(() => {
     setLoading(true);
-    setSelected(new Set());
+    setSelected(new Set(restoreSelection()));
     setQuery("");
     void load();
   }, [kind, load]);
@@ -304,6 +402,40 @@ export default function StoreView({ kind }: { kind: StoreKind }) {
         {noun} · {counts[kind]} saved
       </h1>
 
+      {/* AUD-287 Slice 4: the sync control + last-sync line (same
+          wording family as tables). With nothing selected it syncs
+          the whole shelf; with a selection the bar below carries it
+          instead, so the two never show at once. */}
+      {!loading && records.length > 0 && selCount === 0 && (
+        <div className="mt-3 flex flex-wrap items-center gap-3">
+          {hubspotConnected ? (
+            <button
+              onClick={() => void openSyncPreview()}
+              disabled={syncBusy || filtered.length === 0}
+              title="Push these records to your HubSpot contacts — matches update, new records are created. Syncing is free."
+              className="flex items-center gap-1.5 rounded-lg bg-[#e8590c] px-3 py-1.5 text-sm font-semibold text-white hover:bg-[#d9480f] disabled:opacity-50"
+            >
+              {syncBusy ? "Syncing…" : `Sync to HubSpot · ${filtered.length === records.length ? `all ${records.length}` : `${filtered.length} of ${records.length}`} · Free`}
+            </button>
+          ) : (
+            <button
+              onClick={() => setConnectOpen(true)}
+              title="Connect HubSpot — then these records can sync to your contacts. Syncing is free."
+              className="flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium ring-1 ring-line hover:bg-cream"
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src="/logos/hubspot.svg" alt="" className="h-3.5 w-3.5" />
+              Connect HubSpot
+            </button>
+          )}
+          {lastSync && (
+            <span className="text-xs text-ink-soft">
+              Last synced {new Date(lastSync.at).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })} · {lastSync.updated} updated{lastSync.created ? ` · ${lastSync.created} created` : ""}
+            </span>
+          )}
+        </div>
+      )}
+
       {loading ? (
         <p className="mt-5 text-sm text-ink-soft">Loading…</p>
       ) : records.length === 0 ? (
@@ -364,6 +496,27 @@ export default function StoreView({ kind }: { kind: StoreKind }) {
               >
                 {RUN_ACTION[kind].label}
               </button>
+              {hubspotConnected ? (
+                <button
+                  onClick={() => void openSyncPreview()}
+                  disabled={busy || syncBusy}
+                  title="Push the selected records to your HubSpot contacts — matches update, new records are created. Syncing is free."
+                  className="rounded-lg bg-[#e8590c] px-3 py-1.5 text-sm font-semibold text-white hover:bg-[#d9480f] disabled:opacity-50"
+                >
+                  {syncBusy ? "Syncing…" : "Sync to HubSpot"}
+                </button>
+              ) : (
+                <button
+                  onClick={() => setConnectOpen(true)}
+                  disabled={busy}
+                  title="Connect HubSpot — then the selected records can sync to your contacts. Syncing is free."
+                  className="flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium ring-1 ring-line hover:bg-cream disabled:opacity-50"
+                >
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src="/logos/hubspot.svg" alt="" className="h-3.5 w-3.5" />
+                  Connect HubSpot
+                </button>
+              )}
               <button
                 onClick={() => setRemoveTarget(records.filter((r) => selected.has(r.id)))}
                 disabled={busy}
@@ -545,6 +698,88 @@ export default function StoreView({ kind }: { kind: StoreKind }) {
                 className="rounded-lg bg-[#0a7a44] px-3 py-1.5 text-sm font-semibold text-white hover:bg-[#075c33] disabled:opacity-50"
               >
                 {runBusy ? "Running…" : `Run · up to ${runPreview.est} credits`}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* HubSpot sync confirm — the preview counts, quoted before
+          anything is pushed (C3 step 4): scope + Free + the
+          update/create/unchanged/skipped split. A preview with
+          nothing to push is a plain statement, not a sync button. */}
+      {syncPreview && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 px-4" role="dialog" aria-modal="true">
+          <div className="w-full max-w-md rounded-2xl bg-white p-5 shadow-2xl ring-1 ring-line">
+            <h2 className="text-base font-bold">
+              Sync {syncPreview.total} {syncPreview.total === 1 ? (kind === "person" ? "person" : "company") : noun.toLowerCase()} to HubSpot
+            </h2>
+            <p className="mt-2 text-sm leading-relaxed text-ink-soft">
+              {syncPreview.toUpdate} to update · {syncPreview.toCreate} to create
+              {syncPreview.unchanged > 0 ? ` · ${syncPreview.unchanged} already up to date` : ""}
+              {syncPreview.skipped.map((s) => ` · ${s.count} skipped (${s.reason})`).join("")}
+            </p>
+            <p className="mt-1 text-sm leading-relaxed text-ink-soft">
+              Free · via your default connection. Syncing is free — no credits are charged.
+            </p>
+            {syncPreview.toUpdate === 0 && syncPreview.toCreate === 0 && (
+              <p className="mt-2 text-sm leading-relaxed text-ink-soft">
+                Nothing to send — already up to date.
+              </p>
+            )}
+            <div className="mt-5 flex justify-end gap-2">
+              <button
+                onClick={() => setSyncPreview(null)}
+                disabled={syncBusy}
+                className="rounded-lg px-3 py-1.5 text-sm font-medium ring-1 ring-line hover:bg-cream"
+              >
+                {syncPreview.toUpdate === 0 && syncPreview.toCreate === 0 ? "Close" : "Cancel"}
+              </button>
+              {syncPreview.toUpdate + syncPreview.toCreate > 0 && (
+                <button
+                  onClick={() => void confirmSync()}
+                  disabled={syncBusy}
+                  className="rounded-lg bg-[#e8590c] px-3 py-1.5 text-sm font-semibold text-white hover:bg-[#d9480f] disabled:opacity-50"
+                >
+                  {syncBusy ? "Syncing…" : "Sync to HubSpot · Free"}
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Connect door (Flow C3 step 4, Tom's variant): the scopes
+          HubSpot needs are stated before any redirect, and the
+          selection is stashed first so it is intact on return. */}
+      {connectOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 px-4" role="dialog" aria-modal="true">
+          <div className="w-full max-w-md rounded-2xl bg-white p-5 shadow-2xl ring-1 ring-line">
+            <h2 className="flex items-center gap-2 text-base font-bold">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src="/logos/hubspot.svg" alt="" className="h-5 w-5" />
+              Connect HubSpot
+            </h2>
+            <p className="mt-2 text-sm leading-relaxed text-ink-soft">
+              HubSpot needs contacts read and write access to sync these records. Your key is stored in your
+              workspace and is never shared. Syncing itself is free — no credits are charged.
+            </p>
+            <div className="mt-5 flex justify-end gap-2">
+              <button
+                onClick={() => setConnectOpen(false)}
+                className="rounded-lg px-3 py-1.5 text-sm font-medium ring-1 ring-line hover:bg-cream"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={() => {
+                  stashSelection([...selected]);
+                  setConnectOpen(false);
+                  router.push("/app/settings/connections?connect=hubspot");
+                }}
+                className="rounded-lg bg-[#e8590c] px-3 py-1.5 text-sm font-semibold text-white hover:bg-[#d9480f]"
+              >
+                Connect HubSpot
               </button>
             </div>
           </div>

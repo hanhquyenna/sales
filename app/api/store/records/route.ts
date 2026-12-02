@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getCurrentWorkspace } from "@/lib/auth";
+import { getHubSpotConnection } from "@/lib/hubspot";
 import type { StoreKind } from "@/lib/store-shared";
 
 // AUD-287 Slice 2: the store's list + search + remove.
@@ -38,17 +39,32 @@ export async function GET(req: Request) {
   const url = new URL(req.url);
   const kind = (url.searchParams.get("kind") === "company" ? "company" : "person") as StoreKind;
   const q = url.searchParams.get("q") ?? "";
-  const [records, personCount, companyCount] = await Promise.all([
+  const [records, personCount, companyCount, hubspotConn] = await Promise.all([
     prisma.storeRecord.findMany({
       where: { workspaceId: ctx.workspace.id, kind },
       orderBy: { createdAt: "asc" },
     }),
     prisma.storeRecord.count({ where: { workspaceId: ctx.workspace.id, kind: "person" } }),
     prisma.storeRecord.count({ where: { workspaceId: ctx.workspace.id, kind: "company" } }),
+    getHubSpotConnection(ctx.workspace.id),
   ]);
+  // AUD-287 Slice 4: the store view's sync control is the connect door
+  // when there is no connection, and its last-sync line reads the
+  // workspace's stored per-shelf sync state (same wording family as
+  // the table route's filters.hubspotLastSyncAt).
+  let lastSync: { at: string; updated: number; created: number } | null = null;
+  try {
+    const all = JSON.parse(ctx.workspace.storeHubspotSync || "{}") as Record<string, any>;
+    const entry = all[kind];
+    if (entry && typeof entry.at === "string") {
+      lastSync = { at: entry.at, updated: Number(entry.updated ?? 0), created: Number(entry.created ?? 0) };
+    }
+  } catch { /* stored sync state unparsable — no line */ }
   return NextResponse.json({
     kind,
     counts: { person: personCount, company: companyCount },
+    hubspotConnected: Boolean(hubspotConn),
+    lastSync,
     records: records
       .filter((r) => matchesQuery(parseData(r.data), q))
       .map((r) => ({

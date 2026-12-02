@@ -4,7 +4,6 @@ import type { ClaySessionVerdict } from "./clay-session";
 import {
   buildDriverPlan,
   buildDriverReport,
-  checkSpendGuard,
   driverReasonOf,
   mapHarvest,
   packageToCsv,
@@ -139,16 +138,12 @@ async function runOneJob(deps: ClayDriverDeps, job: ClayDriverJob): Promise<Clay
       };
     }
     const balanceBefore = verdict.balanceNative ?? (await adapter.readBalanceCredits());
-    // 3. Spend guard.
-    const guard = checkSpendGuard({ plan, rowCount: pkg.rows.length, balanceNative: balanceBefore });
-    if (!guard.ok) {
-      if (guard.reason === "balance_unreadable") {
-        return { jobId: job.jobId, outcome: "skipped", reason: guard.reason, detail: guard.detail };
-      }
-      return postFailure(deps, job.jobId, guard.reason, guard.detail);
-    }
+    // No spend guard (owner decision 2 Dec 2026): the balance is
+    // read only so the job's Clay spend can be measured afterwards
+    // — the run proceeds whatever the balance says, and an
+    // unreadable balance just leaves the spend unmeasured.
 
-    // 4–5. Ephemeral table + Manual mode.
+    // 3–4. Ephemeral table + Manual mode.
     try {
       table = await adapter.createTableFromCsv({
         workspaceId: account.sessionRef ?? pkg.clayWorkspaceId,
@@ -164,7 +159,7 @@ async function runOneJob(deps: ClayDriverDeps, job: ClayDriverJob): Promise<Clay
       throw new ClayDriverError("manual_mode_failed", `Could not turn auto-run off on the ephemeral table: ${(e as Error)?.message ?? e}`);
     }
 
-    // 6–7. The one action column + its run.
+    // 5–6. The one action column + its run.
     let columnName: string;
     try {
       const added = await adapter.addActionColumn(table, plan);
@@ -174,7 +169,7 @@ async function runOneJob(deps: ClayDriverDeps, job: ClayDriverJob): Promise<Clay
     }
     await adapter.pollColumnRun(table, columnName, deps.pollTimeoutMs ?? DEFAULT_POLL_TIMEOUT_MS);
 
-    // 8. Harvest.
+    // 7. Harvest.
     let csv: string;
     try {
       csv = await adapter.exportTableCsv(table);
@@ -187,7 +182,7 @@ async function runOneJob(deps: ClayDriverDeps, job: ClayDriverJob): Promise<Clay
       throw new ClayDriverError("harvest_mismatch", `${harvest.unmatchedClayRows} exported row(s) match no package row — refusing to guess the mapping`);
     }
 
-    // 9. Delete the ephemeral table (AUD-253) and verify.
+    // 8. Delete the ephemeral table (AUD-253) and verify.
     let tableDeleted = false;
     try {
       tableDeleted = await adapter.deleteTable(table);
@@ -196,13 +191,13 @@ async function runOneJob(deps: ClayDriverDeps, job: ClayDriverJob): Promise<Clay
     }
     if (!tableDeleted) log(`Clay driver: WARNING — ephemeral table "${pkg.ephemeralTable.name}" could not be deleted/verified gone (job ${job.jobId}); flagged on the report.`);
 
-    // 10. Spend = balance delta (unmeasured when the after-read fails).
+    // 9. Spend = balance delta (unmeasured when the after-read fails).
     const balanceAfter = await adapter.readBalanceCredits().catch(() => null);
     const spendNative = balanceBefore != null && balanceAfter != null
       ? Math.max(0, Math.round((balanceBefore - balanceAfter) * 100) / 100)
       : null;
 
-    // 11. Report.
+    // 10. Report.
     const incomplete = harvest.missingRowKeys.map((rowKey) => ({ rowKey, reason: "row_absent_from_clay_export" }));
     const report: WorkerReport = buildDriverReport({
       pkg,

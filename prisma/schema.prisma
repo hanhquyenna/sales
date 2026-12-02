@@ -81,6 +81,11 @@ model Workspace {
   // companyJobId?, companyDomain? }, dismissed: { hubspot?, company? } }
   // — see lib/ai-context-sources.ts.
   aiSources      String?
+  // AUD-287 Slice 4: last store -> HubSpot sync per shelf, as JSON:
+  // { person?: { at, updated, created }, company?: { at, updated,
+  // created } } — the store view's "Last synced ..." line, in the same
+  // wording family as the table route's filters.hubspotLastSyncAt.
+  storeHubspotSync String?
   // Structured ICP fields extracted from the Hub's folded-in sources
   // (JSON): { industries, locations, companySize, jobTitles,
   // seniorityLevels, fieldSources, updatedAt } — only fields a source
@@ -273,6 +278,13 @@ model StoreRecord {
   source       String // find | table
   sourceLabel  String    @default("") // "Find People" · the table's name
   hubspotId    String    @default("") // HubSpot object id once pushed; later pushes update
+  // AUD-287 Slice 4: content hash of `data` at the last successful
+  // store -> HubSpot push. A repeat sync of an unchanged record is a
+  // no-op ("Nothing to send — already up to date"); the hash covers
+  // `data` only, so the hubspotId write-back itself never re-dirties
+  // a record (unlike the table route, where the id lives inside the
+  // hashed row JSON).
+  hubspotSyncHash String @default("")
   createdAt    DateTime  @default(now()) // rendered as "In People/Companies since <date>"
   updatedAt    DateTime  @updatedAt
 

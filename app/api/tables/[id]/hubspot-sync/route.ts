@@ -11,8 +11,10 @@ import {
   createContact,
   ensureQuarryProperties,
   updateContact,
+  contactBaseProps,
+  emailStatusFromResults,
+  quarryStatusProps,
   QUARRY_PROPERTIES,
-  type QuarryEmailStatus,
   HubSpotError,
 } from "@/lib/hubspot";
 
@@ -28,6 +30,12 @@ import {
 //      HubSpot import, carried through table copies, or written back
 //      by an earlier push that matched/created the contact — AUD-308)
 //      -> update it.
+//   1b. The linked store record's HubSpot id (AUD-314): a row sent
+//      FROM the store carries "_storeRecordId" — the store record
+//      may already hold the contact's id (written back by the store
+//      sync), so consult it before falling back to email match. An
+//      email edited after the store sync must still update the SAME
+//      contact, never create a duplicate.
 //   2. Match on email — the found work email when a find-email run
 //      produced one, else the row's own email -> update the match.
 //   3. No match: a table that was NOT imported from HubSpot CREATES
@@ -39,6 +47,12 @@ import {
 //   - firstname / lastname / company / jobtitle / hs_linkedin_url from
 //     the row's base fields (non-imported tables; imported rows update
 //     their source contact's run results, as before).
+//   - email -> the row's effective email (AUD-314), on every update
+//     as well as every create: an edited email must reach HubSpot,
+//     or the next email-match sync creates a duplicate. (Imported
+//     tables keep their narrower rule below: the found work email,
+//     only when a find-email run found one that differs from the
+//     email the row was imported with.)
 //   - quarry_email_status -> the verification result when a verify run
 //     exists ("verified" / "invalid" / "not_found"); otherwise the
 //     find result ("found" / "not_found"). Only when a run produced
@@ -46,10 +60,6 @@ import {
 //     non-imported table, but writes no quarry_* values.
 //   - quarry_last_run -> today's date (UTC), on every contact this
 //     sync writes quarry_* values to.
-//   - email -> the found work email, ONLY on imported tables when a
-//     find-email run found one that differs from the email the row
-//     was imported with (original behaviour). Universal rows are
-//     matched/created on their effective email, so it never changes.
 // The two quarry_* properties are created on the account first when
 // missing (properties API).
 //
@@ -135,6 +145,24 @@ export async function POST(_req: Request, { params }: { params: Promise<{ id: st
     table.rows.map((r) => { try { return JSON.parse(r.data) as Record<string, any>; } catch { return {}; } }),
   );
 
+  // AUD-314: rows sent FROM the store carry "_storeRecordId" — the
+  // store record may already hold the contact's HubSpot id (written
+  // back by the store sync). One batched lookup, consulted before
+  // any email match, so an email edited after the store sync still
+  // updates the SAME contact instead of creating a duplicate.
+  const storeLinkIds = [...new Set(table.rows.map((r) => {
+    try { return String(JSON.parse(r.data)._storeRecordId ?? ""); } catch { return ""; }
+  }).filter(Boolean))];
+  const storeHubspot = new Map<string, string>();
+  if (storeLinkIds.length > 0) {
+    for (const rec of await prisma.storeRecord.findMany({
+      where: { id: { in: storeLinkIds }, workspaceId: wsId },
+      select: { id: true, hubspotId: true },
+    })) {
+      if (rec.hubspotId) storeHubspot.set(rec.id, rec.hubspotId);
+    }
+  }
+
   async function ensureProps() {
     if (!propertiesEnsured) {
       await ensureQuarryProperties(token);
@@ -175,24 +203,21 @@ export async function POST(_req: Request, { params }: { params: Promise<{ id: st
       const findRes = findCol ? data[`col_${findCol.id}`] : undefined;
       const verifyRes = verifyCol ? data[`col_${verifyCol.id}`] : undefined;
 
-      let status: QuarryEmailStatus | null = null;
-      if (verifyRes && typeof verifyRes === "object") {
-        if (verifyRes.status === "verified") status = "verified";
-        else if (verifyRes.status === "invalid") status = "invalid";
-        else if (verifyRes.status === "not_found") status = "not_found";
-      }
-      if (!status && findRes && typeof findRes === "object") {
-        if (findRes.status === "found") status = "found";
-        else if (findRes.status === "not_found") status = "not_found";
-      }
+      // Shared helper (lib/hubspot.ts emailStatusFromResults): a verify
+      // result wins over a find result; neither writes no quarry_*.
+      const status = emailStatusFromResults(findRes, verifyRes);
 
       const foundEmail =
         findRes && findRes.status === "found" && typeof findRes.value === "string" && findRes.value.includes("@")
           ? findRes.value
           : null;
 
-      // The row's own HubSpot contact id (import / table copy).
-      const hubspotId = String(data._hubspotId ?? "").trim();
+      // The row's own HubSpot contact id (import / table copy), else
+      // the linked store record's id (AUD-314) — either steers the
+      // push to the same contact even after an email edit.
+      const hubspotId =
+        String(data._hubspotId ?? "").trim() ||
+        (data._storeRecordId ? storeHubspot.get(String(data._storeRecordId)) ?? "" : "");
 
       if (imported) {
         // ---- Original imported-table semantics, unchanged ----
@@ -248,34 +273,27 @@ export async function POST(_req: Request, { params }: { params: Promise<{ id: st
       // Delta: this exact row content was already pushed.
       if (storedHashes[row.id] === rowHash(row.data)) { unchanged++; continue; }
 
-      // Base-field properties from the row itself.
-      const person = String(data.person ?? "").trim();
-      const [firstName, ...restName] = person.split(/\s+/).filter(Boolean);
-      const baseProps: Record<string, string> = {};
-      if (firstName) baseProps.firstname = firstName;
-      if (restName.length) baseProps.lastname = restName.join(" ");
-      const company = String(data.company ?? "").trim();
-      if (company) baseProps.company = company;
-      const title = String(data.title ?? "").trim();
-      if (title) baseProps.jobtitle = title;
-      const linkedin = String(data.linkedin ?? "").trim();
-      if (linkedin.includes("linkedin.com")) baseProps.hs_linkedin_url = linkedin;
+      // Base-field properties from the row itself (shared helper).
+      const baseProps = contactBaseProps(data);
 
       try {
         if (status) await ensureProps();
-        const quarryProps: Record<string, string> = status
-          ? { [QUARRY_PROPERTIES.emailStatus]: status, [QUARRY_PROPERTIES.lastRun]: today }
-          : {};
+        const quarryProps = quarryStatusProps(status, today);
+        // AUD-314: the update PATCH carries the row's effective
+        // email too, so an edited email reaches HubSpot instead of
+        // leaving the stale address (and the next email-match sync
+        // creating a duplicate for it).
+        const emailProps: Record<string, string> = effectiveEmail ? { email: effectiveEmail } : {};
 
         if (hubspotId) {
-          const props = { ...baseProps, ...quarryProps };
+          const props = { ...emailProps, ...baseProps, ...quarryProps };
           if (Object.keys(props).length === 0) { noResult++; continue; }
           await updateContact(token, hubspotId, props);
           updated++;
         } else {
           const match = await findContactByEmail(token, effectiveEmail!);
           if (match) {
-            await updateContact(token, match.id, { ...baseProps, ...quarryProps });
+            await updateContact(token, match.id, { ...emailProps, ...baseProps, ...quarryProps });
             updated++;
             rawData = await persistHubspotId(row.id, data, match.id);
           } else {

@@ -32,6 +32,7 @@
 //  - Write back:    PATCH /crm/v3/objects/contacts/{id} { properties }.
 //  - Properties:    GET/POST /crm/v3/properties/contacts[/{name}].
 
+import { createHash } from "node:crypto";
 import { prisma } from "@/lib/prisma";
 
 const DEFAULT_BASE = "https://api.hubapi.com";
@@ -354,6 +355,131 @@ export async function createContact(
     body: JSON.stringify({ properties }),
   });
   return { id: String(json?.id ?? "") };
+}
+
+// ---- Companies (AUD-287 Slice 4b: the Companies shelf pushes to
+// HubSpot companies, matched by domain — the same search / create /
+// PATCH shape as contacts, on the companies object). ----
+
+// Match a company by its domain (the write-back match rule).
+export async function findCompanyByDomain(
+  token: string,
+  domain: string,
+): Promise<{ id: string; domain: string } | null> {
+  const json = await hsFetch<{ results?: any[] }>(token, "/crm/v3/objects/companies/search", {
+    method: "POST",
+    body: JSON.stringify({
+      filterGroups: [{ filters: [{ propertyName: "domain", operator: "EQ", value: domain }] }],
+      properties: ["domain"],
+      limit: 1,
+    }),
+  });
+  const hit = json.results?.[0];
+  if (!hit) return null;
+  return { id: String(hit.id), domain: String(hit.properties?.domain ?? domain) };
+}
+
+// POST a new company.
+export async function createCompany(
+  token: string,
+  properties: Record<string, string>,
+): Promise<{ id: string }> {
+  const json = await hsFetch<{ id?: string }>(token, "/crm/v3/objects/companies", {
+    method: "POST",
+    body: JSON.stringify({ properties }),
+  });
+  return { id: String(json?.id ?? "") };
+}
+
+// PATCH one company's properties.
+export async function updateCompany(
+  token: string,
+  companyId: string,
+  properties: Record<string, string>,
+): Promise<void> {
+  await hsFetch(token, `/crm/v3/objects/companies/${encodeURIComponent(companyId)}`, {
+    method: "PATCH",
+    body: JSON.stringify({ properties }),
+  });
+}
+
+// ---- Shared push helpers (AUD-287 Slice 4: one implementation, two
+// callers — the table sync route and the store sync route build the
+// same properties from the same record shapes). These are PURE: they
+// make no HTTP calls, so swapping a call site to them cannot change
+// what is pushed, only where the code lives. ----
+
+// Base-field properties for a person record: firstname / lastname /
+// company / jobtitle / hs_linkedin_url from the record's base fields.
+export function contactBaseProps(data: Record<string, any>): Record<string, string> {
+  const person = String(data.person ?? "").trim();
+  const [firstName, ...restName] = person.split(/\s+/).filter(Boolean);
+  const props: Record<string, string> = {};
+  if (firstName) props.firstname = firstName;
+  if (restName.length) props.lastname = restName.join(" ");
+  const company = String(data.company ?? "").trim();
+  if (company) props.company = company;
+  const title = String(data.title ?? "").trim();
+  if (title) props.jobtitle = title;
+  const linkedin = String(data.linkedin ?? "").trim();
+  if (linkedin.includes("linkedin.com")) props.hs_linkedin_url = linkedin;
+  return props;
+}
+
+// Base-field properties for a company record: name / domain / industry
+// / description / website / linkedin_company_page.
+export function companyProps(data: Record<string, any>): Record<string, string> {
+  const props: Record<string, string> = {};
+  const name = String(data.company ?? "").trim();
+  if (name) props.name = name;
+  const domain = String(data.domain ?? "").trim();
+  if (domain) {
+    props.domain = domain;
+    props.website = `https://${domain}`;
+  }
+  const industry = String(data.industry ?? "").trim();
+  if (industry) props.industry = industry;
+  const description = String(data.description ?? "").trim();
+  if (description) props.description = description;
+  const linkedin = String(data.linkedin ?? "").trim();
+  if (linkedin.includes("linkedin.com")) props.linkedin_company_page = linkedin;
+  return props;
+}
+
+// The verification/find status a push writes as quarry_email_status:
+// a verify result wins over a find result; a row with neither writes
+// no quarry_* values. Both callers pass the same cell-result shapes.
+export function emailStatusFromResults(
+  findRes: unknown,
+  verifyRes: unknown,
+): QuarryEmailStatus | null {
+  let status: QuarryEmailStatus | null = null;
+  if (verifyRes && typeof verifyRes === "object") {
+    const v = (verifyRes as { status?: unknown }).status;
+    if (v === "verified") status = "verified";
+    else if (v === "invalid") status = "invalid";
+    else if (v === "not_found") status = "not_found";
+  }
+  if (!status && findRes && typeof findRes === "object") {
+    const v = (findRes as { status?: unknown }).status;
+    if (v === "found") status = "found";
+    else if (v === "not_found") status = "not_found";
+  }
+  return status;
+}
+
+// The quarry_* properties for a status, dated today (UTC) — written
+// only when a run produced a status.
+export function quarryStatusProps(status: QuarryEmailStatus | null, today: string): Record<string, string> {
+  return status
+    ? { [QUARRY_PROPERTIES.emailStatus]: status, [QUARRY_PROPERTIES.lastRun]: today }
+    : {};
+}
+
+// Short content hash (the table route's rowHash, shared so both sync
+// routes mean the same thing by "unchanged").
+export function contentHash(raw: string): string {
+  return createHash("sha256").update(raw).digest("hex").slice(0, 16);
 }
 
 // ---- Knowledge Hub evidence ----

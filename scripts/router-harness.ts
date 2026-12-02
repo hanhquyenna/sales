@@ -91,13 +91,16 @@
 //      the send that runs, same-kind shelves only, unknown ids are
 //      errors, rows carry their _storeRecordId link (internal "_"
 //      key — never a visible column, AUD-297), sending is FREE
-//  S27 Clay driver (AUD-253 unattended driver): plan + spend guard
-//      as pure logic; a stub-adapter pass over the REAL platform
+//  S27 Clay driver (AUD-253 unattended driver): plan as pure
+//      logic; a stub-adapter pass over the REAL platform
 //      functions (listClayDriverJobs / applyClayDriverOutcome)
 //      delivers harvested rows into the customer's table, charges
 //      exactly the found rows, records the Clay spend; expired
-//      session leaves the job waiting; spend guard / timeout /
-//      harvest mismatch fail the job with their reason; a partial
+//      session leaves the job waiting; NO spend guard (owner
+//      decision 2 Dec 2026) — a job proceeds when its traced
+//      estimate exceeds the balance and when the balance is
+//      unreadable (spend reported unmeasured); timeout / harvest
+//      mismatch fail the job with their reason; a partial
 //      harvest completes with the missing rows marked incomplete
 //  S28 HubSpot duplicate holes (AUD-308 + AUD-310): the sync route
 //      against a stubbed HubSpot HTTP API — a contact matched by
@@ -108,6 +111,18 @@
 //      duplicate create); the import route's dedupe consults the
 //      saved store kind-aware (a person/company held ONLY as a
 //      StoreRecord is skipped as a duplicate)
+//  S29 store -> HubSpot sync (AUD-287 Slice 4a/4b): the store route
+//      against a stubbed HubSpot HTTP API — the preview quotes the
+//      update/create/skipped split with zero writes; people match
+//      by email (update, incl. quarry_email_status) or create, with
+//      the id written back onto StoreRecord.hubspotId; the second
+//      sync is a no-op with zero writes; an email edited after the
+//      first sync still updates the SAME contact by id; companies
+//      match by domain (update else create) with the same write-back
+//      and no-op; no-email / no-domain records are skipped with
+//      their reason; the last-sync line is stored per shelf on the
+//      workspace (a companies sync keeps the people entry); an
+//      unconnected workspace is refused cleanly with not_connected
 //
 // Run:  DATABASE_URL="file:/tmp/router-harness.db" npm run harness:router
 // (the npm script regenerates the Prisma client and compiles first).
@@ -1881,7 +1896,7 @@ async function main() {
     const core = await import("../worker/clay-driver-core");
     const { runClayDriverPass } = await import("../worker/clay-driver");
 
-    // Pure logic: plans, estimates, CSV round-trip.
+    // Pure logic: plans, CSV round-trip.
     const planPkg = buildClayJobPackage({
       jobId: "s27planjob0001", actionKey: "find_email", isSample: false,
       rows: [1, 2, 3].map((i) => ({ rowKey: `p${i}`, input: { fullName: `Person ${i}`, domain: `co${i}.example`, linkedinUrl: `linkedin.com/in/person-${i}` } })),
@@ -1889,7 +1904,7 @@ async function main() {
     });
     const plan = core.buildDriverPlan(planPkg);
     check("S27 plan: find_email is driver-servable with the Work Email column", plan.ok === true && plan.column.clayToolName === "Work Email");
-    check("S27 plan: estimate is the traced 0.9/row x 3 rows", plan.ok === true && plan.estimateNative === 2.7, plan.ok ? `estimate=${plan.estimateNative}` : "");
+    check("S27 plan: no spend-guard step in the run plan (owner decision 2 Dec 2026)", plan.ok === true && !plan.steps.some((s) => s.id === "spend_guard"));
     check("S27 plan: delete is the last Clay-side step before balance re-read", plan.ok === true && plan.steps.some((s) => s.id === "delete_table") && plan.steps.some((s) => s.id === "set_manual"));
     const mobilePlan = core.buildDriverPlan({ ...planPkg, actionKey: "find_mobile" as never });
     check("S27 plan: find_mobile has no Clay column plan (action_not_supported)", mobilePlan.ok === false && mobilePlan.reason === "action_not_supported");
@@ -1898,9 +1913,6 @@ async function main() {
     check("S27 CSV round-trip: package rows survive packageToCsv -> parseCsv",
       roundTripped.length === 3 && roundTripped[1].fullName === "Person 2" && roundTripped[1].linkedinUrl === "linkedin.com/in/person-2",
       JSON.stringify(roundTripped[1] ?? null));
-    const guard = core.checkSpendGuard({ plan: core.columnPlanFor("find_email")!, rowCount: 3, balanceNative: 2 });
-    check("S27 spend guard refuses when the estimate exceeds the balance", guard.ok === false && guard.reason === "spend_guard_refused");
-
     // Platform fixtures: a Clay session account + a workspace with a
     // real table the harvested results must land in.
     const clayAcc = await prisma.vendorAccount.create({
@@ -2021,14 +2033,34 @@ async function main() {
     await prisma.routerJob.update({ where: { id: j2.jobId }, data: { status: "failed", error: "s27 cleanup" } }); // keep later passes focused
     stub.verdict = { state: "alive", detail: "stub", balanceNative: 0.5, balanceTotalNative: 2000 };
 
-    // Spend guard: estimate 0.9 > balance 0.5 -> terminal failure with the reason.
+    // No spend guard (owner decision 2 Dec 2026): the traced
+    // estimate for one find_email row (0.9) EXCEEDS the balance
+    // (0.5) — the job must still run to completion, and the spend
+    // is still measured from the balance delta (0.5 -> 0.1 = 0.4).
     const j3 = await makeDriverJob([people1[1]]);
+    stub.exportCsv = exportFor([["Gareth Harris", "balfourbeatty.com", "linkedin.com/in/gareth-harris", "gareth.harris@balfourbeatty.com"]]);
+    stub.balanceAfter = 0.1;
     const pass3 = await runPass();
     const out3 = pass3 && pass3 !== "unsupported" ? pass3.jobs.find((j) => j.jobId === j3.jobId) : undefined;
     const j3Db = await prisma.routerJob.findUniqueOrThrow({ where: { id: j3.jobId } });
-    check("S27 spend guard: job failed with clay_driver:spend_guard_refused",
-      !!out3 && out3.outcome === "failed" && j3Db.status === "failed" && (j3Db.error ?? "").includes("clay_driver:spend_guard_refused"),
-      `error=${j3Db.error}`);
+    check("S27 no spend guard: job completes although the estimate exceeds the balance, spend still measured",
+      !!out3 && out3.outcome === "completed" && (out3 as any).spendNative === 0.4 && j3Db.status === "done",
+      `outcome=${JSON.stringify(out3)} error=${j3Db.error}`);
+
+    // No spend guard, unreadable balance: the session verdict
+    // carries no figure and the balance read returns null — the
+    // job must still run; its spend is reported unmeasured
+    // (null), never estimated.
+    stub.verdict = { state: "alive", detail: "stub", balanceNative: null, balanceTotalNative: null };
+    const j3b = await makeDriverJob([people1[0]]);
+    stub.exportCsv = exportFor([["Paul Wilson", "graham.co.uk", "linkedin.com/in/paul-wilson", "paul.wilson@graham.co.uk"]]);
+    stub.balanceAfter = null;
+    const pass3b = await runPass();
+    const out3b = pass3b && pass3b !== "unsupported" ? pass3b.jobs.find((j) => j.jobId === j3b.jobId) : undefined;
+    const j3bDb = await prisma.routerJob.findUniqueOrThrow({ where: { id: j3b.jobId } });
+    check("S27 no spend guard: job completes with an unreadable balance, spend unmeasured",
+      !!out3b && out3b.outcome === "completed" && (out3b as any).spendNative === null && j3bDb.status === "done",
+      `outcome=${JSON.stringify(out3b)} error=${j3bDb.error}`);
     stub.verdict = { state: "alive", detail: "stub", balanceNative: 100, balanceTotalNative: 2000 };
     stub.balanceAfter = 99.1;
 
@@ -2191,6 +2223,27 @@ async function main() {
     check("S28 sync 3: the PATCH went to the created contact (7001), still no second create, no duplicate in HubSpot",
       hsPatchesTo("7001").length >= 1 && hsCreates().length === 1 && hsContacts.size === 2,
       `patches7001=${hsPatchesTo("7001").length} creates=${hsCreates().length} contacts=${hsContacts.size}`);
+    check("S28 AUD-314: the edited email itself reached HubSpot on the update PATCH (not just the id steering)",
+      hsContacts.get("7001")?.email === "carl-renamed@s28.example",
+      `contact7001.email=${hsContacts.get("7001")?.email}`);
+
+    // AUD-314 (store link): a row sent FROM the store carries
+    // _storeRecordId; the store record already holds the contact's
+    // id, so the table sync must update THAT contact by id — even
+    // though the row's email was edited after the store sync and
+    // matches nothing in HubSpot.
+    const storeLinkRec = await prisma.storeRecord.create({
+      data: { workspaceId: s28ws.id, kind: "person", data: JSON.stringify({ person: "Dana Store", company: "Acme Ltd", email: "dana-new@s28.example" }), identityKeys: "[]", source: "table", sourceLabel: "S28 sent table", hubspotId: "9001" },
+    });
+    const s28linkTable = await prisma.dataTable.create({ data: { workspaceId: s28ws.id, name: "S28 store-link", sourceType: "people", filters: "{}" } });
+    await prisma.tableRow.create({ data: { tableId: s28linkTable.id, position: 0, data: JSON.stringify({ person: "Dana Store", company: "Acme Ltd", email: "dana-new@s28.example", _storeRecordId: storeLinkRec.id }) } });
+    const sync4 = await runSync(s28linkTable.id);
+    check("S28 AUD-314 (store link): the store-linked row updates by the store record's id, no create",
+      sync4.status === 200 && sync4.json.updated === 1 && sync4.json.created === 0,
+      JSON.stringify(sync4.json));
+    check("S28 AUD-314 (store link): the PATCH went to the store's contact (9001), still one create overall, email propagated",
+      hsPatchesTo("9001").length >= 1 && hsCreates().length === 1 && hsContacts.get("9001")?.email === "dana-new@s28.example",
+      `patches9001=${hsPatchesTo("9001").length} creates=${hsCreates().length} contact9001.email=${hsContacts.get("9001")?.email}`);
 
     // -- AUD-310: import dedupe consults the saved store, kind-aware.
     const storePerson = { person: "Store Only Sue", company: "Storefront Ltd", domain: "storefront.example", email: "sue@storefront.example" };
@@ -2223,6 +2276,235 @@ async function main() {
     check("S28 AUD-310: a company held ONLY in the Companies store is skipped on import; a new company is kept",
       impCompanies.status === 200 && impCompanies.json.skippedDuplicates === 1 && impCompanies.json.rows === 1,
       JSON.stringify(impCompanies.json));
+
+    hsServer.close();
+  }
+
+  // ---- S29: store -> HubSpot sync (AUD-287 Slice 4a/4b) ----------------
+  console.log("== S29 store hubspot sync: people + companies, delta no-op, write-back ==");
+  {
+    // -- Stubbed HubSpot API (own server: S28's is closed). Contacts
+    // AND companies this time; records every call so the suite can
+    // count WRITES (PATCH + create POSTs) per object type.
+    type HsCall = { method: string; path: string; body: any };
+    const hsCalls: HsCall[] = [];
+    const hsContacts = new Map<string, Record<string, string>>();
+    hsContacts.set("9001", { email: "adopt@s29.example", firstname: "Ada" });
+    const hsCompanies = new Map<string, Record<string, string>>();
+    hsCompanies.set("8001", { domain: "acme.example", name: "Acme Ltd" });
+    let nextContactId = 7001;
+    let nextCompanyId = 8002;
+    const hsServer = createServer((req, res) => {
+      let raw = "";
+      req.on("data", (c) => (raw += c));
+      req.on("end", () => {
+        let body: any = {};
+        try { body = raw ? JSON.parse(raw) : {}; } catch { /* unparsable */ }
+        const path = new URL(req.url ?? "/", "http://x").pathname;
+        hsCalls.push({ method: req.method ?? "", path, body });
+        const send = (status: number, obj: unknown) => {
+          res.writeHead(status, { "Content-Type": "application/json" });
+          res.end(JSON.stringify(obj));
+        };
+        if (path === "/crm/v3/objects/contacts/search" && req.method === "POST") {
+          const value = String(body?.filterGroups?.[0]?.filters?.[0]?.value ?? "").toLowerCase();
+          const hit = [...hsContacts.entries()].find(([, p]) => (p.email ?? "").toLowerCase() === value);
+          return send(200, { results: hit ? [{ id: hit[0], properties: { email: hit[1].email } }] : [] });
+        }
+        if (path === "/crm/v3/objects/companies/search" && req.method === "POST") {
+          const value = String(body?.filterGroups?.[0]?.filters?.[0]?.value ?? "").toLowerCase();
+          const hit = [...hsCompanies.entries()].find(([, p]) => (p.domain ?? "").toLowerCase() === value);
+          return send(200, { results: hit ? [{ id: hit[0], properties: { domain: hit[1].domain } }] : [] });
+        }
+        if (path === "/crm/v3/objects/contacts" && req.method === "POST") {
+          const id = String(nextContactId++);
+          hsContacts.set(id, { ...(body.properties ?? {}) });
+          return send(201, { id, properties: body.properties ?? {} });
+        }
+        if (path === "/crm/v3/objects/companies" && req.method === "POST") {
+          const id = String(nextCompanyId++);
+          hsCompanies.set(id, { ...(body.properties ?? {}) });
+          return send(201, { id, properties: body.properties ?? {} });
+        }
+        const contactPatch = path.match(/^\/crm\/v3\/objects\/contacts\/(.+)$/);
+        if (contactPatch && req.method === "PATCH") {
+          const id = decodeURIComponent(contactPatch[1]);
+          hsContacts.set(id, { ...(hsContacts.get(id) ?? {}), ...(body.properties ?? {}) });
+          return send(200, {});
+        }
+        const companyPatch = path.match(/^\/crm\/v3\/objects\/companies\/(.+)$/);
+        if (companyPatch && req.method === "PATCH") {
+          const id = decodeURIComponent(companyPatch[1]);
+          hsCompanies.set(id, { ...(hsCompanies.get(id) ?? {}), ...(body.properties ?? {}) });
+          return send(200, {});
+        }
+        if (path.startsWith("/crm/v3/properties/contacts/") && req.method === "GET") {
+          return send(200, {}); // property exists — ensureQuarryProperties no-ops
+        }
+        return send(404, { status: "error", message: "not found" });
+      });
+    });
+    await new Promise<void>((resolve) => hsServer.listen(0, "127.0.0.1", resolve));
+    const hsPort = (hsServer.address() as { port: number }).port;
+    process.env.HUBSPOT_API_BASE_URL = `http://127.0.0.1:${hsPort}`;
+    const hsWrites = () => hsCalls.filter((c) => c.method === "PATCH" || (c.method === "POST" && (c.path === "/crm/v3/objects/contacts" || c.path === "/crm/v3/objects/companies")));
+    const hsContactCreates = () => hsCalls.filter((c) => c.method === "POST" && c.path === "/crm/v3/objects/contacts");
+    const hsCompanyCreates = () => hsCalls.filter((c) => c.method === "POST" && c.path === "/crm/v3/objects/companies");
+    const hsPatchesTo = (kind: "contacts" | "companies", id: string) =>
+      hsCalls.filter((c) => c.method === "PATCH" && c.path === `/crm/v3/objects/${kind}/${id}`);
+
+    // -- Fixtures: own workspace, HubSpot connection, session stubbed
+    // at the auth module (same pattern as S28).
+    const s29user = await prisma.user.create({ data: { email: "s29@quarry-test.dev", name: "S29", passwordHash: "x" } });
+    const s29ws = await prisma.workspace.create({ data: { name: "S29 WS", ownerId: s29user.id } });
+    await prisma.connection.create({
+      data: { workspaceId: s29ws.id, provider: "hubspot", name: "S29 HubSpot", secret: "s29-key", secretMask: "s29-…", isDefault: true, addedBy: "S29" },
+    });
+    const authMod = await import("../lib/auth");
+    const s29wsFull = await prisma.workspace.findUnique({ where: { id: s29ws.id }, include: { subscription: true } });
+    (authMod as unknown as { getCurrentWorkspace: unknown }).getCurrentWorkspace =
+      async () => ({ user: s29user, workspace: s29wsFull });
+
+    const { POST: storeSyncPOST } = await import("../app/api/store/hubspot-sync/route");
+    const runStoreSync = async (kind: string, recordIds?: string[], preview = false) => {
+      const res = await storeSyncPOST(new Request("http://x/api/store/hubspot-sync", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ kind, ...(recordIds ? { recordIds } : {}), ...(preview ? { preview: true } : {}) }),
+      }));
+      return { status: res.status, json: (await res.json()) as any };
+    };
+    const storeRec = async (id: string) => prisma.storeRecord.findUniqueOrThrow({ where: { id } });
+    const mkPerson = (data: Record<string, any>) =>
+      prisma.storeRecord.create({ data: { workspaceId: s29ws.id, kind: "person", data: JSON.stringify(data), source: "find", sourceLabel: "Find People" } });
+    const mkCompany = (data: Record<string, any>) =>
+      prisma.storeRecord.create({ data: { workspaceId: s29ws.id, kind: "company", data: JSON.stringify(data), source: "find", sourceLabel: "Find Companies" } });
+
+    // People: P1 matches a HubSpot contact by email (and holds
+    // find+verify results), P2 matches nothing, P3 has no email,
+    // P4 is P1's email again (in-run duplicate).
+    const p1 = await mkPerson({
+      person: "Ada Adopt", title: "Hiring Manager", company: "Acme Ltd", domain: "acme.example",
+      email: "adopt@s29.example", emailStatus: "verified",
+      results: { find_email: { email: "adopt@s29.example", status: "found", at: "2026-12-02" }, verify_email: { status: "verified", at: "2026-12-02" } },
+    });
+    const p2 = await mkPerson({ person: "Carl Create", title: "CTO", company: "Beta Ltd", domain: "beta.example", email: "create@s29.example" });
+    const p3 = await mkPerson({ person: "No Mail", title: "Founder", company: "Gamma Ltd", domain: "gamma.example", email: "" });
+    const p4 = await mkPerson({ person: "Ada Again", title: "Hiring Manager", company: "Acme Ltd", domain: "acme.example", email: "adopt@s29.example" });
+    const peopleIds = [p1.id, p2.id, p3.id, p4.id];
+
+    // The preview quotes the split before anything is pushed — and
+    // writes nothing.
+    const writesBeforePreview = hsWrites().length;
+    const preview = await runStoreSync("person", peopleIds, true);
+    check("S29 preview: 1 to update (email match), 1 to create, 1 skipped (no email), 1 skipped (duplicate)",
+      preview.status === 200 && preview.json.toUpdate === 1 && preview.json.toCreate === 1
+        && preview.json.skipped?.some((s: any) => s.reason === "no email" && s.count === 1)
+        && preview.json.skipped?.some((s: any) => s.reason === "already synced in this run" && s.count === 1),
+      JSON.stringify(preview.json));
+    check("S29 preview: read-only — zero HubSpot writes",
+      hsWrites().length === writesBeforePreview, `writes ${writesBeforePreview} -> ${hsWrites().length}`);
+
+    const sync1 = await runStoreSync("person", peopleIds);
+    check("S29 sync 1: the email-matched person updates, the unmatched creates, no-email + duplicate skipped",
+      sync1.status === 200 && sync1.json.updated === 1 && sync1.json.created === 1
+        && sync1.json.skippedNoEmail === 1 && sync1.json.skippedDuplicate === 1,
+      JSON.stringify(sync1.json));
+    check("S29 sync 1: the update went to the matched contact (PATCH 9001) with the verify status",
+      hsPatchesTo("contacts", "9001").length === 1 && hsContacts.get("9001")?.quarry_email_status === "verified",
+      JSON.stringify(hsContacts.get("9001")));
+    check("S29 sync 1: the matched id is written back onto the store record (hubspotId 9001)",
+      (await storeRec(p1.id)).hubspotId === "9001");
+    check("S29 sync 1: the created id is written back onto the store record (hubspotId 7001)",
+      (await storeRec(p2.id)).hubspotId === "7001");
+    check("S29 sync 1: the response names the synced records for the view's no-reload update",
+      Array.isArray(sync1.json.syncedRecordIds) && sync1.json.syncedRecordIds.length === 2
+        && sync1.json.syncedRecordIds.includes(p1.id) && sync1.json.syncedRecordIds.includes(p2.id),
+      JSON.stringify(sync1.json.syncedRecordIds));
+
+    const writesAfterSync1 = hsWrites().length;
+    const sync2 = await runStoreSync("person", peopleIds);
+    check("S29 sync 2 (immediately after): both pushed records unchanged, counts honest",
+      sync2.status === 200 && sync2.json.unchanged === 2 && sync2.json.updated === 0 && sync2.json.created === 0,
+      JSON.stringify(sync2.json));
+    check("S29 sync 2: zero API writes (the stored hash covers the record)",
+      hsWrites().length === writesAfterSync1,
+      `writes ${writesAfterSync1} -> ${hsWrites().length}`);
+
+    // AUD-308 case 3 for the store: P2's email is edited after the
+    // first sync. The stored hubspotId must steer the push to the
+    // SAME contact — no second create.
+    const p2data = JSON.parse((await storeRec(p2.id)).data) as Record<string, any>;
+    p2data.email = "carl-renamed@s29.example";
+    await prisma.storeRecord.update({ where: { id: p2.id }, data: { data: JSON.stringify(p2data) } });
+    const sync3 = await runStoreSync("person", peopleIds);
+    check("S29 sync 3 (email edited): the record updates by its stored id, P1 stays unchanged",
+      sync3.status === 200 && sync3.json.updated === 1 && sync3.json.unchanged === 1 && sync3.json.created === 0,
+      JSON.stringify(sync3.json));
+    check("S29 sync 3: the PATCH went to the created contact (7001), still one contact create, no duplicate in HubSpot",
+      hsPatchesTo("contacts", "7001").length >= 1 && hsContactCreates().length === 1 && hsContacts.size === 2,
+      `patches7001=${hsPatchesTo("contacts", "7001").length} creates=${hsContactCreates().length} contacts=${hsContacts.size}`);
+
+    // The last-sync line survives on the workspace, per shelf.
+    const wsAfterPeople = await prisma.workspace.findUniqueOrThrow({ where: { id: s29ws.id } });
+    const syncState = JSON.parse(wsAfterPeople.storeHubspotSync ?? "{}") as Record<string, any>;
+    check("S29 last-sync: the people sync is stored on the workspace (updated 1, created 0 on the latest run)",
+      syncState.person?.updated === 1 && syncState.person?.created === 0 && typeof syncState.person?.at === "string",
+      JSON.stringify(syncState));
+
+    // Companies: C1 matches a HubSpot company by domain, C2 matches
+    // nothing, C3 has no domain.
+    const c1 = await mkCompany({ company: "Acme Ltd", domain: "acme.example", industry: "Construction", location: "Manchester" });
+    const c2 = await mkCompany({ company: "Fresh Ventures", domain: "fresh.example", industry: "Software", location: "Leeds" });
+    const c3 = await mkCompany({ company: "No Domain Co", domain: "", industry: "Retail" });
+    const companyIds = [c1.id, c2.id, c3.id];
+
+    const syncC1 = await runStoreSync("company", companyIds);
+    check("S29 companies sync 1: the domain-matched company updates, the unmatched creates, no-domain skipped",
+      syncC1.status === 200 && syncC1.json.updated === 1 && syncC1.json.created === 1 && syncC1.json.skippedNoDomain === 1,
+      JSON.stringify(syncC1.json));
+    check("S29 companies sync 1: the update went to the matched company (PATCH 8001)",
+      hsPatchesTo("companies", "8001").length === 1);
+    check("S29 companies sync 1: the matched + created ids are written back onto the store records",
+      (await storeRec(c1.id)).hubspotId === "8001" && (await storeRec(c2.id)).hubspotId === "8002",
+      `c1=${(await storeRec(c1.id)).hubspotId} c2=${(await storeRec(c2.id)).hubspotId}`);
+
+    const writesAfterC1 = hsWrites().length;
+    const syncC2 = await runStoreSync("company", companyIds);
+    check("S29 companies sync 2 (immediately after): both pushed companies unchanged, zero writes",
+      syncC2.status === 200 && syncC2.json.unchanged === 2 && syncC2.json.updated === 0 && syncC2.json.created === 0
+        && hsWrites().length === writesAfterC1,
+      JSON.stringify(syncC2.json));
+    check("S29 companies: exactly one company create in HubSpot, no duplicate",
+      hsCompanyCreates().length === 1 && hsCompanies.size === 2,
+      `creates=${hsCompanyCreates().length} companies=${hsCompanies.size}`);
+
+    // The companies sync must not wipe the people last-sync entry
+    // (the stale-context bug: the route re-reads the workspace row).
+    // The company entry reflects the LATEST companies run — the
+    // no-op second sync, 0 updated / 0 created — exactly as the
+    // table route overwrites its last-sync on every sync.
+    const wsAfterCompanies = await prisma.workspace.findUniqueOrThrow({ where: { id: s29ws.id } });
+    const syncState2 = JSON.parse(wsAfterCompanies.storeHubspotSync ?? "{}") as Record<string, any>;
+    check("S29 last-sync: the companies sync keeps the people entry beside its own (latest run: 0/0)",
+      syncState2.person?.updated === 1 && typeof syncState2.company?.at === "string"
+        && syncState2.company?.updated === 0 && syncState2.company?.created === 0,
+      JSON.stringify(syncState2));
+
+    // Unconnected workspace: refused cleanly, nothing written.
+    const s29bUser = await prisma.user.create({ data: { email: "s29b@quarry-test.dev", name: "S29B", passwordHash: "x" } });
+    const s29bWs = await prisma.workspace.create({ data: { name: "S29B WS", ownerId: s29bUser.id } });
+    const s29bRec = await prisma.storeRecord.create({
+      data: { workspaceId: s29bWs.id, kind: "person", data: JSON.stringify({ person: "Unconnected Uma", email: "uma@s29.example" }), source: "find", sourceLabel: "Find People" },
+    });
+    const s29bWsFull = await prisma.workspace.findUnique({ where: { id: s29bWs.id }, include: { subscription: true } });
+    (authMod as unknown as { getCurrentWorkspace: unknown }).getCurrentWorkspace =
+      async () => ({ user: s29bUser, workspace: s29bWsFull });
+    const writesBeforeUnconnected = hsWrites().length;
+    const unconnected = await runStoreSync("person", [s29bRec.id]);
+    check("S29 unconnected: sync refused with not_connected, zero HubSpot writes",
+      unconnected.status === 400 && unconnected.json.code === "not_connected" && hsWrites().length === writesBeforeUnconnected,
+      JSON.stringify(unconnected.json));
 
     hsServer.close();
   }

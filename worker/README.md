@@ -72,10 +72,10 @@ Clay in the SAME dedicated profile the session checker uses:
 
 1. Pre-check the session is alive (never run on an unseen/expired
    session — the job stays waiting and the fresh state is reported).
-2. Read the Clay credit balance; refuse the job
-   (`spend_guard_refused`) when the traced per-row estimate
-   (find email 0.9, enrich person 0.5, enrich company 0.5 Clay
-   credits/row) exceeds it.
+2. Read the Clay credit balance — used only to measure the job's
+   spend afterwards (step 7). There is NO spend guard (owner
+   decision 2 Dec 2026): a job runs whatever the balance says,
+   and an unreadable balance just leaves the spend unmeasured.
 3. Create the ephemeral table `beeblast-job-<job fragment>` from the
    package CSV via Clay's Import data flow, turn auto-run OFF.
 4. Add and run the one column for the job's action (Find work email
