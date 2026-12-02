@@ -3078,7 +3078,7 @@ export default function TableView({
                         <div className="text-sm font-semibold">Import data</div>
                         <div className="text-xs text-ink-soft">Connection · CSV file or BeeBlast table</div>
                       </Link>
-                      <Link href="/app/api-cli" className="block rounded-md px-3 py-2.5 hover:bg-[#f4f4f2]">
+                      <Link href="/app/settings/api-cli" className="block rounded-md px-3 py-2.5 hover:bg-[#f4f4f2]">
                         <div className="text-sm font-semibold">API and CLI</div>
                         <div className="text-xs text-ink-soft">Connection · workspace API key</div>
                       </Link>

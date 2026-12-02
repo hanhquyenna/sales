@@ -91,6 +91,14 @@
 //      the send that runs, same-kind shelves only, unknown ids are
 //      errors, rows carry their _storeRecordId link (internal "_"
 //      key — never a visible column, AUD-297), sending is FREE
+//  S27 Clay driver (AUD-253 unattended driver): plan + spend guard
+//      as pure logic; a stub-adapter pass over the REAL platform
+//      functions (listClayDriverJobs / applyClayDriverOutcome)
+//      delivers harvested rows into the customer's table, charges
+//      exactly the found rows, records the Clay spend; expired
+//      session leaves the job waiting; spend guard / timeout /
+//      harvest mismatch fail the job with their reason; a partial
+//      harvest completes with the missing rows marked incomplete
 //
 // Run:  DATABASE_URL="file:/tmp/router-harness.db" npm run harness:router
 // (the npm script regenerates the Prisma client and compiles first).
@@ -1854,6 +1862,204 @@ async function main() {
     // Sending never moves credits.
     check("S26 sending never moves credits",
       (await getBalance(s26ws.id)) === balBefore);
+  }
+
+  // ---- S27: Clay driver (AUD-253 unattended driver) ----------------------
+  console.log("== S27 clay driver ==");
+  {
+    const { buildClayJobPackage } = await import("../lib/router/clay-package");
+    const { listClayDriverJobs, applyClayDriverOutcome, applySessionStatusReports, saveClayPackage } = await import("../lib/router/session");
+    const core = await import("../worker/clay-driver-core");
+    const { runClayDriverPass } = await import("../worker/clay-driver");
+
+    // Pure logic: plans, estimates, CSV round-trip.
+    const planPkg = buildClayJobPackage({
+      jobId: "s27planjob0001", actionKey: "find_email", isSample: false,
+      rows: [1, 2, 3].map((i) => ({ rowKey: `p${i}`, input: { fullName: `Person ${i}`, domain: `co${i}.example`, linkedinUrl: `linkedin.com/in/person-${i}` } })),
+      session: { accountKey: "clay-mac2-session", workspaceId: "1093988", state: "alive" },
+    });
+    const plan = core.buildDriverPlan(planPkg);
+    check("S27 plan: find_email is driver-servable with the Work Email column", plan.ok === true && plan.column.clayToolName === "Work Email");
+    check("S27 plan: estimate is the traced 0.9/row x 3 rows", plan.ok === true && plan.estimateNative === 2.7, plan.ok ? `estimate=${plan.estimateNative}` : "");
+    check("S27 plan: delete is the last Clay-side step before balance re-read", plan.ok === true && plan.steps.some((s) => s.id === "delete_table") && plan.steps.some((s) => s.id === "set_manual"));
+    const mobilePlan = core.buildDriverPlan({ ...planPkg, actionKey: "find_mobile" as never });
+    check("S27 plan: find_mobile has no Clay column plan (action_not_supported)", mobilePlan.ok === false && mobilePlan.reason === "action_not_supported");
+    const csv = core.packageToCsv(planPkg);
+    const roundTripped = core.parseCsv(csv);
+    check("S27 CSV round-trip: package rows survive packageToCsv -> parseCsv",
+      roundTripped.length === 3 && roundTripped[1].fullName === "Person 2" && roundTripped[1].linkedinUrl === "linkedin.com/in/person-2",
+      JSON.stringify(roundTripped[1] ?? null));
+    const guard = core.checkSpendGuard({ plan: core.columnPlanFor("find_email")!, rowCount: 3, balanceNative: 2 });
+    check("S27 spend guard refuses when the estimate exceeds the balance", guard.ok === false && guard.reason === "spend_guard_refused");
+
+    // Platform fixtures: a Clay session account + a workspace with a
+    // real table the harvested results must land in.
+    const clayAcc = await prisma.vendorAccount.create({
+      data: {
+        accountKey: "clay-mac2-session", vendor: "Clay", label: "Clay — Mac 2 session",
+        connectionType: "session", sessionRef: "1093988", sessionState: "alive",
+        status: "connected", balanceUnit: "credits", nativeToUsd: 0.05, balanceNative: 100, enabled: true,
+      },
+    });
+    const s27user = await prisma.user.create({ data: { email: "s27@quarry-test.dev", name: "S27", passwordHash: "x" } });
+    const s27ws = await prisma.workspace.create({ data: { name: "S27 WS", ownerId: s27user.id } });
+    await prisma.$transaction((tx) => applyCredits(tx, s27ws.id, 150, SIGNUP_GRANT_REASON));
+    const s27table = await prisma.dataTable.create({ data: { workspaceId: s27ws.id, name: "S27 Leads", sourceType: "people", filters: "{}" } });
+    const s27col = await prisma.tableColumn.create({ data: { tableId: s27table.id, label: "Work email", actionKey: "find_email" } });
+
+    async function makeDriverJob(people: Array<{ name: string; domain: string; linkedin: string }>) {
+      const tableRows: Array<{ id: string }> = [];
+      for (const [i, p] of people.entries()) {
+        tableRows.push(await prisma.tableRow.create({
+          data: { tableId: s27table.id, position: i, data: JSON.stringify({ person: p.name, domain: p.domain, linkedin: p.linkedin }) },
+        }));
+      }
+      const jobId = await createRoutedJob({
+        workspaceId: s27ws.id, tableId: s27table.id, columnId: s27col.id, actionKey: "find_email" as never,
+        rows: people.map((p, i) => ({ rowKey: tableRows[i].id, input: { fullName: p.name, domain: p.domain, linkedinUrl: p.linkedin } })),
+      });
+      await prisma.routerJob.update({ where: { id: jobId }, data: { status: "waiting_external" } });
+      const pkg = buildClayJobPackage({
+        jobId, actionKey: "find_email", isSample: false,
+        rows: people.map((p, i) => ({ rowKey: tableRows[i].id, input: { fullName: p.name, domain: p.domain, linkedinUrl: p.linkedin } })),
+        session: { accountKey: "clay-mac2-session", workspaceId: "1093988", state: "alive" },
+      });
+      await saveClayPackage(jobId, pkg);
+      return { jobId, tableRows };
+    }
+
+    // Stub adapter + a fake worker API wired to the REAL platform
+    // functions — only the browser is stubbed.
+    const stub = {
+      verdict: { state: "alive" as "alive" | "expired" | "unreachable", detail: "stub", balanceNative: 100 as number | null, balanceTotalNative: 2000 as number | null },
+      balanceAfter: 98.2 as number | null,
+      exportCsv: "",
+      pollError: null as Error | null,
+      deleteCalls: 0,
+      createdTables: [] as string[],
+    };
+    const stubAdapter = () => ({
+      checkSession: async () => ({ ...stub.verdict }),
+      readBalanceCredits: async () => stub.balanceAfter,
+      createTableFromCsv: async (a: { tableName: string }) => { stub.createdTables.push(a.tableName); return { tableId: "t_stub", url: "https://app.clay.com/t_stub", name: a.tableName }; },
+      setTableManual: async () => {},
+      addActionColumn: async () => ({ columnName: "Work Email" }),
+      pollColumnRun: async () => { if (stub.pollError) throw stub.pollError; },
+      exportTableCsv: async () => stub.exportCsv,
+      deleteTable: async () => { stub.deleteCalls++; return true; },
+      close: async () => {},
+    });
+    const driverApi = async (p: string, body: any) => {
+      if (p === "/api/worker/clay-jobs") return { status: 200, json: { jobs: await listClayDriverJobs() } };
+      if (p === "/api/worker/session-status") { await applySessionStatusReports(body.reports); return { status: 200, json: { ok: true } }; }
+      const m = p.match(/^\/api\/worker\/jobs\/(.+)\/clay-results$/);
+      if (m) {
+        const r = await applyClayDriverOutcome(m[1], body);
+        return { status: r === "applied" ? 200 : 409, json: { result: r } };
+      }
+      return { status: 404, json: {} };
+    };
+    const runPass = () => runClayDriverPass({ api: driverApi as never, workerId: "s27-worker", profileDir: "/tmp/s27-profile", createAdapter: stubAdapter as never, log: () => {} });
+    const exportFor = (rows: Array<[string, string, string, string]>) =>
+      ["Full Name,Company Domain,LinkedIn URL,Work Email", ...rows.map((r) => r.join(","))].join("\n") + "\n";
+
+    // Happy path: 2 found (one cell carries a check mark), 1 empty.
+    const people1 = [
+      { name: "Paul Wilson", domain: "graham.co.uk", linkedin: "linkedin.com/in/paul-wilson" },
+      { name: "Gareth Harris", domain: "balfourbeatty.com", linkedin: "linkedin.com/in/gareth-harris" },
+      { name: "Mike Fowler", domain: "balfourbeatty.com", linkedin: "linkedin.com/in/mike-fowler" },
+    ];
+    const j1 = await makeDriverJob(people1);
+    stub.exportCsv = exportFor([
+      ["Paul Wilson", "graham.co.uk", "linkedin.com/in/paul-wilson", "paul.wilson@graham.co.uk"],
+      ["Gareth Harris", "balfourbeatty.com", "linkedin.com/in/gareth-harris", "✅ gareth.harris@balfourbeatty.com"],
+      ["Mike Fowler", "balfourbeatty.com", "linkedin.com/in/mike-fowler", ""],
+    ]);
+    const pass1 = await runPass();
+    const out1 = pass1 && pass1 !== "unsupported" ? pass1.jobs.find((j) => j.jobId === j1.jobId) : undefined;
+    check("S27 happy path: pass completes the job", !!out1 && out1.outcome === "completed", JSON.stringify(out1));
+    const j1Db = await prisma.routerJob.findUniqueOrThrow({ where: { id: j1.jobId } });
+    const j1Rows = await rowsFor(j1.jobId);
+    check("S27 happy path: job done, 2 of 3 rows found in the job rows",
+      j1Db.status === "done" && j1Rows.filter((r) => r.status === "found").length === 2 && j1Rows.filter((r) => r.status === "not_found").length === 1,
+      `status=${j1Db.status}`);
+    const paulResult = JSON.parse(j1Rows[0].result ?? "{}");
+    check("S27 happy path: the email is extracted from the Clay cell into the row result",
+      paulResult.value === "paul.wilson@graham.co.uk" && paulResult.supplier === "Clay", JSON.stringify(paulResult));
+    const deliveredRow = await prisma.tableRow.findUniqueOrThrow({ where: { id: j1.tableRows[0].id } });
+    const deliveredData = JSON.parse(deliveredRow.data) as Record<string, any>;
+    check("S27 happy path: the result is delivered into the customer's table cell",
+      (deliveredData[`col_${s27col.id}`] as any)?.value === "paul.wilson@graham.co.uk", JSON.stringify(Object.keys(deliveredData)));
+    check("S27 happy path: customer charged exactly 2 x 1 credit (150 -> 148)", (await getBalance(s27ws.id)) === 148, `balance=${await getBalance(s27ws.id)}`);
+    const clayAfter1 = await prisma.vendorAccount.findUniqueOrThrow({ where: { id: clayAcc.id } });
+    check("S27 happy path: the Clay spend (100 -> 98.2) is decremented on the session account",
+      clayAfter1.balanceNative === 98.2, `balanceNative=${clayAfter1.balanceNative}`);
+    check("S27 happy path: found rows are written to the lookup cache under Clay",
+      (await prisma.lookupCache.count({ where: { workspaceId: s27ws.id, supplier: "Clay" } })) === 2);
+    check("S27 happy path: the ephemeral table was deleted after harvest", stub.deleteCalls >= 1 && stub.createdTables[0].startsWith("beeblast-job-"));
+
+    // Expired session: the job is left waiting, the state is reported.
+    const j2 = await makeDriverJob([people1[0]]);
+    stub.verdict = { state: "expired", detail: "stub expired", balanceNative: null, balanceTotalNative: null };
+    const pass2 = await runPass();
+    const out2 = pass2 && pass2 !== "unsupported" ? pass2.jobs.find((j) => j.jobId === j2.jobId) : undefined;
+    check("S27 expired session: job skipped with session_expired and left waiting_external",
+      !!out2 && out2.outcome === "skipped" && (out2 as any).reason === "session_expired" &&
+      (await prisma.routerJob.findUniqueOrThrow({ where: { id: j2.jobId } })).status === "waiting_external",
+      JSON.stringify(out2));
+    const clayAfter2 = await prisma.vendorAccount.findUniqueOrThrow({ where: { id: clayAcc.id } });
+    check("S27 expired session: the platform account is stamped expired/stale", clayAfter2.sessionState === "expired" && clayAfter2.status === "stale", `sessionState=${clayAfter2.sessionState} status=${clayAfter2.status}`);
+    await prisma.routerJob.update({ where: { id: j2.jobId }, data: { status: "failed", error: "s27 cleanup" } }); // keep later passes focused
+    stub.verdict = { state: "alive", detail: "stub", balanceNative: 0.5, balanceTotalNative: 2000 };
+
+    // Spend guard: estimate 0.9 > balance 0.5 -> terminal failure with the reason.
+    const j3 = await makeDriverJob([people1[1]]);
+    const pass3 = await runPass();
+    const out3 = pass3 && pass3 !== "unsupported" ? pass3.jobs.find((j) => j.jobId === j3.jobId) : undefined;
+    const j3Db = await prisma.routerJob.findUniqueOrThrow({ where: { id: j3.jobId } });
+    check("S27 spend guard: job failed with clay_driver:spend_guard_refused",
+      !!out3 && out3.outcome === "failed" && j3Db.status === "failed" && (j3Db.error ?? "").includes("clay_driver:spend_guard_refused"),
+      `error=${j3Db.error}`);
+    stub.verdict = { state: "alive", detail: "stub", balanceNative: 100, balanceTotalNative: 2000 };
+    stub.balanceAfter = 99.1;
+
+    // Partial: the export is missing one package row entirely.
+    const j4 = await makeDriverJob([people1[0], people1[2]]);
+    stub.exportCsv = exportFor([["Paul Wilson", "graham.co.uk", "linkedin.com/in/paul-wilson", "paul.wilson@graham.co.uk"]]);
+    const pass4 = await runPass();
+    const out4 = pass4 && pass4 !== "unsupported" ? pass4.jobs.find((j) => j.jobId === j4.jobId) : undefined;
+    const j4Db = await prisma.routerJob.findUniqueOrThrow({ where: { id: j4.jobId } });
+    const j4Rows = await rowsFor(j4.jobId);
+    const incompleteRow = j4Rows.find((r) => JSON.parse(r.result ?? "{}").driverIncomplete === true);
+    check("S27 partial: job completes as partial, missing row marked driverIncomplete and uncharged",
+      !!out4 && out4.outcome === "partial" && j4Db.status === "done" && (j4Db.error ?? "").startsWith("clay_driver_partial") &&
+      !!incompleteRow && incompleteRow.customerCharge === 0,
+      `error=${j4Db.error}`);
+
+    // Harvest mismatch: an export row that matches no package row.
+    const j5 = await makeDriverJob([people1[0]]);
+    stub.exportCsv = exportFor([
+      ["Paul Wilson", "graham.co.uk", "linkedin.com/in/paul-wilson", "paul.wilson@graham.co.uk"],
+      ["Stranger Danger", "elsewhere.example", "linkedin.com/in/stranger", "stranger@elsewhere.example"],
+    ]);
+    const pass5 = await runPass();
+    const out5 = pass5 && pass5 !== "unsupported" ? pass5.jobs.find((j) => j.jobId === j5.jobId) : undefined;
+    const j5Db = await prisma.routerJob.findUniqueOrThrow({ where: { id: j5.jobId } });
+    check("S27 mismatch: job failed with clay_driver:harvest_mismatch, nothing delivered",
+      !!out5 && out5.outcome === "failed" && j5Db.status === "failed" && (j5Db.error ?? "").includes("harvest_mismatch"),
+      `error=${j5Db.error}`);
+
+    // Run timeout: the failure carries run_timeout and cleanup ran.
+    const j6 = await makeDriverJob([people1[0]]);
+    const deletesBefore = stub.deleteCalls;
+    stub.pollError = new core.ClayDriverError("run_timeout", "stub timeout");
+    const pass6 = await runPass();
+    const out6 = pass6 && pass6 !== "unsupported" ? pass6.jobs.find((j) => j.jobId === j6.jobId) : undefined;
+    const j6Db = await prisma.routerJob.findUniqueOrThrow({ where: { id: j6.jobId } });
+    check("S27 timeout: job failed with clay_driver:run_timeout and the ephemeral table cleanup was attempted",
+      !!out6 && out6.outcome === "failed" && (j6Db.error ?? "").includes("run_timeout") && stub.deleteCalls > deletesBefore,
+      `error=${j6Db.error} deletes=${stub.deleteCalls - deletesBefore}`);
+    stub.pollError = null;
   }
 
   console.log(`\n== HARNESS RESULT: ${passed} passed, ${failed} failed ==`);

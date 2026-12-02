@@ -16,14 +16,14 @@ export interface FolderRow {
   id: string; name: string; created: string; tables: number;
 }
 
-type CardIconName = "find" | "import" | "segment" | "export";
+type CardIconName = "find" | "import" | "segment" | "meetings";
 
 function CardIcon({ name }: { name: CardIconName }) {
   const paths: Record<CardIconName, React.ReactNode> = {
     find: (<><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></>),
     import: (<><path d="M12 3v10" /><path d="m7 9 5 5 5-5" /><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" /></>),
     segment: (<><rect x="3" y="3" width="8" height="8" rx="2" /><rect x="13" y="3" width="8" height="8" rx="2" /><rect x="3" y="13" width="8" height="8" rx="2" /><rect x="13" y="13" width="8" height="8" rx="2" /></>),
-    export: (<><path d="M12 13V3" /><path d="m7 7 5-5 5 5" /><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" /></>),
+    meetings: (<><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M3 10h18M8 3v4M16 3v4" /><path d="m9 16 2 2 4-4" /></>),
   };
   return (
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" className="h-7 w-7 text-accent dark:text-[#4cc38a]" aria-hidden="true">
@@ -36,7 +36,11 @@ const CARDS: Array<[CardIconName, string, string, string]> = [
   ["find", "Find leads", "Search people, companies, or jobs.", "/app/find/companies"],
   ["import", "Import data", "Add a list from your CRM or a CSV file.", "/app/import"],
   ["segment", "Build a segment", "Group and enrich people or companies.", "/app/companies"],
-  ["export", "Export a table", "Download any table as a CSV file.", "/app/exports"],
+  // AUD-292 / SW-16: the cards are the app's doors — Find leads,
+  // Meetings and the stores. The old "Export a table" card pointed at
+  // the standalone Exports page, which is dead: export lives inside
+  // each table. The fourth door is Meetings, one of the three parts.
+  ["meetings", "Book meetings", "Book discovery calls and held meetings from your lists.", "/app/orders"],
 ];
 
 export default function HomeFiles({ firstName, files, folders, showCreditStrip, hubSkipped = false, hubEmpty = false }: { firstName: string | null; files: FileRow[]; folders: FolderRow[]; showCreditStrip?: boolean; hubSkipped?: boolean; hubEmpty?: boolean }) {
@@ -375,7 +379,7 @@ export default function HomeFiles({ firstName, files, folders, showCreditStrip, 
               up — with the way back. Shown only while the Hub is
               still empty; it disappears the moment a draft runs. */}
           {hubSkipped && hubEmpty && (
-            <Link href="/app/settings/ai-context" className="mt-4 flex max-w-xl items-center justify-between gap-3 rounded-lg border border-[#bcd8c3] bg-[#f2f8f1] px-4 py-3 text-sm dark:border-[#2c4a34] dark:bg-[#16241a]">
+            <Link href="/app/knowledge-hub" className="mt-4 flex max-w-xl items-center justify-between gap-3 rounded-lg border border-[#bcd8c3] bg-[#f2f8f1] px-4 py-3 text-sm dark:border-[#2c4a34] dark:bg-[#16241a]">
               <span>Your Knowledge Hub is empty — bookings will ask a few questions until it&apos;s set up</span>
               <span className="shrink-0 font-medium text-[#0a7a44] underline">Set up</span>
             </Link>

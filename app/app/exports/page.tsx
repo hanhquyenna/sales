@@ -1,27 +1,10 @@
-import { prisma } from "@/lib/prisma";
-import AppPageHeader from "@/components/ui/AppPageHeader";
-import { getCurrentWorkspace } from "@/lib/auth";
-import ExportsClient, { type ExportTable } from "@/components/app/ExportsClient";
+import { redirect } from "next/navigation";
 
-export const dynamic = "force-dynamic";
-
-export default async function ExportsPage() {
-  const ctx = await getCurrentWorkspace();
-  if (!ctx) return null;
-  const tables = await prisma.dataTable.findMany({
-    where: { workspaceId: ctx.workspace.id },
-    orderBy: { updatedAt: "desc" },
-    include: { rows: { orderBy: { position: "asc" } }, columns: { orderBy: { createdAt: "asc" } } },
-  });
-  const data: ExportTable[] = tables.map((t) => ({
-    id: t.id, name: t.name, sourceType: t.sourceType,
-    rows: t.rows.map((r) => JSON.parse(r.data)),
-    columns: t.columns.map((c) => ({ id: c.id, label: c.label })),
-  }));
-  return (
-    <div>
-      <AppPageHeader title="Exports" sub="Download any table as CSV. Exports download immediately." />
-      <div className="mt-5"><ExportsClient tables={data} /></div>
-    </div>
-  );
+// AUD-292: the Exports page is dead — it re-offered the same CSV
+// download every table already performs in place (section-purpose
+// audit: MERGE into the table). Export stays where the records are:
+// the table Tools export and the store-view export. This path
+// redirects to Home, the tables context the page served.
+export default function ExportsRedirect() {
+  redirect("/app");
 }

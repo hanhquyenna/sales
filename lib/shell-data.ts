@@ -40,7 +40,7 @@ export async function buildNotifications(workspaceId: string, balance: number): 
           title: "⚠ Low balance",
           body: `Balance is ${fmtCredits(balance)} ${creditWord(balance)} - under 10% of your plan's ${fmtCredits(monthlyGrant)} monthly credits. Top up from the wallet or the Usage page to avoid interrupted runs.`,
           at: new Date().toLocaleString("en-GB"),
-          href: "/app/usage",
+          href: "/app/settings/usage",
         }]
       : []),
     ...orders.map((o) => ({
@@ -57,7 +57,7 @@ export async function buildNotifications(workspaceId: string, balance: number): 
         : `−${fmtCredits(-l.amount)} credit${Math.abs(l.amount) === 1 ? "" : "s"}`,
       body: l.reason,
       at: l.createdAt.toLocaleString("en-GB"),
-      href: "/app/usage",
+      href: "/app/settings/usage",
     })),
   ].slice(0, 10);
   return items.map((n) => ({ ...n, read: readIds.has(n.id) }));

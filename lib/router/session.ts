@@ -1,6 +1,10 @@
 import { prisma } from "../prisma";
 import { DbStore } from "./store-db";
 import type { ClayJobPackage } from "./clay-package";
+import { failJob } from "./jobs";
+import { applyWorkerReport } from "./report";
+import type { WorkerReport } from "./store-memory";
+import type { RouterActionKey } from "./types";
 
 // Platform side of the session-account sync (spec §L, AUD-249a for
 // the session kind). The worker on Mac 2 is the only writer of
@@ -111,4 +115,80 @@ export async function saveClayPackage(jobId: string, pkg: ClayJobPackage): Promi
     data: { clayPackage: JSON.stringify(pkg), clayPackageAt: new Date() },
   });
   return "saved";
+}
+
+// ---- Clay driver (AUD-253 unattended driver, owner order 2 Dec
+// 2026): the worker-side driver discovers the jobs below, runs each
+// package in Clay on Mac 2, and posts the outcome back. Results go
+// through applyWorkerReport — the exact write-back API-vendor jobs
+// use — so harvested rows land in the customer's table, charges post
+// to the ledger, and the job completes. A failed run fails the job
+// with the driver's reason on it; nothing is silently retried or
+// dressed up.
+
+export interface ClayDriverJobView {
+  jobId: string;
+  actionKey: RouterActionKey;
+  isSample: boolean;
+  tableName: string | null;
+  package: ClayJobPackage;
+  account: { id: string; accountKey: string; sessionRef: string | null } | null;
+}
+
+export async function listClayDriverJobs(): Promise<ClayDriverJobView[]> {
+  const jobs = await prisma.routerJob.findMany({
+    where: { status: "waiting_external", clayPackage: { not: null } },
+    orderBy: { createdAt: "asc" },
+  });
+  const views: ClayDriverJobView[] = [];
+  for (const job of jobs) {
+    let pkg: ClayJobPackage | null = null;
+    try {
+      pkg = JSON.parse(job.clayPackage as string) as ClayJobPackage;
+    } catch { /* unreadable package: not driver-servable */ }
+    if (!pkg || pkg.kind !== "clay-guided-run") continue;
+    let account: ClayDriverJobView["account"] = null;
+    if (pkg.sessionAccountKey) {
+      const acc = await prisma.vendorAccount.findUnique({ where: { accountKey: pkg.sessionAccountKey } });
+      if (acc) account = { id: acc.id, accountKey: acc.accountKey ?? acc.id, sessionRef: acc.sessionRef };
+    }
+    const table = job.tableId
+      ? await prisma.dataTable.findUnique({ where: { id: job.tableId }, select: { name: true } })
+      : null;
+    views.push({
+      jobId: job.id,
+      actionKey: job.actionKey as RouterActionKey,
+      isSample: job.isSample,
+      tableName: table?.name ?? null,
+      package: pkg,
+      account,
+    });
+  }
+  return views;
+}
+
+export type ClayDriverOutcomeBody =
+  | { outcome: "completed" | "partial"; report: WorkerReport; incompleteReason?: string }
+  | { outcome: "failed"; failureReason: string; detail?: string };
+
+export async function applyClayDriverOutcome(
+  jobId: string,
+  body: ClayDriverOutcomeBody,
+): Promise<"applied" | "job_not_found" | "job_not_waiting_external" | "no_package"> {
+  const job = await prisma.routerJob.findUnique({ where: { id: jobId } });
+  if (!job) return "job_not_found";
+  if (job.status !== "waiting_external") return "job_not_waiting_external";
+  if (!job.clayPackage) return "no_package";
+  if (body.outcome === "failed") {
+    await failJob(jobId, `clay_driver:${body.failureReason}${body.detail ? ` — ${body.detail.slice(0, 240)}` : ""}`);
+    return "applied";
+  }
+  await applyWorkerReport(jobId, body.report);
+  if (body.outcome === "partial") {
+    await prisma.routerJob.update({
+      where: { id: jobId },
+      data: { error: `clay_driver_partial:${(body.incompleteReason ?? "incomplete").slice(0, 240)}` },
+    });
+  }
+  return "applied";
 }

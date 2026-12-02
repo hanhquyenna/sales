@@ -42,7 +42,6 @@ export default function BillingClient(props: {
   const { push } = useToasts();
   const [menu, setMenu] = useState<"plan" | "edit" | null>(null);
   const [dialog, setDialog] = useState<"info" | "card" | "cancel" | null>(null);
-  const [historyOpen, setHistoryOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [form, setForm] = useState({
     fullName: props.profile.fullName, country: props.profile.country,
@@ -104,10 +103,10 @@ export default function BillingClient(props: {
         <span className="text-base font-semibold">Plan</span>
         <span className="rounded-md px-2 py-0.5 text-[13px] font-medium text-white" style={{ background: planBandHex }}>{props.planName}</span>
         <div className="ml-auto flex flex-wrap items-center gap-2">
-          <Link href="/app/usage" className="rounded-lg border border-line bg-white px-3.5 py-1.5 text-sm font-medium hover:bg-cream dark:border-[#3a3a38] dark:bg-[#2c2c2b] dark:hover:bg-[#3a3a38]">
+          <Link href="/app/settings/usage" className="rounded-lg border border-line bg-white px-3.5 py-1.5 text-sm font-medium hover:bg-cream dark:border-[#3a3a38] dark:bg-[#2c2c2b] dark:hover:bg-[#3a3a38]">
             Buy more credits
           </Link>
-          <Link href="/app/settings/credit-usage" className="rounded-lg border border-line bg-white px-3.5 py-1.5 text-sm font-medium hover:bg-cream dark:border-[#3a3a38] dark:bg-[#2c2c2b] dark:hover:bg-[#3a3a38]">
+          <Link href="/app/settings/usage" className="rounded-lg border border-line bg-white px-3.5 py-1.5 text-sm font-medium hover:bg-cream dark:border-[#3a3a38] dark:bg-[#2c2c2b] dark:hover:bg-[#3a3a38]">
             See usage
           </Link>
           <div className="relative">
@@ -190,46 +189,43 @@ export default function BillingClient(props: {
         </div>
       </div>
 
-      <button
-        onClick={() => setHistoryOpen(!historyOpen)}
-        className="mt-8 flex items-center gap-2 text-base font-semibold"
-        aria-expanded={historyOpen}
-      >
-        Transaction history
-        <svg width="14" height="14" viewBox="0 0 12 12" fill="none" className={historyOpen ? "rotate-90 transition-transform" : "transition-transform"}>
-          <path d="M4.5 3 7.5 6 4.5 9" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-        </svg>
-      </button>
-      {historyOpen && (
-        <div className="mt-3 overflow-hidden rounded-2xl border border-line bg-white dark:border-[#2c2c2b] dark:bg-[#222221]">
-          {props.transactions.length === 0 ? (
-            <p className="px-5 py-6 text-sm text-ink-soft">No transactions yet.</p>
-          ) : (
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="border-b border-line text-left text-[13px] text-ink-soft">
-                  <th className="px-5 py-2.5 font-medium">Date</th>
-                  <th className="px-5 py-2.5 font-medium">Description</th>
-                  <th className="px-5 py-2.5 text-right font-medium">Amount</th>
-                  <th className="px-5 py-2.5 text-right font-medium">Balance</th>
+      {/* AUD-292: Billing no longer re-renders the full ledger — Usage
+          has ONE home (Settings > Usage). This is a short recent-
+          activity summary (the five latest entries) that links there. */}
+      <div className="mt-8 flex items-center justify-between">
+        <h2 className="text-base font-semibold">Recent activity</h2>
+        <Link href="/app/settings/usage" className="text-sm font-medium text-accent hover:underline">
+          See full history in Usage
+        </Link>
+      </div>
+      <div className="mt-3 overflow-hidden rounded-2xl border border-line bg-white dark:border-[#2c2c2b] dark:bg-[#222221]">
+        {props.transactions.length === 0 ? (
+          <p className="px-5 py-6 text-sm text-ink-soft">No transactions yet.</p>
+        ) : (
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="border-b border-line text-left text-[13px] text-ink-soft">
+                <th className="px-5 py-2.5 font-medium">Date</th>
+                <th className="px-5 py-2.5 font-medium">Description</th>
+                <th className="px-5 py-2.5 text-right font-medium">Amount</th>
+                <th className="px-5 py-2.5 text-right font-medium">Balance</th>
+              </tr>
+            </thead>
+            <tbody>
+              {props.transactions.slice(0, 5).map((t) => (
+                <tr key={t.id} className="border-b border-line/60 last:border-0">
+                  <td className="px-5 py-2.5 text-ink-soft">{fmtDate(t.date)}</td>
+                  <td className="px-5 py-2.5">{t.reason}</td>
+                  <td className={`px-5 py-2.5 text-right font-medium ${t.amount < 0 ? "" : "text-accent"}`}>
+                    {t.amount > 0 ? "+" : ""}{fmtCredits(t.amount)}
+                  </td>
+                  <td className="px-5 py-2.5 text-right text-ink-soft">{fmtCredits(t.balanceAfter)}</td>
                 </tr>
-              </thead>
-              <tbody>
-                {props.transactions.map((t) => (
-                  <tr key={t.id} className="border-b border-line/60 last:border-0">
-                    <td className="px-5 py-2.5 text-ink-soft">{fmtDate(t.date)}</td>
-                    <td className="px-5 py-2.5">{t.reason}</td>
-                    <td className={`px-5 py-2.5 text-right font-medium ${t.amount < 0 ? "" : "text-accent"}`}>
-                      {t.amount > 0 ? "+" : ""}{fmtCredits(t.amount)}
-                    </td>
-                    <td className="px-5 py-2.5 text-right text-ink-soft">{fmtCredits(t.balanceAfter)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
-        </div>
-      )}
+              ))}
+            </tbody>
+          </table>
+        )}
+      </div>
 
       {dialog === "info" && (
         <div className="fixed inset-0 z-50 flex items-start justify-center bg-ink/40 pt-[10vh]" onClick={() => setDialog(null)}>

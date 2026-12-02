@@ -8,6 +8,8 @@ import { runRoutedJob } from "../lib/router/engine";
 import type { ClaimedJob } from "../lib/router/jobs";
 import { MemoryStore } from "../lib/router/store-memory";
 import { runAccountSync, type AccountSyncResult } from "./account-sync";
+import { runClayDriverPass } from "./clay-driver";
+import { createBrowserClayAdapter } from "./clay-driver-browser";
 import { runKeyPickupPass } from "./key-pickup";
 import { runSessionSync, type SessionSyncResult } from "./session-sync";
 
@@ -31,6 +33,9 @@ import { runSessionSync, type SessionSyncResult } from "./session-sync";
 //   SESSION_SYNC_MS     session-account check interval (default 300000)
 //   ACCOUNT_SYNC_MS     API-key account sync interval (default 300000)
 //   ACCOUNT_SYNC        0 disables account sync entirely (test control)
+//   CLAY_DRIVER_MS      Clay driver pass interval (default 60000)
+//   CLAY_DRIVER         0 disables the Clay driver entirely
+//   CLAY_DRIVER_TIMEOUT_MS  per-column run timeout (default 600000)
 //   CLAY_PROFILE_DIR    the worker's dedicated Clay browser profile
 //                       (default ~/quarry-clay-profile) — see
 //                       worker/clay-session.ts for the mechanism
@@ -45,6 +50,9 @@ const ONCE = process.env.WORKER_ONCE === "1";
 const SESSION_SYNC_MS = Number(process.env.SESSION_SYNC_MS ?? 300000) || 300000;
 const ACCOUNT_SYNC_MS = Number(process.env.ACCOUNT_SYNC_MS ?? 300000) || 300000;
 const ACCOUNT_SYNC_OFF = process.env.ACCOUNT_SYNC === "0";
+const CLAY_DRIVER_MS = Number(process.env.CLAY_DRIVER_MS ?? 60000) || 60000;
+const CLAY_DRIVER_OFF = process.env.CLAY_DRIVER === "0";
+const CLAY_DRIVER_TIMEOUT_MS = Number(process.env.CLAY_DRIVER_TIMEOUT_MS ?? 600000) || 600000;
 const CLAY_PROFILE_DIR = process.env.CLAY_PROFILE_DIR ?? join(process.env.HOME ?? "", "quarry-clay-profile");
 
 function log(msg: string): void {
@@ -189,6 +197,41 @@ async function postClayPackage(claim: ClaimedJob): Promise<void> {
   }
 }
 
+// ---- Clay driver (AUD-253 unattended driver): runs packaged
+// waiting_external jobs in Clay on this machine and posts the
+// outcomes back. Serial by construction (one browser profile), and
+// latched off for the run if the platform predates the clay-jobs
+// endpoint (404) — the same pattern as the other passes.
+let clayDriverUnsupported = false;
+let clayDriverInFlight = false;
+
+async function clayDriverPass(reason: string): Promise<void> {
+  if (CLAY_DRIVER_OFF || clayDriverUnsupported || clayDriverInFlight) return;
+  clayDriverInFlight = true;
+  try {
+    const result = await runClayDriverPass({
+      api,
+      workerId: WORKER_ID,
+      profileDir: CLAY_PROFILE_DIR,
+      createAdapter: (profileDir) => createBrowserClayAdapter({ profileDir }),
+      log,
+      pollTimeoutMs: CLAY_DRIVER_TIMEOUT_MS,
+    });
+    if (result === "unsupported") {
+      clayDriverUnsupported = true;
+      log("Clay driver: the platform has no clay-jobs endpoint (older build) — driver disabled for this run.");
+      return;
+    }
+    if (result && result.jobs.length > 0) {
+      log(`Clay driver (${reason}): ${result.jobs.length} packaged job(s) processed.`);
+    }
+  } catch (e: any) {
+    log(`Clay driver (${reason}) errored: ${e?.message ?? e} — continuing without it.`);
+  } finally {
+    clayDriverInFlight = false;
+  }
+}
+
 async function processOne(): Promise<boolean> {
   const { status, json } = await api("/api/worker/claim", { workerId: WORKER_ID });
   if (status === 204) return false;
@@ -240,6 +283,9 @@ async function processOne(): Promise<boolean> {
       log(`Job ${job.id} done: found ${result.found}/${result.total} in ${result.durationMs}ms (${result.rowsPerSec} rows/sec).`);
       if (result.waitingExternal) {
         await postClayPackage(claim).catch((e: any) => log(`Clay package for job ${job.id} errored: ${e?.message ?? e}`));
+        // The package just posted is driver-servable — kick a pass
+        // now instead of waiting for the interval.
+        void clayDriverPass("package posted");
       }
     }
   } catch (e: any) {
@@ -271,6 +317,13 @@ async function main(): Promise<void> {
   await accountSyncPass("startup");
   if (!ONCE) {
     const timer = setInterval(() => { void accountSyncPass("interval"); }, ACCOUNT_SYNC_MS);
+    timer.unref?.();
+  }
+  // Clay driver: one pass at startup (it picks up any packaged jobs
+  // left waiting while the worker was down), then on its interval.
+  await clayDriverPass("startup");
+  if (!ONCE) {
+    const timer = setInterval(() => { void clayDriverPass("interval"); }, CLAY_DRIVER_MS);
     timer.unref?.();
   }
   // Node's fetch (undici) pools and reuses connections per origin by

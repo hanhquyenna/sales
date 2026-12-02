@@ -33,19 +33,22 @@ const ICONS = {
   gear: ic(<><circle cx="12" cy="12" r="3" /><path d="M19 12a7 7 0 0 0-.1-1.2l2-1.6-2-3.4-2.4 1a7 7 0 0 0-2-1.2L14 3h-4l-.5 2.6a7 7 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6A7 7 0 0 0 5 12c0 .4 0 .8.1 1.2l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 2 1.2L10 21h4l.5-2.6a7 7 0 0 0 2-1.2l2.4 1 2-3.4-2-1.6c.1-.4.1-.8.1-1.2z" /></>),
 };
 
+// AUD-292 (owner, 1 Dec): Settings holds everything that is not one of
+// the app's three working parts — Usage, API & CLI, Help, Billing,
+// Connections, Team, Referrals, Enrichments. The Knowledge Hub is NOT
+// here: it is a top-level part of the app (/app/knowledge-hub).
 const WORKSPACE_ITEMS: Item[] = [
   { href: "/app/settings/general", label: "Workspace", icon: ICONS.workspace, aliases: ["/app/settings"] },
-  { href: "/app/settings/ai-context", label: "AI context", icon: ICONS.ai },
   { href: "/app/settings/team", label: "Team", icon: ICONS.team },
   { href: "/app/settings/connections", label: "Connections", icon: ICONS.connections },
   { href: "/app/settings/billing", label: "Plan & billing", icon: ICONS.billing },
-  // The Usage page renders at both /app/settings/usage (the rail href,
-  // AUD-173: renders the page directly, no redirect) and
-  // /app/settings/credit-usage; both paths must resolve to this item
-  // for the active state and the breadcrumb.
-  { href: "/app/settings/usage", label: "Usage", icon: ICONS.usage, aliases: ["/app/settings/credit-usage"] },
+  // AUD-292: Usage has exactly ONE home — this page. /app/usage and
+  // /app/settings/credit-usage redirect here.
+  { href: "/app/settings/usage", label: "Usage", icon: ICONS.usage },
+  { href: "/app/settings/api-cli", label: "API & CLI", icon: ICONS.skills },
   { href: "/app/settings/referrals", label: "Referrals", icon: ICONS.referrals },
   { href: "/app/settings/enrichments", label: "Enrichments", icon: ICONS.enrichments },
+  { href: "/app/settings/support", label: "Help", icon: ICONS.help },
 ];
 
 const ACCOUNT_ITEMS: Item[] = [

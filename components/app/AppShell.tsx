@@ -27,13 +27,8 @@ type IconName =
   | "find"
   | "people"
   | "companies"
-  | "api"
   | "orders"
-  | "exports"
-  | "usage"
-  | "settings"
-  | "help"
-  | "admin"
+  | "hub"
   | "bell";
 
 const ICON_PATHS: Record<IconName, React.ReactNode> = {
@@ -64,11 +59,6 @@ const ICON_PATHS: Record<IconName, React.ReactNode> = {
       <path d="M8 7h2M8 11h2M8 15h2M12 7h1M12 11h1M12 15h1" />
     </>
   ),
-  api: (
-    <>
-      <path d="m8 6-6 6 6 6M16 6l6 6-6 6" />
-    </>
-  ),
   orders: (
     <>
       <rect x="3" y="5" width="18" height="16" rx="2" />
@@ -76,35 +66,10 @@ const ICON_PATHS: Record<IconName, React.ReactNode> = {
       <path d="m9 16 2 2 4-4" />
     </>
   ),
-  exports: (
+  hub: (
     <>
-      <path d="M12 3v12" />
-      <path d="m7 10 5 5 5-5" />
-      <path d="M4 19h16v2H4z" />
-    </>
-  ),
-  usage: (
-    <>
-      <path d="M4 20V10M10 20V4M16 20v-8M22 20H2" />
-    </>
-  ),
-  settings: (
-    <>
-      <circle cx="12" cy="12" r="3" />
-      <path d="M19 12a7 7 0 0 0-.1-1.2l2-1.6-2-3.4-2.4 1a7 7 0 0 0-2-1.2L14 3h-4l-.5 2.6a7 7 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6A7 7 0 0 0 5 12c0 .4 0 .8.1 1.2l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 2 1.2L10 21h4l.5-2.6a7 7 0 0 0 2-1.2l2.4 1 2-3.4-2-1.6c.1-.4.1-.8.1-1.2z" />
-    </>
-  ),
-  help: (
-    <>
-      <circle cx="12" cy="12" r="9" />
-      <path d="M9.5 9.5A2.5 2.5 0 1 1 12 12.5V14" />
-      <path d="M12 17.5h.01" />
-    </>
-  ),
-  admin: (
-    <>
-      <path d="M12 3l8 3v6c0 4.5-3.2 7.7-8 9-4.8-1.3-8-4.5-8-9V6l8-3z" />
-      <path d="m9 12 2 2 4-4" />
+      <path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8L12 3z" />
+      <path d="M18.5 15l.9 2.3 2.3.9-2.3.9-.9 2.3-.9-2.3-2.3-.9 2.3-.9.9-2.3z" />
     </>
   ),
   bell: (
@@ -189,7 +154,7 @@ function BillingPopover({ balance, monthlyGrant, workspaceName, planName, onClos
         </div>
       )}
       <div className="mt-4 flex gap-2">
-        <Link href="/app/usage" onClick={onClose} className="flex-1 rounded-lg border border-line px-3 py-2 text-center text-sm font-medium hover:bg-cream dark:border-[#3a3a38] dark:hover:bg-[#2c2c2b]">View usage</Link>
+        <Link href="/app/settings/usage" onClick={onClose} className="flex-1 rounded-lg border border-line px-3 py-2 text-center text-sm font-medium hover:bg-cream dark:border-[#3a3a38] dark:hover:bg-[#2c2c2b]">View usage</Link>
         <Link href="/app/settings/billing/plan-selector" onClick={onClose} className="flex-1 rounded-lg bg-accent px-3 py-2 text-center text-sm font-medium text-white hover:bg-accent-dark">⚡ Upgrade to a paid plan</Link>
       </div>
       <button onClick={onTopup} className="mt-3 block w-full px-1 text-left text-[13px] font-medium text-accent hover:underline dark:text-[#4cc38a]">Buy more credits</button>
@@ -271,7 +236,7 @@ export default function AppShell({ data, children }: { data: ShellData; children
   const isAudiences =
     pathname === "/app/companies" || pathname === "/app/people" || pathname === "/app/segments";
   const isRail =
-    pathname.startsWith("/app/tables/") || pathname.startsWith("/app/find") || pathname === "/app/api-cli" || isAudiences;
+    pathname.startsWith("/app/tables/") || pathname.startsWith("/app/find") || isAudiences;
   const hideHeader = pathname.startsWith("/app/find");
   // Settings is its own root chrome (Clay parity): under /app/settings the
   // shell renders no sidebar, no header and no guide - the settings layout's
@@ -312,17 +277,18 @@ export default function AppShell({ data, children }: { data: ShellData; children
     }
   }
 
+  // AUD-292 (owner, 1 Dec): the customer rail holds ONLY the three
+  // parts of the app — Find leads (which leads to Companies and
+  // People), Meetings, Knowledge Hub — plus Home. Everything else
+  // lives under Settings; Admin stays out of the customer app
+  // entirely (owner-only at /admin, reached from the account menu).
   const railItems: RailItem[] = [
     { href: "/app", label: "Home", icon: "home", active: pathname === "/app" },
     { href: "/app/find/companies", label: "Find leads", icon: "find", active: pathname.startsWith("/app/find") },
-    { href: "/app/people", label: "People", icon: "people", active: pathname === "/app/people" },
     { href: "/app/companies", label: "Companies", icon: "companies", active: pathname === "/app/companies" },
-    { href: "/app/api-cli", label: "API and CLI", icon: "api", active: pathname === "/app/api-cli" },
+    { href: "/app/people", label: "People", icon: "people", active: pathname === "/app/people" },
     { href: "/app/orders", label: "Meetings", icon: "orders", active: pathname.startsWith("/app/orders") },
-    { href: "/app/exports", label: "Exports", icon: "exports", active: pathname === "/app/exports" },
-    { href: "/app/usage", label: "Usage", icon: "usage", active: pathname === "/app/usage" },
-    { href: "/app/settings", label: "Settings", icon: "settings", active: pathname === "/app/settings" },
-    ...(data.role === "admin" ? [{ href: "/admin", label: "Admin", icon: "admin" as IconName }] : []),
+    { href: "/app/knowledge-hub", label: "Knowledge Hub", icon: "hub", active: pathname === "/app/knowledge-hub" },
   ];
 
   if (isSettings) {
@@ -348,13 +314,6 @@ export default function AppShell({ data, children }: { data: ShellData; children
                 <Icon name={item.icon} />
               </Link>
             ))}
-            <button
-              onClick={() => { setPanel(null); setGuideOpen(true); }}
-              title="Help"
-              className="flex h-9 w-9 items-center justify-center rounded-md hover:bg-[#f4f4f0] dark:hover:bg-[#232322]"
-            >
-              <Icon name="help" />
-            </button>
           </nav>
           {/* AUD-266 SP-08 — the rail hid the balance entirely: table and
               audience pages showed only "Upgrade your plan". The rail
@@ -401,20 +360,15 @@ export default function AppShell({ data, children }: { data: ShellData; children
                 <span className="hidden flex-1 md:inline">Find leads</span><span className="hidden md:inline">▾</span>
               </button>
             </div>
-            <div className="hidden px-3 pb-1 pt-4 text-[11px] font-bold text-ink-soft dark:text-[#a3a29b] md:block">Audiences</div>
-            <NavItem href="/app/people" label="People" icon="people" active={pathname === "/app/people"} />
+            {/* AUD-292: one flat list — the three parts of the app.
+                Find leads leads to Companies and People; Meetings and
+                the Knowledge Hub are their own parts. Settings is
+                reached from the account menu below; Help lives under
+                Settings; Admin is not part of the customer app. */}
             <NavItem href="/app/companies" label="Companies" icon="companies" active={pathname === "/app/companies"} />
-            <div className="hidden px-3 pb-1 pt-4 text-[11px] font-bold text-ink-soft dark:text-[#a3a29b] md:block">Workspace</div>
+            <NavItem href="/app/people" label="People" icon="people" active={pathname === "/app/people"} />
             <NavItem href="/app/orders" label="Meetings" icon="orders" active={pathname.startsWith("/app/orders")} />
-            <NavItem href="/app/exports" label="Exports" icon="exports" active={pathname === "/app/exports"} />
-            <NavItem href="/app/api-cli" label="API and CLI" icon="api" active={pathname === "/app/api-cli"} />
-            <NavItem href="/app/usage" label="Usage" icon="usage" active={pathname === "/app/usage"} />
-            <NavItem href="/app/settings" label="Settings" icon="settings" active={pathname === "/app/settings"} />
-            <button onClick={() => { setPanel(null); setGuideOpen(true); }} title="Help" className="flex w-full items-center justify-center gap-2 rounded-md px-3 py-1.5 text-left text-sm hover:bg-[#f4f4f0] dark:hover:bg-[#232322] md:justify-start">
-              <Icon name="help" />
-              <span className="hidden flex-1 md:inline">Help</span>
-            </button>
-            {data.role === "admin" && <NavItem href="/admin" label="Admin" icon="admin" />}
+            <NavItem href="/app/knowledge-hub" label="Knowledge Hub" icon="hub" active={pathname === "/app/knowledge-hub"} />
           </nav>
 
           {/* Credits button + shared BillingPopover (Clay billing-popover
@@ -452,7 +406,7 @@ export default function AppShell({ data, children }: { data: ShellData; children
                   <div className="mt-0.5 break-words text-xs text-ink-soft dark:text-[#a3a29b]">{data.workspaceName}</div>
                 </div>
                 <Link href="/app/settings" onClick={() => setPanel(null)} className="block rounded-xl px-3 py-2 text-sm hover:bg-cream dark:hover:bg-[#2c2c2b]">Settings</Link>
-                <Link href="/app/usage" onClick={() => setPanel(null)} className="block rounded-xl px-3 py-2 text-sm hover:bg-cream dark:hover:bg-[#2c2c2b]">View usage</Link>
+                <Link href="/app/settings/usage" onClick={() => setPanel(null)} className="block rounded-xl px-3 py-2 text-sm hover:bg-cream dark:hover:bg-[#2c2c2b]">View usage</Link>
                 <Link href="/app/settings/billing" onClick={() => setPanel(null)} className="block rounded-xl px-3 py-2 text-sm hover:bg-cream dark:hover:bg-[#2c2c2b]">View plan options</Link>
                 {data.role === "admin" && (
                   <Link href="/admin" onClick={() => setPanel(null)} className="block rounded-xl px-3 py-2 text-sm hover:bg-cream dark:hover:bg-[#2c2c2b]">Admin</Link>

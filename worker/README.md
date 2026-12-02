@@ -57,6 +57,53 @@ a launchd plist — the command does not change.)
 | `ROUTER_TEST_DOUBLES` | — | `1` = simulate all vendors (verification only — never in production). |
 | `SESSION_SYNC_MS` | `300000` | How often session accounts (Clay) are health-checked and reported. |
 | `CLAY_PROFILE_DIR` | `~/quarry-clay-profile` | The worker's dedicated Clay browser profile (see below). |
+| `CLAY_DRIVER_MS` | `60000` | How often the Clay driver looks for packaged jobs to run in Clay. |
+| `CLAY_DRIVER` | — | `0` disables the Clay driver entirely. |
+| `CLAY_DRIVER_TIMEOUT_MS` | `600000` | Max wait for one Clay column run before the job fails with `run_timeout`. |
+
+## Clay driver — jobs run in Clay and brought back (AUD-253)
+
+When a routed job ends `waiting_external`, the worker posts its
+guided-run package to the platform. The driver pass
+(`worker/clay-driver.ts`) picks packaged jobs up from
+`POST /api/worker/clay-jobs` — at startup, every `CLAY_DRIVER_MS`,
+and immediately after a package is posted — and runs each one in
+Clay in the SAME dedicated profile the session checker uses:
+
+1. Pre-check the session is alive (never run on an unseen/expired
+   session — the job stays waiting and the fresh state is reported).
+2. Read the Clay credit balance; refuse the job
+   (`spend_guard_refused`) when the traced per-row estimate
+   (find email 0.9, enrich person 0.5, enrich company 0.5 Clay
+   credits/row) exceeds it.
+3. Create the ephemeral table `beeblast-job-<job fragment>` from the
+   package CSV via Clay's Import data flow, turn auto-run OFF.
+4. Add and run the one column for the job's action (Find work email
+   waterfall / Enrich person / Enrich company — the Research-ICP
+   column is never added: traced at 3.00/cell against a 0.1 quote).
+5. Poll to completion, harvest via Tools → Export → Download CSV,
+   map rows back by identity (LinkedIn / email / domain+name).
+6. DELETE the ephemeral table and verify it is gone (AUD-253: no
+   customer data stays in Clay).
+7. Read the balance again — the delta is the job's Clay spend — and
+   post everything to `POST /api/worker/jobs/<id>/clay-results`,
+   which applies it through the normal write-back (results land in
+   the customer's table, charges post, the spend decrements the
+   session account). Failures fail the job with their reason
+   (`clay_driver:<reason>`); partial harvests complete as partial
+   with the missing rows marked, never invented.
+
+Jobs run ONE at a time — the profile is a single browser. Supported
+actions: `find_email`, `enrich_person`, `enrich_company`; anything
+else fails with `action_not_supported` rather than waiting forever.
+
+**Live gate (owner, ~2 minutes):** (1) the worker must be running
+current code on Mac 2 — `cd ~/workspace/sales && git pull origin
+main && npm install` then `PLATFORM_URL=https://beeblast.co npm run
+worker`, window left open; (2) a ONE-TIME human sign-in to Clay
+inside the worker's profile (`~/quarry-clay-profile` on Mac 2) —
+the code never types passwords. Until both hold, packaged jobs
+simply wait; nothing is faked.
 
 ## Notes / limits of this build
 

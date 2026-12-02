@@ -18,7 +18,7 @@ export default async function AppHome() {
   const srcState = parseAiSources(workspace.aiSources);
   const hasSections = parseSections(workspace.aiSections).length > 0;
   if (!isHubDoneEnough(srcState, hasSections, !!workspace.aiWebsite?.trim())) {
-    redirect("/app/settings/ai-context");
+    redirect("/app/knowledge-hub");
   }
   const [tables, folders] = await Promise.all([
     prisma.dataTable.findMany({
