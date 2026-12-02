@@ -3,6 +3,8 @@ import { prisma } from "@/lib/prisma";
 import { getCurrentWorkspace } from "@/lib/auth";
 import { createJob, finishJob } from "@/lib/vendors";
 import { parseCsv } from "@/lib/csv";
+import { mapHeader, slugHeader, CSV_TARGET_KEYS } from "@/lib/csv-fields";
+import { saveToStore } from "@/lib/store";
 import { dedupeRecords, identityKeys, type EntityKind } from "@/lib/dedupe";
 import { inferTableKindFromRows, resolveTableKind } from "@/lib/table-kind";
 import {
@@ -14,28 +16,15 @@ import {
 } from "@/lib/hubspot";
 
 // Working data import (Clay "Import data" / Find-leads panel rows):
-//  - CSV file: parse the uploaded CSV text and create a table with its rows.
+//  - CSV file: parse the uploaded CSV text and create a table with its rows,
+//    or add the rows to the People / Companies store (AUD-322/324).
 //  - BeeBlast table: copy rows from an existing table in this workspace.
 // Importing your own data is free - credits are charged when you run
 // find/verify/enrich columns on the rows, not for bringing them in.
-
-// Map common CSV headers onto the platform's base fields; unknown headers
-// keep a slug of their own name so no data is lost.
-const HEADER_MAP: Record<string, string> = {
-  company: "company", companyname: "company", organisation: "company", organization: "company",
-  domain: "domain", website: "domain", url: "domain",
-  industry: "industry", size: "size", companysize: "size", employees: "size",
-  location: "location", city: "location", country: "location",
-  type: "type", companytype: "type", description: "description",
-  name: "person", fullname: "person", person: "person", contact: "person",
-  title: "title", jobtitle: "title", seniority: "seniority",
-  linkedin: "linkedin", linkedinurl: "linkedin",
-  email: "email",
-};
-function headerKey(h: string): string {
-  const slug = h.trim().toLowerCase().replace(/[^a-z0-9]+/g, "");
-  return HEADER_MAP[slug] ?? (slug || "field");
-}
+// Header mapping lives in lib/csv-fields.ts (shared with the mapping
+// screen): the legacy auto-map is mapHeader(); a client-supplied
+// mapping array (one entry per CSV header: a target base-field key,
+// "custom" = keep a slug of the header, null = do not import) wins.
 
 const MAX_ROWS = 1000;
 
@@ -101,8 +90,9 @@ export async function POST(req: Request) {
   const ctx = await getCurrentWorkspace();
   if (!ctx) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   const body = await req.json().catch(() => ({}));
-  const { name, csv, sourceTableId, hubspotListId } = body as {
+  const { name, csv, sourceTableId, hubspotListId, mapping, destination } = body as {
     name?: string; csv?: string; sourceTableId?: string; hubspotListId?: string;
+    mapping?: unknown; destination?: unknown;
   };
   const wsId = ctx.workspace.id;
 
@@ -218,16 +208,44 @@ export async function POST(req: Request) {
   if (parsed.length < 2) {
     return NextResponse.json({ error: "CSV needs a header row and at least one data row." }, { status: 400 });
   }
-  const headers = parsed[0].map(headerKey);
+  // AUD-324: the mapping screen's choices win when supplied — one entry
+  // per CSV header (target key, "custom" = slug of the header, null =
+  // do not import). Anything malformed falls back to the legacy auto-map.
+  const rawHeaders = parsed[0];
+  const suppliedMapping = Array.isArray(mapping) && mapping.length === rawHeaders.length
+    ? (mapping as Array<string | null>)
+    : null;
+  const headers = suppliedMapping
+    ? suppliedMapping.map((m, i) => {
+        if (m === null) return null;
+        if (m === "custom") return slugHeader(rawHeaders[i]) || "field";
+        return typeof m === "string" && CSV_TARGET_KEYS.has(m) ? m : slugHeader(rawHeaders[i]) || "field";
+      })
+    : rawHeaders.map(mapHeader);
   // De-duplicate mapped headers (first occurrence wins).
   const seen = new Set<string>();
-  const cols = headers.map((h) => (seen.has(h) ? null : (seen.add(h), h)));
+  const cols = headers.map((h) => (seen.has(h as string) ? null : (seen.add(h as string), h)));
   const records = parsed.slice(1, MAX_ROWS + 1).map((cells) => {
     const rec: Record<string, string> = {};
     cols.forEach((h, i) => { if (h && cells[i]?.trim()) rec[h] = cells[i].trim(); });
     return rec;
   }).filter((r) => Object.keys(r).length > 0);
   if (records.length === 0) return NextResponse.json({ error: "No data rows found in the CSV." }, { status: 400 });
+
+  // AUD-322: CSV into the saved store instead of a new table. The rows
+  // go through saveToStore — the ONE store door (lib/store.ts) — so
+  // the shelf's dedupe (AUD-258 identity, refresh merge, unkeyed count)
+  // applies exactly as it does to a Find save. Saving is free (SP-07).
+  const storeKind = destination === "person" || destination === "company" ? destination : null;
+  if (storeKind) {
+    const jobId = await createJob({ workspaceId: wsId, type: "import", payload: { destination: storeKind, rows: records.length } });
+    const saved = await saveToStore(wsId, storeKind, records, "csv", String(name || "CSV import"));
+    await finishJob(jobId, { status: "done", vendor: "CSV import", costUsd: 0 });
+    return NextResponse.json({
+      store: storeKind, added: saved.added, alreadyOwned: saved.alreadyOwned,
+      unkeyed: saved.unkeyed, total: saved.total, rows: saved.added, jobId,
+    });
+  }
 
   // Dedupe BEFORE insert: against the workspace's existing rows and
   // against earlier rows in this same file. Skips are reported back so

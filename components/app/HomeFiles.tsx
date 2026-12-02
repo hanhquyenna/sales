@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { EmptyLine } from "@/components/ui/EmptyState";
 import { useRouter } from "next/navigation";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useToasts } from "./Toasts";
 
 export interface FileRow {
@@ -223,6 +223,20 @@ export default function HomeFiles({ firstName, files, folders, showCreditStrip, 
     }
   }
 
+  // AUD-322: the Import data card opens Clay's in-place dropdown instead
+  // of navigating away. Every item lands on a flow that exists today:
+  // CSV into a new table or the saved store, and the CRM door
+  // (AUD-325). AUD-323 (owner decision 2 Dec): Clay's "Add to
+  // Audiences" is our stores — "Add to People" / "Add to Companies";
+  // no Audiences item is shipped.
+  const [importMenuOpen, setImportMenuOpen] = useState(false);
+  useEffect(() => {
+    if (!importMenuOpen) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setImportMenuOpen(false); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [importMenuOpen]);
+
   // AUD-188: "+ New → Workbook" creates a blank workbook and opens it.
   async function createWorkbook() {
     setNewMenuOpen(false);
@@ -385,13 +399,61 @@ export default function HomeFiles({ firstName, files, folders, showCreditStrip, 
             </Link>
           )}
           <div className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            {CARDS.map(([icon, title, body, href]) => (
-              <Link key={title} href={href} className="rounded-lg border border-line bg-[#f9f8f6] p-4 transition hover:border-accent dark:bg-[#222221] dark:border-[#2c2c2b] dark:hover:border-[#4cc38a]">
-                <CardIcon name={icon} />
-                <div className="mt-2 font-bold">{title}</div>
-                <p className="mt-1 text-sm text-ink-soft dark:text-[#a3a29b]">{body}</p>
-              </Link>
-            ))}
+            {CARDS.map(([icon, title, body, href]) => {
+              if (icon !== "import") {
+                return (
+                  <Link key={title} href={href} className="rounded-lg border border-line bg-[#f9f8f6] p-4 transition hover:border-accent dark:bg-[#222221] dark:border-[#2c2c2b] dark:hover:border-[#4cc38a]">
+                    <CardIcon name={icon} />
+                    <div className="mt-2 font-bold">{title}</div>
+                    <p className="mt-1 text-sm text-ink-soft dark:text-[#a3a29b]">{body}</p>
+                  </Link>
+                );
+              }
+              // AUD-322: the Import data card is a menu, like Clay's —
+              // it opens in place and never navigates on its own.
+              const menuItem = "flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-sm hover:bg-cream dark:hover:bg-[#2c2c2b]";
+              const menuIcon = "h-[18px] w-[18px] shrink-0 text-ink-soft dark:text-[#a3a29b]";
+              return (
+                <div key={title} className="relative">
+                  <button
+                    onClick={() => setImportMenuOpen((v) => !v)}
+                    aria-haspopup="menu"
+                    aria-expanded={importMenuOpen}
+                    className="w-full rounded-lg border border-line bg-[#f9f8f6] p-4 text-left transition hover:border-accent dark:bg-[#222221] dark:border-[#2c2c2b] dark:hover:border-[#4cc38a]"
+                  >
+                    <CardIcon name={icon} />
+                    <div className="mt-2 font-bold">{title}</div>
+                    <p className="mt-1 text-sm text-ink-soft dark:text-[#a3a29b]">{body}</p>
+                  </button>
+                  {importMenuOpen && (
+                    <>
+                      <div className="fixed inset-0 z-30" onClick={() => setImportMenuOpen(false)} aria-hidden="true" />
+                      <div role="menu" className="absolute left-0 top-full z-40 mt-2 w-72 max-w-[calc(100vw-2rem)] rounded-2xl bg-white p-1.5 shadow-2xl ring-1 ring-line dark:bg-[#222221] dark:ring-[#2c2c2b]">
+                        <div className="px-3 pb-1 pt-2 text-xs font-semibold uppercase tracking-wide text-ink-soft dark:text-[#a3a29b]">Add to table</div>
+                        <Link href="/app/import" onClick={() => setImportMenuOpen(false)} className={menuItem}>
+                          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" className={menuIcon} aria-hidden="true"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z" /><path d="M14 3v5h5" /><path d="M9 13h6M9 17h6" /></svg>
+                          Import CSV
+                        </Link>
+                        <Link href="/app/import?section=crm" onClick={() => setImportMenuOpen(false)} className={menuItem}>
+                          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" className={menuIcon} aria-hidden="true"><ellipse cx="12" cy="5.5" rx="7" ry="2.8" /><path d="M5 5.5v6c0 1.6 3.1 2.8 7 2.8s7-1.2 7-2.8v-6" /><path d="M5 11.5v6c0 1.6 3.1 2.8 7 2.8s7-1.2 7-2.8v-6" /></svg>
+                          Import from CRM
+                        </Link>
+                        <div className="my-1.5 border-t border-line dark:border-[#2c2c2b]" />
+                        <div className="px-3 pb-1 pt-1 text-xs font-semibold uppercase tracking-wide text-ink-soft dark:text-[#a3a29b]">Add to store</div>
+                        <Link href="/app/import?destination=people" onClick={() => setImportMenuOpen(false)} className={menuItem}>
+                          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" className={menuIcon} aria-hidden="true"><circle cx="9" cy="8" r="3.2" /><path d="M3.5 19c.6-3 2.8-4.5 5.5-4.5s4.9 1.5 5.5 4.5" /><circle cx="17" cy="9" r="2.4" /><path d="M16.5 14.7c2.2.3 3.6 1.7 4 4.3" /></svg>
+                          Add to People
+                        </Link>
+                        <Link href="/app/import?destination=companies" onClick={() => setImportMenuOpen(false)} className={menuItem}>
+                          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" className={menuIcon} aria-hidden="true"><path d="M4 21V6a1 1 0 0 1 1-1h8a1 1 0 0 1 1 1v15" /><path d="M14 10h5a1 1 0 0 1 1 1v10" /><path d="M2.5 21h19" /><path d="M7.5 9h3M7.5 13h3M7.5 17h3" /></svg>
+                          Add to Companies
+                        </Link>
+                      </div>
+                    </>
+                  )}
+                </div>
+              );
+            })}
           </div>
         </>
       )}
