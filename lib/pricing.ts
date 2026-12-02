@@ -19,6 +19,7 @@ export type ActionKey =
   | "enrich_company"
   | "find_mobile"
   | "ai_write"
+  | "http_api"
   | "cached_lookup";
 
 export interface ActionDef {
@@ -116,6 +117,25 @@ export const ACTIONS: Record<ActionKey, ActionDef> = {
     sellable: true,
     description: "Write a personalised message for each row from your brief and your Knowledge Hub. Free — no credits are charged, whether the text is written fresh or a saved result is reused.",
   },
+  // LAND-45 (alignment item 10) — FREE, by the same owner rule as
+  // Write with AI: an HTTP API column calls the USER's own endpoint
+  // with the USER's own key (Clay's HTTP API pattern — the captures
+  // name the type in Clay's Enrich catalog; Clay itself bills it as
+  // 1 action on their side). Our marginal cost is ~0 — we supply no
+  // data and pay no provider — so the column costs no credits,
+  // whether a call succeeds or fails. There is deliberately NO
+  // cachedCredits: results are never served from the LookupCache
+  // (the answer depends on the column's own config and the live
+  // endpoint, neither of which the cache keys cover).
+  http_api: {
+    key: "http_api",
+    label: "HTTP API",
+    typeLine: "Enrichment · By BeeBlast",
+    credits: 0,
+    providers: "",
+    sellable: true,
+    description: "Call your own API endpoint for each row and store the answer. Your endpoint, your key — free, no credits charged.",
+  },
   find_mobile: {
     key: "find_mobile",
     label: "Find mobile number",
@@ -148,6 +168,7 @@ export const COLUMN_ACTIONS: ActionKey[] = [
   "enrich_person",
   "enrich_company",
   "ai_write",
+  "http_api",
 ];
 
 export const UPGRADES = {

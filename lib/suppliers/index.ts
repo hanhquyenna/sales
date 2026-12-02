@@ -14,7 +14,10 @@ export interface PersonIdentity {
 }
 
 export interface SupplierResult {
-  status: "found" | "not_found" | "verified" | "invalid" | "done";
+  // "failed" (LAND-45): the run happened and the call itself failed —
+  // used by the HTTP API column, whose endpoint errors must land in
+  // the cell as a readable status. Never billable (lib/run-cell.ts).
+  status: "found" | "not_found" | "verified" | "invalid" | "done" | "failed";
   value?: string;
   payload: Record<string, unknown>;
   supplier: string; // adapter that produced it

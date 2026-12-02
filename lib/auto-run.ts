@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { ACTIONS, type ActionKey } from "@/lib/pricing";
 import { parseAiWriteConfig } from "@/lib/ai-write";
+import { parseHttpApiConfig } from "@/lib/http-api-config";
 import { executeCellRun } from "@/lib/run-cell";
 import { createRoutedJobFromTable } from "@/lib/router/jobs";
 import { startAiWriteJob } from "@/lib/router/ai-write-runner";
@@ -66,6 +67,10 @@ async function runColumnsOnRows(
   for (const column of columns) {
     const def = ACTIONS[column.actionKey as ActionKey];
     if (!def || !def.sellable) continue;
+    // LAND-45: an HTTP API column with no endpoint URL cannot call
+    // anything — the manual path sends the user to the setup first,
+    // so auto-run skips it silently (the ai_write brief rule below).
+    if (column.actionKey === "http_api" && !parseHttpApiConfig(column.config).url.trim()) continue;
     if (column.actionKey === "ai_write") {
       // Same door as the column's Run button: a RouterJob the platform
       // AI runner executes. A column with no brief cannot write — the

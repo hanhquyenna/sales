@@ -12,6 +12,7 @@ import {
 import { FieldEditor, stateFor } from "./settings/StandardFieldEditors";
 import { resolveTableKind } from "@/lib/table-kind";
 import { aiWriteFieldLabel, parseAiWriteConfig, STANDARD_LEAD_FIELDS, type AiWriteConfig } from "@/lib/ai-write-config";
+import { parseHttpApiConfig, HTTP_API_METHODS, type HttpApiConfig } from "@/lib/http-api-config";
 import { useToasts } from "./Toasts";
 import FlowCanvas from "./FlowCanvas";
 import { usePopoverDismiss } from "./usePopoverDismiss";
@@ -114,7 +115,8 @@ function StatusPill({ result, running, progress }: { result?: any; running?: boo
   let pill: React.ReactNode = null;
   if (result.demo && (result.status === "verified" || result.status === "invalid" || result.status === "done")) {
     pill = <span className="pill pill-grey">Sample</span>;
-  } else if (result.status === "found") pill = <span className="pill pill-green">✓ Found</span>;
+  } else if (result.status === "done" && result.supplier === "HTTP API") pill = <span className="pill pill-green">✓ Done</span>;
+  else if (result.status === "found") pill = <span className="pill pill-green">✓ Found</span>;
   else if (result.status === "verified") pill = <span className="pill pill-green">✓ Verified</span>;
   else if (result.status === "done") pill = <span className="pill pill-green">✓ Enriched</span>;
   else if (result.status === "written") pill = <span className="pill pill-green">✓ Written</span>;
@@ -361,6 +363,137 @@ function AiWriteConfigModal({ tableId, col, baseKeys, onClose, onSaved }: {
 
           <div className="rounded-lg bg-cream px-3.5 py-2.5">
             Free — Write with AI costs no credits. Rows are written fresh or a saved result is reused; either way nothing is charged, and skipped and fallback rows are free too.
+          </div>
+          {error && <div className="rounded-lg border border-[#b3261e] bg-[#fdecea] px-3.5 py-2.5">{error}</div>}
+        </div>
+        <div className="mt-5 flex gap-2">
+          <button onClick={save} disabled={saving} className="flex-1 rounded-md bg-accent px-4 py-2 font-medium text-white hover:bg-accent-dark disabled:opacity-50">
+            {saving ? "Saving…" : "Save setup"}
+          </button>
+          <button onClick={onClose} className="rounded-md border border-line bg-white px-4 py-2 font-medium">Cancel</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// LAND-45: the HTTP API column setup — written ONCE per column. The
+// user points the column at their own endpoint and puts their own
+// key in a header; {{field}} placeholders carry a row's own values
+// into the URL, headers and body. Same modal shell as the Write
+// with AI setup — no new design language. (Clay names "HTTP API" in
+// its Enrich catalog; the config dialog itself was never captured,
+// so this shape is our own — see lib/http-api-config.ts.)
+function HttpApiConfigModal({ tableId, col, baseKeys, onClose, onSaved }: {
+  tableId: string;
+  col: ColDef;
+  baseKeys: string[];
+  onClose: () => void;
+  onSaved: (config: HttpApiConfig, autoRun?: { ran?: number; charged?: number } | null) => void;
+}) {
+  const [cfg, setCfg] = useState<HttpApiConfig>(() => parseHttpApiConfig(col.config));
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+
+  async function save() {
+    setSaving(true);
+    setError("");
+    const res = await fetch(`/api/tables/${tableId}/columns`, {
+      method: "PATCH", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ columnId: col.id, config: cfg }),
+    });
+    const j = await res.json().catch(() => ({}));
+    setSaving(false);
+    if (!res.ok) { setError(j.error || "Could not save the setup."); return; }
+    onSaved(cfg, j.autoRun ?? null);
+  }
+
+  const setHeader = (i: number, patch: Partial<{ name: string; value: string }>) =>
+    setCfg((c) => ({ ...c, headers: c.headers.map((h, j) => (j === i ? { ...h, ...patch } : h)) }));
+
+  return (
+    <div className="fixed inset-0 z-[90] flex items-center justify-center p-4">
+      <div className="absolute inset-0 bg-ink/40" onClick={onClose} />
+      <div className="relative max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl bg-white p-5 shadow-2xl">
+        <div className="text-lg font-bold">HTTP API — set up this column</div>
+        <p className="mt-1 text-sm text-ink-soft">
+          Set it up once. For every row, BeeBlast calls your endpoint and stores the answer in this column.
+          Use a row&apos;s own values anywhere in the URL, headers or body with placeholders like {"{{domain}}"} or {"{{email}}"}.
+        </p>
+        <div className="mt-4 space-y-4 text-sm">
+          <div>
+            <span className="font-semibold">Method</span>
+            <div className="mt-1.5 flex flex-wrap gap-1.5">
+              {HTTP_API_METHODS.map((m) => (
+                <button key={m} type="button" onClick={() => setCfg({ ...cfg, method: m })}
+                  className={`rounded-md border border-line px-2.5 py-1 text-xs font-medium ${cfg.method === m ? "bg-ink text-white" : "bg-white"}`}>
+                  {m}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <label className="block">
+            <span className="font-semibold">Endpoint URL</span>
+            <input value={cfg.url} onChange={(e) => setCfg({ ...cfg, url: e.target.value })}
+              placeholder="https://api.example.com/v1/company/{{domain}}"
+              className="mt-1.5 w-full rounded-md border border-line bg-white px-2.5 py-2 outline-none" />
+            {!cfg.url.trim() && <span className="mt-1 block text-xs text-[#b3261e]">An endpoint URL is required before this column can run.</span>}
+            {baseKeys.length > 0 && (
+              <span className="mt-2 flex flex-wrap items-center gap-1.5">
+                <span className="text-xs text-ink-soft">Insert a field:</span>
+                {baseKeys.map((k) => (
+                  <button key={k} type="button" onClick={() => setCfg((c) => ({ ...c, url: `${c.url}{{${k}}}` }))}
+                    className="rounded-md border border-line bg-white px-2 py-0.5 text-xs font-medium">
+                    {BASE_LABELS[k] ?? k}
+                  </button>
+                ))}
+              </span>
+            )}
+          </label>
+
+          <div>
+            <span className="font-semibold">Headers</span>
+            <span className="mt-0.5 block text-xs text-ink-soft">
+              Your API key usually goes here — for example <span className="font-mono">Authorization: Bearer …</span> The key is stored with this column,
+              used only to call your endpoint, and never shown to anyone outside your workspace.
+            </span>
+            <div className="mt-1.5 space-y-1.5">
+              {cfg.headers.map((h, i) => (
+                <div key={i} className="flex gap-1.5">
+                  <input value={h.name} onChange={(e) => setHeader(i, { name: e.target.value })} placeholder="Header name"
+                    className="w-2/5 rounded-md border border-line bg-white px-2.5 py-1.5 outline-none" />
+                  <input value={h.value} onChange={(e) => setHeader(i, { value: e.target.value })} placeholder="Value"
+                    className="flex-1 rounded-md border border-line bg-white px-2.5 py-1.5 outline-none" />
+                  <button type="button" aria-label="Remove header" onClick={() => setCfg((c) => ({ ...c, headers: c.headers.filter((_, j) => j !== i) }))}
+                    className="rounded-md border border-line bg-white px-2.5 py-1.5 font-medium">✕</button>
+                </div>
+              ))}
+              <button type="button" onClick={() => setCfg((c) => ({ ...c, headers: [...c.headers, { name: "", value: "" }] }))}
+                className="rounded-md border border-line bg-white px-2.5 py-1 text-xs font-medium">+ Add header</button>
+            </div>
+          </div>
+
+          {cfg.method !== "GET" && (
+            <label className="block">
+              <span className="font-semibold">Request body (optional)</span>
+              <span className="mt-0.5 block text-xs text-ink-soft">Sent with every call, with the same placeholders. Sent as JSON unless you set a Content-Type header.</span>
+              <textarea value={cfg.body} onChange={(e) => setCfg({ ...cfg, body: e.target.value })} rows={3}
+                placeholder={'{"domain": "{{domain}}"}'}
+                className="mt-1.5 w-full rounded-md border border-line bg-white px-2.5 py-2 font-mono text-xs outline-none" />
+            </label>
+          )}
+
+          <label className="block">
+            <span className="font-semibold">Response value (optional)</span>
+            <span className="mt-0.5 block text-xs text-ink-soft">Leave empty to store the whole response. To pull one value out of a JSON response, give its dot path — for example <span className="font-mono">data.email</span>.</span>
+            <input value={cfg.responsePath} onChange={(e) => setCfg({ ...cfg, responsePath: e.target.value })}
+              placeholder="data.email"
+              className="mt-1.5 w-full rounded-md border border-line bg-white px-2.5 py-1.5 outline-none" />
+          </label>
+
+          <div className="rounded-lg bg-cream px-3.5 py-2.5">
+            Free — the call runs against your own endpoint with your own key, so BeeBlast charges no credits for this column, whether a call succeeds or fails.
           </div>
           {error && <div className="rounded-lg border border-[#b3261e] bg-[#fdecea] px-3.5 py-2.5">{error}</div>}
         </div>
@@ -942,6 +1075,7 @@ export default function TableView({
   // AUD-271: the Write with AI setup modal (brief etc.) and the
   // background job's progress while a writing run is in flight.
   const [aiConfigCol, setAiConfigCol] = useState<ColDef | null>(null);
+  const [httpConfigCol, setHttpConfigCol] = useState<ColDef | null>(null);
   const [aiJob, setAiJob] = useState<{ colId: string; found: number; total: number } | null>(null);
   // AUD-271 gate W-02: the full text behind a Write with AI cell,
   // opened by clicking the cell (the grid only shows a truncated
@@ -1300,13 +1434,32 @@ export default function TableView({
     return col.actionKey === "ai_write" && !parseAiWriteConfig(col.config).brief.trim();
   }
 
-  async function requestRunCell(col: ColDef, row: RowData) {
-    if (runningCol) return;
+  // LAND-45: an HTTP API column with no endpoint URL cannot run —
+  // send the user to the setup instead of quoting a run that would
+  // fail every row (the aiBriefMissing rule, same shape).
+  function httpSetupMissing(col: ColDef): boolean {
+    return col.actionKey === "http_api" && !parseHttpApiConfig(col.config).url.trim();
+  }
+
+  // True when the run was intercepted by a setup gate (the caller
+  // must not continue to the run confirm).
+  function setupGate(col: ColDef): boolean {
     if (aiBriefMissing(col)) {
       setAiConfigCol(col);
       push("Write the brief first", "This column needs a brief — what to say, the angle and the call to action — before it can write.");
-      return;
+      return true;
     }
+    if (httpSetupMissing(col)) {
+      setHttpConfigCol(col);
+      push("Add the endpoint first", "This column needs an endpoint URL — where to call, with your key in a header — before it can run.");
+      return true;
+    }
+    return false;
+  }
+
+  async function requestRunCell(col: ColDef, row: RowData) {
+    if (runningCol) return;
+    if (setupGate(col)) return;
     const def = ACTIONS[col.actionKey as ActionKey];
     let est = sandbox ? 0 : def.credits;
     let cached = 0;
@@ -1911,6 +2064,9 @@ export default function TableView({
     // AUD-271: a Write with AI column is set up once, before it can
     // run — open its brief straight away (Claygent's in-flow builder).
     if (actionKey === "ai_write") setAiConfigCol(newCol);
+    // LAND-45: same for an HTTP API column — open its endpoint setup
+    // straight away; without a URL it cannot run.
+    if (actionKey === "http_api") setHttpConfigCol(newCol);
     // AUD-250: close the Tools panel after a successful add. It used to
     // stay open and cover the new column's ▶ run button — the toast tells
     // the user to press ▶, but the panel sits on top of it, and a click
@@ -1992,11 +2148,7 @@ export default function TableView({
   // preview endpoint, same keys as the run route) instead of full price.
   async function requestRun(col: ColDef) {
     if (runningCol) return;
-    if (aiBriefMissing(col)) {
-      setAiConfigCol(col);
-      push("Write the brief first", "This column needs a brief — what to say, the angle and the call to action — before it can write.");
-      return;
-    }
+    if (setupGate(col)) return;
     const pendingRows = runScopeRows.filter((r) => cellNeedsRun(r, col.id));
     const pending = pendingRows.length;
     if (pending === 0) {
@@ -2022,11 +2174,7 @@ export default function TableView({
   // AUD-255 preview as a full run, so the quote is the charge.
   async function requestRunFirst(col: ColDef, n: number) {
     if (runningCol) return;
-    if (aiBriefMissing(col)) {
-      setAiConfigCol(col);
-      push("Write the brief first", "This column needs a brief — what to say, the angle and the call to action — before it can write.");
-      return;
-    }
+    if (setupGate(col)) return;
     const firstRows = displayRows.slice(0, Math.max(1, Math.min(n, displayRows.length)));
     const pendingRows = firstRows.filter((r) => cellNeedsRun(r, col.id));
     if (pendingRows.length === 0) {
@@ -2052,11 +2200,7 @@ export default function TableView({
   // plainly before anything is charged; the override is this run only.
   async function requestForceRun(col: ColDef) {
     if (runningCol) return;
-    if (aiBriefMissing(col)) {
-      setAiConfigCol(col);
-      push("Write the brief first", "This column needs a brief — what to say, the angle and the call to action — before it can write.");
-      return;
-    }
+    if (setupGate(col)) return;
     const scopeRows = [...runScopeRows];
     if (scopeRows.length === 0) {
       push("Nothing to run", "There are no rows in the current scope.");
@@ -2263,6 +2407,7 @@ export default function TableView({
       else if (runConfirm) setRunConfirm(null);
       else if (cellDetail) setCellDetail(null);
       else if (aiConfigCol) setAiConfigCol(null);
+      else if (httpConfigCol) setHttpConfigCol(null);
       else if (upgradeType && !placingUpgrade) setUpgradeType(null);
       else if (sandboxWelcome) setSandboxWelcome(false);
       else if (reviewOpen) setReviewOpen(false);
@@ -2272,7 +2417,7 @@ export default function TableView({
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, [tableDialog, tableDialogBusy, turnOffAutoRun, runConfirm, cellDetail, aiConfigCol, upgradeType, placingUpgrade, toolsOpen, sculptorOpen, historyOpen, sandboxWelcome, reviewOpen]);
+  }, [tableDialog, tableDialogBusy, turnOffAutoRun, runConfirm, cellDetail, aiConfigCol, httpConfigCol, upgradeType, placingUpgrade, toolsOpen, sculptorOpen, historyOpen, sandboxWelcome, reviewOpen]);
   const [rejections, setRejections] = useState<Array<{ person: string; reason: string }>>([]);
   // Hub-input Slice 3: the booking dialog is the registry confirm /
   // gap-fill screen (brief §4.3). It re-reads the Hub on every open
@@ -3249,6 +3394,19 @@ export default function TableView({
                   </p>
                 </div>
               )}
+              {c.kind === "action" && c.col!.actionKey === "http_api" && (
+                <div className="mt-3 rounded-lg border border-line px-3.5 py-3 text-sm">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-semibold">Endpoint</span>
+                    <button onClick={() => { setEditColId(null); setHttpConfigCol(c.col!); }} className="rounded-md border border-line bg-white px-3 py-1.5 font-medium">Edit endpoint &amp; settings</button>
+                  </div>
+                  <p className="mt-1 break-all text-ink-soft">
+                    {parseHttpApiConfig(c.col!.config).url.trim()
+                      ? `${parseHttpApiConfig(c.col!.config).method} ${parseHttpApiConfig(c.col!.config).url.trim().slice(0, 160)}`
+                      : "No endpoint yet — this column cannot run until you add one."}
+                  </p>
+                </div>
+              )}
               <div className="mt-5 flex gap-2">
                 <button
                   onClick={() => { const l = editColText.trim(); setEditColId(null); if (l && l !== c.label) void applyRename(c, l); }}
@@ -3510,6 +3668,27 @@ export default function TableView({
         />
       )}
 
+      {/* LAND-45: HTTP API setup (endpoint, headers/key, body, response path) */}
+      {httpConfigCol && (
+        <HttpApiConfigModal
+          tableId={table.id}
+          col={httpConfigCol}
+          baseKeys={baseKeys}
+          onClose={() => setHttpConfigCol(null)}
+          onSaved={(config, autoRun) => {
+            const saved = JSON.stringify(config);
+            setColumns((cs) => cs.map((c) => (c.id === httpConfigCol.id ? { ...c, config: saved } : c)));
+            setHttpConfigCol(null);
+            if (autoRun && autoRun.ran && autoRun.ran > 0) {
+              push("Endpoint setup saved", `Auto-run: re-calling ${autoRun.ran} ${autoRun.ran === 1 ? "cell" : "cells"} with the new setup — free.`);
+              window.setTimeout(() => { void refreshRows(); }, 5000);
+            } else {
+              push("Endpoint setup saved", config.url.trim() ? "Press ▶ at the top of the column to call your endpoint for the rows." : "Add an endpoint URL before running this column.");
+            }
+          }}
+        />
+      )}
+
       {/* Cost preview - shown before any column run charges credits (F11) */}
       {turnOffAutoRun && (
         <div className="fixed inset-0 z-[80] flex items-center justify-center p-4">
@@ -3637,6 +3816,11 @@ export default function TableView({
                   {runConfirm.col.actionKey === "ai_write" && !sandbox && (
                     <div className="mt-3 rounded-lg bg-cream px-3.5 py-2.5 text-sm">
                       Write with AI is free — this run charges no credits at all. Rows that are written fresh, rows served from a saved result, and rows that are skipped or get the fallback text are all free.
+                    </div>
+                  )}
+                  {runConfirm.col.actionKey === "http_api" && !sandbox && (
+                    <div className="mt-3 rounded-lg bg-cream px-3.5 py-2.5 text-sm">
+                      HTTP API is free — each row calls your own endpoint with your own key, so this run charges no credits at all, whether a call succeeds or fails.
                     </div>
                   )}
                   {overBalance && (

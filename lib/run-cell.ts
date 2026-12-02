@@ -10,6 +10,7 @@ import {
 } from "@/lib/suppliers";
 import { createJob, finishJob, getWaterfall } from "@/lib/vendors";
 import { lookupCacheKey, findFirstEmail } from "@/lib/lookup-cache-key";
+import { parseHttpApiConfig, runHttpApiCell } from "@/lib/http-api";
 import { splitPersonName } from "@/lib/names";
 import { writeBackRunResult } from "@/lib/store";
 import type { DataTable, TableColumn, TableRow } from "@prisma/client";
@@ -79,6 +80,58 @@ export async function executeCellRun(args: {
     };
   }
   const data = JSON.parse(row.data) as Record<string, any>;
+  // LAND-45: an HTTP API column runs on its own path — no waterfall
+  // (the endpoint is the user's own), no LookupCache (the answer
+  // depends on the column's config and the live endpoint, neither of
+  // which the cache's identity keys cover; at price 0 the cache has
+  // no price role either), and no charge in any outcome: the action
+  // is free (lib/pricing.ts). Keep-existing / first-N / force all
+  // compose unchanged — the callers scope cells by their stored
+  // state (cellNeedsRun), and every run here is a fresh call.
+  if (column.actionKey === "http_api") {
+    const jobId = await createJob({
+      workspaceId: wsId,
+      type: column.actionKey,
+      payload: { tableId, columnId, rowId: row.id, sandbox: isSandbox, ...(args.autoRun ? { via: "auto-run" } : {}), ...(isForce ? { force: true } : {}) },
+    });
+    await prisma.job.update({ where: { id: jobId }, data: { status: "running" } });
+    let result: SupplierResult;
+    try {
+      result = await runHttpApiCell(parseHttpApiConfig(column.config), data, { sandbox: isSandbox });
+    } catch (err) {
+      // runHttpApiCell is built never to throw; this is the AUD-281
+      // belt — a surprise failure still lands as a readable cell.
+      console.error("run-cell: http api call failed", err);
+      result = {
+        status: "failed",
+        value: "Request failed",
+        payload: { error: "The request failed unexpectedly — nothing was charged. Please try again." },
+        supplier: "HTTP API",
+        demo: false,
+        costUsd: 0,
+      };
+    }
+    if (isSandbox && !result.sandbox) result = { ...result, sandbox: true };
+    if (result.status === "done") {
+      await finishJob(jobId, { status: "done", vendor: result.supplier, costUsd: 0 });
+    } else {
+      await finishJob(jobId, {
+        status: "failed",
+        vendor: result.supplier,
+        costUsd: 0,
+        error:
+          typeof result.payload?.error === "string"
+            ? result.payload.error
+            : typeof result.payload?.note === "string"
+              ? result.payload.note
+              : result.status,
+      });
+    }
+    data[`col_${columnId}`] = result;
+    await prisma.tableRow.update({ where: { id: row.id }, data: { data: JSON.stringify(data) } });
+    const balance = await getBalance(wsId);
+    return { ok: true, result, charged: 0, balance, jobId };
+  }
   // AUD-221: split the name with post-nominals stripped first (see the
   // route's history) — the cache key is built by the shared helper
   // (AUD-255) so the preview endpoint quotes exactly what a run charges.

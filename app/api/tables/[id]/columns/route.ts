@@ -3,6 +3,7 @@ import { prisma } from "@/lib/prisma";
 import { getCurrentWorkspace } from "@/lib/auth";
 import { ACTIONS, type ActionKey } from "@/lib/pricing";
 import { parseAiWriteConfig } from "@/lib/ai-write";
+import { parseHttpApiConfig } from "@/lib/http-api-config";
 import { autoRunNewColumn, autoRunColumnConfigChange } from "@/lib/auto-run";
 
 async function ownTable(wsId: string, tableId: string) {
@@ -88,9 +89,16 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   // AUD-271: a Write with AI column may be created with its config
   // (brief etc.); the config is normalised server-side so a stored
   // config is always a valid AiWriteConfig.
-  const config = def.key === "ai_write" && body.config && typeof body.config === "object"
+  // LAND-45: same treatment for an HTTP API column (endpoint setup) —
+  // normalised through parseHttpApiConfig so a stored config is
+  // always a valid HttpApiConfig. The config (including the user's
+  // own API key in a header) is workspace-scoped end to end: it is
+  // only ever read back through this workspace's own table routes.
+  const config = body.config && typeof body.config === "object" && def.key === "ai_write"
     ? JSON.stringify(parseAiWriteConfig(JSON.stringify(body.config)))
-    : "{}";
+    : body.config && typeof body.config === "object" && def.key === "http_api"
+      ? JSON.stringify(parseHttpApiConfig(JSON.stringify(body.config)))
+      : "{}";
   const column = await prisma.tableColumn.create({
     data: { tableId: id, actionKey: def.key, label: def.label, config },
   });
@@ -132,7 +140,9 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
   if (!existing) return NextResponse.json({ error: "column not found" }, { status: 404 });
   const nextConfig = hasConfig && existing.actionKey === "ai_write"
     ? JSON.stringify(parseAiWriteConfig(JSON.stringify(body.config)))
-    : existing.config;
+    : hasConfig && existing.actionKey === "http_api"
+      ? JSON.stringify(parseHttpApiConfig(JSON.stringify(body.config)))
+      : existing.config;
   const column = await prisma.tableColumn.updateMany({
     where: { id: body.columnId, tableId: id },
     data: {
@@ -147,7 +157,7 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
   // Auto-run OFF means). The helper scopes the re-run by the table's
   // Keep existing results setting and no-ops when the column has
   // never produced a result (a first-time setup is not a re-run).
-  const autoRun = hasConfig && existing.actionKey === "ai_write" && nextConfig !== existing.config
+  const autoRun = hasConfig && (existing.actionKey === "ai_write" || existing.actionKey === "http_api") && nextConfig !== existing.config
     ? await autoRunColumnConfigChange(ctx.workspace.id, id, body.columnId).catch((e) => {
         console.error("auto-run after column config change failed", e);
         return null;
