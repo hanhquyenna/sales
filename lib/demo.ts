@@ -1,6 +1,8 @@
 // Fictional demo data generators. Every record here is invented for the demo
 // table / find previews and is labelled as demo in the UI.
 
+import { REVENUE_RANGES } from "./find-fields";
+
 export interface DemoRow {
   [k: string]: string;
 }
@@ -34,6 +36,13 @@ const PEOPLE: Array<[string, string, string]> = [
 ];
 
 const SIZES = ["11-50", "51-200", "11-50", "51-200", "201-500"];
+
+// LAND-43: founded years for the preview rows' internal `founded`
+// attribute (see previewBase) — the rotation spans every threshold the
+// Find Companies "Year founded" options offer (After 2020/2015/2010/
+// 2000/1990, Before 1990), so each option selects a distinct, proper
+// subset of the preview set.
+const FOUNDED_YEARS = [1985, 1996, 2004, 2009, 2013, 2017, 2021, 2023];
 
 // Extra fictional records used only by the Find previews, so a 12-row
 // preview never repeats a company or person (checker round 1, fix 9).
@@ -125,7 +134,22 @@ function previewBase(): DemoRow[] {
   return combined.map((r, i) => {
     let j = (i + 7) % combined.length;
     if (combined[j].company === r.company) j = (j + 1) % combined.length;
-    return { ...r, prevCompany: combined[j].company, prevDomain: combined[j].domain };
+    return {
+      ...r,
+      prevCompany: combined[j].company,
+      prevDomain: combined[j].domain,
+      // LAND-43: deterministic company attributes (internal only — the
+      // output maps in filterPreviewRows never include them) so the
+      // Find Companies Annual revenue, Year founded and LinkedIn URL
+      // filters are honoured against the rows we actually serve, the
+      // same pattern as AUD-318's prevCompany above. Revenue bands
+      // rotate over REVENUE_RANGES; founded years rotate over
+      // FOUNDED_YEARS; the company LinkedIn URL derives from the
+      // company name exactly as a person's derives from theirs.
+      revenue: REVENUE_RANGES[i % REVENUE_RANGES.length],
+      founded: String(FOUNDED_YEARS[i % FOUNDED_YEARS.length]),
+      companyLinkedin: "https://linkedin.com/company/" + nameSlug(r.company),
+    };
   });
 }
 
@@ -287,6 +311,30 @@ function anyTermIn(haystack: string, v: unknown): boolean {
   return t.some((x) => h.includes(x));
 }
 
+// LAND-43: the Find Companies "Year founded" options are thresholds
+// ("After 2015", "Before 1990") over the row's internal founded year.
+function foundedMatches(founded: string | undefined, v: unknown): boolean {
+  if (typeof v !== "string" || v.trim() === "") return true;
+  const year = Number.parseInt(founded ?? "", 10);
+  if (!Number.isFinite(year)) return false;
+  const m = /^(After|Before) (\d{4})$/.exec(v.trim());
+  if (!m) return false;
+  return m[1] === "After" ? year > Number(m[2]) : year < Number(m[2]);
+}
+
+// LAND-43: the Find Companies "LinkedIn URL" identifier, matched
+// against the row's internal company LinkedIn URL. Scheme, "www." and
+// trailing slashes are normalised away on both sides, so a pasted
+// "https://www.linkedin.com/company/acme/" and the bare slug "acme"
+// both resolve to the same company.
+function linkedinMatches(companyLinkedin: string | undefined, v: unknown): boolean {
+  const t = termsOf(v);
+  if (t.length === 0) return true;
+  const norm = (s: string) => s.replace(/^https?:\/\//, "").replace(/^www\./, "").replace(/\/+$/, "");
+  const h = norm((companyLinkedin ?? "").toLowerCase());
+  return t.some((x) => h.includes(norm(x)));
+}
+
 // A country term matches the row's own country first (SW-18: the dataset
 // is no longer UK-only, so a UK term must not match Dutch or US rows);
 // UK aliases and "England" resolve against the United Kingdom rows, and
@@ -394,6 +442,17 @@ export function filterPreviewRows(kind: "companies" | "people", filters: Preview
       if (!anyTermIn(`${r.company} ${r.industry} ${r.location}`, filters.description)) return false;
       if (!anyTermIn(r.company, filters.companyName)) return false;
       if (!anyTermIn(r.domain, filters.domain)) return false;
+      // LAND-43: Annual revenue, Year founded, LinkedIn URL and
+      // Excluded companies — formerly rendered by the form but never
+      // read here (fake doors). All four are now honoured against the
+      // internal row attributes (previewBase) and the row's own
+      // company/domain, so setting any of them changes the results
+      // exactly as the served data predicts.
+      if (filters.revenue && r.revenue !== filters.revenue) return false;
+      if (!foundedMatches(r.founded, filters.founded)) return false;
+      if (!linkedinMatches(r.companyLinkedin, filters.linkedin)) return false;
+      const excludedCo = termsOf(filters.excludedCompanies);
+      if (excludedCo.length > 0 && excludedCo.some((x) => `${r.company} ${r.domain}`.toLowerCase().includes(x))) return false;
       if (!anyTermIn(r.title, filters.title)) return false;
       return true;
     }

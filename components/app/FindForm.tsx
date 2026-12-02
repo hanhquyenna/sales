@@ -1189,10 +1189,12 @@ export default function FindForm({ kind, variant = "standard", rerunTableId, fro
   // (groups / industryGroups / topCountry / the flat f record), so the
   // catalogue and the form can never disagree. Only filters the find
   // evaluator honestly honours appear here (Step-0 inventory:
-  // quarry-shots/land29-catalog/STEP0-INVENTORY.md) — e.g. Annual
-  // revenue and Year founded are absent because filterPreviewRows never
-  // reads them, and the Job openings rail is absent because no
-  // job-openings filter can be honoured.
+  // quarry-shots/land29-catalog/STEP0-INVENTORY.md) — the Job openings
+  // rail is absent because no job-openings filter can be honoured.
+  // LAND-43: Annual revenue, Year founded, LinkedIn URL and Excluded
+  // companies were the four form fields filterPreviewRows never read;
+  // the evaluator now honours all four (lib/demo.ts), so they appear
+  // here too, reading and writing the same f keys as the form fields.
   type DraftChips = Extract<CatalogDraft, { kind: "chips" }>["chips"];
   const chipsToDraft = (chips: Chip[]): DraftChips =>
     chips.map((c) => ({ id: c.id, operator: c.operator, value: c.value, disabled: c.disabled }));
@@ -1347,6 +1349,10 @@ export default function FindForm({ kind, variant = "standard", rerunTableId, fro
     flatSingleEntry("type", "Company type", "Company", "type", COMPANY_TYPES, "Any type"),
     flatTextEntry("companyName", "Company name", "Company", "companyName", "e.g. Tata Consultancy Services"),
     flatTextEntry("domain", "Domain", "Company", "domain", "e.g. acme.co.uk"),
+    flatTextEntry("linkedin", "LinkedIn URL", "Company", "linkedin", "e.g. linkedin.com/company/acme"),
+    flatSingleEntry("revenue", "Annual revenue", "Company", "revenue", REVENUE_RANGES, "Any revenue"),
+    flatSingleEntry("founded", "Year founded", "Company", "founded", FOUNDED_OPTIONS, "Any year"),
+    flatTextEntry("excludedCompanies", "Excluded companies", "Company", "excludedCompanies", "Company names or domains, comma-separated"),
     flatTextEntry("title", "Job title", "Company", "title", "e.g. Hiring Manager"),
   ];
 
