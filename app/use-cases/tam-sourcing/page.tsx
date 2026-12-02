@@ -103,6 +103,41 @@ export default function TamSourcingPage() {
         ]} />
       </section>
 
+      {/* Search just like you think */}
+      <section className={`${WRAP} pb-20 md:pb-24`}>
+        <div className="grid items-center gap-10 lg:grid-cols-2">
+          <Reveal>
+            <div>
+              <Eyebrow>Search just like you think</Eyebrow>
+              <h2 className="mt-5 text-4xl font-semibold leading-[1.08] tracking-[-0.02em] md:text-[44px]">Describe the market{" "}<span className="text-ink-soft">in plain words</span></h2>
+              <p className="mt-5 text-[17px] leading-relaxed text-ink-soft">
+                Type the market the way you would say it — &ldquo;engineering companies in the North West with 50 to 500 staff&rdquo; — and BeeBlast turns it into the filters, shows the count, and builds the table. No dropdown-hunting before you know what the market even looks like.
+              </p>
+              <p className="mt-4 text-[17px] leading-relaxed text-ink-soft">
+                The same search runs from an AI tool: the API and CLI let Claude or ChatGPT ask BeeBlast for the market and get the table back.
+              </p>
+              <div className="mt-7">
+                <TextLink href="/agent-plugin">See the API and CLI</TextLink>
+              </div>
+            </div>
+          </Reveal>
+          <Reveal delay={120}>
+            <div className="rounded-[24px] bg-white p-7 ring-1 ring-line md:p-8">
+              <div className="rounded-[12px] bg-cream px-4 py-3 text-[14.5px] font-semibold leading-snug ring-1 ring-line/70">
+                &ldquo;Engineering companies in the North West with 50 to 500 staff&rdquo;
+              </div>
+              <div className="mt-5 text-[15px] font-bold">What a plain-words search gives you</div>
+              <CheckList className="mt-5" items={[
+                "A sentence becomes the same filters you would set by hand",
+                "The match count is shown before anything is built",
+                "The same search runs from Claude or ChatGPT through the API and CLI",
+                "The table it builds is the same whole-market table, ready to fill",
+              ]} />
+            </div>
+          </Reveal>
+        </div>
+      </section>
+
       {/* Kept honest */}
       <section className={`${WRAP} pb-20 md:pb-24`}>
         <div className="rounded-[32px] bg-white p-8 ring-1 ring-line md:p-12">

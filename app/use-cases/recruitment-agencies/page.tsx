@@ -113,7 +113,7 @@ export default function RecruitmentAgenciesPage() {
               <div>
                 <h2 className="text-4xl font-semibold leading-[1.08] tracking-[-0.02em] md:text-[44px]">Built for the patch{" "}<span className="text-ink-soft">you actually place in</span></h2>
                 <p className="mt-5 text-[17px] leading-relaxed text-ink-soft">
-                  The first shelf is deliberately narrow: permanent placement, engineering and construction, two regions. Narrow means the filters, the titles and the qualification criteria are all tuned to the employers your consultants already know by name.
+                  We start deliberately narrow: permanent placement, engineering and construction, two regions. Narrow means the filters, the titles and the qualification criteria are all tuned to the employers your consultants already know by name.
                 </p>
                 <div className="mt-7">
                   <TextLink href="/use-cases/tam-sourcing">See how the whole-market list is built</TextLink>

@@ -7,7 +7,7 @@ import { UseCaseShell, HeroBlock, StepsGrid, PricingStrip, TestimonialBand, FaqS
    credit equivalents (2,250 / 3,990) used inside the app. */
 
 const ROWS: Array<[string, string, string]> = [
-  ["VP of Sales", "Northbeam Logistics Software", "Verified"],
+  ["VP of Sales", "Northwind Logistics Software", "Verified"],
   ["Head of Revenue Operations", "Castline Analytics", "Verified"],
   ["Founder", "Fieldset Systems", "Verified"],
   ["Director of Growth", "Harborline Cloud", "Verified"],
