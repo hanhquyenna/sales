@@ -124,6 +124,21 @@
 //      workspace (a companies sync keeps the people entry); an
 //      unconnected workspace is refused cleanly with not_connected
 //
+//  S30 hub-input Slice 3 (booking gap-fill): the AUD-160 outcome
+//      match as pure logic (US meeting -> Vivin — ScaliQ's cheaper
+//      floor and ConnectLead's tie both excluded by the research
+//      rules; UK meeting -> Arbyn; an uncovered geography -> no
+//      match; stale prices -> no match), applyFieldValues coercion,
+//      and the REAL POST /api/upgrades + prepare routes: an
+//      incomplete booking is refused 422 with the missing fields
+//      named and nothing placed or saved; a completed gap-fill
+//      places, saves the answers back with source "booking",
+//      confirms the shown fields, records the criteria approval, and
+//      snapshots vendorKey on the order (never in the response);
+//      a second booking asks nothing; a geography change re-routes
+//      and asks only the new vendor's delta; an unroutable geography
+//      is refused as no_vendor.
+//
 // Run:  DATABASE_URL="file:/tmp/router-harness.db" npm run harness:router
 // (the npm script regenerates the Prisma client and compiles first).
 // Refuses to run against a dev.db.
@@ -2507,6 +2522,156 @@ async function main() {
       JSON.stringify(unconnected.json));
 
     hsServer.close();
+  }
+
+  // ---- S30: hub-input Slice 3 — booking gap-fill -------------------
+  console.log("== S30 booking gap-fill: outcome match, enforcement, save-back, snapshot ==");
+  {
+    const { matchOutcomeVendor, regionsForLocations, parseVendorMarkets } = await import("../lib/router/outcome-match");
+    const { getStandardInputs, applyFieldValues } = await import("../lib/standard-inputs");
+    const { parseDefinition } = await import("../lib/guarantee");
+    const NOW = new Date("2026-12-02T00:00:00Z");
+    const mkInputs = (vals: Record<string, unknown>) => ({
+      fields: Object.fromEntries(Object.entries(vals).map(([k, v]) => [k, { value: v, source: "user" as const, updatedAt: null, confirmedAt: null }])),
+    });
+
+    // -- The match, as pure logic over the tracked registry --
+    check("S30 regions: 'North West' reads as UK; a mixed list keeps both regions",
+      JSON.stringify(regionsForLocations(["North West"])) === '["UK"]'
+        && JSON.stringify(regionsForLocations(["United Kingdom", "Texas"])) === '["UK","US"]',
+      JSON.stringify(regionsForLocations(["North West"])));
+    const vivinMarkets = parseVendorMarkets("Canada | US — UK delivery unconfirmed (asked 29 Nov 2026)");
+    check("S30 markets: Vivin's UK is unconfirmed coverage, CA + US confirmed",
+      vivinMarkets.confirmed.has("CA") && vivinMarkets.confirmed.has("US") && vivinMarkets.unconfirmed.has("UK") && !vivinMarkets.unrestricted);
+    check("S30 match: US held meeting routes to Vivin (ScaliQ's $99 floor and ConnectLead's $100 tie are both ruled out by the research)",
+      matchOutcomeVendor("meeting", mkInputs({ locations: ["United States"] }), { now: NOW })?.vendor.vendor === "Vivin");
+    check("S30 match: UK held meeting routes to Arbyn Partners (Vivin's UK is unconfirmed)",
+      matchOutcomeVendor("meeting", mkInputs({ locations: ["United Kingdom"] }), { now: NOW })?.vendor.vendor === "Arbyn Partners");
+    check("S30 match: an uncovered geography (Germany) has no vendor — never a forced match",
+      matchOutcomeVendor("meeting", mkInputs({ locations: ["Germany"] }), { now: NOW }) === null);
+    check("S30 match: booked calls route to Revenue Inbox in both launch markets",
+      matchOutcomeVendor("call", mkInputs({ locations: ["United Kingdom"] }), { now: NOW })?.vendor.vendor === "Revenue Inbox"
+        && matchOutcomeVendor("call", mkInputs({ locations: ["United States"] }), { now: NOW })?.vendor.vendor === "Revenue Inbox");
+    check("S30 match: no saved geography excludes nobody — the cheapest route wins and locations is gap-filled",
+      matchOutcomeVendor("meeting", mkInputs({}), { now: NOW })?.vendor.vendor === "Vivin");
+    check("S30 match: prices older than 90 days are not routable (FIT staleness rule)",
+      matchOutcomeVendor("meeting", mkInputs({ locations: ["United States"] }), { now: new Date("2027-06-01T00:00:00Z") }) === null);
+
+    // -- applyFieldValues: coercion + refusal shapes --
+    const baseInputs = getStandardInputs({ aiIcpFields: null, aiBookingSetup: null, aiWebsite: null });
+    const merged = applyFieldValues(baseInputs, { industries: "Engineering, Construction", meetingCap: "4", salesTeamReady: "true" });
+    check("S30 field values: a list coerces from a comma string, a number from a string, a bool from 'true'",
+      merged.ok === true && JSON.stringify(merged.inputs.fields.industries.value) === '["Engineering","Construction"]'
+        && merged.inputs.fields.meetingCap.value === 4 && merged.inputs.fields.salesTeamReady.value === true,
+      JSON.stringify(merged.ok ? merged.inputs.fields.industries.value : merged.error));
+    const badKey = applyFieldValues(baseInputs, { nope: "x" });
+    const badUrl = applyFieldValues(baseInputs, { calendarLink: "not a link" });
+    check("S30 field values: an unknown key and a non-link booking link are refused with the field named",
+      badKey.ok === false && badKey.field === "nope" && badUrl.ok === false && badUrl.field === "calendarLink");
+
+    // -- The routes, with auth stubbed at the auth module (S29 pattern) --
+    const s30user = await prisma.user.create({ data: { email: "s30@quarry-test.dev", name: "S30", passwordHash: "x" } });
+    const s30ws = await prisma.workspace.create({ data: { name: "S30 WS", ownerId: s30user.id } });
+    const s30table = await prisma.dataTable.create({ data: { workspaceId: s30ws.id, name: "S30 people", sourceType: "people" } });
+    const s30rows = [];
+    for (let i = 0; i < 5; i++) {
+      s30rows.push(await prisma.tableRow.create({
+        data: { tableId: s30table.id, position: i, data: JSON.stringify({ person: `Person ${i + 1}`, company: `Company ${i + 1}`, domain: `s30-${i + 1}.example`, title: "Hiring Manager", location: "United States" }) },
+      }));
+    }
+    const authMod = await import("../lib/auth");
+    // The stub re-reads the workspace per call, exactly as the real
+    // getCurrentWorkspace does — the Slice 3 routes read the registry
+    // off ctx.workspace, so a fixed snapshot would hide every
+    // save-back from the next request.
+    (authMod as unknown as { getCurrentWorkspace: unknown }).getCurrentWorkspace =
+      async () => ({ user: s30user, workspace: await prisma.workspace.findUnique({ where: { id: s30ws.id }, include: { subscription: true } }) });
+    const { POST: upgradesPOST } = await import("../app/api/upgrades/route");
+    const { POST: preparePOST } = await import("../app/api/upgrades/prepare/route");
+    const postJson = async (handler: (r: Request) => Promise<Response>, url: string, payload: unknown) => {
+      const res = await handler(new Request(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) }));
+      return { status: res.status, json: (await res.json()) as any };
+    };
+    const place = (rowIds: string[], fieldValues?: Record<string, unknown>) =>
+      postJson(upgradesPOST as any, "http://x/api/upgrades", { tableId: s30table.id, rowIds, type: "meeting", ...(fieldValues ? { fieldValues } : {}) });
+    const orderCount = () => prisma.upgradeOrder.count({ where: { workspaceId: s30ws.id } });
+    const wsRow = () => prisma.workspace.findUniqueOrThrow({ where: { id: s30ws.id } });
+    const VIVIN_SET = ["industries", "locations", "companySize", "jobTitles", "suppression", "buyingSignals", "calendarLink", "timingWindow"];
+
+    const prep = await postJson(preparePOST as any, "http://x/api/upgrades/prepare", { type: "meeting" });
+    check("S30 prepare: a fresh workspace is quoted the routed vendor's full set as required + missing, in registry order",
+      prep.status === 200 && prep.json.unroutable === false
+        && JSON.stringify(prep.json.required) === JSON.stringify(VIVIN_SET)
+        && JSON.stringify(prep.json.missing) === JSON.stringify(VIVIN_SET),
+      JSON.stringify(prep.json).slice(0, 200));
+
+    const refused = await place([s30rows[0].id, s30rows[1].id]);
+    check("S30 enforcement: an incomplete booking is refused 422 with the missing fields named — and nothing is placed",
+      refused.status === 422 && refused.json.code === "missing_fields"
+        && JSON.stringify((refused.json.missing ?? []).map((m: any) => m.key)) === JSON.stringify(VIVIN_SET)
+        && (await orderCount()) === 0,
+      JSON.stringify(refused.json).slice(0, 200));
+
+    const fullAnswers = {
+      industries: ["Engineering", "Construction"], locations: ["United States"], companySize: "11-50",
+      jobTitles: ["Hiring Manager"], suppression: ["Existing Customer Ltd"], buyingSignals: ["Hiring"],
+      calendarLink: "https://cal.com/s30-team", timingWindow: "January",
+    };
+    const placed = await place([s30rows[0].id, s30rows[1].id], fullAnswers);
+    const placedOrders = await prisma.upgradeOrder.findMany({ where: { workspaceId: s30ws.id }, orderBy: { createdAt: "asc" } });
+    const snap = placedOrders.length > 0 ? parseDefinition(placedOrders[0].definition) : null;
+    check("S30 placement: the completed gap-fill places one order per person, charged 0",
+      placed.status === 200 && placed.json.orders?.length === 2 && placed.json.charged === 0 && placedOrders.length === 2,
+      JSON.stringify(placed.json).slice(0, 200));
+    check("S30 snapshot: the order freezes vendorKey + confirmedFieldKeys + the registry-assembled definition",
+      snap?.vendorKey === "Vivin" && snap?.snapshotVersion === 2
+        && JSON.stringify(snap?.confirmedFieldKeys) === JSON.stringify(VIVIN_SET)
+        && snap?.calendarLink === "https://cal.com/s30-team" && snap?.geography === "United States"
+        && JSON.stringify(snap?.titles) === '["Hiring Manager"]' && snap?.industry === "Engineering, Construction",
+      JSON.stringify(snap).slice(0, 240));
+    check("S30 white-label: the placement response never carries the vendor key or name",
+      !JSON.stringify(placed.json).includes("vendorKey") && !JSON.stringify(placed.json).includes("Vivin"));
+    const afterWs = getStandardInputs(await wsRow());
+    check("S30 save-back: the answers are in the registry with source 'booking', confirmed by the placement",
+      afterWs.fields.calendarLink.value === "https://cal.com/s30-team" && afterWs.fields.calendarLink.source === "booking"
+        && !!afterWs.fields.calendarLink.confirmedAt && afterWs.fields.industries.source === "booking",
+      JSON.stringify(afterWs.fields.calendarLink));
+    const approvals = afterWs.fields.launchApproval.value as Array<{ scope: string }>;
+    check("S30 approval: placing recorded the criteria approval (registry S1)",
+      Array.isArray(approvals) && approvals.length === 1 && approvals[0].scope === "criteria",
+      JSON.stringify(approvals));
+    check("S30 money: placement moved no credits (no ledger rows for the workspace)",
+      (await prisma.creditLedger.count({ where: { workspaceId: s30ws.id } })) === 0);
+
+    const second = await place([s30rows[2].id]);
+    check("S30 second booking: with the Hub complete the order places with no questions asked",
+      second.status === 200 && second.json.orders?.length === 1 && (await orderCount()) === 3,
+      JSON.stringify(second.json).slice(0, 160));
+
+    const delta = await place([s30rows[3].id], { locations: ["United Kingdom"] });
+    check("S30 delta: a geography change re-routes (UK -> Arbyn) and asks ONLY the new vendor's missing field",
+      delta.status === 422 && delta.json.code === "missing_fields"
+        && JSON.stringify((delta.json.missing ?? []).map((m: any) => m.key)) === '["disqualifiers"]',
+      JSON.stringify(delta.json).slice(0, 200));
+    const deltaPlaced = await place([s30rows[3].id], { locations: ["United Kingdom"], disqualifiers: "No sole traders" });
+    const allOrders = await prisma.upgradeOrder.findMany({ where: { workspaceId: s30ws.id }, orderBy: { createdAt: "asc" } });
+    const arbynSnap = parseDefinition(allOrders[allOrders.length - 1].definition);
+    check("S30 delta placed: the order snapshots the NEW vendor and the edited geography",
+      deltaPlaced.status === 200 && arbynSnap.vendorKey === "Arbyn Partners" && arbynSnap.geography === "United Kingdom",
+      JSON.stringify(arbynSnap).slice(0, 200));
+
+    const noVendor = await place([s30rows[4].id], { locations: ["Germany"] });
+    check("S30 unroutable: an uncovered geography is refused as no_vendor, nothing placed",
+      noVendor.status === 422 && noVendor.json.code === "no_vendor" && (await orderCount()) === 4,
+      JSON.stringify(noVendor.json).slice(0, 160));
+    const prepDe = await postJson(preparePOST as any, "http://x/api/upgrades/prepare", { type: "meeting", fieldValues: { locations: ["Germany"] } });
+    check("S30 prepare: the unroutable answer names the geography in plain words",
+      prepDe.status === 200 && prepDe.json.unroutable === true && String(prepDe.json.message).includes("Germany"),
+      JSON.stringify(prepDe.json).slice(0, 160));
+
+    const legacy = parseDefinition('{"titles":["CEO"],"calendarLink":"https://cal.com/legacy"}');
+    check("S30 snapshot tolerance: a v1 definition (no vendorKey) still parses with its core fields intact",
+      legacy.titles[0] === "CEO" && legacy.calendarLink === "https://cal.com/legacy" && legacy.vendorKey === undefined);
   }
 
   console.log(`\n== HARNESS RESULT: ${passed} passed, ${failed} failed ==`);

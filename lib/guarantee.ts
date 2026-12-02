@@ -28,6 +28,16 @@ export interface AcceptanceDefinition {
   geography: string; // empty = any
   exclusions: string[]; // names / companies / domains / emails that must never be contacted
   calendarLink: string; // customer's booking calendar
+  // Hub-input Slice 3 (snapshot v2): the routed outcome vendor's key
+  // (OWNER-SIDE ONLY — the customer never sees a vendor's name), the
+  // registry fields this placement confirmed, and the frozen copy of
+  // the routed vendor's required-input package the brief is generated
+  // from. Absent on v1 snapshots (placed before Slice 3), which stay
+  // fully valid — parseDefinition tolerates both shapes.
+  vendorKey?: string;
+  confirmedFieldKeys?: string[];
+  inputs?: Record<string, unknown>;
+  snapshotVersion?: number;
 }
 
 export const EMPTY_DEFINITION: AcceptanceDefinition = {
@@ -38,7 +48,7 @@ export const EMPTY_DEFINITION: AcceptanceDefinition = {
 export function parseDefinition(json: string | null | undefined): AcceptanceDefinition {
   try {
     const v = JSON.parse(json || "{}");
-    return {
+    const def: AcceptanceDefinition = {
       titles: Array.isArray(v.titles) ? v.titles.map(String) : [],
       seniority: Array.isArray(v.seniority) ? v.seniority.map(String) : [],
       companySize: String(v.companySize ?? ""),
@@ -47,9 +57,49 @@ export function parseDefinition(json: string | null | undefined): AcceptanceDefi
       exclusions: Array.isArray(v.exclusions) ? v.exclusions.map(String) : [],
       calendarLink: String(v.calendarLink ?? ""),
     };
+    // Snapshot-v2 keys (Slice 3): read tolerantly, present only when
+    // the stored snapshot actually carries them.
+    if (typeof v.vendorKey === "string" && v.vendorKey) def.vendorKey = v.vendorKey;
+    if (Array.isArray(v.confirmedFieldKeys)) def.confirmedFieldKeys = v.confirmedFieldKeys.map(String);
+    if (v.inputs && typeof v.inputs === "object" && !Array.isArray(v.inputs)) def.inputs = v.inputs as Record<string, unknown>;
+    if (typeof v.snapshotVersion === "number") def.snapshotVersion = v.snapshotVersion;
+    return def;
   } catch {
     return { ...EMPTY_DEFINITION };
   }
+}
+
+// Assemble the order snapshot from the standardized registry at
+// placement (hub-input brief §3.5): the acceptance criteria are the
+// registry's targeting fields, the brief package is the routed
+// vendor's required-input set frozen at its placed values, and the
+// routed vendor + the fields this placement confirmed ride along.
+// The registry stays the living copy; this snapshot never changes
+// afterwards, so a later Hub edit cannot rewrite what a placed
+// order promised.
+export function definitionFromInputs(
+  fields: Record<string, { value: unknown }>,
+  vendorKey: string,
+  requiredKeys: string[],
+): AcceptanceDefinition {
+  const str = (k: string): string => (typeof fields[k]?.value === "string" ? (fields[k].value as string) : "");
+  const list = (k: string): string[] =>
+    Array.isArray(fields[k]?.value) ? (fields[k].value as unknown[]).filter((x): x is string => typeof x === "string") : [];
+  const inputs: Record<string, unknown> = {};
+  for (const k of requiredKeys) inputs[k] = fields[k]?.value ?? null;
+  return {
+    titles: list("jobTitles"),
+    seniority: list("seniorityLevels"),
+    companySize: str("companySize"),
+    industry: list("industries").join(", "),
+    geography: list("locations").join(", "),
+    exclusions: list("suppression"),
+    calendarLink: str("calendarLink"),
+    vendorKey,
+    confirmedFieldKeys: [...requiredKeys],
+    inputs,
+    snapshotVersion: 2,
+  };
 }
 
 export function norm(s: unknown): string {

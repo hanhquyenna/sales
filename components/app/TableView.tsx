@@ -5,6 +5,11 @@ import Badge from "@/components/ui/Badge";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ACTIONS, COLUMN_ACTIONS, UPGRADES, creditWord, fmtCredits, type ActionKey } from "@/lib/pricing";
+import {
+  STANDARD_FIELDS, STANDARD_FIELDS_BY_KEY, isStandardFieldEmpty,
+  type StandardFieldState,
+} from "@/lib/standard-input-defs";
+import { FieldEditor, stateFor } from "./settings/StandardFieldEditors";
 import { resolveTableKind } from "@/lib/table-kind";
 import { aiWriteFieldLabel, parseAiWriteConfig, STANDARD_LEAD_FIELDS, type AiWriteConfig } from "@/lib/ai-write-config";
 import { useToasts } from "./Toasts";
@@ -1800,66 +1805,119 @@ export default function TableView({
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
   }, [tableDialog, tableDialogBusy, runConfirm, cellDetail, aiConfigCol, upgradeType, placingUpgrade, toolsOpen, sculptorOpen, historyOpen, sandboxWelcome, reviewOpen]);
-  const [defForm, setDefForm] = useState({ titles: "", seniority: [] as string[], companySize: "", industry: "", geography: "", exclusions: "", calendarLink: "" });
   const [rejections, setRejections] = useState<Array<{ person: string; reason: string }>>([]);
+  // Hub-input Slice 3: the booking dialog is the registry confirm /
+  // gap-fill screen (brief §4.3). It re-reads the Hub on every open
+  // via /api/upgrades/prepare and re-runs the match whenever an edit
+  // is committed, so the fields it asks for always belong to the
+  // vendor the order would route to now. Edits live in bkDraft until
+  // Place — closing the dialog writes nothing (brief §4.4).
+  const [bkFields, setBkFields] = useState<Record<string, StandardFieldState> | null>(null);
+  const [bkRequired, setBkRequired] = useState<string[]>([]);
+  const [bkUnroutable, setBkUnroutable] = useState<string | null>(null);
+  const [bkReturning, setBkReturning] = useState(false);
+  const [bkDraft, setBkDraft] = useState<Record<string, unknown>>({});
+  const [bkLoading, setBkLoading] = useState(false);
+  const bkSeq = useRef(0);
+
+  async function prepareUpgrade(type: "call" | "meeting", draft: Record<string, unknown>) {
+    const seq = ++bkSeq.current;
+    setBkLoading(true);
+    try {
+      const res = await fetch("/api/upgrades/prepare", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ type, fieldValues: draft }),
+      });
+      const j = await res.json().catch(() => ({}));
+      if (seq !== bkSeq.current) return; // a newer prepare superseded this one
+      if (!res.ok) { setBkUnroutable(j.error || "Something went wrong preparing this booking."); return; }
+      setBkFields((j.fields ?? {}) as Record<string, StandardFieldState>);
+      setBkRequired(Array.isArray(j.required) ? j.required : []);
+      setBkUnroutable(j.unroutable ? String(j.message ?? "No booking partner can take this booking yet.") : null);
+      setBkReturning(!!j.returning);
+    } catch {
+      if (seq === bkSeq.current) setBkUnroutable("Something went wrong preparing this booking.");
+    } finally {
+      if (seq === bkSeq.current) setBkLoading(false);
+    }
+  }
 
   function openUpgrade(type: "call" | "meeting") {
-    const sel = rows.filter((r) => selected.has(r.id));
-    const uniq = (vals: (string | undefined)[]) => [...new Set(vals.filter(Boolean) as string[])];
-    const industries = uniq(sel.map((r) => r.data.industry));
-    const sizes = uniq(sel.map((r) => r.data.size));
-    const locations = uniq(sel.map((r) => r.data.location));
-    // AUD-288: the prefilled titles end with ", " when non-empty, so a title
-    // the customer types next becomes a second title instead of gluing onto
-    // the last prefilled one ("Head of People" + "Hiring Manager" became one
-    // title "Head of PeopleHiring Manager"). Submit splits on commas and
-    // drops empties, so the trailing separator is harmless when untouched.
-    const prefilledTitles = uniq(sel.map((r) => r.data.title)).join(", ");
-    setDefForm({
-      titles: prefilledTitles ? `${prefilledTitles}, ` : "",
-      seniority: uniq(sel.map((r) => r.data.seniority)),
-      companySize: sizes.length === 1 ? sizes[0] : "",
-      industry: industries.length === 1 ? industries[0] : "",
-      geography: locations.length === 1 ? locations[0] : "",
-      exclusions: "",
-      calendarLink: "",
-    });
     setRejections([]);
+    setBkFields(null);
+    setBkRequired([]);
+    setBkUnroutable(null);
+    setBkReturning(false);
+    setBkDraft({});
     setUpgradeType(type);
+    void prepareUpgrade(type, {});
   }
+
+  // An editor committed a value: record it in the draft and re-run
+  // the match — an edit to a targeting field can change the routed
+  // vendor and therefore the question set (brief §4.1 step 3).
+  function commitBkField(key: string, value: unknown) {
+    if (!upgradeType) return;
+    const next = { ...bkDraft, [key]: value };
+    setBkDraft(next);
+    void prepareUpgrade(upgradeType, next);
+  }
+
+  // The fields as the server will see them: saved states with the
+  // dialog's committed edits merged over them.
+  const bkEffective = useMemo(() => {
+    if (!bkFields) return null;
+    const out: Record<string, StandardFieldState> = {};
+    for (const f of STANDARD_FIELDS) {
+      const s = stateFor(bkFields, f);
+      out[f.key] = Object.prototype.hasOwnProperty.call(bkDraft, f.key) ? { ...s, value: bkDraft[f.key] } : s;
+    }
+    return out;
+  }, [bkFields, bkDraft]);
+  const bkMissingNow = useMemo(() => {
+    if (!bkEffective) return [];
+    return bkRequired.filter((k) => {
+      const f = STANDARD_FIELDS_BY_KEY[k];
+      return f ? isStandardFieldEmpty(f, bkEffective[k]?.value) : false;
+    });
+  }, [bkEffective, bkRequired]);
 
   async function submitUpgrade() {
     if (!upgradeType || placingUpgrade) return;
     setPlacingUpgrade(true);
     try {
     const def = UPGRADES[upgradeType];
-    const definition = {
-      titles: defForm.titles.split(",").map((s) => s.trim()).filter(Boolean),
-      seniority: defForm.seniority,
-      companySize: defForm.companySize.trim(),
-      industry: defForm.industry.trim(),
-      geography: defForm.geography.trim(),
-      exclusions: defForm.exclusions.split("\n").map((s) => s.trim()).filter(Boolean),
-      calendarLink: defForm.calendarLink.trim(),
-    };
     const res = await fetch("/api/upgrades", {
       method: "POST", headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ tableId: table.id, rowIds: [...selected], type: upgradeType, definition }),
+      body: JSON.stringify({ tableId: table.id, rowIds: [...selected], type: upgradeType, fieldValues: bkDraft }),
     });
     const j = await res.json().catch(() => ({}));
     if (res.status === 402) { push("Out of credits", `Need ${fmtCredits(def.credits * selected.size)} ${creditWord(def.credits * selected.size)} for ${selected.size} ${selected.size === 1 ? "person" : "people"}.`); return; }
+    if (res.status === 422 && j.code === "missing_fields") {
+      // The server's count is the truth (SP-06): refresh the groups
+      // from it and keep the dialog open on the gap-fill.
+      push("A few details are still needed", j.error || "");
+      void prepareUpgrade(upgradeType, bkDraft);
+      return;
+    }
+    if (res.status === 422 && j.code === "no_vendor") {
+      setBkUnroutable(j.error || "No booking partner can take this booking yet.");
+      return;
+    }
     if (!res.ok && !j.orders) {
       setRejections(j.rejected ?? []);
       push("Upgrade order failed", j.error || "");
       return;
     }
     const made = j.orders?.length ?? 0;
+    const savedLabels = (Array.isArray(j.savedBack) ? j.savedBack : [])
+      .map((k: string) => STANDARD_FIELDS_BY_KEY[k]?.label ?? k);
     push(
       `Placed ${def.label} × ${made}`,
       // AUD-183: per-product charge timing, matching the Terms — a booked
       // call is charged when booked (invitation sent and accepted); a held
       // meeting only when held and qualified. Never collapse the two.
-      `${def.key === "call" ? "Nothing charged - credits are deducted when the call is booked (invitation sent and accepted)." : "Nothing charged - credits are deducted only when the meeting is held and qualifies."}${(j.rejected?.length ?? 0) > 0 ? ` ${j.rejected.length} contacts could not be added - see the reasons in the order.` : ""}`,
+      `${def.key === "call" ? "Nothing charged - credits are deducted when the call is booked (invitation sent and accepted)." : "Nothing charged - credits are deducted only when the meeting is held and qualifies."}${savedLabels.length > 0 ? ` ${savedLabels.join(", ")} saved to your Knowledge Hub.` : ""}${(j.rejected?.length ?? 0) > 0 ? ` ${j.rejected.length} contacts could not be added - see the reasons in the order.` : ""}`,
     );
     setRejections(j.rejected ?? []);
     if (made > 0) { setSelected(new Set()); setUpgradeType(null); router.refresh(); }
@@ -2907,14 +2965,19 @@ export default function TableView({
         </div>
       )}
 
-      {/* Upgrade intake modal - the booking brief: who counts, in the customer's words */}
+      {/* Upgrade dialog — the registry confirm / gap-fill screen
+          (hub-input Slice 3, brief §4.3): saved details for
+          confirm/edit, ONLY the routed vendor's missing fields as
+          questions, the price block, the cancellation line, and a
+          Place button whose label is computed from the same missing
+          count the server enforces. */}
       {upgradeType && (
         <div className="fixed inset-0 z-[80] flex items-center justify-center p-4">
           <div className="absolute inset-0 bg-ink/40" onClick={() => { if (!placingUpgrade) setUpgradeType(null); }} />
           <div className="relative max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl bg-white p-5 shadow-2xl">
-            <div className="text-lg font-bold">{UPGRADES[upgradeType].label}</div>
+            <div className="text-lg font-bold">Check the details for this booking</div>
             <p className="mt-1 text-sm text-ink-soft">
-              {selected.size} {selected.size === 1 ? "person" : "people"} · {fmtCredits(UPGRADES[upgradeType].credits)} credits per person. Tell us exactly who you want to meet - the titles, seniority and kind of company below. We book against these details: a meeting only counts as booked when the other side confirms a time with someone who matches, and it only counts as held when the meeting actually takes place.
+              {UPGRADES[upgradeType].label} · {selected.size} {selected.size === 1 ? "person" : "people"} from this list · Our booking team does the outreach — you never contact the supplier.
             </p>
             <p className="mt-2 rounded-lg bg-cream px-3 py-2 text-sm font-medium">
               {upgradeType === "call"
@@ -2932,46 +2995,51 @@ export default function TableView({
                 ⚠ Your balance ({fmtCredits(balance)} credits) is below the order price ({fmtCredits(UPGRADES[upgradeType].credits * selected.size)} credits). This order can&apos;t be paid until you top up — place it now and top up before the {upgradeType === "call" ? "call is booked" : "meeting is held"}.
               </div>
             )}
-            <div className="mt-4 space-y-3 text-sm">
-              <label className="block">
-                <span className="font-semibold">Target titles (comma-separated)</span>
-                <input value={defForm.titles} onChange={(e) => setDefForm({ ...defForm, titles: e.target.value })} className="mt-1 w-full rounded-md border border-line bg-white px-2.5 py-1.5 outline-none" />
-              </label>
-              <div>
-                <span className="font-semibold">Seniority</span>
-                <div className="mt-1.5 flex flex-wrap gap-1.5">
-                  {["Founder", "Owner", "Board member", "Partner", "C-suite", "VP", "Director", "Head", "Manager", "Senior", "Mid-level", "Entry"].map((s) => (
-                    <button key={s} type="button"
-                      onClick={() => setDefForm({ ...defForm, seniority: defForm.seniority.includes(s) ? defForm.seniority.filter((x) => x !== s) : [...defForm.seniority, s] })}
-                      className={`rounded-md border border-line px-2.5 py-1 text-xs font-medium ${defForm.seniority.includes(s) ? "bg-ink text-white" : "bg-white"}`}>
-                      {s}
-                    </button>
-                  ))}
-                </div>
+            {bkLoading && bkFields === null && (
+              <p className="mt-4 text-sm text-ink-soft">Loading your saved details…</p>
+            )}
+            {bkUnroutable !== null && (
+              <div className="mt-4 rounded-lg border border-[#d9a514] bg-[#fdf3d7] px-3.5 py-2.5 text-sm">
+                {bkUnroutable}
               </div>
-              <div className="grid grid-cols-2 gap-3">
-                <label className="block">
-                  <span className="font-semibold">Company size</span>
-                  <input value={defForm.companySize} onChange={(e) => setDefForm({ ...defForm, companySize: e.target.value })} placeholder="11-50" className="mt-1 w-full rounded-md border border-line bg-white px-2.5 py-1.5 outline-none" />
-                </label>
-                <label className="block">
-                  <span className="font-semibold">Industry</span>
-                  <input value={defForm.industry} onChange={(e) => setDefForm({ ...defForm, industry: e.target.value })} className="mt-1 w-full rounded-md border border-line bg-white px-2.5 py-1.5 outline-none" />
-                </label>
-              </div>
-              <label className="block">
-                <span className="font-semibold">Geography</span>
-                <input value={defForm.geography} onChange={(e) => setDefForm({ ...defForm, geography: e.target.value })} className="mt-1 w-full rounded-md border border-line bg-white px-2.5 py-1.5 outline-none" />
-              </label>
-              <label className="block">
-                <span className="font-semibold">Exclusion list (one name / company / domain per line - blocked as soon as you place the order)</span>
-                <textarea value={defForm.exclusions} onChange={(e) => setDefForm({ ...defForm, exclusions: e.target.value })} rows={3} className="mt-1 w-full rounded-md border border-line bg-white px-2.5 py-1.5 outline-none" />
-              </label>
-              <label className="block">
-                <span className="font-semibold">Calendar link (your booking link)</span>
-                <input value={defForm.calendarLink} onChange={(e) => setDefForm({ ...defForm, calendarLink: e.target.value })} placeholder="https://cal.com/…" className="mt-1 w-full rounded-md border border-line bg-white px-2.5 py-1.5 outline-none" />
-              </label>
-            </div>
+            )}
+            {bkEffective !== null && bkUnroutable === null && (() => {
+              const savedKeys = bkRequired.filter((k) => !bkMissingNow.includes(k));
+              return (
+                <>
+                  {savedKeys.length > 0 && (
+                    <div className="mt-4">
+                      <div className="text-sm font-semibold">Your saved details</div>
+                      <p className="mt-0.5 text-xs text-ink-soft">These are your saved Knowledge Hub details — this booking uses them as shown. Editing a value here saves it back to your Knowledge Hub when you place the order.</p>
+                      <div className="mt-2.5 space-y-3">
+                        {savedKeys.map((k) => {
+                          const f = STANDARD_FIELDS_BY_KEY[k];
+                          return f ? <FieldEditor key={k} def={f} state={bkEffective[k]} onSave={commitBkField} /> : null;
+                        })}
+                      </div>
+                    </div>
+                  )}
+                  {bkMissingNow.length > 0 && (
+                    <div className="mt-4">
+                      <div className="text-sm font-semibold">{bkMissingNow.length} {bkMissingNow.length === 1 ? "detail" : "details"} needed for this booking</div>
+                      {bkReturning && <p className="mt-0.5 text-xs text-ink-soft">This booking needs a few more details than your last one.</p>}
+                      <p className="mt-0.5 text-xs text-ink-soft">Add them once — they&apos;re saved to your Knowledge Hub and you won&apos;t be asked again.</p>
+                      <div className="mt-2.5 space-y-3">
+                        {bkMissingNow.map((k) => {
+                          const f = STANDARD_FIELDS_BY_KEY[k];
+                          return f ? (
+                            <div key={k}>
+                              <FieldEditor def={f} state={bkEffective[k]} onSave={commitBkField} />
+                              <p className="mt-0.5 text-xs text-ink-soft">{f.why}</p>
+                            </div>
+                          ) : null;
+                        })}
+                      </div>
+                    </div>
+                  )}
+                </>
+              );
+            })()}
             {rejections.length > 0 && (
               <div className="mt-4 rounded-lg border border-red-200 bg-red-50 p-3.5 text-sm">
                 <div className="font-bold text-red-800">These contacts could not be added:</div>
@@ -2981,9 +3049,13 @@ export default function TableView({
               </div>
             )}
             <div className="mt-5 flex gap-2">
-              <button onClick={submitUpgrade} disabled={placingUpgrade} className="flex-1 rounded-md bg-accent px-4 py-2 font-medium text-white hover:bg-accent-dark disabled:opacity-50">
-                {placingUpgrade ? "Placing…" : <>Place {UPGRADES[upgradeType].label} - {fmtCredits(UPGRADES[upgradeType].credits * selected.size)} credits</>}
-              </button>
+              {bkUnroutable === null && (
+                <button onClick={submitUpgrade} disabled={placingUpgrade || bkLoading || bkEffective === null || bkMissingNow.length > 0} className="flex-1 rounded-md bg-accent px-4 py-2 font-medium text-white hover:bg-accent-dark disabled:opacity-50">
+                  {placingUpgrade ? "Placing…" : bkMissingNow.length > 0
+                    ? `Add ${bkMissingNow.length} ${bkMissingNow.length === 1 ? "detail" : "details"} to place`
+                    : `Place order · ${selected.size} ${selected.size === 1 ? "person" : "people"} · ${fmtCredits(UPGRADES[upgradeType].credits)} credits per ${upgradeType === "call" ? "booked call" : "held meeting"} · nothing charged now`}
+                </button>
+              )}
               <button onClick={() => setUpgradeType(null)} disabled={placingUpgrade} className="rounded-md border border-line bg-white px-4 py-2 font-medium disabled:opacity-50">Cancel</button>
             </div>
           </div>

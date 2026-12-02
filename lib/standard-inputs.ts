@@ -28,6 +28,7 @@ import {
   STANDARD_FIELDS,
   STANDARD_FIELDS_BY_KEY,
   isStandardFieldEmpty,
+  validateStandardFieldValue,
   type StandardFieldDef,
   type StandardFieldSource,
   type StandardFieldState,
@@ -255,6 +256,46 @@ export async function confirmStandardFields(workspaceId: string, keys: string[])
   if (Object.keys(data).length > 0) {
     await prisma.workspace.update({ where: { id: workspaceId }, data });
   }
+}
+
+// Merge values submitted by a dialog (the booking gap-fill, an ICP
+// editor) over the stored inputs, IN MEMORY — nothing is persisted
+// here. The routing match and the missing-field computation run on
+// the merged shape so what the customer just typed counts (brief
+// §4.1 step 3), while save-back stays a separate, explicit step that
+// happens only at Place (brief §4.4). Coercion mirrors the Hub write
+// route: a list may arrive as a comma-separated string, a number as
+// "" for unset, a bool as "true". Provenance is left untouched —
+// until a value is actually saved back it is still the stored fact's
+// provenance that describes it. S1 (launchApproval) is a status the
+// flow writes, never a submitted value.
+export function applyFieldValues(
+  inputs: StandardInputs,
+  fieldValues: Record<string, unknown>,
+): { ok: true; inputs: StandardInputs } | { ok: false; error: string; field?: string } {
+  const fields: Record<string, StandardFieldState> = { ...inputs.fields };
+  for (const [key, raw] of Object.entries(fieldValues ?? {})) {
+    const def = STANDARD_FIELDS_BY_KEY[key];
+    if (!def) return { ok: false, error: `Unknown field: ${key}`, field: key };
+    if (key === "launchApproval") {
+      return { ok: false, error: "Launch approval is set by the booking flow, not typed here.", field: key };
+    }
+    let value: unknown = raw;
+    if (def.type === "list" && typeof raw === "string") {
+      value = raw.split(",").map((v) => v.trim()).filter(Boolean);
+    }
+    if (def.type === "minutes" || def.type === "number") {
+      value = raw === "" || raw === null || raw === undefined ? null : Number(raw);
+    }
+    if (def.type === "bool") {
+      value = raw === true || raw === "true";
+    }
+    const problem = validateStandardFieldValue(def, value);
+    if (problem) return { ok: false, error: problem, field: key };
+    const prev = fields[key] ?? { value: undefined, source: null, updatedAt: null, confirmedAt: null };
+    fields[key] = { ...prev, value };
+  }
+  return { ok: true, inputs: { fields } };
 }
 
 // ---- Emptiness + the booking matcher ----

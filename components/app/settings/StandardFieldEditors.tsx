@@ -39,9 +39,13 @@ export function stateFor(inputs: Record<string, StandardFieldState>, def: Standa
 
 export function fieldProvenance(def: StandardFieldDef, state: StandardFieldState): string {
   if (isStandardFieldEmpty(def, state.value)) return "Not set yet";
+  // A booking save-back says where the value came from (brief §3.2:
+  // H3 step 6 renders "Added when booking · <date>") — placement both
+  // saves and confirms in one act, so the origin line wins over the
+  // confirmation line for booking-sourced fields.
+  if (state.source === "booking") return `Added when booking · ${fmtDate(state.updatedAt ?? "")}`;
   if (state.confirmedAt) return `Last confirmed ${fmtDate(state.confirmedAt)}`;
   if (state.source === "default") return "Default — change it any time";
-  if (state.source === "booking") return `Added when booking · ${fmtDate(state.updatedAt ?? "")}`;
   if (state.updatedAt) return `Added ${fmtDate(state.updatedAt)} · not confirmed yet`;
   return "Added · not confirmed yet";
 }
