@@ -18,6 +18,26 @@ export interface FolderRow {
 
 type CardIconName = "find" | "import" | "segment" | "meetings";
 
+// AUD-326/327: left icons for the Owner / Resource-type menu items,
+// matching Clay's captures (clay2/home/owner-dropdown-open.jpg,
+// resource-type-dropdown-open.jpg): a glyph at the left of every item.
+type MenuIconName = "all-types" | "companies" | "people" | "sample" | "import";
+
+function MenuIcon({ name }: { name: MenuIconName }) {
+  const paths: Record<MenuIconName, React.ReactNode> = {
+    "all-types": (<><rect x="3" y="3" width="8" height="8" rx="2" /><rect x="13" y="3" width="8" height="8" rx="2" /><rect x="3" y="13" width="8" height="8" rx="2" /><rect x="13" y="13" width="8" height="8" rx="2" /></>),
+    companies: (<><rect x="4" y="3" width="16" height="18" rx="1" /><path d="M9 21v-4h6v4" /><path d="M8 7h2M14 7h2M8 11h2M14 11h2" /></>),
+    people: (<><circle cx="9" cy="8" r="3.2" /><path d="M3.5 20c.5-3.2 2.8-5 5.5-5s5 1.8 5.5 5" /><circle cx="17" cy="9" r="2.4" /><path d="M15.5 14.6c2.6.3 4.5 1.9 5 4.4" /></>),
+    sample: (<><path d="M9.5 3h5" /><path d="M10.5 3v5L5.8 17a2 2 0 0 0 1.8 3h8.8a2 2 0 0 0 1.8-3L13.5 8V3" /><path d="M8 14h8" /></>),
+    import: (<><path d="M12 3v10" /><path d="m7 9 5 5 5-5" /><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2" /></>),
+  };
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" className="h-4 w-4 shrink-0 text-ink-soft dark:text-[#a3a29b]" aria-hidden="true">
+      {paths[name]}
+    </svg>
+  );
+}
+
 function CardIcon({ name }: { name: CardIconName }) {
   const paths: Record<CardIconName, React.ReactNode> = {
     find: (<><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></>),
@@ -60,6 +80,14 @@ export default function HomeFiles({ firstName, files, folders, showCreditStrip, 
   const [favOnly, setFavOnly] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [filterSection, setFilterSection] = useState<"owner" | "type" | "tags" | null>(null);
+  // AUD-326/327: Clay-like Owner + Resource-type dropdown menus (clone-map
+  // rows 27/28) — searchable menus replacing the native <select>s. They
+  // share ownerFilter/typeFilter state with the Filters menu (AUD-192),
+  // so the toolbar dropdowns and the Filters sub-pickers stay in sync.
+  const [ownerMenuOpen, setOwnerMenuOpen] = useState(false);
+  const [typeMenuOpen, setTypeMenuOpen] = useState(false);
+  const [ownerSearch, setOwnerSearch] = useState("");
+  const [typeSearch, setTypeSearch] = useState("");
   const [tagFilter, setTagFilter] = useState<string | null>(null);
   const [menuId, setMenuId] = useState<string | null>(null);
   const [localFiles, setLocalFiles] = useState(files);
@@ -332,6 +360,49 @@ export default function HomeFiles({ firstName, files, folders, showCreditStrip, 
 
   const currentFolderName = currentFolder ? localFolders.find((f) => f.id === currentFolder)?.name : null;
 
+  // AUD-326/327: menu data. The "(you)" owner is the workspace's own
+  // user: HomeFiles receives only firstName as a prop, but every file
+  // row carries the full user.name as ownerName (app/app/page.tsx) and
+  // this is a single-user workspace, so the first row's ownerName is
+  // the current user's full name. Fall back to firstName when the
+  // workspace has no files yet, and to "Me" when no name is known.
+  const myFullName = localFiles.find((f) => f.ownerName.trim())?.ownerName ?? firstName;
+  const ownerLabel = myFullName ? `${myFullName} (you)` : "Me";
+  const ownerOptions: Array<{ value: "all" | "me"; label: string }> = [
+    { value: "all", label: "All owners" },
+    { value: "me", label: ownerLabel },
+  ];
+  const filteredOwners = ownerOptions.filter((o) => o.label.toLowerCase().includes(ownerSearch.trim().toLowerCase()));
+  // AUD-327: our taxonomy (Clay's is Folders / Tables / Workbooks —
+  // no Folders/Workbooks model here). Icons match Clay's left-icon
+  // menu items (capture: folder/table/workbook glyphs at left).
+  const typeOptions: Array<{ value: string; label: string; icon: MenuIconName }> = [
+    { value: "all", label: "All resource types", icon: "all-types" },
+    { value: "companies", label: "Companies", icon: "companies" },
+    { value: "people", label: "People", icon: "people" },
+    { value: "demo", label: "Sample", icon: "sample" },
+    { value: "import", label: "Import", icon: "import" },
+  ];
+  const filteredTypes = typeOptions.filter((o) => o.label.toLowerCase().includes(typeSearch.trim().toLowerCase()));
+  const typeLabel = typeOptions.find((o) => o.value === typeFilter)?.label ?? "All";
+  // Only one toolbar menu open at a time: opening one closes the other
+  // and the Filters panel.
+  function closeToolbarMenus() {
+    setOwnerMenuOpen(false); setTypeMenuOpen(false);
+    setFiltersOpen(false); setFilterSection(null);
+    setOwnerSearch(""); setTypeSearch("");
+  }
+  function toggleOwnerMenu() {
+    const next = !ownerMenuOpen;
+    closeToolbarMenus();
+    if (next) setOwnerMenuOpen(true);
+  }
+  function toggleTypeMenu() {
+    const next = !typeMenuOpen;
+    closeToolbarMenus();
+    if (next) setTypeMenuOpen(true);
+  }
+
   return (
     <div>
       <div className="flex items-start justify-between">
@@ -347,7 +418,7 @@ export default function HomeFiles({ firstName, files, folders, showCreditStrip, 
       {/* BF-04: a fresh workspace sees what its 150 free credits buy —
           the same translation as onboarding, on the first screen. */}
       {showCreditStrip && (
-        <p className="mt-3 max-w-xl rounded-lg border border-line bg-[#f9f8f6] px-3 py-2.5 text-sm text-ink">
+        <p className="mt-3 max-w-xl rounded-lg border border-line bg-[#f9f8f6] px-3 py-2.5 text-sm text-ink dark:bg-[#222221] dark:border-[#2c2c2b] dark:text-[#f2f1ec]">
           Your <span className="font-semibold">150 free credits</span> buy 150 work emails, or 1,500 verifications, or 30 enriched people — mix and match. Anything not found costs nothing.
         </p>
       )}
@@ -356,11 +427,11 @@ export default function HomeFiles({ firstName, files, folders, showCreditStrip, 
           table, surfaced on the Home landing instead of hiding in the
           Recent tab. files arrive ordered by updatedAt desc. */}
       {localFiles.length > 0 && (
-        <div className="mt-4 flex flex-wrap items-center gap-3 rounded-lg border border-line bg-white p-4">
+        <div className="mt-4 flex flex-wrap items-center gap-3 rounded-lg border border-line bg-white p-4 dark:bg-[#222221] dark:border-[#2c2c2b]">
           <div className="min-w-0 flex-1">
-            <div className="text-xs font-semibold uppercase tracking-wide text-ink-soft">Continue where you left off</div>
+            <div className="text-xs font-semibold uppercase tracking-wide text-ink-soft dark:text-[#a3a29b]">Continue where you left off</div>
             <div className="mt-1 truncate font-bold">{localFiles[0].name}</div>
-            <div className="text-sm text-ink-soft">Last opened {localFiles[0].updated} · {localFiles[0].rows} {localFiles[0].rows === 1 ? "row" : "rows"}</div>
+            <div className="text-sm text-ink-soft dark:text-[#a3a29b]">Last opened {localFiles[0].updated} · {localFiles[0].rows} {localFiles[0].rows === 1 ? "row" : "rows"}</div>
           </div>
           <Link href={`/app/tables/${localFiles[0].id}`} className="btn-app btn-app-primary shrink-0">Open table</Link>
         </div>
@@ -382,7 +453,7 @@ export default function HomeFiles({ firstName, files, folders, showCreditStrip, 
               value={ask}
               onChange={(e) => setAsk(e.target.value)}
               onKeyDown={(e) => { if (e.key === "Enter") submitAsk(); }}
-              placeholder="Ask me anything about BeeBlast or describe what you'd like to do…"
+              placeholder="Ask BeeBlast anything…"
               className="flex-1 bg-transparent text-sm outline-none dark:placeholder:text-[#a3a29b]"
             />
             <button onClick={submitAsk} title="Search people with this job title" className="flex h-7 w-7 items-center justify-center rounded-full bg-ink text-sm text-white dark:bg-[#f2f1ec] dark:text-[#141413]">↑</button>
@@ -506,23 +577,104 @@ export default function HomeFiles({ firstName, files, folders, showCreditStrip, 
             </button>
           ))}
         </div>
-        <div className="relative mt-2 flex flex-wrap items-center gap-2">
-        <select value={ownerFilter} onChange={(e) => setOwnerFilter(e.target.value as "all" | "me")}
-          className="rounded-md border border-line bg-white px-2.5 py-1.5 text-sm outline-none dark:bg-[#222221] dark:border-[#2c2c2b]">
-          <option value="all">Owner · All</option>
-          <option value="me">Owner · Me</option>
-        </select>
-        <select value={typeFilter} onChange={(e) => setTypeFilter(e.target.value)}
-          className="rounded-md border border-line bg-white px-2.5 py-1.5 text-sm outline-none dark:bg-[#222221] dark:border-[#2c2c2b]">
-          <option value="all">Resource type · All</option>
-          <option value="companies">Companies</option>
-          <option value="people">People</option>
-          <option value="demo">Sample</option>
-          <option value="import">Import</option>
-        </select>
+        <div className="relative mt-2 flex flex-wrap items-center gap-2"
+          onKeyDown={(e) => { if (e.key === "Escape") closeToolbarMenus(); }}>
+        {/* AUD-326: Owner dropdown — Clay's searchable menu (clone-map
+            row 27). Trigger keeps the old select's wording; the menu
+            lists "All owners" + the current user, with a check on the
+            active item. Picks write the shared ownerFilter state.
+            Items + search use text-base: in the app's .q-app scale
+            that is 14px (text-sm is 13px) — Clay's menu text measures
+            ~14px in the captures. */}
+        <div className="relative">
+          <button onClick={toggleOwnerMenu} aria-haspopup="menu" aria-expanded={ownerMenuOpen}
+            className="rounded-md border border-line bg-white px-2.5 py-1.5 text-sm outline-none dark:bg-[#222221] dark:border-[#2c2c2b]">
+            Owner · {ownerFilter === "me" ? "Me" : "All"} ▾
+          </button>
+          {ownerMenuOpen && (
+            <>
+              <div className="fixed inset-0 z-30" onClick={() => { setOwnerMenuOpen(false); setOwnerSearch(""); }} aria-hidden="true" />
+              <div role="menu" className="absolute left-0 top-10 z-40 w-60 rounded-2xl bg-white p-1.5 shadow-2xl ring-1 ring-line dark:bg-[#222221] dark:ring-[#2c2c2b]">
+                {/* Clay's search field: magnifier at left, placeholder
+                    "Search" (capture, not "Search Owners"). */}
+                <div className="relative">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-soft dark:text-[#a3a29b]" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
+                  <input
+                    autoFocus
+                    value={ownerSearch}
+                    onChange={(e) => setOwnerSearch(e.target.value)}
+                    placeholder="Search"
+                    className="w-full rounded-lg border border-line bg-white py-2 pl-9 pr-3 text-base outline-none placeholder:text-ink-soft focus:border-accent dark:bg-[#1d1d1c] dark:border-[#2c2c2b] dark:placeholder:text-[#a3a29b]"
+                  />
+                </div>
+                <div className="mt-1">
+                  {filteredOwners.map((o) => (
+                    <button key={o.value} role="menuitem" onClick={() => { setOwnerFilter(o.value); setOwnerMenuOpen(false); setOwnerSearch(""); }}
+                      className={`flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-base hover:bg-cream dark:hover:bg-[#2c2c2b] ${ownerFilter === o.value ? "bg-[#f5f9fa] dark:bg-[#2c2c2b]" : ""}`}>
+                      {/* Clay: "All owners" has a people glyph; the user
+                          row has a teal avatar with the initial. */}
+                      {o.value === "me" && myFullName ? (
+                        <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#0199a6] text-[11px] font-bold text-white">{myFullName.charAt(0)}</span>
+                      ) : (
+                        <MenuIcon name="people" />
+                      )}
+                      <span className="flex-1">{o.label}</span>
+                      {ownerFilter === o.value && <span aria-hidden="true">✓</span>}
+                    </button>
+                  ))}
+                  {filteredOwners.length === 0 && (
+                    <p className="px-3 py-2 text-sm text-ink-soft dark:text-[#a3a29b]">No owners match &ldquo;{ownerSearch.trim()}&rdquo;.</p>
+                  )}
+                </div>
+              </div>
+            </>
+          )}
+        </div>
+        {/* AUD-327: Resource type dropdown — Clay's searchable menu
+            (clone-map row 28) with our own taxonomy (Companies / People /
+            Sample / Import — no Folders/Workbooks model). Picks write the
+            shared typeFilter state. */}
+        <div className="relative">
+          <button onClick={toggleTypeMenu} aria-haspopup="menu" aria-expanded={typeMenuOpen}
+            className="rounded-md border border-line bg-white px-2.5 py-1.5 text-sm outline-none dark:bg-[#222221] dark:border-[#2c2c2b]">
+            {typeFilter === "all" ? "Resource type · All" : typeLabel} ▾
+          </button>
+          {typeMenuOpen && (
+            <>
+              <div className="fixed inset-0 z-30" onClick={() => { setTypeMenuOpen(false); setTypeSearch(""); }} aria-hidden="true" />
+              <div role="menu" className="absolute left-0 top-10 z-40 w-60 rounded-2xl bg-white p-1.5 shadow-2xl ring-1 ring-line dark:bg-[#222221] dark:ring-[#2c2c2b]">
+                {/* Clay's search field: magnifier at left, placeholder
+                    "Search" (capture, not "Search Resource Types"). */}
+                <div className="relative">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-soft dark:text-[#a3a29b]" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
+                  <input
+                    autoFocus
+                    value={typeSearch}
+                    onChange={(e) => setTypeSearch(e.target.value)}
+                    placeholder="Search"
+                    className="w-full rounded-lg border border-line bg-white py-2 pl-9 pr-3 text-base outline-none placeholder:text-ink-soft focus:border-accent dark:bg-[#1d1d1c] dark:border-[#2c2c2b] dark:placeholder:text-[#a3a29b]"
+                  />
+                </div>
+                <div className="mt-1">
+                  {filteredTypes.map((o) => (
+                    <button key={o.value} role="menuitem" onClick={() => { setTypeFilter(o.value); setTypeMenuOpen(false); setTypeSearch(""); }}
+                      className={`flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-base hover:bg-cream dark:hover:bg-[#2c2c2b] ${typeFilter === o.value ? "bg-[#f5f9fa] dark:bg-[#2c2c2b]" : ""}`}>
+                      <MenuIcon name={o.icon} />
+                      <span className="flex-1">{o.label}</span>
+                      {typeFilter === o.value && <span aria-hidden="true">✓</span>}
+                    </button>
+                  ))}
+                  {filteredTypes.length === 0 && (
+                    <p className="px-3 py-2 text-sm text-ink-soft dark:text-[#a3a29b]">No resource types match &ldquo;{typeSearch.trim()}&rdquo;.</p>
+                  )}
+                </div>
+              </div>
+            </>
+          )}
+        </div>
         {/* AUD-192: Filters is Clay's ADD-FILTER menu (Owner, Resource type,
             Tags) — the panel below picks one filter at a time. */}
-        <button onClick={() => { setFiltersOpen((v) => !v); setFilterSection(null); }} className="rounded-md border border-line bg-white px-2.5 py-1.5 text-sm dark:bg-[#222221] dark:border-[#2c2c2b]">⧩ Filters</button>
+        <button onClick={() => { setOwnerMenuOpen(false); setTypeMenuOpen(false); setOwnerSearch(""); setTypeSearch(""); setFiltersOpen((v) => !v); setFilterSection(null); }} className="rounded-md border border-line bg-white px-2.5 py-1.5 text-sm dark:bg-[#222221] dark:border-[#2c2c2b]">⧩ Filters</button>
         {tagFilter && (
           <span className="inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1.5 text-sm ring-1 ring-line dark:bg-[#222221] dark:ring-[#2c2c2b]">
             Tag: {tagFilter}
