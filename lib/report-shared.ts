@@ -46,7 +46,7 @@ export function isDeliveredResult(result: any): boolean {
 export function resultChargeCredits(actionKey: string, result: any): number {
   if (!result || typeof result !== "object") return 0;
   if (typeof result.chargedCredits === "number") return result.chargedCredits;
-  if (result.sandbox) return 0;
+  if (result.sandbox || result.demo) return 0;
   if (!isDeliveredResult(result)) return 0;
   const def = ACTIONS[actionKey as ActionKey];
   if (!def) return 0;
