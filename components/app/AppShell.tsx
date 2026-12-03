@@ -30,6 +30,8 @@ type IconName =
   | "companies"
   | "orders"
   | "hub"
+  | "calls"
+  | "tasks"
   | "bell";
 
 const ICON_PATHS: Record<IconName, React.ReactNode> = {
@@ -71,6 +73,17 @@ const ICON_PATHS: Record<IconName, React.ReactNode> = {
     <>
       <path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8L12 3z" />
       <path d="M18.5 15l.9 2.3 2.3.9-2.3.9-.9 2.3-.9-2.3-2.3-.9 2.3-.9.9-2.3z" />
+    </>
+  ),
+  calls: (
+    <>
+      <path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2" />
+    </>
+  ),
+  tasks: (
+    <>
+      <rect x="4" y="4" width="16" height="16" rx="2" />
+      <path d="m8 12 3 3 5-6" />
     </>
   ),
   bell: (
@@ -301,7 +314,9 @@ export default function AppShell({ data, children }: { data: ShellData; children
     { href: "/app/companies", label: "Companies", icon: "companies", active: pathname === "/app/companies" },
     { href: "/app/people", label: "People", icon: "people", active: pathname === "/app/people" },
     { href: "/app/orders", label: "Meetings", icon: "orders", active: pathname.startsWith("/app/orders") },
-    { href: "/app/knowledge-hub", label: "Knowledge Hub", icon: "hub", active: pathname === "/app/knowledge-hub" },
+    { href: "/app/calls", label: "Calls", icon: "calls", active: pathname.startsWith("/app/calls") },
+    { href: "/app/tasks", label: "Tasks", icon: "tasks", active: pathname.startsWith("/app/tasks") },
+    { href: "/app/knowledge-hub", label: "Knowledge Hub", icon: "hub", active: pathname.startsWith("/app/knowledge-hub") },
   ];
 
   if (isSettings) {
@@ -381,7 +396,9 @@ export default function AppShell({ data, children }: { data: ShellData; children
             <NavItem href="/app/companies" label="Companies" icon="companies" active={pathname === "/app/companies"} />
             <NavItem href="/app/people" label="People" icon="people" active={pathname === "/app/people"} />
             <NavItem href="/app/orders" label="Meetings" icon="orders" active={pathname.startsWith("/app/orders")} />
-            <NavItem href="/app/knowledge-hub" label="Knowledge Hub" icon="hub" active={pathname === "/app/knowledge-hub"} />
+            <NavItem href="/app/calls" label="Calls" icon="calls" active={pathname.startsWith("/app/calls")} />
+            <NavItem href="/app/tasks" label="Tasks" icon="tasks" active={pathname.startsWith("/app/tasks")} />
+            <NavItem href="/app/knowledge-hub" label="Knowledge Hub" icon="hub" active={pathname.startsWith("/app/knowledge-hub")} />
           </nav>
 
           {/* Credits button + shared BillingPopover (Clay billing-popover

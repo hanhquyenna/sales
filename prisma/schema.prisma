@@ -100,6 +100,13 @@ model Workspace {
   //   confirmedAt } } }. Targeting fields stay in aiIcpFields; this blob
   // is read/written ONLY through lib/standard-inputs.ts.
   aiBookingSetup String?
+  // ICP scoring (Knowledge Hub > ICP; lib/icp.ts): JSON { target:
+  // 'people'|'companies', describe, limit, bands:{high,medium},
+  // rules:[{id, field, op, values[], action:'add'|'subtract', points}] }.
+  // Empty = defaults built from the booking order (defaultIcpConfig()).
+  icpConfig      String?
+  // Call script (Calls page): JSON [{ id, question, answers[] }].
+  callScript     String?
   betaEnrolled   Boolean        @default(false)
   // Signup onboarding (AUD-126): Clay names the workspace and asks
   // segmentation questions before the app opens. Accounts created after
@@ -134,6 +141,9 @@ model Workspace {
   billingProfile BillingProfile?
   savedSearches SavedSearch[]
   storeRecords  StoreRecord[]
+  calendarConnections CalendarConnection[]
+  callLogs      CallLog[]
+  tasks         Task[]
 }
 
 // Workspace team membership. The workspace owner is always an Admin member
@@ -418,8 +428,101 @@ model UpgradeOrder {
   deliveredAt DateTime? // kept in sync with heldAt (delivery-evidence timestamp)
   resolution  String? // no-show customer choice: replace | refund
   refundedAt  DateTime?
+  // ---- Meeting event (calendar-synced; lib/meetings.ts) ----
+  // HubSpot meeting outcome shown to the customer: Scheduled | Completed |
+  // Rescheduled | No show | Canceled. Derived from the guarantee status
+  // until set (meetingOutcome()), then kept in step by calendar sync.
+  outcome          String?
+  title            String?
+  startAt          DateTime?
+  durationMin      Int       @default(30)
+  videoProvider    String? // google_meet | teams | other
+  videoLink        String?
+  // JSON: [{ name, email, role: 'prospect'|'host'|'guest', status:
+  // 'awaiting'|'accepted'|'maybe'|'declined'|'joined'|'no_show' }]
+  attendees        String    @default("[]")
+  notes            String    @default("")
+  acceptedAt       DateTime? // customer accepted the booking -> invite sent
+  calendarProvider String? // google | microsoft
+  calendarEventId  String?
+  calendarSyncedAt DateTime?
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
+}
+
+// ---- Calendar integration (Settings > Integrations > Calendar) ----
+// One row per connected Google or Microsoft account. Tokens never leave
+// the server. settings JSON: { createEvent, showReplies, attendance,
+// twoWay } booleans (all default true). lib/calendar.ts.
+model CalendarConnection {
+  id             String    @id @default(cuid())
+  workspaceId    String
+  workspace      Workspace @relation(fields: [workspaceId], references: [id])
+  userId         String
+  provider       String // google | microsoft
+  accountEmail   String
+  calendarId     String    @default("primary")
+  calendarName   String    @default("")
+  videoProvider  String    @default("google_meet") // google_meet | teams
+  accessToken    String
+  refreshToken   String    @default("")
+  expiresAt      DateTime?
+  settings       String    @default("{}")
+  watchId        String?
+  watchResource  String?
+  watchExpiresAt DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  @@unique([workspaceId, provider])
+}
+
+// ---- Calls (lib/calls.ts) ----
+// One logged call. outcome uses HubSpot's call outcomes: Busy, Connected,
+// Left live message, Left voicemail, Meeting booked, No answer, Wrong number.
+// answers JSON: [{ question, answer, note }].
+model CallLog {
+  id          String    @id @default(cuid())
+  workspaceId String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id])
+  userName    String    @default("")
+  tableId     String?
+  rowId       String?
+  personName  String
+  companyName String    @default("")
+  phone       String    @default("")
+  outcome     String
+  notes       String    @default("")
+  answers     String    @default("[]")
+  durationSec Int       @default(0)
+  calledAt    DateTime  @default(now())
+  orderId     String? // the meeting created when outcome = Meeting booked
+  hubspotId   String?
+  createdAt   DateTime  @default(now())
+
+  @@index([workspaceId, calledAt])
+}
+
+// ---- Tasks (lib/tasks.ts) ----
+// HubSpot-style tasks: type call | email | todo. Created by hand or by a
+// call outcome (No answer / Left voicemail -> call again in 2 days, max 3).
+model Task {
+  id          String    @id @default(cuid())
+  workspaceId String
+  workspace   Workspace @relation(fields: [workspaceId], references: [id])
+  title       String
+  type        String    @default("todo")
+  personName  String    @default("")
+  companyName String    @default("")
+  tableId     String?
+  rowId       String?
+  dueAt       DateTime
+  assignedTo  String    @default("")
+  attempt     Int       @default(1)
+  completedAt DateTime?
+  createdAt   DateTime  @default(now())
+
+  @@index([workspaceId, dueAt])
 }
 
 // ---- Settings > Connections: bring-your-own-key provider accounts. ----
