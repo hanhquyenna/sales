@@ -9,6 +9,7 @@ import {
   type TaskTab,
 } from "@/lib/tasks";
 import { Chevron } from "@/components/app/calls/ui";
+import { useIsClient } from "@/components/app/meetings/ui";
 
 export interface TaskRow {
   id: string;
@@ -106,6 +107,7 @@ export default function TasksClient({ initialTasks }: { initialTasks: TaskRow[] 
 
   const n = dueToday.length;
   const now = new Date();
+  const client = useIsClient();
 
   return (
     <div>
@@ -196,7 +198,7 @@ export default function TasksClient({ initialTasks }: { initialTasks: TaskRow[] 
                     />
                   ) : (
                     <button type="button" onClick={() => setEditingDue(t.id)} className={`${cellInput} text-left`}>
-                      {dueLabel(t.dueAt, now)}
+                      {client ? dueLabel(t.dueAt, now) : ""}
                     </button>
                   )}
                 </td>

@@ -4,7 +4,7 @@ import Link from "next/link";
 import AppPageHeader from "@/components/ui/AppPageHeader";
 import { ATTENDEE_STATUS, MEETING_OUTCOMES, OUTCOME_COLOR, type MeetingOutcome } from "@/lib/meetings";
 import MeetingPanel from "./MeetingPanel";
-import { Credits, Dot, StatusText, fmtCreditsN, primaryBtn, sameDay, whenLabel } from "./ui";
+import { Credits, Dot, StatusText, When, fmtCreditsN, primaryBtn, sameDay, useIsClient, whenLabel } from "./ui";
 import { firstName, type MeetingDTO } from "./types";
 
 export type View = "list" | "board" | "calendar";
@@ -175,7 +175,7 @@ export default function MeetingsView({
                       className={`cursor-pointer border-b border-line/60 last:border-0 dark:border-[#3a3a38]/60 ${openId === m.id ? "bg-cream/70 dark:bg-[#2c2c2b]" : "hover:bg-cream/50 dark:hover:bg-[#2c2c2b]"}`}>
                       <td className="whitespace-nowrap px-4 py-3 font-medium">{m.personName}</td>
                       <td className="whitespace-nowrap px-4 py-3">{m.companyName}</td>
-                      <td className="whitespace-nowrap px-4 py-3" suppressHydrationWarning>{whenLabel(m.startAt)}</td>
+                      <td className="whitespace-nowrap px-4 py-3"><When iso={m.startAt} /></td>
                       {!open && (
                         <td className="px-4 py-3">
                           <div className="flex flex-wrap gap-x-4 gap-y-1">
@@ -236,7 +236,7 @@ function OrdersTable({ orders }: { orders: MeetingDTO[] }) {
             <td className="max-w-[280px] truncate px-5 py-3 text-ink-soft">{o.brief}</td>
             <td className="px-5 py-3">{fmtCreditsN(o.credits)}</td>
             <td className="px-5 py-3"><span className={`pill ${o.stage.pill}`}>{o.stage.label}</span></td>
-            <td className="px-5 py-3" suppressHydrationWarning>{o.startAt ? new Date(o.startAt).toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }) : "-"}</td>
+            <td className="px-5 py-3">{o.startAt ? <When iso={o.startAt} full /> : "-"}</td>
           </tr>
         ))}
       </tbody>
@@ -269,7 +269,7 @@ function Board({ meetings, busyId, onAccept, onOpen }: {
                   className="cursor-pointer rounded-lg bg-white p-2.5 text-sm ring-1 ring-line hover:ring-ink/30 dark:bg-[#1a1a19] dark:ring-[#3a3a38]">
                   <div className="font-semibold">{m.personName}</div>
                   <div>{m.companyName}</div>
-                  <div suppressHydrationWarning>{whenLabel(m.startAt)}</div>
+                  <div><When iso={m.startAt} /></div>
                   <div className="mt-2 space-y-0.5">
                     {m.attendees.map((a, i) => (
                       <div key={i} className="flex items-center justify-between gap-2">
@@ -317,6 +317,7 @@ function CalendarWeek({ meetings, now, onOpen, openId, initialWeek }: {
     if (initialWeek) { const d = new Date(`${initialWeek}T00:00:00`); if (!Number.isNaN(d.getTime())) return mondayOf(d); }
     return mondayOf(new Date());
   });
+  const client = useIsClient();
   const days = Array.from({ length: 5 }, (_, i) => { const d = new Date(weekStart); d.setDate(d.getDate() + i); return d; });
   const friday = days[4]!;
   const pad = (n: number) => String(n).padStart(2, "0");
@@ -338,8 +339,11 @@ function CalendarWeek({ meetings, now, onOpen, openId, initialWeek }: {
   const legend = MEETING_OUTCOMES.filter((o) => meetings.some((m) => m.outcome === o));
   const navBtn = "flex h-9 min-w-9 items-center justify-center rounded-lg px-2.5 text-sm ring-1 ring-line hover:bg-cream dark:ring-[#3a3a38] dark:hover:bg-[#2c2c2b]";
 
+  // Hour positions depend on the viewer's time zone, so draw on the client only.
+  if (!client) return <div className="min-h-[480px] min-w-[640px] p-4" />;
+
   return (
-    <div className="min-w-[640px] p-4" suppressHydrationWarning>
+    <div className="min-w-[640px] p-4">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap gap-4 text-sm">
           {legend.map((o) => <StatusText key={o} color={OUTCOME_COLOR[o]} label={o} />)}

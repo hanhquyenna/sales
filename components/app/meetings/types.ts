@@ -21,7 +21,8 @@ export interface IcpView {
   band: "High" | "Medium" | "Low";
   matches: { label: string; matched: boolean; points: number }[];
 }
-export interface HubSpotRow { value: string; status: string }
+/** `at` is an ISO time shown before the value, formatted in the viewer's time zone. */
+export interface HubSpotRow { value: string; status: string; at?: string }
 export interface MeetingHubSpot {
   contact: HubSpotRow;
   company: HubSpotRow;

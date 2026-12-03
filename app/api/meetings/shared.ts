@@ -131,9 +131,6 @@ function briefLine(o: UpgradeOrder): string {
   return parts.join(" · ");
 }
 
-const fmtShort = (d: Date) =>
-  d.toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).replace(",", "");
-
 export async function buildMeetings(orders: UpgradeOrder[], ctx: MeetingCtx): Promise<MeetingDTO[]> {
   if (orders.length === 0) return [];
   const rowIds = [...new Set(orders.map((o) => o.rowId))];
@@ -192,10 +189,11 @@ export async function buildMeetings(orders: UpgradeOrder[], ctx: MeetingCtx): Pr
       contact: { value: o.personName, status: contactHs ? "Updated" : "" },
       company: { value: o.companyName, status: companyHs ? "Updated" : "" },
       call: call
-        ? { value: `${fmtShort(call.calledAt)} · ${call.outcome}`, status: call.hubspotId ? "Logged" : "" }
+        ? { at: call.calledAt.toISOString(), value: call.outcome, status: call.hubspotId ? "Logged" : "" }
         : { value: "", status: "" },
       meeting: {
-        value: d.startAt ? `${fmtShort(d.startAt)} · ${outcome}` : "",
+        ...(d.startAt ? { at: d.startAt.toISOString() } : {}),
+        value: d.startAt ? outcome : "",
         status: hsEv.meetingId ? "Logged" : "",
       },
       leadStatus: { value: str(hsEv.leadStatus), status: hsEv.leadStatus ? "Updated" : "" },

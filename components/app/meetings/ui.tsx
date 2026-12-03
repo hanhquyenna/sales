@@ -1,5 +1,21 @@
 "use client";
-import type { ReactNode, Ref, SelectHTMLAttributes } from "react";
+import { useSyncExternalStore, type ReactNode, type Ref, type SelectHTMLAttributes } from "react";
+
+const noopSubscribe = () => () => {};
+/** False during server render and hydration, true after. Times must only be
+ *  drawn on the client: the server runs in UTC, the viewer does not. */
+export function useIsClient(): boolean {
+  return useSyncExternalStore(noopSubscribe, () => true, () => false);
+}
+
+/** A meeting time in the viewer's own time zone (blank until hydrated). */
+export function When({ iso, full = false }: { iso: string | null; full?: boolean }) {
+  const client = useIsClient();
+  if (!client || !iso) return null;
+  if (!full) return <>{whenLabel(iso)}</>;
+  const d = new Date(iso);
+  return <>{Number.isNaN(d.getTime()) ? "-" : d.toLocaleString("en-GB", { weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</>;
+}
 
 export function Chevron({ className = "" }: { className?: string }) {
   return (

@@ -15,8 +15,11 @@ const prisma = new PrismaClient();
 const EMAIL = "demo@beeblast.test";
 const PASSWORD = process.env.SEED_PASSWORD || "beeblast-local-demo";
 
-if (/postgres/i.test(process.env.DATABASE_URL || "")) {
-  console.error("Refusing to seed a Postgres database. Local SQLite only.");
+// Postgres is allowed only on this machine (e.g. a local Docker database
+// used to smoke-test the production image). Never a remote database.
+const dbUrl = process.env.DATABASE_URL || "";
+if (/postgres/i.test(dbUrl) && !/@(localhost|127\.0\.0\.1|host\.docker\.internal)[:/]/.test(dbUrl)) {
+  console.error("Refusing to seed a remote Postgres database. Local databases only.");
   process.exit(1);
 }
 

@@ -7,7 +7,7 @@ import {
 } from "@/lib/meetings";
 import { BAND_COLOR } from "@/lib/icp";
 import { useToasts } from "@/components/app/Toasts";
-import { Chevron, Chip, Credits, Select, StatusText, inputCls, primaryBtn } from "./ui";
+import { Chevron, Chip, Credits, Select, StatusText, inputCls, primaryBtn, useIsClient } from "./ui";
 import { firstName, initials, type MeetingDTO, type MeetingPrep, type MeetingRoom } from "./types";
 
 type PanelTab = "overview" | "prep" | "room" | "hubspot";
@@ -603,7 +603,11 @@ function Room({ m, patch, ai, aiAvailable, prospectFirst }: { m: MeetingDTO; pat
 
 // ---------------- HubSpot ----------------
 function HubSpotTab({ m }: { m: MeetingDTO }) {
-  const rows: [string, { value: string; status: string }][] = [
+  const client = useIsClient();
+  const at = (iso?: string) => iso && client
+    ? new Date(iso).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).replace(",", "") + " · "
+    : "";
+  const rows: [string, { value: string; status: string; at?: string }][] = [
     ["Contact", m.hubspot.contact],
     ["Company", m.hubspot.company],
     ["Call", m.hubspot.call],
@@ -616,7 +620,7 @@ function HubSpotTab({ m }: { m: MeetingDTO }) {
       {rows.map(([label, r]) => (
         <div key={label} className="grid grid-cols-[100px_1fr_auto] items-center gap-2 py-2 text-sm">
           <span>{label}</span>
-          <span className="truncate font-medium">{r.value}</span>
+          <span className="truncate font-medium">{r.value ? at(r.at) + r.value : ""}</span>
           {r.status ? <StatusText color="#16a34a" label={r.status} /> : <span />}
         </div>
       ))}
