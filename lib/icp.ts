@@ -133,7 +133,12 @@ export function ruleMatches(rule: IcpRule, s: IcpSubject): boolean {
     case "contains_any": return vals.some((x) => v.includes(x));
     case "not_contains_any": return !vals.some((x) => v.includes(x));
     case "is_any":
-      return rule.field === "country" ? vals.some((x) => countryEq(x, v)) : vals.some((x) => x === v || v.includes(x));
+      if (rule.field === "country") {
+        // "Leeds, England, United Kingdom" -> try every comma part
+        const parts = [v, ...v.split(",").map((p) => p.trim()).filter(Boolean)];
+        return vals.some((x) => parts.some((p) => countryEq(x, p)));
+      }
+      return vals.some((x) => x === v || v.includes(x));
     default: return false;
   }
 }
@@ -230,10 +235,131 @@ export function subjectFromRow(data: Record<string, unknown>): IcpSubject {
   return {
     jobTitle: pick("title", "jobTitle", "job_title", "Job Title", "Title"),
     seniority: pick("seniority", "Seniority"),
-    employees: pick("employees", "employeeCount", "companySize", "company_size", "Employees", "Company Size"),
+    employees: pick("employees", "employeeCount", "size", "companySize", "company_size", "Employees", "Company Size"),
     country: pick("country", "location", "Country", "Location"),
     industry: pick("industry", "Industry"),
     company: pick("company", "companyName", "company_name", "Company", "Company Name"),
     email: pick("email", "workEmail", "Email", "Work Email"),
   };
+}
+
+/** Display name for a table row ("person" on people tables). */
+export function nameFromRow(data: Record<string, unknown>): string {
+  for (const k of ["person", "name", "fullName", "full_name", "Name", "Full Name"]) {
+    const v = data[k];
+    if (v != null && String(v).trim() !== "") return String(v).trim();
+  }
+  const first = String(data.firstName ?? data.first_name ?? "").trim();
+  const last = String(data.lastName ?? data.last_name ?? "").trim();
+  return [first, last].filter(Boolean).join(" ");
+}
+
+// ---- "✦ Make rules": one sentence in, rules out (deterministic) ----
+
+const ROLE_WORDS: Record<string, string> = {
+  operations: "Operations", ops: "Operations", procurement: "Procurement", purchasing: "Purchasing",
+  sales: "Sales", marketing: "Marketing", finance: "Finance", hr: "HR", people: "People",
+  engineering: "Engineering", estimating: "Estimating", commercial: "Commercial", supply: "Supply chain",
+  logistics: "Logistics", it: "IT", technology: "Technology", product: "Product", growth: "Growth",
+  projects: "Projects", project: "Projects", construction: "Construction", site: "Site", facilities: "Facilities",
+  maintenance: "Maintenance", quality: "Quality", safety: "Safety", talent: "Talent", recruitment: "Recruitment",
+  revenue: "Revenue", business: "Business development", customer: "Customer success", design: "Design",
+};
+const ROLE_NOUN = "(?:heads?|directors?|managers?|leads?|vps?|vice presidents?|chiefs?)";
+const EXEC_TITLES: [RegExp, string][] = [
+  [/\bceos?\b/i, "CEO"], [/\bcfos?\b/i, "CFO"], [/\bcoos?\b/i, "COO"], [/\bctos?\b/i, "CTO"],
+  [/\bcros?\b/i, "CRO"], [/\bcmos?\b/i, "CMO"], [/\bfounders?\b/i, "Founder"], [/\bowners?\b/i, "Owner"],
+  [/\bmanaging directors?\b/i, "Managing Director"], [/\bpartners?\b/i, "Partner"],
+];
+
+const COUNTRY_WORDS: [RegExp, string][] = [
+  [/\b(?:UK|U\.K\.|GB)\b/, "UK"], [/\b(?:united kingdom|great britain|britain|british|england|english|scotland|scottish|wales|welsh)\b/i, "UK"],
+  [/\b(?:NL)\b/, "Netherlands"], [/\b(?:netherlands|dutch|holland)\b/i, "Netherlands"],
+  [/\b(?:US|USA|U\.S\.)\b/, "US"], [/\b(?:united states|american)\b/i, "US"],
+  [/\b(?:germany|german)\b/i, "Germany"], [/\b(?:france|french)\b/i, "France"],
+  [/\b(?:ireland|irish)\b/i, "Ireland"], [/\b(?:belgium|belgian)\b/i, "Belgium"],
+  [/\b(?:spain|spanish)\b/i, "Spain"], [/\b(?:italy|italian)\b/i, "Italy"],
+  [/\b(?:sweden|swedish)\b/i, "Sweden"], [/\b(?:denmark|danish)\b/i, "Denmark"],
+  [/\b(?:norway|norwegian)\b/i, "Norway"], [/\b(?:canada|canadian)\b/i, "Canada"],
+  [/\b(?:australia|australian)\b/i, "Australia"], [/\b(?:poland|polish)\b/i, "Poland"],
+  [/\b(?:switzerland|swiss)\b/i, "Switzerland"], [/\b(?:austria|austrian)\b/i, "Austria"],
+];
+
+const INDUSTRY_WORDS: [RegExp, string][] = [
+  [/\bconstruction\b/i, "Construction"], [/\bmechanical\b/i, "Mechanical"], [/\belectrical\b/i, "Electrical"],
+  [/\bengineering\b/i, "Engineering"], [/\blogistics?\b/i, "Logistics"], [/\bmanufactur\w*/i, "Manufacturing"],
+  [/\bsaas\b/i, "SaaS"], [/\bsoftware\b/i, "Software"], [/\brecruit\w*/i, "Recruitment"],
+  [/\bcivils?\b|\bcivil engineering\b/i, "Civils"], [/\bfabricat\w*/i, "Fabrication"],
+  [/\bplant hire\b/i, "Plant hire"], [/\bhealthcare\b/i, "Healthcare"], [/\bretail\b/i, "Retail"],
+  [/\bhospitality\b/i, "Hospitality"], [/\binsurance\b/i, "Insurance"], [/\blegal\b|\blaw firms?\b/i, "Legal"],
+  [/\breal estate\b|\bproperty\b/i, "Real estate"], [/\benergy\b/i, "Energy"], [/\butilit\w*/i, "Utilities"],
+  [/\btransport\w*/i, "Transport"], [/\beducation\b/i, "Education"], [/\bfintech\b/i, "Fintech"],
+  [/\becommerce\b|\be-commerce\b/i, "Ecommerce"], [/\bfacilities management\b/i, "Facilities management"],
+];
+
+const num = (s: string) => {
+  const t = s.replace(/,/g, "").toLowerCase();
+  const n = parseFloat(t);
+  return Number.isNaN(n) ? "" : String(t.endsWith("k") ? n * 1000 : n);
+};
+
+/**
+ * Turn a plain description ("UK and Dutch construction firms, 50 to 500
+ * employees. Heads of operations.") into rules: job titles, employee
+ * range, countries and industries, plus the usual Intern/Assistant
+ * subtraction. Fields the sentence doesn't mention get no rule.
+ */
+export function rulesFromDescription(text: string): IcpRule[] {
+  let rest = ` ${String(text ?? "")} `;
+  const titles: string[] = [];
+  const addTitle = (t: string) => { if (t && !titles.includes(t)) titles.push(t); };
+
+  // "Heads of operations and procurement", "directors of sales & marketing"
+  const ofRe = new RegExp(`\\b${ROLE_NOUN}\\s+of\\s+([a-z ,&/]+?)(?=[.;:!?)]|\\s+(?:at|in|for|with|who|from)\\b|$)`, "gi");
+  rest = rest.replace(ofRe, (_m, grp: string) => {
+    for (const part of grp.split(/\s*(?:,|&|\/|\band\b|\bor\b)\s*/i)) {
+      const w = part.trim().toLowerCase();
+      if (!w) continue;
+      addTitle(ROLE_WORDS[w] ?? ROLE_WORDS[w.split(/\s+/)[0]] ?? w.replace(/\b\w/g, (c) => c.toUpperCase()));
+    }
+    return " ";
+  });
+  // "operations managers", "procurement directors", "head of ops"
+  const wordRe = new RegExp(`\\b([a-z]+)\\s+${ROLE_NOUN}\\b`, "gi");
+  rest = rest.replace(wordRe, (m, w: string) => {
+    const t = ROLE_WORDS[w.toLowerCase()];
+    if (!t) return m;
+    addTitle(t);
+    return " ";
+  });
+  for (const [re, t] of EXEC_TITLES) {
+    if (re.test(rest)) { addTitle(t); rest = rest.replace(new RegExp(re.source, "gi"), " "); }
+  }
+
+  // Employees: "50 to 500 employees", "50-500 staff", "employees 50-500",
+  // "over 50 employees", "under 200 staff", "50+ employees".
+  let emp: [string, string] | null = null;
+  const unit = "(?:employees|staff|people|headcount|fte)";
+  const range = rest.match(new RegExp(`(?:between\\s+)?(\\d[\\d,]*k?)\\s*(?:to|-|–|—|and)\\s*(\\d[\\d,]*k?)\\s*\\+?\\s*${unit}`, "i"))
+    ?? rest.match(new RegExp(`${unit}\\s*(?:of|between|:)?\\s*(\\d[\\d,]*k?)\\s*(?:to|-|–|—|and)\\s*(\\d[\\d,]*k?)`, "i"));
+  if (range) emp = [num(range[1]), num(range[2])];
+  else {
+    const over = rest.match(new RegExp(`(?:over|more than|at least|above|\\b)(\\d[\\d,]*k?)\\s*\\+\\s*${unit}|(?:over|more than|at least|above)\\s+(\\d[\\d,]*k?)\\s*${unit}`, "i"));
+    const under = rest.match(new RegExp(`(?:under|less than|fewer than|up to|below)\\s+(\\d[\\d,]*k?)\\s*${unit}`, "i"));
+    if (over) emp = [num(over[1] ?? over[2]), ""];
+    else if (under) emp = ["", num(under[1])];
+  }
+
+  const countries: string[] = [];
+  for (const [re, c] of COUNTRY_WORDS) if (re.test(rest) && !countries.includes(c)) countries.push(c);
+  const industries: string[] = [];
+  for (const [re, i] of INDUSTRY_WORDS) if (re.test(rest) && !industries.includes(i)) industries.push(i);
+
+  const rules: IcpRule[] = [];
+  if (titles.length) rules.push({ id: rid(), field: "job_title", op: "contains_any", values: titles, action: "add", points: 40 });
+  if (emp) rules.push({ id: rid(), field: "employees", op: "is_between", values: emp, action: "add", points: 30 });
+  if (countries.length) rules.push({ id: rid(), field: "country", op: "is_any", values: countries, action: "add", points: 22 });
+  if (industries.length) rules.push({ id: rid(), field: "industry", op: "is_any", values: industries, action: "add", points: 8 });
+  if (rules.length) rules.push({ id: rid(), field: "job_title", op: "contains_any", values: ["Intern", "Assistant"], action: "subtract", points: 20 });
+  return rules;
 }

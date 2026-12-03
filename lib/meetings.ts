@@ -121,5 +121,6 @@ export const VIDEO_LABEL: Record<string, string> = {
   google_meet: "Google Meet",
   teams: "Microsoft Teams",
   zoom: "Zoom",
+  phone: "Phone",
   other: "Other link",
 };
