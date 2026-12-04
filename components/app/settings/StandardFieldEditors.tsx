@@ -59,12 +59,17 @@ function toDraft(def: StandardFieldDef, value: unknown): string | boolean {
 
 const LONG_FIELDS = new Set(["whatYouSell", "problemSolved", "positioning", "proofPoints", "toneRules", "disqualifiers"]);
 
-export function FieldEditor({ def, state, onSave, prominent }: {
+export function FieldEditor({ def, state, onSave, prominent, plain }: {
   def: StandardFieldDef;
   state: StandardFieldState;
   onSave: (key: string, value: unknown) => void;
   prominent?: boolean;
+  // Knowledge Hub: no status line under each field — only a short
+  // "check it" note on values BeeBlast filled in and nobody confirmed.
+  plain?: boolean;
 }) {
+  const filledForYou = !isStandardFieldEmpty(def, state.value) && !state.confirmedAt
+    && state.source !== null && state.source !== "user" && state.source !== "default";
   const [draft, setDraft] = useState<string | boolean>(() => toDraft(def, state.value));
   const [focused, setFocused] = useState(false);
   const [hint, setHint] = useState<string | null>(null);
@@ -95,7 +100,7 @@ export function FieldEditor({ def, state, onSave, prominent }: {
         />
         <span>
           <span className="font-medium">{def.label}</span>
-          <span className="block text-xs text-[#a3a29b]">{fieldProvenance(def, state)}</span>
+          {!plain && <span className="block text-xs text-[#a3a29b]">{fieldProvenance(def, state)}</span>}
         </span>
       </label>
     );
@@ -113,7 +118,7 @@ export function FieldEditor({ def, state, onSave, prominent }: {
           onChange={(e) => setDraft(e.target.value)}
           onFocus={() => setFocused(true)}
           onBlur={() => { setFocused(false); commit(draft); }}
-          placeholder={def.aiPrefill === "never" ? "Only you can fill this in — it's never drafted for you." : ""}
+          placeholder={def.aiPrefill === "never" ? "Only you know this one" : ""}
           className="mt-1.5 w-full rounded-lg border border-[#d9d9d6] bg-white px-3 py-2 text-sm outline-none placeholder:text-[#a3a29b] focus:border-[#0a7a44] focus:ring-2 focus:ring-[#0a7a44]/20 dark:border-[#3a3a38] dark:bg-[#1a1a19]"
         />
       ) : (
@@ -135,13 +140,15 @@ export function FieldEditor({ def, state, onSave, prominent }: {
           ))}
         </span>
       )}
-      <span className="mt-1 block text-xs text-[#a3a29b]">
-        {fieldProvenance(def, state)}
-        {hint && <span className="text-red-600"> · {hint}</span>}
-      </span>
-      {def.aiPrefill === "never" && (
-        <span className="mt-0.5 block text-xs text-[#73726c] dark:text-[#a3a29b]">Never drafted — only you know this.</span>
+      {!plain && (
+        <span className="mt-1 block text-xs text-[#a3a29b]">
+          {fieldProvenance(def, state)}
+        </span>
       )}
+      {plain && filledForYou && (
+        <span className="mt-1 block text-xs font-medium text-[#8a5a00] dark:text-[#e8c96a]">Filled in for you. Check it.</span>
+      )}
+      {hint && <span className="mt-1 block text-xs text-red-600">{hint}</span>}
     </label>
   );
 }

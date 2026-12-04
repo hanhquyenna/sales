@@ -4,6 +4,10 @@ import { getSettingsContext } from "@/lib/settings";
 import { fetchWebsiteSignals, draftSections, parseSections, buildIcpFields, subsectionPreserved, type CompanyFacts } from "@/lib/ai-context-draft";
 import { getHubSpotConnection, fetchHubSpotEvidence, type HubSpotEvidence } from "@/lib/hubspot";
 import { parseAiSources, startOrReuseProfileEnrich, pollProfileEnrich } from "@/lib/ai-context-sources";
+import { getStandardInputs, setStandardField } from "@/lib/standard-inputs";
+import { buildPlatformAi } from "@/lib/ai-vertex";
+import { AI_DRAFT_SYSTEM, buildAiDraftPrompt, parseAiDraft, applyAiDraft, type AiDraftResult } from "@/lib/ai-context-ai-draft";
+import { STANDARD_FIELDS_BY_KEY, isStandardFieldEmpty } from "@/lib/standard-input-defs";
 
 // AUD-261/224 — Knowledge Hub auto-draft (Clay's flow): website in ->
 // drafted sections out. POST { website, about, fileTexts } ->
@@ -27,6 +31,48 @@ import { parseAiSources, startOrReuseProfileEnrich, pollProfileEnrich } from "@/
 
 const ENRICH_WAIT_MS = 45_000;
 
+function firstSentences(text: string, max: number): string {
+  const clean = text.replace(/\s+/g, " ").trim();
+  if (!clean) return "";
+  const parts = clean.match(/[^.!?]+[.!?]+/g) ?? [clean];
+  let out = "";
+  for (const p of parts) {
+    if ((out + p).length > max) break;
+    out += p;
+  }
+  return (out || clean.slice(0, max)).trim();
+}
+
+// "Acme - Every source. One table." -> "Every source. One table."
+function taglineOf(title: string, domain: string): string {
+  const brand = domain.split(".")[0]?.toLowerCase() ?? "";
+  const parts = title.split(/\s+[|\-–—:]\s+/).map((p) => p.trim()).filter((p) => p && p.toLowerCase() !== brand && !p.toLowerCase().startsWith(`${brand} `) || p.split(" ").length > 3);
+  const best = parts.sort((a, b) => b.length - a.length)[0] ?? "";
+  return best.length > 8 && best.toLowerCase() !== brand ? best.slice(0, 200) : "";
+}
+
+// Best guesses for the offer fields, from text the customer gave us.
+// Never invented: each one is a sentence lifted from a source.
+function offerGuesses(src: {
+  signals: { title: string; domain: string; description: string; headings: string[]; paragraphs: string[] };
+  about: string;
+  fileTexts: string[];
+  company: CompanyFacts | null;
+  sections: { title: string; body: string }[];
+}): Record<string, string> {
+  const companyBody = src.sections.find((s) => s.title === "Company Description")?.body ?? "";
+  const pool = [src.signals.description, ...src.signals.paragraphs, src.about, ...src.fileTexts, src.company?.description ?? ""]
+    .join(" ")
+    .replace(/\s+/g, " ");
+  const sentences = pool.match(/[^.!?]+[.!?]+/g) ?? [];
+  const problem = sentences.find((s) => /\b(without|instead of|so you|so that|no more|stop|save|tired of|hard to|struggl|problem|pain)\b/i.test(s));
+  return {
+    whatYouSell: firstSentences(src.signals.description || companyBody.split("\n\n")[0] || src.about, 300),
+    problemSolved: problem ? problem.trim().slice(0, 300) : "",
+    positioning: taglineOf(src.signals.title, src.signals.domain),
+  };
+}
+
 export async function POST(req: Request) {
   const ctx = await getSettingsContext();
   if (!ctx) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
@@ -37,7 +83,7 @@ export async function POST(req: Request) {
     ? (body.fileTexts as unknown[]).filter((t): t is string => typeof t === "string").map((t) => t.slice(0, 4000)).slice(0, 10)
     : [];
   if (!website && !about && fileTexts.length === 0) {
-    return NextResponse.json({ error: "Add a website or describe your business first." }, { status: 400 });
+    return NextResponse.json({ error: "Paste a link or write a few lines first." }, { status: 400 });
   }
 
   const workspaceId = ctx.workspace.id;
@@ -72,10 +118,25 @@ export async function POST(req: Request) {
   // it again when it can be read.)
   const priorState = parseAiSources(ctx.workspace.aiSources);
   if (conn && !hubspot && priorState.used.hubspot) {
-    return NextResponse.json({ error: "Couldn't reach HubSpot — your HubSpot content is kept as it is. Try drafting again." }, { status: 422 });
+    return NextResponse.json({ error: "Couldn't reach HubSpot. Nothing changed. Try again." }, { status: 422 });
   }
 
-  const drafted = draftSections({ signals, about, fileTexts, hubspot, company: enrich?.facts ?? null });
+  const ruleDraft = draftSections({ signals, about, fileTexts, hubspot, company: enrich?.facts ?? null });
+  // The AI writes the sections and fields from every source when it is
+  // set up; the rule-based draft is the fallback and fills any gap.
+  let aiDraft: AiDraftResult | null = null;
+  const ai = buildPlatformAi();
+  if (ai.available()) {
+    const out = await ai.generateText({
+      system: AI_DRAFT_SYSTEM,
+      user: buildAiDraftPrompt({ signals, about, fileTexts, company: enrich?.facts ?? null, hubspot }),
+      maxOutputTokens: 2500,
+      temperature: 0.2,
+    }).catch(() => null);
+    aiDraft = out ? parseAiDraft(out) : null;
+  }
+  const basedOn = signals.reachable ? `Based on ${domain}` : "Based on what you gave us";
+  const drafted = aiDraft ? applyAiDraft(ruleDraft, aiDraft, basedOn) : ruleDraft;
   const existing = parseSections(ctx.workspace.aiSections);
   const editedById = new Map(existing.filter((s) => s.source === "edited").map((s) => [s.id, s]));
   const existingById = new Map(existing.map((s) => [s.id, s]));
@@ -123,5 +184,26 @@ export async function POST(req: Request) {
   if (website) data.aiWebsite = website;
   if (about) data.aiContext = about;
   await prisma.workspace.update({ where: { id: ctx.workspace.id }, data });
+
+  // Fill the offer fields that are still empty from the same sources,
+  // so nobody re-types what their website already says. A value the
+  // customer typed is never replaced.
+  try {
+    const ws = await prisma.workspace.findUnique({ where: { id: workspaceId }, select: { aiIcpFields: true, aiBookingSetup: true, aiWebsite: true } });
+    const current = ws ? getStandardInputs(ws).fields : {};
+    const ruleGuesses = offerGuesses({ signals, about, fileTexts, company: enrich?.facts ?? null, sections });
+    const guesses: Record<string, string | string[]> = { ...ruleGuesses };
+    for (const [k, v] of Object.entries(aiDraft?.fields ?? {})) {
+      if (Array.isArray(v) ? v.length : v) guesses[k] = v;
+    }
+    const source = signals.reachable ? "website" : "user";
+    for (const [key, value] of Object.entries(guesses)) {
+      const def = STANDARD_FIELDS_BY_KEY[key];
+      if (!def || (Array.isArray(value) ? !value.length : !value)) continue;
+      if (!isStandardFieldEmpty(def, current[key]?.value)) continue;
+      await setStandardField(workspaceId, key, value, source);
+    }
+  } catch { /* the sections are saved; the fields stay editable by hand */ }
+
   return NextResponse.json({ sections, reachable: signals.reachable, domain: signals.domain, aiSources: state, companyPending });
 }

@@ -108,10 +108,10 @@ export async function POST(req: Request) {
   });
   if (result.kind === "error") {
     if (result.stage === "generate") {
-      return NextResponse.json({ error: "The refine assistant couldn't answer just now. Try again." }, { status: 502 });
+      return NextResponse.json({ error: "Chat couldn't answer just now. Try again." }, { status: 502 });
     }
     return NextResponse.json(
-      { error: "The refine assistant's reply couldn't be shaped into edits this time — nothing was changed. Try again." },
+      { error: "Chat couldn't suggest a change this time. Nothing changed. Try again." },
       { status: 502 },
     );
   }

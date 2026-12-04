@@ -26,7 +26,7 @@ export async function POST(req: Request) {
     ? (body.sectionIds as unknown[]).filter((s): s is string => typeof s === "string")
     : [];
   if (!source || sectionIds.length === 0) {
-    return NextResponse.json({ error: "Pick a source and at least one section." }, { status: 400 });
+    return NextResponse.json({ error: "Pick at least one." }, { status: 400 });
   }
 
   const ws = ctx.workspace;
@@ -41,12 +41,12 @@ export async function POST(req: Request) {
     const conn = await getHubSpotConnection(ws.id).catch(() => null);
     if (!conn) return NextResponse.json({ error: "HubSpot is not connected." }, { status: 422 });
     newHubspot = await fetchHubSpotEvidence(conn.secret).catch(() => null);
-    if (!newHubspot) return NextResponse.json({ error: "HubSpot has no contacts to fold in." }, { status: 422 });
+    if (!newHubspot) return NextResponse.json({ error: "HubSpot has no contacts yet." }, { status: 422 });
   } else {
-    if (!status.companyAvailable) return NextResponse.json({ error: "Company data has not arrived yet." }, { status: 422 });
+    if (!status.companyAvailable) return NextResponse.json({ error: "Not ready yet. Try again in a minute." }, { status: 422 });
     companyJobId = status.companyAvailable.jobId;
     newCompany = await companyFactsForJob(companyJobId);
-    if (!newCompany) return NextResponse.json({ error: "Company data has not arrived yet." }, { status: 422 });
+    if (!newCompany) return NextResponse.json({ error: "Not ready yet. Try again in a minute." }, { status: 422 });
   }
 
   // Merged context: the new source plus everything already folded in.
@@ -65,12 +65,12 @@ export async function POST(req: Request) {
     // A source already folded in must never be silently dropped: if
     // HubSpot cannot be re-read right now, fail the apply with
     // nothing changed instead of re-drafting the sections without it.
-    if (!hubspot) return NextResponse.json({ error: "Couldn't reach HubSpot to re-draft with your contacts — nothing was changed. Try again." }, { status: 422 });
+    if (!hubspot) return NextResponse.json({ error: "Couldn't reach HubSpot. Nothing changed. Try again." }, { status: 422 });
   }
   let company = newCompany;
   if (!company && state.used.companyJobId) {
     company = await companyFactsForJob(state.used.companyJobId).catch(() => null);
-    if (!company) return NextResponse.json({ error: "Company data couldn't be re-read — nothing was changed. Try again." }, { status: 422 });
+    if (!company) return NextResponse.json({ error: "Couldn't read that just now. Nothing changed. Try again." }, { status: 422 });
   }
   const draftCtx: DraftSources = { signals, about: ws.aiContext ?? "", fileTexts, hubspot, company };
 
@@ -108,7 +108,7 @@ export async function POST(req: Request) {
     };
   });
   if (applied.length === 0 && skippedEdited.length === 0) {
-    return NextResponse.json({ error: "None of those sections can be re-drafted." }, { status: 400 });
+    return NextResponse.json({ error: "You changed those yourself, so we left them." }, { status: 400 });
   }
 
   if (source === "hubspot") state.used.hubspot = true;

@@ -4,8 +4,8 @@ import { usePathname } from "next/navigation";
 
 // Knowledge Hub sub-navigation: the hub itself (Overview) and ICP scoring.
 const TABS = [
-  { href: "/app/knowledge-hub", label: "Overview" },
-  { href: "/app/knowledge-hub/icp", label: "ICP" },
+  { href: "/app/knowledge-hub", label: "Your business" },
+  { href: "/app/knowledge-hub/icp", label: "Fit score" },
 ];
 
 export default function HubTabs() {

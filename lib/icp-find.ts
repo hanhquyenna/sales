@@ -110,10 +110,10 @@ export function icpFindMapping(fields: Fields, kind: "companies" | "people"): Ic
     }
     if (jobTitles.length) { f.title = jobTitles.join(", "); applied.push("Job titles"); }
     if (seniority.length) unmapped.push({ label: "Seniority", ord: ORD.seniorityLevels, reason: "On Find Companies, seniority narrows people, not companies — use Find people with this ICP for it." });
-    if (suppression.length) { f.excludedCompanies = suppression.join(", "); applied.push("Never contact (suppression list)"); }
+    if (suppression.length) { f.excludedCompanies = suppression.join(", "); applied.push("Never contact these companies"); }
     if (revenueRange) {
-      if (REVENUE_RANGES.includes(revenueRange)) { f.revenue = revenueRange; applied.push("Company revenue range"); }
-      else unmapped.push({ label: "Company revenue range", ord: ORD.revenueRange, reason: `“${revenueRange}” is not one of Find's revenue bands, and Find matches revenue by band.` });
+      if (REVENUE_RANGES.includes(revenueRange)) { f.revenue = revenueRange; applied.push("Company revenue"); }
+      else unmapped.push({ label: "Company revenue", ord: ORD.revenueRange, reason: `“${revenueRange}” is not one of Find's revenue bands, and Find matches revenue by band.` });
     }
     return finish(f, applied, unmapped, fields, empty);
   }
@@ -140,8 +140,8 @@ export function icpFindMapping(fields: Fields, kind: "companies" | "people"): Ic
     if (COMPANY_SIZES.includes(companySize)) { record.size = companySize; applied.push("Company size"); }
     else unmapped.push({ label: "Company size", ord: ORD.companySize, reason: `“${companySize}” is not one of Find's size bands (${COMPANY_SIZES.join(", ")}), and Find matches size by band.` });
   }
-  if (suppression.length) { record.excludedPeople = suppression.join(", "); applied.push("Never contact (suppression list)"); }
-  if (revenueRange) unmapped.push({ label: "Company revenue range", ord: ORD.revenueRange, reason: "On Find People, revenue narrows companies, not people — use Find companies with this ICP for it." });
+  if (suppression.length) { record.excludedPeople = suppression.join(", "); applied.push("Never contact these companies"); }
+  if (revenueRange) unmapped.push({ label: "Company revenue", ord: ORD.revenueRange, reason: "On Find People, revenue narrows companies, not people — use Find companies with this ICP for it." });
   if (groupUsed) record.matchGroups = [group];
   return finish(record, applied, unmapped, fields, empty);
 }
@@ -154,14 +154,14 @@ function finish(
   empty: boolean,
 ): IcpFindMapping {
   // The always-unmapped fields, in registry order, when they hold values.
-  if (textValue(fields, "disqualifiers")) unmapped.push({ label: "Hard rules — who never counts", ord: ORD.disqualifiers, reason: NO_EQUIVALENT });
+  if (textValue(fields, "disqualifiers")) unmapped.push({ label: "Never count these kinds of business", ord: ORD.disqualifiers, reason: NO_EQUIVALENT });
   if (listValue(fields, "buyingSignals").length) unmapped.push({ label: "Buying signals / need triggers", ord: ORD.buyingSignals, reason: NO_EQUIVALENT });
   if (textValue(fields, "businessModel")) unmapped.push({ label: "Business model", ord: ORD.businessModel, reason: NO_EQUIVALENT });
   if (listValue(fields, "technologies").length) unmapped.push({ label: "Technologies they use", ord: ORD.technologies, reason: NO_EQUIVALENT });
   const clean = record && Object.keys(record).length > 0 ? record : null;
   const APPLIED_ORD: Record<string, number> = {
     Industries: 1, Locations: 2, "Company size": 3, "Job titles": 4, Seniority: 5,
-    "Never contact (suppression list)": 6, "Company revenue range": 10,
+    "Never contact these companies": 6, "Company revenue": 10,
   };
   const appliedSorted = [...applied].sort((a, b) => (APPLIED_ORD[a] ?? 99) - (APPLIED_ORD[b] ?? 99));
   return { record: clean, applied: appliedSorted, unmapped: unmapped.sort((a, b) => a.ord - b.ord).map(({ label, reason }) => ({ label, reason })), empty };

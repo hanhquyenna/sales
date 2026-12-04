@@ -3,14 +3,14 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { CLAY_BLUE, inputCls } from "./controls";
 import { useToasts } from "../Toasts";
-import { parseSections, sectionAttribution, MAX_SUBSECTIONS, type AiSection, type AiSubsection } from "@/lib/ai-context-draft";
+import { parseSections, MAX_SUBSECTIONS, type AiSection, type AiSubsection } from "@/lib/ai-context-draft";
 import {
   STANDARD_FIELDS,
   STANDARD_FIELDS_BY_KEY,
   isStandardFieldEmpty,
   type StandardFieldState,
 } from "@/lib/standard-input-defs";
-import { FieldEditor, stateFor, parseStandardInputs, fmtDate } from "./StandardFieldEditors";
+import { FieldEditor, stateFor, parseStandardInputs } from "./StandardFieldEditors";
 
 // Settings > AI context (Clay's Knowledge Hub surface, adapted).
 // AUD-208: the empty-state card (website + "or add context" divider +
@@ -75,7 +75,7 @@ const TEXT_TYPES = [".txt", ".md", ".csv"];
 const MAX_FILES = 10;
 const MAX_BYTES = 10 * 1024 * 1024;
 
-const DRAFT_STEPS = ["Analyzing", "Defining ICP", "Mapping buyers", "Finding buying signals"];
+const DRAFT_STEPS = ["Reading", "Finding who you sell to", "Finding who buys", "Finding signs they're ready to buy"];
 
 function parseFiles(raw: string): AttachedFile[] {
   try {
@@ -83,21 +83,6 @@ function parseFiles(raw: string): AttachedFile[] {
     if (!Array.isArray(v)) return [];
     return v.filter((f) => f && typeof f.name === "string" && typeof f.size === "number");
   } catch { return []; }
-}
-
-// "8 hours ago"-style relative time for attribution footers (Clay
-// shows recency, not a bare date). Falls back to the date past a week.
-function relativeTime(iso: string): string {
-  const then = new Date(iso).getTime();
-  if (Number.isNaN(then)) return "";
-  const mins = Math.max(0, Math.round((Date.now() - then) / 60_000));
-  if (mins < 1) return "just now";
-  if (mins < 60) return `${mins} minute${mins === 1 ? "" : "s"} ago`;
-  const hours = Math.round(mins / 60);
-  if (hours < 24) return `${hours} hour${hours === 1 ? "" : "s"} ago`;
-  const days = Math.round(hours / 24);
-  if (days <= 7) return `${days} day${days === 1 ? "" : "s"} ago`;
-  return fmtDate(iso);
 }
 
 function fmtSize(n: number): string {
@@ -114,10 +99,9 @@ function EditModal({ section, body, setBody, onCancel, onSave }: { section: AiSe
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={onCancel}>
       <div className="w-full max-w-[520px] rounded-xl bg-white p-6 shadow-xl dark:bg-[#1a1a19]" onClick={(e) => e.stopPropagation()}>
-        <h2 className="text-base font-semibold">Edit {section.title} · Manual edit · Attributed to you</h2>
+        <h2 className="text-base font-semibold">Edit {sectionLabel(section.title)}</h2>
         <label className="mt-4 block">
-          <span className="text-sm font-medium">Section body</span>
-          <textarea value={body} onChange={(e) => setBody(e.target.value)} rows={10} className="mt-1.5 w-full rounded-lg border border-[#d9d9d6] bg-white px-3 py-2 text-sm outline-none placeholder:text-[#a3a29b] focus:border-[#0a7a44] focus:ring-2 focus:ring-[#0a7a44]/20 dark:border-[#3a3a38] dark:bg-[#1a1a19]" />
+          <textarea aria-label={sectionLabel(section.title)} value={body} onChange={(e) => setBody(e.target.value)} rows={10} className="mt-1.5 w-full rounded-lg border border-[#d9d9d6] bg-white px-3 py-2 text-sm outline-none placeholder:text-[#a3a29b] focus:border-[#0a7a44] focus:ring-2 focus:ring-[#0a7a44]/20 dark:border-[#3a3a38] dark:bg-[#1a1a19]" />
         </label>
         <div className="mt-4 flex justify-end gap-2">
           <button type="button" onClick={onCancel} className="rounded-lg border border-[#d9d9d6] px-4 py-2 text-sm font-medium dark:border-[#3a3a38]">Cancel</button>
@@ -141,26 +125,26 @@ function SubsectionModal({ mode, sectionTitle, subTitle, title, setTitle, body, 
   onCancel: () => void;
   onSave: () => void;
 }) {
-  const heading = mode === "add" ? `Add subsection to ${sectionTitle}` : mode === "rename" ? `Rename subsection` : `Edit ${subTitle} · Manual edit · Attributed to you`;
+  const heading = mode === "add" ? `Add to ${sectionLabel(sectionTitle)}` : mode === "rename" ? "Rename" : `Edit ${subTitle}`;
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={onCancel}>
       <div className="w-full max-w-[520px] rounded-xl bg-white p-6 shadow-xl dark:bg-[#1a1a19]" onClick={(e) => e.stopPropagation()}>
         <h2 className="text-base font-semibold">{heading}</h2>
         {mode !== "edit" && (
           <label className="mt-4 block">
-            <span className="text-sm font-medium">Subsection title</span>
+            <span className="text-sm font-medium">Title</span>
             <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="e.g. Sales Directors and Leaders" className="mt-1.5 w-full rounded-lg border border-[#d9d9d6] bg-white px-3 py-2 text-sm outline-none placeholder:text-[#a3a29b] focus:border-[#0a7a44] focus:ring-2 focus:ring-[#0a7a44]/20 dark:border-[#3a3a38] dark:bg-[#1a1a19]" />
           </label>
         )}
         {mode !== "rename" && (
           <label className="mt-4 block">
-            <span className="text-sm font-medium">Subsection body</span>
-            <textarea value={body} onChange={(e) => setBody(e.target.value)} rows={8} placeholder={"Target titles:\n• …\n\nWhy they buy:\n• …"} className="mt-1.5 w-full rounded-lg border border-[#d9d9d6] bg-white px-3 py-2 text-sm outline-none placeholder:text-[#a3a29b] focus:border-[#0a7a44] focus:ring-2 focus:ring-[#0a7a44]/20 dark:border-[#3a3a38] dark:bg-[#1a1a19]" />
+            <span className="text-sm font-medium">Text</span>
+            <textarea value={body} onChange={(e) => setBody(e.target.value)} rows={8} placeholder={"Job titles:\n• …\n\nWhy they buy:\n• …"} className="mt-1.5 w-full rounded-lg border border-[#d9d9d6] bg-white px-3 py-2 text-sm outline-none placeholder:text-[#a3a29b] focus:border-[#0a7a44] focus:ring-2 focus:ring-[#0a7a44]/20 dark:border-[#3a3a38] dark:bg-[#1a1a19]" />
           </label>
         )}
         <div className="mt-4 flex justify-end gap-2">
           <button type="button" onClick={onCancel} className="rounded-lg border border-[#d9d9d6] px-4 py-2 text-sm font-medium dark:border-[#3a3a38]">Cancel</button>
-          <button type="button" onClick={onSave} className={`rounded-lg px-4 py-2 text-sm font-medium text-white ${CLAY_BLUE}`}>{mode === "add" ? "Add subsection" : "Save changes"}</button>
+          <button type="button" onClick={onSave} className={`rounded-lg px-4 py-2 text-sm font-medium text-white ${CLAY_BLUE}`}>{mode === "add" ? "Add" : "Save"}</button>
         </div>
       </div>
     </div>
@@ -174,15 +158,34 @@ function OfferFields({ inputs, onSave }: { inputs: Record<string, StandardFieldS
   const defs = STANDARD_FIELDS.filter((d) => d.group === "offer");
   return (
     <div className="mt-4 border-t border-[#f0f0ed] pt-3 dark:border-[#2c2c2a]">
-      <p className="text-sm font-semibold">Your offer — the details booking partners ask for</p>
-      <p className="mt-0.5 text-xs text-[#73726c] dark:text-[#a3a29b]">Every booking partner asks for these, so they live here with your company description instead of being re-typed at every booking.</p>
+      <p className="text-sm font-semibold">What you offer</p>
       <div className="mt-3 space-y-4">
         {defs.map((def) => (
-          <FieldEditor key={def.key} def={def} state={stateFor(inputs, def)} onSave={onSave} />
+          <FieldEditor key={def.key} def={def} state={stateFor(inputs, def)} onSave={onSave} plain />
         ))}
       </div>
     </div>
   );
+}
+
+// Plain names for the five built-in sections. The stored titles stay
+// as they are (code and drafts key on them); only the screen changes.
+const SECTION_LABEL: Record<string, string> = {
+  "Company Description": "Your company",
+  "Ideal Customer Profile": "Who you sell to",
+  "Buyer Personas": "Who buys",
+  "Interest Signals": "Signs they're ready to buy",
+  "End Market": "Markets you sell into",
+};
+function sectionLabel(title: string): string {
+  return SECTION_LABEL[title] ?? title;
+}
+
+// Links to public profiles are read as extra pages; the first plain
+// website link becomes the company website.
+const PROFILE_HOSTS = /(^|\.)(linkedin\.com|crunchbase\.com|g2\.com|capterra\.com|producthunt\.com|twitter\.com|x\.com|facebook\.com|instagram\.com|youtube\.com|medium\.com|substack\.com|notion\.site|docs\.google\.com)$/i;
+function looksLikeLink(v: string): boolean {
+  return !/\s/.test(v) && /^(https?:\/\/)?[a-z0-9-]+(\.[a-z0-9-]+)+(:\d+)?(\/\S*)?$/i.test(v);
 }
 
 // Targeting fields (T1–T11) under the Ideal Customer Profile section
@@ -201,32 +204,23 @@ function TargetingFields({ inputs, onSave }: { inputs: Record<string, StandardFi
   const hasTargeting = defs.some((d) => !isStandardFieldEmpty(d, stateFor(inputs, d).value));
   return (
     <div className="mt-4 border-t border-[#f0f0ed] pt-3 dark:border-[#2c2c2a]">
-      <p className="text-sm font-semibold">Targeting — the fields behind this section</p>
-      <p className="mt-0.5 text-xs text-[#73726c] dark:text-[#a3a29b]">The same values your searches and bookings use — change one here and every search and booking sees it.</p>
+      <p className="text-sm font-semibold">Who to target</p>
       <div className="mt-3 space-y-4">
         {defs.filter((d) => !["suppression", "disqualifiers"].includes(d.key)).map((def) => (
-          <FieldEditor key={def.key} def={def} state={stateFor(inputs, def)} onSave={onSave} />
+          <FieldEditor key={def.key} def={def} state={stateFor(inputs, def)} onSave={onSave} plain />
         ))}
-        <div className="rounded-lg border border-[#e5e5e2] px-3 py-3 dark:border-[#2c2c2a]">
-          <p className="text-sm font-semibold">Never contact</p>
-          <p className="mt-0.5 text-xs text-[#73726c] dark:text-[#a3a29b]">Existing customers, open deals and competitors are never contacted. The list holds names; the rules line holds the kinds of business that never count.</p>
-          <div className="mt-3 space-y-4">
-            <FieldEditor def={byKey("suppression")} state={stateFor(inputs, byKey("suppression"))} onSave={onSave} />
-            <FieldEditor def={byKey("disqualifiers")} state={stateFor(inputs, byKey("disqualifiers"))} onSave={onSave} />
-          </div>
-        </div>
+        <FieldEditor def={byKey("suppression")} state={stateFor(inputs, byKey("suppression"))} onSave={onSave} plain />
+        <FieldEditor def={byKey("disqualifiers")} state={stateFor(inputs, byKey("disqualifiers"))} onSave={onSave} plain />
       </div>
-      {hasTargeting ? (
+      {hasTargeting && (
         <div className="mt-4 flex flex-wrap gap-2">
           <Link href="/app/find/companies?fromIcp=1" className="flex h-8 items-center rounded-md border border-[#e5e5e2] bg-white px-3 text-sm font-medium hover:bg-[#f9f8f6] dark:border-[#2c2c2a] dark:bg-transparent">
-            Find companies with this ICP
+            Find companies like this
           </Link>
           <Link href="/app/find/people?fromIcp=1" className="flex h-8 items-center rounded-md border border-[#e5e5e2] bg-white px-3 text-sm font-medium hover:bg-[#f9f8f6] dark:border-[#2c2c2a] dark:bg-transparent">
-            Find people with this ICP
+            Find people like this
           </Link>
         </div>
-      ) : (
-        <p className="mt-4 text-xs text-[#73726c] dark:text-[#a3a29b]">Fill in any targeting field and you can start a Find from this ICP — the search opens with these values already in it.</p>
       )}
     </div>
   );
@@ -276,12 +270,10 @@ export default function AiContextForm({ website, context, files, sections: secti
   const [phase, setPhase] = useState<"empty" | "learning" | "ready" | "filled">(parseSections(sectionsRaw).length > 0 ? "filled" : "empty");
   const [stepIdx, setStepIdx] = useState(0);
   const [draftNote, setDraftNote] = useState("");
-  // BF-05a: whether the draft actually read the website (from the
-  // draft response) — the ready checklist may only claim steps that
-  // ran, so it renders from this + the drafted sections, never from
-  // a fixed list.
-  const [draftReachable, setDraftReachable] = useState<boolean | null>(null);
-  const [bannerDismissed, setBannerDismissed] = useState(false);
+  // The one paste box: a link or a few lines of text.
+  const [linkInput, setLinkInput] = useState("");
+  const [linkBusy, setLinkBusy] = useState(false);
+  const [linkNote, setLinkNote] = useState<string | null>(null);
   const [dragging, setDragging] = useState(false);
   const [busy, setBusy] = useState(false);
   const [openMenu, setOpenMenu] = useState<string | null>(null);
@@ -434,12 +426,13 @@ export default function AiContextForm({ website, context, files, sections: secti
   async function addFiles(list: FileList | File[]) {
     const next = [...attached];
     for (const f of Array.from(list)) {
-      if (next.length >= MAX_FILES) { push("Too many files", `Up to ${MAX_FILES} context files.`); break; }
+      if (next.length >= MAX_FILES) { push("Too many files", `Up to ${MAX_FILES}.`); break; }
       if (f.size > MAX_BYTES) { push("File too large", `${f.name} is over 10 MB.`); continue; }
       if (next.some((a) => a.name === f.name && a.size === f.size)) continue;
       next.push(await readFileForContext(f));
     }
     setAttached(next);
+    return next;
   }
 
   async function saveSections(next: AiSection[]) {
@@ -451,27 +444,27 @@ export default function AiContextForm({ website, context, files, sections: secti
     setSections(next);
   }
 
-  async function runDraft() {
+  async function runDraft(over?: { site?: string; text?: string; attached?: AttachedFile[] }) {
+    const site_ = over?.site ?? site;
+    const text_ = over?.text ?? text;
+    const attached_ = over?.attached ?? attached;
     // AUD-269: persist the sources FIRST, before the nothing-to-draft
-    // check — clearing the last source by hand (website/About emptied)
-    // and pressing "Save & draft again" must save the clear. The old
-    // order returned early on empty sources and left the cleared text
-    // stored, so the About text came back verbatim after a reload.
+    // check — clearing the last source by hand must save the clear.
     setBusy(true);
     try {
       const saveRes = await fetch("/api/settings/workspace", {
         method: "PATCH", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ aiWebsite: site, aiContext: text, aiFiles: attached }),
+        body: JSON.stringify({ aiWebsite: site_, aiContext: text_, aiFiles: attached_ }),
       });
       if (!saveRes.ok) throw new Error("Save failed");
     } catch {
       setBusy(false);
-      push("Save failed", "Try again.");
+      push("Couldn't save", "Try again.");
       return;
     }
-    if (!site.trim() && !text.trim() && attached.filter((a) => a.content).length === 0) {
+    if (!site_.trim() && !text_.trim() && attached_.filter((a) => a.content).length === 0) {
       setBusy(false);
-      push("Nothing to draft from", "Add a website or describe your business first.");
+      push("Nothing to read yet", "Paste a link or write a few lines first.");
       return;
     }
     setDraftNote("");
@@ -479,21 +472,21 @@ export default function AiContextForm({ website, context, files, sections: secti
     try {
       const res = await fetch("/api/settings/ai-context/draft", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ website: site, about: text, fileTexts: attached.map((a) => a.content).filter(Boolean) }),
+        body: JSON.stringify({ website: site_, about: text_, fileTexts: attached_.map((a) => a.content).filter(Boolean) }),
       });
       const j = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(j.error || "Draft failed");
+      if (!res.ok) throw new Error(j.error || "Try again.");
       const next = parseSections(JSON.stringify(j.sections || []));
       setSections(next);
-      setDraftReachable(typeof j.reachable === "boolean" ? j.reachable : null);
       if (j.aiSources) {
         setSrcState(j.aiSources as SourcesState);
         if ((j.aiSources as SourcesState).used.hubspot) setHubspotAvailable(false);
         if ((j.aiSources as SourcesState).used.companyJobId) setCompanyAvailable(null);
       }
       setCompanyPending(!!j.companyPending);
-      if (j.reachable === false && site.trim()) setDraftNote(`We couldn't reach ${domainOf(site)}, so this draft is based on what you told us — review it carefully.`);
-      setPhase("ready");
+      if (j.reachable === false && site_.trim()) setDraftNote(`We couldn't open ${domainOf(site_)}. Copy the text from your homepage and paste it above.`);
+      setPhase("filled");
+      push("Filled in", "Check each part and change anything that's off.");
       // The draft writes the targeting fields server-side (T1–T5 from
       // the sources) — refresh the editors so they show the new values.
       fetch("/api/settings/ai-context")
@@ -502,15 +495,55 @@ export default function AiContextForm({ website, context, files, sections: secti
         .catch(() => { /* editors keep their pre-draft values until reload */ });
     } catch (e) {
       setPhase(sections.length > 0 ? "filled" : "empty");
-      push("Draft failed", e instanceof Error ? e.message : "Try again.");
+      push("Couldn't fill this in", e instanceof Error ? e.message : "Try again.");
     } finally {
       setBusy(false);
     }
   }
 
-  async function saveWebsiteAndRedraft() {
-    // runDraft persists the sources (website/about/files) before drafting.
-    await runDraft();
+  // One box takes anything: a website, a LinkedIn or other profile
+  // link, or a few lines of text. Each is read and the Hub refills.
+  async function fillFromBox() {
+    const v = linkInput.trim();
+    setLinkNote(null);
+    if (!v) { await runDraft(); return; }
+    if (!looksLikeLink(v)) {
+      const nextText = text.trim() ? `${text.trim()}\n\n${v}` : v;
+      setText(nextText);
+      setLinkInput("");
+      await runDraft({ text: nextText });
+      return;
+    }
+    const host = domainOf(v);
+    const isProfile = PROFILE_HOSTS.test(host);
+    if (!isProfile && (!site.trim() || domainOf(site) === host)) {
+      setSite(v);
+      setLinkInput("");
+      await runDraft({ site: v });
+      return;
+    }
+    setLinkBusy(true);
+    try {
+      const res = await fetch("/api/settings/ai-context/read-link", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ url: v }),
+      });
+      const j = await res.json().catch(() => ({}));
+      if (!res.ok) { setLinkNote(j.error || "That link can't be read."); return; }
+      if (!j.readable) {
+        setLinkNote(`${host} didn't let us read that page. Copy the text from it and paste it here instead.`);
+        return;
+      }
+      const row: AttachedFile = { name: String(j.name || host), size: 0, type: "link", content: String(j.content) };
+      const next = [...attached.filter((a) => a.name !== row.name), row].slice(-MAX_FILES);
+      setAttached(next);
+      setLinkInput("");
+      await runDraft({ attached: next });
+    } catch {
+      setLinkNote("That link can't be read right now. Try again.");
+    } finally {
+      setLinkBusy(false);
+    }
   }
 
   // ---- Late-source offers ----
@@ -529,7 +562,7 @@ export default function AiContextForm({ website, context, files, sections: secti
       const s = sections.find((x) => x.id === id);
       return s && s.source !== "edited";
     });
-    if (sectionIds.length === 0) { push("Pick a section", "Choose at least one section this source may re-draft."); return; }
+    if (sectionIds.length === 0) { push("Pick at least one", "Choose what to update."); return; }
     setOfferBusy(source);
     try {
       const res = await fetch("/api/settings/ai-context/apply-source", {
@@ -537,16 +570,15 @@ export default function AiContextForm({ website, context, files, sections: secti
         body: JSON.stringify({ source, sectionIds }),
       });
       const j = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(j.error || "Could not apply the source");
+      if (!res.ok) throw new Error(j.error || "Try again.");
       setSections(parseSections(JSON.stringify(j.sections || [])));
       if (j.aiSources) setSrcState(j.aiSources as SourcesState);
       if (source === "hubspot") setHubspotAvailable(false);
       if (source === "company") { setCompanyAvailable(null); setCompanyPending(false); }
-      const applied = Array.isArray(j.applied) ? j.applied.join(", ") : "";
-      const skipped = Array.isArray(j.skippedEdited) && j.skippedEdited.length ? ` ${j.skippedEdited.join(", ")} stayed as it is — you've edited it.` : "";
-      push("Source folded in", `${applied ? `Re-drafted: ${applied}.` : ""}${skipped}`);
+      const applied = Array.isArray(j.applied) ? j.applied.map((t: string) => sectionLabel(t)).join(", ") : "";
+      push("Updated", applied);
     } catch (e) {
-      push("Could not fold in the source", e instanceof Error ? e.message : "Try again.");
+      push("Couldn't update", e instanceof Error ? e.message : "Try again.");
     } finally {
       setOfferBusy(null);
     }
@@ -560,9 +592,9 @@ export default function AiContextForm({ website, context, files, sections: secti
         body: JSON.stringify({ source, action: "dismiss" }),
       });
       const j = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(j.error || "Dismiss failed");
+      if (!res.ok) throw new Error(j.error || "Try again.");
       if (j.aiSources) setSrcState(j.aiSources as SourcesState);
-    } catch { push("Dismiss failed", "Try again."); } finally { setOfferBusy(null); }
+    } catch { push("Couldn't save", "Try again."); } finally { setOfferBusy(null); }
   }
 
   async function reopenOffer(source: OfferSource) {
@@ -572,9 +604,9 @@ export default function AiContextForm({ website, context, files, sections: secti
         body: JSON.stringify({ source, action: "reopen" }),
       });
       const j = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(j.error || "Reopen failed");
+      if (!res.ok) throw new Error(j.error || "Try again.");
       if (j.aiSources) setSrcState(j.aiSources as SourcesState);
-    } catch { push("Could not reopen the offer", "Try again."); }
+    } catch { push("Couldn't save", "Try again."); }
   }
 
   // ---- Late-source offer card (first amendment) ----
@@ -586,19 +618,19 @@ export default function AiContextForm({ website, context, files, sections: secti
     return (
       <div className="mt-5 rounded-xl border border-[#bcd8c3] bg-[#f2f8f1] px-5 py-4 dark:border-[#2c4a34] dark:bg-[#16241a]">
         <p className="text-sm font-semibold">{title}</p>
-        <p className="mt-0.5 text-sm text-[#73726c] dark:text-[#a3a29b]">{blurb}</p>
+        {blurb && <p className="mt-0.5 text-sm">{blurb}</p>}
         <div className="mt-3 space-y-2">
           {sections.filter((s) => !s.custom).map((s) => {
             const edited = s.source === "edited";
             const checked = !edited && sel.includes(s.id);
             return (
-              <label key={s.id} className={`flex items-start gap-2 text-sm ${edited ? "text-[#a3a29b]" : ""}`}>
+              <label key={s.id} className="flex items-start gap-2 text-sm">
                 <input
                   type="checkbox" disabled={edited} checked={checked}
                   onChange={(e) => setOfferSel((prev) => ({ ...prev, [source]: e.target.checked ? [...sel, s.id] : sel.filter((id) => id !== s.id) }))}
                   className="mt-0.5"
                 />
-                <span>{s.title}{edited && <span className="block text-xs">You&apos;ve edited this section — it stays exactly as it is.</span>}</span>
+                <span>{sectionLabel(s.title)}{edited && <span className="block text-xs">You changed this one, so we leave it.</span>}</span>
               </label>
             );
           })}
@@ -608,7 +640,7 @@ export default function AiContextForm({ website, context, files, sections: secti
             type="button" onClick={() => applySource(source)} disabled={offerBusy === source || sel.length === 0}
             className={`rounded-lg px-3 py-1.5 text-sm font-medium text-white ${CLAY_BLUE} disabled:cursor-not-allowed disabled:opacity-50`}
           >
-            {offerBusy === source ? "Applying…" : "Apply to selected sections"}
+            {offerBusy === source ? "Updating…" : "Update"}
           </button>
           <button
             type="button" onClick={() => dismissOffer(source)} disabled={offerBusy === source}
@@ -634,7 +666,7 @@ export default function AiContextForm({ website, context, files, sections: secti
     try {
       await saveSections(next);
       setEditing(null);
-      push("Saved", `"${editing.title}" updated.`);
+      push("Saved", sectionLabel(editing.title));
     } catch { push("Save failed", "Try again."); }
   }
 
@@ -655,8 +687,8 @@ export default function AiContextForm({ website, context, files, sections: secti
     if (!section) { setSubModal(null); return; }
     const now = new Date().toISOString();
     if (subModal.mode === "add") {
-      if (!subModal.title.trim() || !subModal.body.trim()) { push("Title and body needed", "Give the subsection a title and some text."); return; }
-      if ((section.subsections?.length ?? 0) >= MAX_SUBSECTIONS) { push("Subsection limit", `Up to ${MAX_SUBSECTIONS} subsections per section.`); return; }
+      if (!subModal.title.trim() || !subModal.body.trim()) { push("Add a title and some text", ""); return; }
+      if ((section.subsections?.length ?? 0) >= MAX_SUBSECTIONS) { push("That's the limit", `Up to ${MAX_SUBSECTIONS} here.`); return; }
       const sub: AiSubsection = {
         id: `sub-${Date.now()}`,
         title: subModal.title.trim().slice(0, 100),
@@ -666,14 +698,14 @@ export default function AiContextForm({ website, context, files, sections: secti
         updatedAt: now,
       };
       const next = sections.map((s) => s.id === section.id ? { ...s, subsections: [...(s.subsections ?? []), sub] } : s);
-      try { await saveSections(next); setSubModal(null); push("Subsection added", `"${sub.title}" added to ${section.title}.`); }
+      try { await saveSections(next); setSubModal(null); push("Added", sub.title); }
       catch { push("Save failed", "Try again."); }
       return;
     }
     const sub = (section.subsections ?? []).find((x) => x.id === subModal.subId);
     if (!sub) { setSubModal(null); return; }
-    if (subModal.mode === "rename" && !subModal.title.trim()) { push("Title needed", "Give the subsection a title."); return; }
-    if (subModal.mode === "edit" && !subModal.body.trim()) { push("Body needed", "The subsection needs some text."); return; }
+    if (subModal.mode === "rename" && !subModal.title.trim()) { push("Add a title", ""); return; }
+    if (subModal.mode === "edit" && !subModal.body.trim()) { push("Add some text", ""); return; }
     const next = sections.map((s) => s.id === section.id ? {
       ...s,
       subsections: (s.subsections ?? []).map((x) => x.id === sub.id
@@ -682,13 +714,13 @@ export default function AiContextForm({ website, context, files, sections: secti
           : { ...x, body: subModal.body.trim().slice(0, 5000), editedBy: "you" as const, basedOn: "Based on your edits", updatedAt: now }
         : x),
     } : s);
-    try { await saveSections(next); setSubModal(null); push("Saved", `"${sub.title}" updated.`); }
+    try { await saveSections(next); setSubModal(null); push("Saved", sub.title); }
     catch { push("Save failed", "Try again."); }
   }
 
   async function deleteSubsection(section: AiSection, sub: AiSubsection) {
     const next = sections.map((s) => s.id === section.id ? { ...s, subsections: (s.subsections ?? []).filter((x) => x.id !== sub.id) } : s);
-    try { await saveSections(next); push("Subsection removed", `"${sub.title}" removed from ${section.title}.`); }
+    try { await saveSections(next); push("Removed", sub.title); }
     catch { push("Save failed", "Try again."); }
   }
 
@@ -721,14 +753,14 @@ export default function AiContextForm({ website, context, files, sections: secti
       const j = await res.json().catch(() => ({}));
       if (j.configured === false) { setChatConfigured(false); return; }
       if (!res.ok) {
-        failInChat(typeof j.error === "string" && j.error ? j.error : "The refine assistant couldn't answer just now — nothing was changed. Try again.");
+        failInChat(typeof j.error === "string" && j.error ? j.error : "Chat couldn't answer just now. Nothing changed. Try again.");
         return;
       }
       setChatConfigured(true);
       const hasReply = typeof j.reply === "string" && !!j.reply;
       const hasProposals = Array.isArray(j.proposals) && j.proposals.length > 0;
       if (!hasReply && !hasProposals) {
-        failInChat("The refine assistant couldn't answer just now — nothing was changed. Try again.");
+        failInChat("Chat couldn't answer just now. Nothing changed. Try again.");
         return;
       }
       if (hasReply) {
@@ -742,8 +774,8 @@ export default function AiContextForm({ website, context, files, sections: secti
       setChatAttachFailed(null);
     } catch (e) {
       failInChat(e instanceof Error && e.name === "AbortError"
-        ? "The refine assistant took too long to answer — nothing was changed. Try again."
-        : "The refine assistant couldn't answer just now — nothing was changed. Try again.");
+        ? "Chat took too long. Nothing changed. Try again."
+        : "Chat couldn't answer just now. Nothing changed. Try again.");
     } finally {
       clearTimeout(timer);
       setChatBusy(false);
@@ -759,7 +791,7 @@ export default function AiContextForm({ website, context, files, sections: secti
         return { ...s, body: p.body, source: "edited" as const, editedBy: "ai" as const, basedOn, updatedAt: now };
       }
       if (p.action === "add_subsection") {
-        const sub: AiSubsection = { id: `sub-${Date.now()}`, title: (p.title ?? "New subsection").slice(0, 100), body: p.body, editedBy: "ai", basedOn, updatedAt: now, keep: true };
+        const sub: AiSubsection = { id: `sub-${Date.now()}`, title: (p.title ?? "New part").slice(0, 100), body: p.body, editedBy: "ai", basedOn, updatedAt: now, keep: true };
         return { ...s, subsections: [...(s.subsections ?? []), sub].slice(0, MAX_SUBSECTIONS) };
       }
       return {
@@ -772,7 +804,7 @@ export default function AiContextForm({ website, context, files, sections: secti
     try {
       await saveSections(next);
       setProposals((prev) => prev.map((x) => x.id === p.id ? { ...x, status: "applied" as const } : x));
-      push("Applied", `Your Knowledge Hub was updated — ${p.sectionTitle}.`);
+      push("Saved", sectionLabel(p.sectionTitle));
     } catch { push("Save failed", "Try again."); }
   }
 
@@ -799,7 +831,7 @@ export default function AiContextForm({ website, context, files, sections: secti
 
   async function deleteSection(id: string) {
     const next = sections.filter((s) => s.id !== id);
-    try { await saveSections(next); push("Section removed", ""); } catch { push("Save failed", "Try again."); }
+    try { await saveSections(next); push("Removed", ""); } catch { push("Save failed", "Try again."); }
   }
 
   // AUD-267 — clear a built-in section back to empty: the section
@@ -808,7 +840,7 @@ export default function AiContextForm({ website, context, files, sections: secti
   // user action — the only way an edited section disappears.
   async function clearSection(id: string) {
     const next = sections.map((s) => s.id === id ? { ...s, body: "", source: "empty" as const, editedBy: "ai" as const, basedOn: "Based on your website", subsections: undefined, updatedAt: new Date().toISOString() } : s);
-    try { await saveSections(next); push("Section cleared", "Draft again to fill it from your sources."); } catch { push("Save failed", "Try again."); }
+    try { await saveSections(next); push("Cleared", ""); } catch { push("Save failed", "Try again."); }
   }
 
   // AUD-267 — remove a source server-side (see clear-source route).
@@ -823,7 +855,7 @@ export default function AiContextForm({ website, context, files, sections: secti
         body: JSON.stringify({ target, fileName }),
       });
       const j = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(j.error || "Could not clear the source");
+      if (!res.ok) throw new Error(j.error || "Try again.");
       if (j.aiSources) setSrcState(j.aiSources as SourcesState);
       if (target === "website" || target === "all") setSite("");
       if (target === "about" || target === "all") setText("");
@@ -833,12 +865,12 @@ export default function AiContextForm({ website, context, files, sections: secti
         setCompanyAvailable(null); setCompanyPending(false); setHubspotAvailable(false);
         setConfirmStartOver(false);
         setPhase("empty");
-        push("Started over", "Your sources and sections are cleared — draft again from a new source.");
+        push("Cleared", "Paste a link to start again.");
       } else {
-        push("Source removed", target === "website" ? "Website removed." : target === "about" ? "About text removed." : "File removed.");
+        push("Removed", "");
       }
     } catch (e) {
-      push("Could not remove the source", e instanceof Error ? e.message : "Try again.");
+      push("Couldn't remove it", e instanceof Error ? e.message : "Try again.");
     } finally {
       setClearing(null);
     }
@@ -852,12 +884,12 @@ export default function AiContextForm({ website, context, files, sections: secti
   }
 
   async function addCustomSection() {
-    if (!newTitle.trim() || !newBody.trim()) { push("Title and body needed", "Give the section a title and some text."); return; }
+    if (!newTitle.trim() || !newBody.trim()) { push("Add a title and some text", ""); return; }
     const section: AiSection = { id: `custom-${Date.now()}`, title: newTitle.trim().slice(0, 100), body: newBody.trim().slice(0, 5000), source: "edited", custom: true, editedBy: "you", basedOn: "Based on your edits", updatedAt: new Date().toISOString() };
     try {
       await saveSections([...sections, section]);
       setAdding(false); setNewTitle(""); setNewBody("");
-      push("Section added", `"${section.title}" added to your Knowledge Hub.`);
+      push("Added", section.title);
     } catch { push("Save failed", "Try again."); }
   }
 
@@ -874,8 +906,7 @@ export default function AiContextForm({ website, context, files, sections: secti
       >
         <svg viewBox="0 0 24 24" className="h-5 w-5 shrink-0 text-[#73726c]" fill="none" stroke="currentColor" strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round"><path d="M12 16V4m0 0L7 9m5-5l5 5" /><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3" /></svg>
         <span>
-          <span className="block text-sm font-medium">Drop files or <span className="text-[#0a7a44] underline">browse</span></span>
-          <span className="block text-xs text-[#73726c] dark:text-[#a3a29b]">PDF, PPTX, DOCX and text files are read into your context; a file we can&apos;t read is listed by name</span>
+          <span className="block text-sm font-medium">Drop a deck or document, or <span className="text-[#0a7a44] underline">browse</span></span>
         </span>
         <input ref={fileRef} type="file" accept={ACCEPT} multiple className="hidden" onChange={(e) => { if (e.target.files) addFiles(e.target.files); e.target.value = ""; }} />
       </div>
@@ -885,7 +916,7 @@ export default function AiContextForm({ website, context, files, sections: secti
             <li key={`${f.name}-${f.size}`} className="flex items-center gap-2 rounded-lg border border-[#e5e5e2] bg-white px-3 py-2 text-sm dark:border-[#2c2c2a] dark:bg-[#1a1a19]">
               <svg viewBox="0 0 24 24" className="h-4 w-4 shrink-0 text-[#73726c]" fill="none" stroke="currentColor" strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" /><path d="M14 2v6h6" /></svg>
               <span className="min-w-0 flex-1 truncate" title={f.name}>{f.name}</span>
-              <span className="shrink-0 text-xs text-[#73726c]">{f.content ? "Read into context · " : f.unreadable ? "Couldn't be read — listed by name · " : ""}{fmtSize(f.size)}</span>
+              <span className={`shrink-0 text-xs ${f.unreadable ? "text-[#b42318]" : ""}`}>{f.unreadable ? "Couldn't read this" : f.type === "link" ? "Link" : fmtSize(f.size)}</span>
               <button type="button" aria-label={`Remove ${f.name}`} onClick={() => removeFile(f)} className="shrink-0 rounded px-1 text-[#73726c] hover:text-black dark:hover:text-white">×</button>
             </li>
           ))}
@@ -894,39 +925,58 @@ export default function AiContextForm({ website, context, files, sections: secti
     </>
   );
 
-  const websiteField = (
-    <label className="block">
-      <span className="text-sm font-medium">Company website</span>
-      <span className="relative mt-1.5 block">
-        <svg viewBox="0 0 24 24" className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#a3a29b]" fill="none" stroke="currentColor" strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="9" /><path d="M3 12h18M12 3c2.5 2.6 3.9 5.7 3.9 9s-1.4 6.4-3.9 9c-2.5-2.6-3.9-5.7-3.9-9S9.5 5.6 12 3z" /></svg>
-        <input value={site} onChange={(e) => setSite(e.target.value)} placeholder="https://company.com" style={{ paddingLeft: 36 }} className={`${inputCls} max-w-none`} />
-      </span>
-    </label>
+  const busyAny = busy || linkBusy;
+  const linkBox = (big: boolean) => (
+    <div>
+      <form onSubmit={(e) => { e.preventDefault(); fillFromBox(); }} className="flex gap-2">
+        <span className="relative block min-w-0 flex-1">
+          <svg viewBox="0 0 24 24" className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#1a1a1a] dark:text-white" fill="none" stroke="currentColor" strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1" /><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" /></svg>
+          <input
+            value={linkInput} onChange={(e) => { setLinkInput(e.target.value); setLinkNote(null); }}
+            placeholder={big ? "Paste your website or LinkedIn page" : "Paste a link or a few lines about your business"}
+            aria-label="Paste a link or text"
+            style={{ paddingLeft: 36 }}
+            className={`${inputCls} max-w-none ${big ? "h-11" : ""}`}
+          />
+        </span>
+        <button
+          type="submit" disabled={busyAny}
+          className={`shrink-0 rounded-lg px-4 text-sm font-medium text-white ${CLAY_BLUE} disabled:cursor-not-allowed disabled:opacity-50`}
+        >
+          {busyAny ? "Reading…" : big ? "Fill in for me" : "Fill in"}
+        </button>
+      </form>
+      {linkNote && <p className="mt-2 rounded-lg bg-[#fdf6e3] px-3 py-2 text-sm text-[#7a5b00] dark:bg-[#2e2410] dark:text-[#e8c96a]">{linkNote}</p>}
+      {draftNote && !linkNote && <p className="mt-2 rounded-lg bg-[#fdf6e3] px-3 py-2 text-sm text-[#7a5b00] dark:bg-[#2e2410] dark:text-[#e8c96a]">{draftNote}</p>}
+    </div>
   );
+
+  // What the Hub was filled from, as removable chips.
+  const sourceChips: { key: string; label: string; bad?: boolean; onRemove?: () => void }[] = [];
+  if (site.trim()) sourceChips.push({ key: "site", label: domainOf(site), onRemove: () => clearSource("website") });
+  for (const f of attached) sourceChips.push({ key: `f:${f.name}:${f.size}`, label: f.name, bad: f.unreadable, onRemove: () => removeFile(f) });
+  if (text.trim()) sourceChips.push({ key: "notes", label: "Your notes", onRemove: () => clearSource("about") });
+  if (srcState.used.hubspot && hubspotConnected) sourceChips.push({ key: "hubspot", label: "HubSpot customers" });
 
   const aboutField = (
     <label className="mt-5 block">
-      <span className="text-sm font-medium">About your business</span>
+      <span className="text-sm font-medium">Or write a few lines</span>
       <textarea
         ref={aboutRef}
-        value={text} onChange={(e) => setText(e.target.value)} rows={6}
-        placeholder="What you sell, who you sell to, and what a good lead looks like."
-        className="mt-1.5 w-full rounded-lg border border-[#d9d9d6] bg-white px-3 py-2 text-sm outline-none placeholder:text-[#a3a29b] focus:border-[#0a7a44] focus:ring-2 focus:ring-[#0a7a44]/20 dark:border-[#3a3a38] dark:bg-[#1a1a19]"
+        value={text} onChange={(e) => setText(e.target.value)} rows={4}
+        placeholder="What you sell and who buys it"
+        className="mt-1.5 w-full rounded-lg border border-[#d9d9d6] bg-white px-3 py-2 text-sm outline-none placeholder:text-[#8a8984] focus:border-[#0a7a44] focus:ring-2 focus:ring-[#0a7a44]/20 dark:border-[#3a3a38] dark:bg-[#1a1a19]"
       />
     </label>
   );
 
-  // ---- Learning state (Clay: "Learning your business...") ----
+  // ---- Reading ----
   if (phase === "learning") {
+    const what = site.trim() ? domainOf(site) || "your website" : "what you gave us";
     return (
       <div className="mx-auto max-w-[460px] pt-6">
         <div className="rounded-xl border border-[#e5e5e2] bg-white px-6 py-7 text-center dark:border-[#2c2c2a] dark:bg-[#1a1a19]">
-          <h1 className="text-[22px] font-semibold tracking-tight">Learning your business…</h1>
-          <p className="mx-auto mt-2 max-w-[400px] text-sm text-[#73726c] dark:text-[#a3a29b]">
-            {site.trim()
-              ? "It may take a minute for BeeBlast to read your website. You can leave and come back."
-              : "BeeBlast is drafting from your description and files. You can leave and come back."}
-          </p>
+          <h1 className="text-[22px] font-semibold tracking-tight">Reading {what}…</h1>
           <ul className="mx-auto mt-6 max-w-[320px] space-y-3 text-left text-sm">
             {DRAFT_STEPS.map((step, i) => (
               <li key={step} className="flex items-center gap-3">
@@ -937,11 +987,7 @@ export default function AiContextForm({ website, context, files, sections: secti
                 ) : (
                   <span className="h-5 w-5 rounded-full border border-[#d9d9d6]" />
                 )}
-                <span className={i <= stepIdx ? "text-black dark:text-white" : "text-[#a3a29b]"}>
-                  {step === "Analyzing"
-                    ? site.trim() ? `Analyzing ${domainOf(site) || "your website"}…` : "Using your description…"
-                    : `${step}…`}
-                </span>
+                <span className={i <= stepIdx ? "font-medium" : ""}>{step === "Reading" ? `Reading ${what}` : step}</span>
               </li>
             ))}
           </ul>
@@ -950,75 +996,6 @@ export default function AiContextForm({ website, context, files, sections: secti
     );
   }
 
-  // ---- Draft ready (Clay: "Your draft is ready") ----
-  if (phase === "ready") {
-    // BF-05a: this checklist may only claim steps that actually ran.
-    // Every row is computed from the draft response — whether the
-    // website was given and reached, and whether each section really
-    // came back with content. Anything else shows as an honest
-    // "nothing yet" row, never a green "Complete".
-    const bodyOf = (title: string) => sections.find((s) => s.title === title)?.body ?? "";
-    const personasSection = sections.find((s) => s.title === "Buyer Personas");
-    const readyRows: { label: string; done: boolean }[] = [
-      site.trim()
-        ? draftReachable === false
-          ? { label: `Couldn't reach ${domainOf(site) || "your website"} — drafted from what you gave us`, done: false }
-          : { label: `Analyzed ${domainOf(site) || "your website"}: Complete`, done: true }
-        : { label: "No website provided — used your description", done: false },
-      bodyOf("Ideal Customer Profile")
-        ? { label: "Defined ICP: Complete", done: true }
-        : { label: "Defined ICP — nothing in your sources yet", done: false },
-      personasSection?.body || personasSection?.subsections?.length
-        ? { label: "Mapped buyers: Complete", done: true }
-        : { label: "Mapped buyers — nothing in your sources yet", done: false },
-      bodyOf("Interest Signals")
-        ? { label: "Found buying signals: Complete", done: true }
-        : { label: "Found buying signals — nothing in your sources yet", done: false },
-      bodyOf("Company Description")
-        ? { label: "Company products and description: Complete", done: true }
-        : { label: "Company products and description — nothing in your sources yet", done: false },
-    ];
-    return (
-      <div className="mx-auto max-w-[460px] pt-6">
-        <div className="rounded-xl border border-[#e5e5e2] bg-white px-6 py-7 text-center dark:border-[#2c2c2a] dark:bg-[#1a1a19]">
-          <h1 className="text-[22px] font-semibold tracking-tight">Your draft is ready</h1>
-          <p className="mx-auto mt-2 max-w-[400px] text-sm text-[#73726c] dark:text-[#a3a29b]">
-            Review the details to make sure everything looks right.
-          </p>
-          {draftNote && <p className="mx-auto mt-3 max-w-[400px] rounded-lg bg-[#fdf6e3] px-3 py-2 text-left text-sm text-[#7a5b00]">{draftNote}</p>}
-          <ul className="mx-auto mt-6 max-w-[340px] space-y-3 text-left text-sm">
-            {readyRows.map((row) => (
-              <li key={row.label} className="flex items-center gap-3">
-                {row.done ? (
-                  <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#0a7a44] text-xs text-white">✓</span>
-                ) : (
-                  <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-[#d9d9d6] text-xs text-[#a3a29b]">–</span>
-                )}
-                <span className={row.done ? "" : "text-[#73726c] dark:text-[#a3a29b]"}>{row.label}</span>
-              </li>
-            ))}
-          </ul>
-          <button
-            type="button" onClick={() => setPhase("filled")}
-            className={`mt-6 w-full rounded-lg px-4 py-2.5 text-sm font-medium text-white ${CLAY_BLUE}`}
-          >
-            Review draft
-          </button>
-        </div>
-      </div>
-    );
-  }
-
-  // Sources line + late-source offers (first amendment): only the
-  // sources that actually contributed are named; HubSpot stops being
-  // named for future drafts once it is disconnected.
-  const sourceBits: string[] = [];
-  if (srcState.used.website) sourceBits.push("your website");
-  if (srcState.used.hubspot && hubspotConnected) sourceBits.push("your HubSpot customers");
-  if (srcState.used.companyJobId) sourceBits.push("company data");
-  const sourcesLine = sourceBits.length
-    ? `Drafted from ${sourceBits.length > 1 ? `${sourceBits.slice(0, -1).join(", ")} and ${sourceBits[sourceBits.length - 1]}` : sourceBits[0]}.`
-    : "";
   const showHubspotOffer = hubspotAvailable && !srcState.used.hubspot && !srcState.dismissed.hubspot;
   const showCompanyOffer = !!companyAvailable && srcState.used.companyJobId !== companyAvailable.jobId && !srcState.dismissed.company;
 
@@ -1026,55 +1003,61 @@ export default function AiContextForm({ website, context, files, sections: secti
   if (phase === "filled") {
     return (
       <div className="mx-auto max-w-[1080px] pt-6">
-        {!bannerDismissed && (
-          <div className="mb-5 flex items-start gap-3 rounded-xl border border-[#dbeafe] bg-[#eff6ff] px-5 py-4 dark:border-[#1e3a5f] dark:bg-[#12233a]">
-            <div className="min-w-0 flex-1">
-              <p className="text-sm font-semibold">BeeBlast is built around your business</p>
-              <p className="mt-0.5 text-sm text-[#73726c] dark:text-[#a3a29b]">Get smarter insights and recommendations based on your exact strategy, customers, and products.</p>
-            </div>
-            <button type="button" aria-label="Dismiss" onClick={() => setBannerDismissed(true)} className="rounded px-1 text-[#73726c] hover:text-black dark:hover:text-white">×</button>
-          </div>
-        )}
-        <div className="grid gap-6 lg:grid-cols-[180px_minmax(0,1fr)_260px]">
-          <nav aria-label="On this page" className="hidden lg:block">
-            <p className="text-xs font-semibold uppercase tracking-wide text-[#73726c]">On this page</p>
-            <ul className="mt-3 space-y-2 text-sm">
+        <div className="grid gap-6 lg:grid-cols-[180px_minmax(0,1fr)]">
+          <nav aria-label="Sections" className="hidden lg:block">
+            <ul className="space-y-2 text-sm">
               {sections.map((s) => (
-                <li key={s.id}><a href={`#section-${s.id}`} className="text-[#73726c] hover:text-black dark:text-[#a3a29b] dark:hover:text-white">{s.title}</a></li>
+                <li key={s.id}><a href={`#section-${s.id}`} className="hover:underline">{sectionLabel(s.title)}</a></li>
               ))}
             </ul>
           </nav>
-          <div>
+          <div className="max-w-[760px]">
             <div className="flex items-center justify-between gap-3">
               <h1 className="text-[22px] font-semibold tracking-tight">Knowledge Hub</h1>
               <button
                 type="button" onClick={() => setAdding((v) => !v)} disabled={customCount >= 3 && !adding}
-                title={customCount >= 3 ? "Up to 3 custom sections" : undefined}
+                title={customCount >= 3 ? "Up to 3 of your own sections" : undefined}
                 className="shrink-0 rounded-lg border border-[#d9d9d6] px-3 py-1.5 text-sm font-medium hover:border-[#0a7a44] disabled:cursor-not-allowed disabled:opacity-50 dark:border-[#3a3a38]"
               >
                 + Add section
               </button>
             </div>
-            <p className="mt-1 text-sm text-[#73726c] dark:text-[#a3a29b]">
-              This is the business context saved for your workspace. It shapes every new draft, and sections you edit are never overwritten — keep it accurate.
-            </p>
-            <p className="mt-1 text-sm text-[#73726c] dark:text-[#a3a29b]">
-              Hub status: sections drafted ✓ · targeting fields {targetingDone ? "filled ✓" : "partly filled"}.
-            </p>
-            {sourcesLine && <p className="mt-1 text-sm text-[#73726c] dark:text-[#a3a29b]">{sourcesLine}</p>}
-            {companyPending && !companyAvailable && <p className="mt-1 text-sm text-[#73726c] dark:text-[#a3a29b]">Company data is still being gathered for {domainOf(site) || "your website"}. When it arrives, you can choose which sections it improves.</p>}
-            {showHubspotOffer && offerCard("hubspot", "New source available — HubSpot", "Your HubSpot contacts can sharpen this hub — your real customers beat guesses. Choose the sections it may re-draft.")}
-            {showCompanyOffer && companyAvailable && offerCard("company", "New source available — Company data", `Company data for ${companyAvailable.domain} has arrived (industry, size, headquarters, LinkedIn). Choose the sections it may re-draft.`)}
-            {customCount >= 3 && <p className="mt-1 text-xs text-[#73726c]">Up to 3 custom sections — remove one to add another.</p>}
+            <div className="mt-4 rounded-xl border border-[#e5e5e2] bg-white p-4 dark:border-[#2c2c2a] dark:bg-[#1a1a19]">
+              {linkBox(false)}
+              <div className="mt-3 flex flex-wrap items-center gap-1.5">
+                {sourceChips.map((c) => (
+                  <span key={c.key} className={`inline-flex h-7 max-w-[260px] items-center gap-1 rounded-full border px-2.5 text-xs font-medium ${c.bad ? "border-[#f3c1bc] text-[#b42318]" : "border-[#d9d9d6] dark:border-[#3a3a38]"}`} title={c.bad ? "Couldn't read this" : c.label}>
+                    <span className="truncate">{c.label}</span>
+                    {c.onRemove && (
+                      <button type="button" aria-label={`Remove ${c.label}`} onClick={c.onRemove} disabled={!!clearing} className="rounded px-0.5 hover:text-red-600">×</button>
+                    )}
+                  </span>
+                ))}
+                <button type="button" onClick={() => fileRef.current?.click()} className="inline-flex h-7 items-center rounded-full border border-dashed border-[#d9d9d6] px-2.5 text-xs font-medium hover:border-[#0a7a44] dark:border-[#3a3a38]">+ Upload a file</button>
+                <button type="button" onClick={() => setChatOpen(true)} className="inline-flex h-7 items-center rounded-full border border-dashed border-[#d9d9d6] px-2.5 text-xs font-medium hover:border-[#0a7a44] dark:border-[#3a3a38]">Ask for a change</button>
+                <input
+                  ref={fileRef} type="file" accept={ACCEPT} multiple className="hidden"
+                  onChange={async (e) => {
+                    const list = e.target.files ? Array.from(e.target.files) : [];
+                    e.target.value = "";
+                    if (!list.length) return;
+                    const next = await addFiles(list);
+                    await runDraft({ attached: next });
+                  }}
+                />
+              </div>
+            </div>
+            {showHubspotOffer && offerCard("hubspot", "Use your HubSpot customers?", "Pick what to update.")}
+            {showCompanyOffer && companyAvailable && offerCard("company", `We found more about ${companyAvailable.domain}`, "Pick what to update.")}
             {adding && (
               <div className="mt-4 rounded-xl border border-[#e5e5e2] bg-white p-4 dark:border-[#2c2c2a] dark:bg-[#1a1a19]">
                 <label className="block">
-                  <span className="text-sm font-medium">Section title</span>
-                  <input value={newTitle} onChange={(e) => setNewTitle(e.target.value)} placeholder="e.g. Pricing notes" className={`${inputCls} mt-1.5 max-w-none`} />
+                  <span className="text-sm font-medium">Title</span>
+                  <input value={newTitle} onChange={(e) => setNewTitle(e.target.value)} placeholder="e.g. Pricing" className={`${inputCls} mt-1.5 max-w-none`} />
                 </label>
                 <label className="mt-3 block">
-                  <span className="text-sm font-medium">Section body</span>
-                  <textarea value={newBody} onChange={(e) => setNewBody(e.target.value)} rows={4} placeholder="What should BeeBlast know about this?" className="mt-1.5 w-full rounded-lg border border-[#d9d9d6] bg-white px-3 py-2 text-sm outline-none placeholder:text-[#a3a29b] focus:border-[#0a7a44] focus:ring-2 focus:ring-[#0a7a44]/20 dark:border-[#3a3a38] dark:bg-[#1a1a19]" />
+                  <span className="text-sm font-medium">Text</span>
+                  <textarea value={newBody} onChange={(e) => setNewBody(e.target.value)} rows={4} className="mt-1.5 w-full rounded-lg border border-[#d9d9d6] bg-white px-3 py-2 text-sm outline-none focus:border-[#0a7a44] focus:ring-2 focus:ring-[#0a7a44]/20 dark:border-[#3a3a38] dark:bg-[#1a1a19]" />
                 </label>
                 <div className="mt-3 flex justify-end gap-2">
                   <button type="button" onClick={() => { setAdding(false); setNewTitle(""); setNewBody(""); }} className="rounded-lg border border-[#d9d9d6] px-3 py-1.5 text-sm font-medium dark:border-[#3a3a38]">Cancel</button>
@@ -1086,14 +1069,13 @@ export default function AiContextForm({ website, context, files, sections: secti
               {sections.map((s) => {
                 const subs = s.subsections ?? [];
                 const filter = subFilter[s.id] ?? "all";
-                const attr = sectionAttribution(s);
                 return (
                 <section key={s.id} id={`section-${s.id}`} className="rounded-xl border border-[#e5e5e2] bg-white px-5 py-4 dark:border-[#2c2c2a] dark:bg-[#1a1a19]">
                   <div className="flex items-start justify-between gap-3">
-                    <h2 className="text-base font-semibold">{s.title}</h2>
+                    <h2 className="text-base font-semibold">{sectionLabel(s.title)}</h2>
                     <div className="relative flex shrink-0 items-center gap-1" data-hub-section-menu>
                       <button
-                        type="button" aria-label={`Actions for ${s.title}`}
+                        type="button" aria-label={`More for ${sectionLabel(s.title)}`}
                         onClick={(e) => { e.stopPropagation(); setOpenMenu(openMenu === s.id ? null : s.id); }}
                         className="rounded px-2 py-1 text-[#73726c] hover:bg-[#f5f5f2] hover:text-black dark:hover:bg-[#2c2c2a] dark:hover:text-white"
                       >⋯</button>
@@ -1103,15 +1085,15 @@ export default function AiContextForm({ website, context, files, sections: secti
                       >Edit</button>
                       {openMenu === s.id && (
                         <div className="absolute right-0 top-9 z-10 min-w-[180px] rounded-lg border border-[#e5e5e2] bg-white py-1 shadow-lg dark:border-[#2c2c2a] dark:bg-[#1a1a19]" onClick={(e) => e.stopPropagation()}>
-                          <button type="button" className="block w-full px-3 py-2 text-left text-sm hover:bg-[#f5f5f2] dark:hover:bg-[#2c2c2a]" onClick={() => { setOpenMenu(null); setConfirmDelete(null); setEditing(s); setEditBody(s.body); }}>Edit section</button>
-                          <button type="button" className="block w-full px-3 py-2 text-left text-sm hover:bg-[#f5f5f2] dark:hover:bg-[#2c2c2a]" onClick={() => { setOpenMenu(null); setConfirmDelete(null); openSubModal("add", s); }}>Add subsection</button>
+                          <button type="button" className="block w-full px-3 py-2 text-left text-sm hover:bg-[#f5f5f2] dark:hover:bg-[#2c2c2a]" onClick={() => { setOpenMenu(null); setConfirmDelete(null); setEditing(s); setEditBody(s.body); }}>Edit</button>
+                          <button type="button" className="block w-full px-3 py-2 text-left text-sm hover:bg-[#f5f5f2] dark:hover:bg-[#2c2c2a]" onClick={() => { setOpenMenu(null); setConfirmDelete(null); openSubModal("add", s); }}>Add a part</button>
                           {s.custom ? (
                             <button type="button" className="block w-full px-3 py-2 text-left text-sm text-red-600 hover:bg-[#f5f5f2] dark:hover:bg-[#2c2c2a]" onClick={() => { if (confirmDelete === s.id) { setOpenMenu(null); setConfirmDelete(null); deleteSection(s.id); } else { setConfirmDelete(s.id); } }}>
-                              {confirmDelete === s.id ? "Click again to delete" : "Delete section"}
+                              {confirmDelete === s.id ? "Click again to delete" : "Delete"}
                             </button>
                           ) : (
                             <button type="button" className="block w-full px-3 py-2 text-left text-sm text-red-600 hover:bg-[#f5f5f2] dark:hover:bg-[#2c2c2a]" onClick={() => { if (confirmDelete === s.id) { setOpenMenu(null); setConfirmDelete(null); clearSection(s.id); } else { setConfirmDelete(s.id); } }}>
-                              {confirmDelete === s.id ? "Click again to clear" : "Clear section"}
+                              {confirmDelete === s.id ? "Click again to clear" : "Clear"}
                             </button>
                           )}
                         </div>
@@ -1121,7 +1103,7 @@ export default function AiContextForm({ website, context, files, sections: secti
                   {filter === "all" && (s.body ? (
                     <p className="mt-2 whitespace-pre-line text-sm leading-relaxed">{s.body}</p>
                   ) : (
-                    <p className="mt-2 text-sm italic text-[#a3a29b]">This section is empty. Save &amp; draft again to fill it from your sources.</p>
+                    <p className="mt-2 text-sm italic">Nothing here yet. Paste a link above to fill it.</p>
                   ))}
                   {s.title === "Company Description" && (
                     <OfferFields inputs={inputs} onSave={(k, v) => saveStandardFields({ [k]: v })} />
@@ -1133,23 +1115,20 @@ export default function AiContextForm({ website, context, files, sections: secti
                     <div className="mt-3 flex flex-wrap items-center gap-1.5">
                       <button
                         type="button" onClick={() => setSubFilter((prev) => ({ ...prev, [s.id]: "all" }))}
-                        className={`rounded-full border px-2.5 py-1 text-xs font-medium ${filter === "all" ? "border-[#0a7a44] bg-[#eef4ea] text-[#0a7a44] dark:bg-[#1d2b1d]" : "border-[#d9d9d6] text-[#73726c] hover:border-[#0a7a44] dark:border-[#3a3a38]"}`}
-                      >Show all</button>
+                        className={`rounded-full border px-2.5 py-1 text-xs font-medium ${filter === "all" ? "border-[#0a7a44] bg-[#eef4ea] text-[#0a7a44] dark:bg-[#1d2b1d]" : "border-[#d9d9d6] hover:border-[#0a7a44] dark:border-[#3a3a38]"}`}
+                      >All</button>
                       {subs.map((sub) => (
                         <button
                           key={sub.id} type="button" onClick={() => setSubFilter((prev) => ({ ...prev, [s.id]: sub.id }))}
-                          className={`rounded-full border px-2.5 py-1 text-xs font-medium ${filter === sub.id ? "border-[#0a7a44] bg-[#eef4ea] text-[#0a7a44] dark:bg-[#1d2b1d]" : "border-[#d9d9d6] text-[#73726c] hover:border-[#0a7a44] dark:border-[#3a3a38]"}`}
+                          className={`rounded-full border px-2.5 py-1 text-xs font-medium ${filter === sub.id ? "border-[#0a7a44] bg-[#eef4ea] text-[#0a7a44] dark:bg-[#1d2b1d]" : "border-[#d9d9d6] hover:border-[#0a7a44] dark:border-[#3a3a38]"}`}
                         >{sub.title}</button>
                       ))}
                       <button
                         type="button" onClick={() => openSubModal("add", s)} disabled={subs.length >= MAX_SUBSECTIONS}
-                        title={subs.length >= MAX_SUBSECTIONS ? `Up to ${MAX_SUBSECTIONS} subsections per section` : undefined}
-                        className="rounded-full border border-dashed border-[#d9d9d6] px-2.5 py-1 text-xs font-medium text-[#73726c] hover:border-[#0a7a44] disabled:cursor-not-allowed disabled:opacity-50 dark:border-[#3a3a38]"
-                      >+ Add subsection</button>
+                        title={subs.length >= MAX_SUBSECTIONS ? `Up to ${MAX_SUBSECTIONS}` : undefined}
+                        className="rounded-full border border-dashed border-[#d9d9d6] px-2.5 py-1 text-xs font-medium hover:border-[#0a7a44] disabled:cursor-not-allowed disabled:opacity-50 dark:border-[#3a3a38]"
+                      >+ Add</button>
                     </div>
-                  )}
-                  {subs.length >= MAX_SUBSECTIONS && (
-                    <p className="mt-1.5 text-xs text-[#73726c]">Up to {MAX_SUBSECTIONS} subsections per section — remove one to add another.</p>
                   )}
                   {subs.filter((sub) => filter === "all" || filter === sub.id).map((sub) => {
                     const subKey = `sub:${s.id}:${sub.id}`;
@@ -1169,125 +1148,37 @@ export default function AiContextForm({ website, context, files, sections: secti
                             >Edit</button>
                             {openMenu === subKey && (
                               <div className="absolute right-0 top-9 z-10 min-w-[180px] rounded-lg border border-[#e5e5e2] bg-white py-1 shadow-lg dark:border-[#2c2c2a] dark:bg-[#1a1a19]" onClick={(e) => e.stopPropagation()}>
-                                <button type="button" className="block w-full px-3 py-2 text-left text-sm hover:bg-[#f5f5f2] dark:hover:bg-[#2c2c2a]" onClick={() => { setOpenMenu(null); setConfirmDelete(null); openSubModal("edit", s, sub); }}>Edit subsection</button>
-                                <button type="button" className="block w-full px-3 py-2 text-left text-sm hover:bg-[#f5f5f2] dark:hover:bg-[#2c2c2a]" onClick={() => { setOpenMenu(null); setConfirmDelete(null); openSubModal("rename", s, sub); }}>Rename subsection</button>
+                                <button type="button" className="block w-full px-3 py-2 text-left text-sm hover:bg-[#f5f5f2] dark:hover:bg-[#2c2c2a]" onClick={() => { setOpenMenu(null); setConfirmDelete(null); openSubModal("edit", s, sub); }}>Edit</button>
+                                <button type="button" className="block w-full px-3 py-2 text-left text-sm hover:bg-[#f5f5f2] dark:hover:bg-[#2c2c2a]" onClick={() => { setOpenMenu(null); setConfirmDelete(null); openSubModal("rename", s, sub); }}>Rename</button>
                                 <button type="button" className="block w-full px-3 py-2 text-left text-sm text-red-600 hover:bg-[#f5f5f2] dark:hover:bg-[#2c2c2a]" onClick={() => { if (confirmDelete === subKey) { setOpenMenu(null); setConfirmDelete(null); deleteSubsection(s, sub); } else { setConfirmDelete(subKey); } }}>
-                                  {confirmDelete === subKey ? "Click again to delete" : "Delete subsection"}
+                                  {confirmDelete === subKey ? "Click again to delete" : "Delete"}
                                 </button>
                               </div>
                             )}
                           </div>
                         </div>
                         <p className="mt-1.5 whitespace-pre-line text-sm leading-relaxed">{sub.body}</p>
-                        <p className="mt-2 text-xs text-[#a3a29b]">
-                          {sub.editedBy === "you" ? "Edited by you" : "Edited by BeeBlast AI"} · {sub.basedOn} · {relativeTime(sub.updatedAt)}
-                        </p>
                       </div>
                     );
                   })}
-                  <p className="mt-3 border-t border-[#f0f0ed] pt-2 text-xs text-[#a3a29b] dark:border-[#2c2c2a]">
-                    {s.source === "empty" ? <>Empty — not filled yet · {fmtDate(s.updatedAt)}</> : <>{attr.editedBy === "you" ? "Edited by you" : "Edited by BeeBlast AI"} · {attr.basedOn} · {relativeTime(s.updatedAt)}</>}
-                  </p>
                 </section>
                 );
               })}
             </div>
             {fieldSave !== "idle" && (
-              <p className="mt-2 text-xs text-[#73726c] dark:text-[#a3a29b]" role="status">
-                {fieldSave === "saving" ? "Saving…" : fieldSave === "saved" ? "Saved ✓ — free, always." : `Couldn't save: ${fieldError ?? "try again."}`}
+              <p className={`mt-2 text-xs ${fieldSave === "error" ? "text-red-600" : ""}`} role="status">
+                {fieldSave === "saving" ? "Saving…" : fieldSave === "saved" ? "Saved" : `Couldn't save: ${fieldError ?? "try again."}`}
               </p>
             )}
-            <details className="mt-6 rounded-xl border border-[#e5e5e2] bg-white px-5 py-4 dark:border-[#2c2c2a] dark:bg-[#1a1a19]">
-              <summary className="cursor-pointer text-sm font-medium">Website &amp; files — change the source and draft again</summary>
-              <div className="mt-4">
-                {websiteField}
-                {site.trim() && (
-                  <button type="button" onClick={() => clearSource("website")} disabled={clearing === "website"} className="mt-2 text-sm font-medium text-red-600 underline disabled:opacity-50">
-                    {clearing === "website" ? "Removing…" : "Remove website"}
-                  </button>
-                )}
-                <div className="mt-5 flex items-center gap-3 text-xs text-[#73726c] dark:text-[#a3a29b]" aria-hidden="true">
-                  <span className="h-px flex-1 bg-[#e5e5e2] dark:bg-[#2c2c2a]" />
-                  <span>or add context</span>
-                  <span className="h-px flex-1 bg-[#e5e5e2] dark:bg-[#2c2c2a]" />
-                </div>
-                {dropZone}
-                {aboutField}
-                {text.trim() && (
-                  <button type="button" onClick={() => clearSource("about")} disabled={clearing === "about"} className="mt-2 text-sm font-medium text-red-600 underline disabled:opacity-50">
-                    {clearing === "about" ? "Removing…" : "Remove about text"}
-                  </button>
-                )}
-                <button
-                  type="button" onClick={saveWebsiteAndRedraft} disabled={busy}
-                  className={`mt-5 w-full rounded-lg px-4 py-2.5 text-sm font-medium text-white ${CLAY_BLUE} disabled:cursor-not-allowed disabled:opacity-50`}
-                >
-                  {busy ? "Drafting…" : "Save & draft again"}
-                </button>
-                <p className="mt-2 text-xs text-[#73726c] dark:text-[#a3a29b]">Drafting again replaces the sections still marked as drafts. Sections you edited are kept.</p>
-                <div className="mt-4 border-t border-[#f0f0ed] pt-3 dark:border-[#2c2c2a]">
-                  <button
-                    type="button" onClick={() => { if (confirmStartOver) clearSource("all"); else setConfirmStartOver(true); }} disabled={clearing === "all"}
-                    className="text-sm font-medium text-red-600 underline disabled:opacity-50"
-                  >
-                    {clearing === "all" ? "Clearing…" : confirmStartOver ? "Clear everything? Click again to start over" : "Start over — clear all sources and sections"}
-                  </button>
-                  <p className="mt-1 text-xs text-[#73726c] dark:text-[#a3a29b]">Removes your website, about text, files and every section, and returns the Hub to its first-time empty state.</p>
-                </div>
-              </div>
-            </details>
-            <details className="mt-6 rounded-xl border border-[#e5e5e2] bg-white px-5 py-4 dark:border-[#2c2c2a] dark:bg-[#1a1a19]">
-              <summary className="cursor-pointer text-sm font-medium">Sources — where this hub was drafted from</summary>
-              <ul className="mt-3 space-y-3 text-sm">
-                <li>
-                  <span className="font-medium">Website</span>
-                  <span className="block text-xs text-[#73726c] dark:text-[#a3a29b]">{srcState.used.website ? `Included — drafted from ${srcState.used.website}` : "Not used yet — add a website above and draft again."}</span>
-                </li>
-                <li>
-                  <span className="font-medium">HubSpot</span>
-                  <span className="block text-xs text-[#73726c] dark:text-[#a3a29b]">
-                    {!hubspotConnected ? <>Not connected — <a href="/app/settings/connections" className="font-medium text-[#0a7a44] underline">connect HubSpot</a> to draft from your real customers.</>
-                      : srcState.used.hubspot ? "Included — your contacts shaped the ICP and buyer personas."
-                      : hubspotAvailable && srcState.dismissed.hubspot ? <>Available — you dismissed it. <button type="button" onClick={() => reopenOffer("hubspot")} className="font-medium text-[#0a7a44] underline">Review it again</button></>
-                      : hubspotAvailable ? "Available — choose sections in the offer above."
-                      : "Connected — no contacts found to fold in."}
-                  </span>
-                </li>
-                <li>
-                  <span className="font-medium">Company data</span>
-                  <span className="block text-xs text-[#73726c] dark:text-[#a3a29b]">
-                    {srcState.used.companyJobId ? `Included — data for ${srcState.used.companyDomain ?? "your domain"}.`
-                      : companyAvailable && srcState.dismissed.company ? <>Available — you dismissed it. <button type="button" onClick={() => reopenOffer("company")} className="font-medium text-[#0a7a44] underline">Review it again</button></>
-                      : companyAvailable ? "Available — choose sections in the offer above."
-                      : companyPending ? "Being gathered — you'll get the offer when it lands."
-                      : "Not gathered yet — it runs when you draft from a website."}
-                  </span>
-                </li>
-              </ul>
-            </details>
-          </div>
-          <aside>
-            <p className="text-sm font-semibold">Keep building</p>
-            <p className="mt-1 text-sm text-[#73726c] dark:text-[#a3a29b]">Add documents or describe your business to deepen BeeBlast&apos;s understanding.</p>
-            <div className="mt-3 space-y-3">
-              <div className="rounded-xl border border-[#e5e5e2] bg-white p-4 dark:border-[#2c2c2a] dark:bg-[#1a1a19]">
-                <p className="text-sm font-medium">Refine your context</p>
-                <p className="mt-0.5 text-xs text-[#73726c] dark:text-[#a3a29b]">Chat with BeeBlast to sharpen your sections — describe the change or attach a deck. You approve every edit before it is saved.</p>
-                <button
-                  type="button"
-                  onClick={() => setChatOpen(true)}
-                  className="mt-2 text-sm font-medium text-[#0a7a44] underline"
-                >Refine with chat</button>
-              </div>
-              <div className="rounded-xl border border-[#e5e5e2] bg-white p-4 dark:border-[#2c2c2a] dark:bg-[#1a1a19]">
-                <p className="text-sm font-medium">Upload anything</p>
-                <p className="mt-0.5 text-xs text-[#73726c] dark:text-[#a3a29b]">Pitch decks, briefs, call notes and documents are read into your context.</p>
-                <button type="button" onClick={() => fileRef.current?.click()} className="mt-2 text-sm font-medium text-[#0a7a44] underline">Upload files</button>
-              </div>
+            <div className="mt-8 border-t border-[#f0f0ed] pt-3 dark:border-[#2c2c2a]">
+              <button
+                type="button" onClick={() => { if (confirmStartOver) clearSource("all"); else setConfirmStartOver(true); }} disabled={clearing === "all"}
+                className="text-sm font-medium text-red-600 underline disabled:opacity-50"
+              >
+                {clearing === "all" ? "Clearing…" : confirmStartOver ? "Click again to clear everything" : "Start over"}
+              </button>
             </div>
-            <p className="mt-4 text-sm font-semibold">Context</p>
-            <p className="mt-1 text-xs text-[#73726c] dark:text-[#a3a29b]">{site ? `Website: ${domainOf(site)}` : "No website added yet."} {attached.length > 0 ? `· ${attached.length} file${attached.length > 1 ? "s" : ""} attached` : ""}</p>
-          </aside>
+          </div>
         </div>
         {editing && (
           <EditModal section={editing} body={editBody} setBody={setEditBody} onCancel={() => setEditing(null)} onSave={saveEdit} />
@@ -1307,26 +1198,23 @@ export default function AiContextForm({ website, context, files, sections: secti
         )}
         {chatOpen && (
           <div className="fixed inset-0 z-50 flex justify-end bg-black/40" onClick={() => setChatOpen(false)}>
-            <div className="flex h-full w-full max-w-[420px] flex-col bg-white shadow-xl dark:bg-[#1a1a19]" onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Refine your context">
+            <div className="flex h-full w-full max-w-[420px] flex-col bg-white shadow-xl dark:bg-[#1a1a19]" onClick={(e) => e.stopPropagation()} role="dialog" aria-label="Ask for a change">
               <div className="flex items-center justify-between border-b border-[#e5e5e2] px-5 py-4 dark:border-[#2c2c2a]">
-                <div>
-                  <h2 className="text-base font-semibold">Refine your context</h2>
-                  <p className="text-xs text-[#73726c] dark:text-[#a3a29b]">BeeBlast proposes edits — nothing is saved until you apply it. Refining is free.</p>
-                </div>
+                <h2 className="text-base font-semibold">Ask for a change</h2>
                 <button type="button" aria-label="Close chat" onClick={() => setChatOpen(false)} className="rounded px-2 py-1 text-[#73726c] hover:text-black dark:hover:text-white">×</button>
               </div>
               {chatConfigured === false ? (
                 <div className="flex-1 px-5 py-6">
                   <p className="rounded-lg bg-[#fdf6e3] px-4 py-3 text-sm text-[#7a5b00] dark:bg-[#2e2410] dark:text-[#e8c96a]">
-                    Refine chat isn&apos;t set up on this deployment yet. Your Knowledge Hub still works — edit any section directly, or draft again from your sources.
+                    Chat isn&apos;t ready yet. You can still edit any section yourself.
                   </p>
                 </div>
               ) : (
                 <>
                   <div ref={chatScrollRef} className="flex-1 space-y-4 overflow-y-auto px-5 py-4">
                     {chatMessages.length === 0 && proposals.length === 0 && (
-                      <p className="text-sm text-[#73726c] dark:text-[#a3a29b]">
-                        Tell me what to sharpen — for example, &ldquo;make the ICP about engineering firms in the North West&rdquo; — or attach a pitch deck and ask me to use it. I&apos;ll draft the change here for your review.
+                      <p className="text-sm">
+                        Tell me what to change. For example: &ldquo;focus on engineering firms in the North West&rdquo;. You can attach a deck too.
                       </p>
                     )}
                     {chatMessages.map((m, i) => (
@@ -1336,20 +1224,20 @@ export default function AiContextForm({ website, context, files, sections: secti
                         </div>
                       </div>
                     ))}
-                    {chatBusy && <p className="text-sm text-[#a3a29b]">BeeBlast is thinking…</p>}
+                    {chatBusy && <p className="text-sm">Thinking…</p>}
                     {proposals.map((p) => (
                       <div key={p.id} className="rounded-xl border border-[#bcd8c3] bg-[#f2f8f1] px-4 py-3 dark:border-[#2c4a34] dark:bg-[#16241a]">
                         <p className="text-xs font-semibold uppercase tracking-wide text-[#0a7a44]">
-                          {p.action === "replace_section" ? `Replace · ${p.sectionTitle}` : p.action === "add_subsection" ? `New subsection in ${p.sectionTitle} · ${p.title ?? ""}` : `Update subsection · ${p.subsectionTitle ?? ""} (${p.sectionTitle})`}
+                          {p.action === "replace_section" ? `New text for ${sectionLabel(p.sectionTitle)}` : p.action === "add_subsection" ? `Add to ${sectionLabel(p.sectionTitle)}: ${p.title ?? ""}` : `New text for ${p.subsectionTitle ?? ""}`}
                         </p>
                         <p className="mt-2 max-h-40 overflow-y-auto whitespace-pre-line text-sm leading-relaxed">{p.body}</p>
                         {p.status === "pending" ? (
                           <div className="mt-3 flex gap-2">
-                            <button type="button" onClick={() => applyProposal(p)} className={`rounded-lg px-3 py-1.5 text-sm font-medium text-white ${CLAY_BLUE}`}>Apply</button>
-                            <button type="button" onClick={() => discardProposal(p)} className="rounded-lg border border-[#d9d9d6] px-3 py-1.5 text-sm font-medium dark:border-[#3a3a38]">Discard</button>
+                            <button type="button" onClick={() => applyProposal(p)} className={`rounded-lg px-3 py-1.5 text-sm font-medium text-white ${CLAY_BLUE}`}>Keep</button>
+                            <button type="button" onClick={() => discardProposal(p)} className="rounded-lg border border-[#d9d9d6] px-3 py-1.5 text-sm font-medium dark:border-[#3a3a38]">Skip</button>
                           </div>
                         ) : (
-                          <p className="mt-3 text-xs font-medium text-[#73726c]">{p.status === "applied" ? "Applied ✓ — your hub was updated." : "Discarded — nothing changed."}</p>
+                          <p className="mt-3 text-xs font-medium">{p.status === "applied" ? "Saved ✓" : "Skipped"}</p>
                         )}
                       </div>
                     ))}
@@ -1358,7 +1246,7 @@ export default function AiContextForm({ website, context, files, sections: secti
                     {(chatAttachment || chatAttachFailed) && (
                       <div className="mb-2 flex items-center gap-2 text-xs">
                         <span className="min-w-0 flex-1 truncate rounded-lg bg-[#f5f5f2] px-2.5 py-1.5 dark:bg-[#2c2c2a]">
-                          {chatAttachment ? `📎 ${chatAttachment.name} — read, will be sent with your message` : `📎 ${chatAttachFailed} — couldn't be read, so it won't be sent`}
+                          {chatAttachment ? `📎 ${chatAttachment.name}` : `📎 ${chatAttachFailed}: couldn't read this`}
                         </span>
                         <button type="button" aria-label="Remove attachment" onClick={() => { setChatAttachment(null); setChatAttachFailed(null); }} className="rounded px-1 text-[#73726c] hover:text-black dark:hover:text-white">×</button>
                       </div>
@@ -1372,7 +1260,7 @@ export default function AiContextForm({ website, context, files, sections: secti
                       <input ref={chatFileRef} type="file" accept={ACCEPT} className="hidden" onChange={(e) => { const f = e.target.files?.[0]; if (f) addChatFile(f); e.target.value = ""; }} />
                       <textarea
                         value={chatInput} onChange={(e) => setChatInput(e.target.value)} rows={2}
-                        placeholder="Describe the change, or ask about your context…"
+                        placeholder="What should change?"
                         onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); sendChat(); } }}
                         className="min-w-0 flex-1 rounded-lg border border-[#d9d9d6] bg-white px-3 py-2 text-sm outline-none placeholder:text-[#a3a29b] focus:border-[#0a7a44] focus:ring-2 focus:ring-[#0a7a44]/20 dark:border-[#3a3a38] dark:bg-[#1a1a19]"
                       />
@@ -1388,55 +1276,36 @@ export default function AiContextForm({ website, context, files, sections: secti
     );
   }
 
-  // ---- Empty state (AUD-208 card; Continue now drafts) ----
-  // First run (hub-input Slice 2, brief §2 H1): the two doors have
-  // equal weight — "Set up from my website" and "Skip for now" — and
-  // Skip is recorded, so this screen never re-imposes itself. A
-  // returning empty Hub (after Start over) shows the same screen.
+  // ---- Empty state: one box, paste and go ----
+  // Skip is a real choice: it is recorded, so this screen never
+  // re-imposes itself.
   return (
-    <div className="mx-auto max-w-[460px] pt-6">
-      <div className="rounded-xl border border-[#e5e5e2] bg-white px-6 py-7 text-center dark:border-[#2c2c2a] dark:bg-[#1a1a19]">
-        <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[#eef4ea] text-[#0a7a44] dark:bg-[#1d2b1d]">
-          <svg viewBox="0 0 24 24" className="h-6 w-6" fill="none" stroke="currentColor" strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round"><path d="M12 3l1.8 4.7L18.5 9l-4.7 1.8L12 15.5l-1.8-4.7L5.5 9l4.7-1.3L12 3z" /><path d="M19 15.5l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8.8-2.2z" /></svg>
-        </div>
-        <h1 className="mt-4 text-[22px] font-semibold tracking-tight">{firstRun ? "First, teach BeeBlast about your business" : "BeeBlast works better when it knows your business"}</h1>
-        <p className="mx-auto mt-2 max-w-[400px] text-sm text-[#73726c] dark:text-[#a3a29b]">
-          {firstRun
-            ? "It fills in your searches and your bookings, so you don't re-type the same answers."
-            : "Give BeeBlast your website and a line about what you sell, and it drafts your company profile, ideal customer and buyer personas for you — yours to review, edit and refine here instead of starting from a blank page."}
-        </p>
-        <div className="mt-6 text-left">
-          {websiteField}
-          <div className="mt-5 flex items-center gap-3 text-xs text-[#73726c] dark:text-[#a3a29b]" aria-hidden="true">
+    <div className="mx-auto max-w-[520px] pt-6">
+      <div className="rounded-xl border border-[#e5e5e2] bg-white px-6 py-7 dark:border-[#2c2c2a] dark:bg-[#1a1a19]">
+        <h1 className="text-center text-[22px] font-semibold tracking-tight">Tell BeeBlast about your business</h1>
+        <div className="mt-6">
+          {linkBox(true)}
+          <div className="mt-5 flex items-center gap-3 text-xs" aria-hidden="true">
             <span className="h-px flex-1 bg-[#e5e5e2] dark:bg-[#2c2c2a]" />
-            <span>or add context</span>
+            <span>or</span>
             <span className="h-px flex-1 bg-[#e5e5e2] dark:bg-[#2c2c2a]" />
           </div>
           {dropZone}
           {aboutField}
-          <button
-            type="button" onClick={runDraft} disabled={busy}
-            className={`mt-5 w-full rounded-lg px-4 py-2.5 text-sm font-medium text-white ${CLAY_BLUE} disabled:cursor-not-allowed disabled:opacity-50`}
-          >
-            {busy ? "Drafting…" : firstRun ? "Set up from my website →" : "Continue →"}
-          </button>
-          <p className="mt-2 text-center text-xs text-[#73726c] dark:text-[#a3a29b]">Continue drafts your Knowledge Hub from what you add here — you review and edit every section.</p>
-          {/* BF-05: nobody is trapped here. Skipping changes nothing —
-              the Hub stays in Settings, fillable at any time. */}
-          {firstRun ? (
+          {(attached.length > 0 || text.trim()) && (
             <button
-              type="button" onClick={skipFirstRun}
-              className="mt-3 w-full rounded-lg border border-[#d9d9d6] px-4 py-2.5 text-sm font-medium hover:border-[#0a7a44] dark:border-[#3a3a38]"
+              type="button" onClick={() => fillFromBox()} disabled={busyAny}
+              className={`mt-4 w-full rounded-lg px-4 py-2.5 text-sm font-medium text-white ${CLAY_BLUE} disabled:cursor-not-allowed disabled:opacity-50`}
             >
+              {busyAny ? "Reading…" : "Fill in for me"}
+            </button>
+          )}
+          {firstRun ? (
+            <button type="button" onClick={skipFirstRun} className="mt-3 w-full text-center text-sm font-medium underline">
               Skip for now
             </button>
           ) : (
-            <a
-              href="/app"
-              className="mt-3 block text-center text-sm font-medium text-[#73726c] underline hover:text-black dark:text-[#a3a29b] dark:hover:text-white"
-            >
-              Skip for now
-            </a>
+            <a href="/app" className="mt-3 block text-center text-sm font-medium underline">Skip for now</a>
           )}
         </div>
       </div>

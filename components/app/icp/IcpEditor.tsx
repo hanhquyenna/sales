@@ -140,7 +140,7 @@ export default function IcpEditor({ initial, people }: { initial: IcpConfig; peo
   return (
     <div className="mx-auto max-w-[1080px] pt-6">
       <div className="flex items-start justify-between gap-3">
-        <h1 className="text-[22px] font-semibold tracking-tight">ICP</h1>
+        <h1 className="text-[22px] font-semibold tracking-tight">Fit score</h1>
         <AppButton primary onClick={save} disabled={saving}>Save</AppButton>
       </div>
 
@@ -166,7 +166,7 @@ export default function IcpEditor({ initial, people }: { initial: IcpConfig; peo
           </div>
 
           <div className="mt-6 flex items-center justify-between gap-3">
-            <label htmlFor="icp-describe" className="text-sm font-semibold">Describe your ICP</label>
+            <label htmlFor="icp-describe" className="text-sm font-semibold">Describe who fits best</label>
             <button
               type="button"
               onClick={makeRules}
@@ -189,7 +189,7 @@ export default function IcpEditor({ initial, people }: { initial: IcpConfig; peo
               <thead>
                 <tr className="border-b border-line dark:border-[#2c2c2a]">
                   <th className={th}>Field</th>
-                  <th className={th}>Operator</th>
+                  <th className={th}>Condition</th>
                   <th className={th}>Value</th>
                   <th className={th}>Add or subtract</th>
                   <th className={th}>Points</th>
@@ -267,10 +267,10 @@ export default function IcpEditor({ initial, people }: { initial: IcpConfig; peo
 
         <aside className="space-y-6">
           <div>
-            <h2 className="text-sm font-semibold">Score limit</h2>
+            <h2 className="text-sm font-semibold">Top score</h2>
             <div className="mt-2 flex items-center gap-2 text-sm">
               <span>0 to</span>
-              <input aria-label="Score limit" inputMode="numeric" value={String(cfg.limit)}
+              <input aria-label="Top score" inputMode="numeric" value={String(cfg.limit)}
                 onChange={(e) => set({ limit: toNum(e.target.value.replace(/[^\d]/g, ""), 0) })}
                 className={`${fieldCls} w-20`} />
               <span>points</span>
@@ -278,7 +278,7 @@ export default function IcpEditor({ initial, people }: { initial: IcpConfig; peo
           </div>
 
           <div>
-            <h2 className="text-sm font-semibold">Bands</h2>
+            <h2 className="text-sm font-semibold">Fit levels</h2>
             <div className="mt-2 space-y-2 text-sm">
               <div className="flex items-center justify-between gap-2">
                 <span className="flex items-center gap-2"><Dot band="High" />High</span>
@@ -316,7 +316,7 @@ export default function IcpEditor({ initial, people }: { initial: IcpConfig; peo
             </Select>
             {result && (
               <div className="mt-2 flex items-center justify-between text-sm">
-                <span>ICP score</span>
+                <span>Fit score</span>
                 <span className="flex items-center gap-2">
                   <span className="font-semibold">{result.score}</span>
                   <span className="flex items-center gap-1.5"><Dot band={result.band} />{result.band}</span>
