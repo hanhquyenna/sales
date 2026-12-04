@@ -9,21 +9,21 @@ export const MEETING_OUTCOMES = ["Scheduled", "Completed", "Rescheduled", "No sh
 export type MeetingOutcome = (typeof MEETING_OUTCOMES)[number];
 
 export const OUTCOME_COLOR: Record<MeetingOutcome, string> = {
-  Scheduled: "#2563eb",
-  Completed: "#16a34a",
-  Rescheduled: "#d97706",
-  "No show": "#dc2626",
+  Scheduled: "#4a72b8",
+  Completed: "#3f8f5f",
+  Rescheduled: "#c08a2e",
+  "No show": "#c0564b",
   Canceled: "#8a8984",
 };
 
 export type AttendeeStatus = "awaiting" | "accepted" | "maybe" | "declined" | "joined" | "no_show";
 export const ATTENDEE_STATUS: Record<AttendeeStatus, { label: string; color: string }> = {
-  awaiting: { label: "Awaiting", color: "#d97706" },
-  accepted: { label: "Accepted", color: "#16a34a" },
-  maybe: { label: "Maybe", color: "#2563eb" },
-  declined: { label: "Declined", color: "#dc2626" },
-  joined: { label: "Joined", color: "#16a34a" },
-  no_show: { label: "No show", color: "#dc2626" },
+  awaiting: { label: "Awaiting", color: "#c08a2e" },
+  accepted: { label: "Accepted", color: "#3f8f5f" },
+  maybe: { label: "Maybe", color: "#4a72b8" },
+  declined: { label: "Declined", color: "#c0564b" },
+  joined: { label: "Joined", color: "#3f8f5f" },
+  no_show: { label: "No show", color: "#c0564b" },
 };
 export const BEFORE_STATUSES: AttendeeStatus[] = ["awaiting", "accepted", "maybe", "declined"];
 export const AFTER_STATUSES: AttendeeStatus[] = ["joined", "no_show"];

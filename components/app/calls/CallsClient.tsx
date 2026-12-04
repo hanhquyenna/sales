@@ -245,7 +245,7 @@ export default function CallsClient({
                   >
                     <span className="min-w-0">
                       <span className="flex items-center gap-1.5 truncate text-[13px] font-semibold">
-                        {live && <Dot color="#16a34a" />}
+                        {live && <Dot color="#3f8f5f" />}
                         <span className="truncate">{p.name}</span>
                       </span>
                       <span className="block truncate text-[13px]">{p.company}</span>
@@ -396,7 +396,7 @@ export default function CallsClient({
         {call && callPerson && (
           <div className="flex flex-wrap items-center justify-between gap-3 bg-[#1b1d21] px-4 py-2.5 text-[13px] text-white">
             <div className="flex min-w-0 items-center gap-3">
-              <Dot color={call.endedAt ? "#dc2626" : "#16a34a"} />
+              <Dot color={call.endedAt ? "#c0564b" : "#3f8f5f"} />
               <span className="truncate font-semibold">{callPerson.name}</span>
               <span className="tabular-nums">{callPerson.phone}</span>
               <span className="tabular-nums">{fmtDuration(elapsed)}</span>

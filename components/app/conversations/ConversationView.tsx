@@ -51,9 +51,9 @@ function Steps({ c }: { c: Conv }) {
         return (
           <div key={s.label} className="flex flex-1 items-center gap-2 border-r border-line px-3 py-2 text-sm last:border-r-0 dark:border-[#2c2c2a]">
             {s.done ? (
-              <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[#0f6b3a] text-[11px] font-bold text-white">✓</span>
+              <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[#eaf3ec] text-[11px] font-bold text-[#24543a] dark:bg-[#1c2a20] dark:text-[#b9dcc4]">✓</span>
             ) : current && working && i < 3 ? (
-              <span className="h-5 w-5 animate-spin rounded-full border-2 border-line border-t-[#0f6b3a]" aria-label="Working" />
+              <span className="h-5 w-5 animate-spin rounded-full border-2 border-line border-t-[#2e2d29]" aria-label="Working" />
             ) : (
               <span className="flex h-5 w-5 items-center justify-center rounded-full border border-line text-[11px] font-semibold">{i + 1}</span>
             )}
@@ -212,7 +212,7 @@ export default function ConversationView({ id }: { id: string }) {
       </div>
       <Steps c={c} />
       {c.status === "failed" && (
-        <div className="flex items-center gap-3 rounded-lg bg-[#fde2e1] px-4 py-3 text-sm text-[#8c1d16]">
+        <div className="flex items-center gap-3 rounded-lg bg-[#fbebe9] px-4 py-3 text-sm text-[#7a2a22]">
           <span className="flex-1">{c.error || "Something went wrong."} The recording is saved, so nothing is lost.</span>
           <button type="button" onClick={retry} disabled={retrying} className={btnSm}>{retrying ? "Trying…" : "Try again"}</button>
         </div>

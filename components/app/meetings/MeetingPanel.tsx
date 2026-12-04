@@ -10,11 +10,12 @@ import { useToasts } from "@/components/app/Toasts";
 import { Chevron, Chip, Credits, Select, StatusText, inputCls, primaryBtn, useIsClient } from "./ui";
 import { firstName, initials, type MeetingDTO, type MeetingPrep, type MeetingRoom } from "./types";
 
-type PanelTab = "overview" | "prep" | "room" | "hubspot";
+type PanelTab = "overview" | "prep" | "room" | "recording" | "hubspot";
 const TABS: { key: PanelTab; label: string }[] = [
   { key: "overview", label: "Overview" },
   { key: "prep", label: "Prep" },
   { key: "room", label: "Room" },
+  { key: "recording", label: "Recording" },
   { key: "hubspot", label: "HubSpot" },
 ];
 const DURATIONS = [15, 30, 45, 60, 90, 120];
@@ -156,6 +157,7 @@ export default function MeetingPanel({ meeting: m, aiAvailable, onChange, onClos
         {tab === "overview" && <Overview m={m} patch={patch} ai={ai} aiAvailable={aiAvailable} dateRef={dateRef} />}
         {tab === "prep" && <Prep m={m} patch={patch} ai={ai} aiAvailable={aiAvailable} />}
         {tab === "room" && <Room m={m} patch={patch} ai={ai} aiAvailable={aiAvailable} prospectFirst={prospectFirst} />}
+        {tab === "recording" && <RecordingTab m={m} />}
         {tab === "hubspot" && <HubSpotTab m={m} />}
       </div>
 
@@ -601,11 +603,59 @@ function Room({ m, patch, ai, aiAvailable, prospectFirst }: { m: MeetingDTO; pat
   );
 }
 
+// ---------------- Recording (Conversations) ----------------
+// After a meeting: open its conversation, pull the Google Meet
+// transcript, or upload a recording. Same steps as every conversation.
+function RecordingTab({ m }: { m: MeetingDTO }) {
+  const [conv, setConv] = useState<{ id: string; status: string } | null | undefined>(undefined);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  useEffect(() => {
+    fetch(`/api/meetings/${m.id}/transcript`).then((r) => r.json()).then((j) => setConv(j.conversation ?? null)).catch(() => setConv(null));
+  }, [m.id]);
+  const ended = m.startAt ? new Date(m.startAt).getTime() + 30 * 60_000 < Date.now() : false;
+  const isMeet = /meet\.google\.com/.test(m.videoLink || "");
+  async function pull() {
+    setBusy(true); setErr("");
+    const res = await fetch(`/api/meetings/${m.id}/transcript`, { method: "POST" });
+    const j = await res.json().catch(() => ({}));
+    setBusy(false);
+    if (!res.ok) { setErr(j.error || "Couldn't get the transcript."); return; }
+    setConv({ id: j.conversationId, status: "notes_ready" });
+  }
+  const uploadHref = `/app/conversations?upload=1&personName=${encodeURIComponent(m.personName)}&companyName=${encodeURIComponent(m.companyName ?? "")}`;
+  if (conv === undefined) return <p className="text-sm">Loading…</p>;
+  if (conv) {
+    return (
+      <div className="space-y-3 text-sm">
+        <p>This meeting has a recording with notes.</p>
+        <a href={`/app/conversations/${conv.id}`} className={primaryBtn}>Open notes and transcript</a>
+      </div>
+    );
+  }
+  return (
+    <div className="space-y-3 text-sm">
+      {!ended ? (
+        <p>When the meeting ends, its transcript can be pulled in here.</p>
+      ) : isMeet ? (
+        <>
+          <p>Pull the transcript Google Meet wrote for this meeting. BeeBlast cleans it and writes the notes.</p>
+          <button type="button" onClick={pull} disabled={busy} className={primaryBtn}>{busy ? "Getting it…" : "Get the transcript"}</button>
+        </>
+      ) : (
+        <p>Only Google Meet meetings can be pulled in for now.</p>
+      )}
+      {err && <p className="rounded-lg bg-[#fdf6e3] px-3 py-2 text-[#7a5b00]">{err}</p>}
+      <a href={uploadHref} className="inline-block font-medium underline">Upload a recording instead</a>
+    </div>
+  );
+}
+
 // ---------------- HubSpot ----------------
 function HubSpotTab({ m }: { m: MeetingDTO }) {
   const client = useIsClient();
   const at = (iso?: string) => iso && client
-    ? new Date(iso).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).replace(",", "") + " · "
+    ? new Date(iso).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).replace(",", "")
     : "";
   const rows: [string, { value: string; status: string; at?: string }][] = [
     ["Contact", m.hubspot.contact],
@@ -618,10 +668,11 @@ function HubSpotTab({ m }: { m: MeetingDTO }) {
   return (
     <div className="divide-y divide-line dark:divide-[#3a3a38]">
       {rows.map(([label, r]) => (
-        <div key={label} className="grid grid-cols-[100px_1fr_auto] items-center gap-2 py-2 text-sm">
+        <div key={label} className="grid grid-cols-[100px_1fr_110px_auto] items-center gap-2 py-2 text-sm">
           <span>{label}</span>
-          <span className="truncate font-medium">{r.value ? at(r.at) + r.value : ""}</span>
-          {r.status ? <StatusText color="#16a34a" label={r.status} /> : <span />}
+          <span className="truncate font-medium">{r.value}</span>
+          <span className="whitespace-nowrap">{r.value ? at(r.at) : ""}</span>
+          {r.status ? <StatusText color="#3f8f5f" label={r.status} /> : <span />}
         </div>
       ))}
     </div>

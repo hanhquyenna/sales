@@ -29,11 +29,20 @@ export function Dot({ color, className = "" }: { color: string; className?: stri
   return <span aria-hidden className={`inline-block h-2 w-2 shrink-0 rounded-full ${className}`} style={{ background: color }} />;
 }
 
-/** "● Accepted" — small solid dot + dark text. */
+// Clay-style soft tag for a status colour: pale fill, dark muted text.
+const SOFT: Record<string, string> = {
+  "#3f8f5f": "bg-[#eaf3ec] text-[#24543a] dark:bg-[#1c2a20] dark:text-[#b9dcc4]",
+  "#c08a2e": "bg-[#fbf1df] text-[#6b4a12] dark:bg-[#2e2615] dark:text-[#ead3a4]",
+  "#c0564b": "bg-[#fbebe9] text-[#7a2a22] dark:bg-[#311c1a] dark:text-[#efbdb6]",
+  "#4a72b8": "bg-[#e9f0fa] text-[#1f3f6e] dark:bg-[#1b2433] dark:text-[#bcd0ee]",
+};
+
+/** A soft tag with a small dot in the status colour. */
 export function StatusText({ color, label, className = "" }: { color: string; label: string; className?: string }) {
+  const tone = SOFT[color.toLowerCase()] ?? "bg-[#f0efeb] text-[#2e2d29] dark:bg-[#2a2a28] dark:text-[#e6e5e0]";
   return (
-    <span className={`inline-flex items-center gap-1.5 whitespace-nowrap ${className}`}>
-      <Dot color={color} />
+    <span className={`inline-flex h-6 items-center gap-1.5 whitespace-nowrap rounded-md px-2 text-xs font-medium ${tone} ${className}`}>
+      <Dot color={color} className="h-1.5 w-1.5" />
       {label}
     </span>
   );

@@ -143,3 +143,35 @@ export async function googleAttendance(token: string, link: string, start: Date,
     participants.every((participant) => Boolean(participant.signedinUser)),
   ) };
 }
+
+// Conversations (meetings in): the transcript Google Meet wrote for a
+// call, when the host had transcripts turned on. Lines carry seconds
+// from the start of the recording and the speaker's display name.
+export async function googleMeetTranscript(token: string, link: string, start: Date, end: Date): Promise<{ lines: { t: number; speaker: string; text: string }[]; durationSec: number } | null> {
+  const code = /^https:\/\/meet\.google\.com\/([a-z]{3}-[a-z]{4}-[a-z]{3})(?:[/?#]|$)/i.exec(link)?.[1];
+  if (!code) return null;
+  const records = await meetPages<{ name: string; startTime: string; endTime?: string }, "conferenceRecords">(
+    "conferenceRecords", token, "conferenceRecords",
+    new URLSearchParams({ filter: `space.meeting_code = "${code}" AND start_time <= "${end.toISOString()}"` }),
+  );
+  const overlapping = records.filter((record) => Date.parse(record.endTime ?? "") >= start.getTime() - 60 * 60_000);
+  for (const record of overlapping) {
+    const transcripts = await meetPages<{ name: string; state?: string }, "transcripts">(`${record.name}/transcripts`, token, "transcripts");
+    const done = transcripts.find((t) => !t.state || t.state === "FILE_GENERATED" || t.state === "ENDED");
+    if (!done) continue;
+    const entries = await meetPages<{ participant: string; text: string; startTime: string }, "transcriptEntries">(`${done.name}/entries`, token, "transcriptEntries");
+    if (!entries.length) continue;
+    const names = new Map<string, string>();
+    for (const p of Array.from(new Set(entries.map((e) => e.participant)))) {
+      try {
+        const part = await api<{ signedinUser?: { displayName: string }; anonymousUser?: { displayName: string }; phoneUser?: { displayName: string } }>(`${meet}/${p}`, token);
+        names.set(p, part.signedinUser?.displayName || part.anonymousUser?.displayName || part.phoneUser?.displayName || "Speaker");
+      } catch { names.set(p, "Speaker"); }
+    }
+    const t0 = Date.parse(record.startTime);
+    const lines = entries.map((e) => ({ t: Math.max(0, Math.round((Date.parse(e.startTime) - t0) / 1000)), speaker: names.get(e.participant) ?? "Speaker", text: e.text }));
+    const durationSec = record.endTime ? Math.round((Date.parse(record.endTime) - t0) / 1000) : lines[lines.length - 1].t;
+    return { lines, durationSec };
+  }
+  return null;
+}

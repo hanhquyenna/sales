@@ -153,7 +153,7 @@ export function bandOf(score: number, bands = DEFAULT_BANDS): IcpResult["band"] 
   return score >= bands.high ? "High" : score >= bands.medium ? "Medium" : "Low";
 }
 
-export const BAND_COLOR: Record<IcpResult["band"], string> = { High: "#16a34a", Medium: "#d97706", Low: "#dc2626" };
+export const BAND_COLOR: Record<IcpResult["band"], string> = { High: "#3f8f5f", Medium: "#c08a2e", Low: "#c0564b" };
 
 export function scoreSubject(cfg: IcpConfig, s: IcpSubject): IcpResult {
   let total = 0;

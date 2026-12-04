@@ -18,17 +18,29 @@ export const SOURCE_NAME: Record<string, string> = { call: "Call", meeting: "Mee
 
 export function statusPill(status: string, sent: boolean): { label: string; tone: Tone } {
   if (status === "failed") return { label: "Couldn't finish", tone: "red" };
-  if (status === "cleaning") return { label: "Working on it", tone: "amber" };
-  if (status === "saved") return { label: "Recording saved", tone: "blue" };
-  return sent ? { label: "Sent to table", tone: "green" } : { label: "Check notes", tone: "pink" };
+  if (status === "cleaning") return { label: "Working on it", tone: "blue" };
+  if (status === "saved") return { label: "Recording saved", tone: "grey" };
+  return sent ? { label: "Sent to table", tone: "green" } : { label: "Check notes", tone: "amber" };
 }
 
 export function SourceLabel({ source }: { source: string }) {
   return (
-    <span className="inline-flex h-[22px] items-center gap-1.5 rounded-md border border-line px-2 text-xs font-medium dark:border-[#3a3a38]">
-      <span aria-hidden>{SOURCE_ICON[source] ?? "•"}</span>
+    <span className="inline-flex h-6 items-center gap-1.5 rounded-md bg-[#f0efeb] px-2 text-xs font-medium text-[#2e2d29] dark:bg-[#2a2a28] dark:text-[#e6e5e0]">
+      <span aria-hidden className="text-[11px]">{SOURCE_ICON[source] ?? "•"}</span>
       {SOURCE_NAME[source] ?? source}
     </span>
+  );
+}
+
+// Soft initials circle, one muted colour per name.
+const AVATAR = ["#e9f0fa", "#eaf3ec", "#fbf1df", "#f1ecf8", "#fbebe9", "#f0efeb"];
+export function Avatar({ name }: { name: string }) {
+  const parts = (name || "?").trim().split(/\s+/);
+  const ini = ((parts[0]?.[0] ?? "?") + (parts.length > 1 ? parts[parts.length - 1][0] : "")).toUpperCase();
+  let h = 0;
+  for (const ch of name) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  return (
+    <span aria-hidden className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold text-[#2e2d29]" style={{ background: AVATAR[h % AVATAR.length] }}>{ini}</span>
   );
 }
 
@@ -156,7 +168,7 @@ export default function ConversationsClient({ initialPerson, upload }: { initial
           <button type="button" onClick={() => setPerson("")} className={btn}>Only {person} ×</button>
         )}
       </div>
-      <div className="overflow-x-auto rounded-xl border border-line dark:border-[#2c2c2a]">
+      <div className="overflow-x-auto rounded-xl border border-line bg-white dark:border-[#2c2c2a] dark:bg-transparent">
         <table className="w-full border-collapse">
           <thead>
             <tr><th className={th}>Person</th><th className={th}>Company</th><th className={th}>Came from</th><th className={th}>When</th><th className={th}>Length</th><th className={th}>{q ? "Where it was said" : "Main takeaway"}</th><th className={th}>Status</th></tr>
@@ -171,8 +183,8 @@ export default function ConversationsClient({ initialPerson, upload }: { initial
             ) : rows.map((r) => {
               const st = statusPill(r.status, r.sent);
               return (
-                <tr key={r.id} onClick={() => router.push(`/app/conversations/${r.id}`)} className="cursor-pointer hover:bg-cream dark:hover:bg-[#1f1f1e]">
-                  <td className={`${td} font-semibold`}>{r.personName || "Unknown"}</td>
+                <tr key={r.id} onClick={() => router.push(`/app/conversations/${r.id}`)} className="cursor-pointer hover:bg-[#faf9f7] dark:hover:bg-[#1f1f1e]">
+                  <td className={`${td} font-semibold`}><span className="flex items-center gap-2.5"><Avatar name={r.personName || "Unknown"} />{r.personName || "Unknown"}</span></td>
                   <td className={td}>{r.companyName}</td>
                   <td className={td}><SourceLabel source={r.source} /></td>
                   <td className={td}><When iso={r.occurredAt} /></td>

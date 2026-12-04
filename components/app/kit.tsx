@@ -8,17 +8,19 @@ import type { ReactNode } from "react";
 
 export type Tone = "green" | "blue" | "amber" | "red" | "grey" | "pink";
 
+// Clay-style tags: a soft fill with dark, muted text of the same hue.
+// Nothing bright; the label carries the meaning, the colour only groups.
 const TONE: Record<Tone, string> = {
-  green: "bg-[#e3f4e8] text-[#0a7a44] dark:bg-[#16301f] dark:text-[#7fd3a0]",
-  blue: "bg-[#e5edff] text-[#1d4ed8] dark:bg-[#18233f] dark:text-[#93b4ff]",
-  amber: "bg-[#fdf1dc] text-[#8a5a00] dark:bg-[#33270f] dark:text-[#f0c36a]",
-  red: "bg-[#fde2e1] text-[#b42318] dark:bg-[#3a1715] dark:text-[#f3a29b]",
-  grey: "bg-[#efeee9] text-ink dark:bg-[#2c2c2a] dark:text-white",
-  pink: "bg-[#fde4ee] text-[#b0175c] dark:bg-[#3a1626] dark:text-[#f59ac2]",
+  green: "bg-[#eaf3ec] text-[#24543a] dark:bg-[#1c2a20] dark:text-[#b9dcc4]",
+  blue: "bg-[#e9f0fa] text-[#1f3f6e] dark:bg-[#1b2433] dark:text-[#bcd0ee]",
+  amber: "bg-[#fbf1df] text-[#6b4a12] dark:bg-[#2e2615] dark:text-[#ead3a4]",
+  red: "bg-[#fbebe9] text-[#7a2a22] dark:bg-[#311c1a] dark:text-[#efbdb6]",
+  grey: "bg-[#f0efeb] text-[#2e2d29] dark:bg-[#2a2a28] dark:text-[#e6e5e0]",
+  pink: "bg-[#f1ecf8] text-[#4b3470] dark:bg-[#271f33] dark:text-[#d6c8ef]",
 };
 
 export function Pill({ tone = "grey", children, className = "" }: { tone?: Tone; children: ReactNode; className?: string }) {
-  return <span className={`inline-flex h-[22px] items-center whitespace-nowrap rounded-md px-2 text-xs font-medium ${TONE[tone]} ${className}`}>{children}</span>;
+  return <span className={`inline-flex h-6 items-center whitespace-nowrap rounded-md px-2 text-xs font-medium ${TONE[tone]} ${className}`}>{children}</span>;
 }
 
 export function CountTiles<K extends string>({ items, value, onChange }: { items: { key: K; label: string; count: number; tone?: "red" }[]; value: K; onChange: (k: K) => void }) {
@@ -33,10 +35,13 @@ export function CountTiles<K extends string>({ items, value, onChange }: { items
             role="tab"
             aria-selected={on}
             onClick={() => onChange(it.key)}
-            className={`flex-1 border-r border-line px-3 py-2.5 text-center last:border-r-0 dark:border-[#2c2c2a] ${on ? "bg-[#eef4ea] dark:bg-[#16301f]" : "bg-white hover:bg-cream dark:bg-transparent dark:hover:bg-[#1f1f1e]"}`}
+            className={`flex-1 border-r border-line px-4 py-3 text-left last:border-r-0 dark:border-[#2c2c2a] ${on ? "bg-[#f4f3ef] shadow-[inset_0_-2px_0_#1a1a1a] dark:bg-[#222221] dark:shadow-[inset_0_-2px_0_#fff]" : "bg-white hover:bg-[#faf9f7] dark:bg-transparent dark:hover:bg-[#1f1f1e]"}`}
           >
-            <span className={`block text-xl font-semibold tabular-nums ${on ? "text-[#0a7a44] dark:text-[#7fd3a0]" : it.tone === "red" && it.count > 0 ? "text-[#b42318]" : ""}`}>{it.count}</span>
-            <span className={`block text-xs ${on ? "font-semibold text-[#0a7a44] dark:text-[#7fd3a0]" : ""}`}>{it.label}</span>
+            <span className={`block text-xs ${on ? "font-semibold" : "font-medium"}`}>{it.label}</span>
+            <span className="mt-0.5 flex items-center gap-2 text-xl font-semibold tabular-nums">
+              {it.count}
+              {it.tone === "red" && it.count > 0 && <Pill tone="amber">To do</Pill>}
+            </span>
           </button>
         );
       })}
@@ -58,7 +63,7 @@ export function Tabs<K extends string>({ items, value, onChange }: { items: { ke
         >
           {it.label}
           {typeof it.count === "number" && (
-            <span className={`inline-flex h-[18px] min-w-[18px] items-center justify-center rounded px-1 text-[11px] font-semibold ${it.red && it.count > 0 ? "bg-[#fde2e1] text-[#b42318]" : "bg-[#efeee9] dark:bg-[#2c2c2a]"}`}>{it.count}</span>
+            <span className={`inline-flex h-[18px] min-w-[18px] items-center justify-center rounded px-1 text-[11px] font-semibold ${it.red && it.count > 0 ? TONE.amber : TONE.grey}`}>{it.count}</span>
           )}
         </button>
       ))}
