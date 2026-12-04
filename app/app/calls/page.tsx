@@ -46,6 +46,8 @@ export default async function CallsPage({ searchParams }: { searchParams: Promis
   const icp = parseIcpConfig(workspace.icpConfig, targeting as never);
 
   let queue: QueuePerson[] = [];
+  // Why the list is empty, in plain words.
+  let emptyText = tables.length === 0 ? "No people tables yet" : "No one to call in this table";
   if (tableId) {
     const startOfToday = new Date();
     startOfToday.setHours(0, 0, 0, 0);
@@ -58,12 +60,14 @@ export default async function CallsPage({ searchParams }: { searchParams: Promis
     ]);
     const done = doneTodayRowIds(logsToday, new Date());
     const people: QueuePerson[] = [];
+    let withPhone = 0;
     for (const r of rows) {
       let data: Record<string, unknown> = {};
       try { data = JSON.parse(r.data); } catch { continue; }
       const phone = phoneOf(data);
       const name = personNameOf(data);
       if (!phone || !name) continue;
+      withPhone++;
       if (done.has(r.id) && r.id !== sp.row) continue;
       const subject = subjectFromRow(data);
       if (!subject.employees && data.size != null) subject.employees = String(data.size);
@@ -81,6 +85,11 @@ export default async function CallsPage({ searchParams }: { searchParams: Promis
       });
     }
     queue = sortQueue(people);
+    emptyText = rows.length === 0
+      ? "This table has no people yet"
+      : withPhone === 0
+        ? "No one in this table has a phone number yet. Find phone numbers in the table to call them here."
+        : "Everyone in this table has been called today";
   }
 
   return (
@@ -89,6 +98,7 @@ export default async function CallsPage({ searchParams }: { searchParams: Promis
       tables={tables}
       tableId={tableId}
       queue={queue}
+      emptyText={emptyText}
       focusRowId={sp.row && queue.some((q) => q.rowId === sp.row) ? sp.row : null}
       initialScript={parseScript(workspace.callScript)}
       userName={user.name}

@@ -33,11 +33,12 @@ interface CallState {
 }
 
 export default function CallsClient({
-  tables, tableId, queue: initialQueue, focusRowId, initialScript, userName, workspaceName,
+  tables, tableId, queue: initialQueue, emptyText, focusRowId, initialScript, userName, workspaceName,
 }: {
   tables: Array<{ id: string; name: string }>;
   tableId: string;
   queue: QueuePerson[];
+  emptyText: string;
   focusRowId: string | null;
   initialScript: ScriptStep[];
   userName: string;
@@ -231,7 +232,7 @@ export default function CallsClient({
         <div className="flex min-h-0 flex-1">
           {/* Queue */}
           <ul className="w-[250px] shrink-0 overflow-y-auto border-r border-line dark:border-[#2c2c2b]" aria-label="Call queue">
-            {queue.length === 0 && <li className="px-4 py-6 text-sm">{tables.length === 0 ? "No people tables yet" : "No one left to call"}</li>}
+            {queue.length === 0 && <li className="px-4 py-6 text-sm">{emptyText}</li>}
             {queue.map((p) => {
               const active = p.rowId === selectedId;
               const live = call?.rowId === p.rowId && !call.endedAt;
