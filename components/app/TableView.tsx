@@ -18,6 +18,7 @@ import { useToasts } from "./Toasts";
 import FlowCanvas from "./FlowCanvas";
 import { usePopoverDismiss } from "./usePopoverDismiss";
 import { BALANCE_UPDATED_EVENT } from "@/lib/shell-data";
+import { tableDisplayName } from "@/lib/table-name";
 
 export interface RowData { id: string; position: number; data: Record<string, any> }
 interface ColDef { id: string; actionKey: string; label: string; config?: string }
@@ -103,47 +104,58 @@ function yearText(v: unknown): string {
   return m ? `${m[1]}${m[2]}` : s;
 }
 
+const RED_TEXT = "text-[#b42318]";
+
+function Spinner() {
+  return (
+    <svg viewBox="0 0 24 24" className="h-3.5 w-3.5 animate-spin" fill="none" aria-hidden="true">
+      <circle cx="12" cy="12" r="9" stroke="currentColor" strokeOpacity="0.25" strokeWidth="3" />
+      <path d="M21 12a9 9 0 0 0-9-9" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+function PlayIcon({ className = "h-3 w-3" }: { className?: string }) {
+  return <svg viewBox="0 0 24 24" fill="currentColor" className={className} aria-hidden="true"><path d="M8 5v14l11-7z" /></svg>;
+}
+
+// One cell result, shown the way a finished spreadsheet reads: the value
+// itself, a small mark only when it adds meaning (verified, invalid,
+// fallback), plain red words when nothing came back. A cell that has not
+// run renders nothing here — the row shows a Run button on hover.
 function StatusPill({ result, running, progress }: { result?: any; running?: boolean; progress?: number }) {
-  if (running) return <span className="pill pill-yellow">Running · {progress ?? 0}%</span>;
-  if (!result) return <span className="pill pill-grey">Not run</span>;
-  // SP-13 (AUD-266, 1 Dec 2026): a SIMULATED result must never wear a
-  // truth-claim pill. "Verified" / "Invalid" on a demo verify and
-  // "Enriched" on a demo enrich (which returns no data at all) all
-  // read as real outcomes — they are not. Demo results get the grey
-  // "Sample" pill instead; the SAMPLE badge + the table legend explain
-  // what "sample" means. A demo find keeps "Found" (the cell shows the
-  // address the demo returned, marked SAMPLE) — the claim there is
-  // "an address was returned", not "this address is real".
-  let pill: React.ReactNode = null;
-  if (result.demo && (result.status === "verified" || result.status === "invalid" || result.status === "done")) {
-    pill = <span className="pill pill-grey">Sample</span>;
-  } else if (result.status === "done" && result.supplier === "HTTP API") pill = <span className="pill pill-green">✓ Done</span>;
-  else if (result.status === "found") pill = <span className="pill pill-green">✓ Found</span>;
-  else if (result.status === "verified") pill = <span className="pill pill-green">✓ Verified</span>;
-  else if (result.status === "done") pill = <span className="pill pill-green">✓ Enriched</span>;
-  else if (result.status === "written") pill = <span className="pill pill-green">✓ Written</span>;
-  else if (result.status === "fallback") pill = <span className="pill pill-yellow">Fallback</span>;
-  else if (result.status === "skipped") pill = <span className="pill pill-grey">Skipped</span>;
-  else if (result.status === "failed") pill = <span className="pill pill-red">Failed</span>;
-  else if (result.status === "invalid") pill = <span className="pill pill-red">Invalid</span>;
-  else pill = <span className="pill pill-red">Not found</span>;
-  // SP-13: a demo enrich returns no value at all — an empty cell next
-  // to "Enriched" was the misleading state. Say so in the cell.
-  const valueText = result.value
-    ? yearText(result.value)
-    : result.demo && result.status === "done"
-      ? "No data — sample result"
-      : "";
+  if (running) {
+    return <span className="inline-flex items-center gap-1.5 text-ink"><Spinner />{progress ? `${progress}%` : "Running"}</span>;
+  }
+  if (!result) return null;
+  const st = String(result.status ?? "");
+  const value = result.value ? yearText(result.value) : "";
+  const simulated = !!result.demo;
+  let mark: React.ReactNode = null;
+  if (!simulated && st === "verified") {
+    mark = (
+      <svg viewBox="0 0 24 24" fill="none" stroke="#16a34a" strokeWidth={2.6} strokeLinecap="round" strokeLinejoin="round" className="h-3.5 w-3.5 shrink-0" aria-label="Verified"><title>Verified</title><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
+    );
+  } else if (!simulated && st === "invalid") {
+    mark = <span className={`shrink-0 text-xs font-medium ${RED_TEXT}`}>Invalid</span>;
+  } else if (st === "fallback") {
+    mark = <span title="The fallback text was used for this row" className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#d97706]" />;
+  }
+  const reported = result.reported ? (
+    <span className={`shrink-0 text-xs font-medium ${RED_TEXT}`} title={`You reported this result as bad data (${reportReasonLabel(result.reported.reason)})${result.reported.refundedCredits > 0 ? ` — ${fmtCredits(result.reported.refundedCredits)} credits credited back` : ""}`}>Reported</span>
+  ) : null;
+  if (!value) {
+    if (st === "failed") return <span className={`font-medium ${RED_TEXT}`}>Failed</span>;
+    if (st === "skipped") return <span>Skipped</span>;
+    if (st === "invalid") return <span className={`font-medium ${RED_TEXT}`}>Invalid</span>;
+    if (st === "done" || st === "found" || st === "verified" || st === "written") return <span className="flex items-center gap-1.5">No data{reported}</span>;
+    return <span className={`flex items-center gap-1.5 ${RED_TEXT}`}>Not found{reported}</span>;
+  }
   return (
     <span className="flex max-w-[260px] items-center gap-1.5 whitespace-nowrap">
-      {valueText && <span className="truncate">{valueText}</span>}
-      {pill}
-      {result.cached && <span className="pill pill-cache">CACHE</span>}
-      {result.sandbox && <span className="tag-beta">SANDBOX</span>}
-      {result.demo && <span className="tag-beta" title="Sample result — a simulated example, not a real lookup. No supplier was called.">SAMPLE</span>}
-      {result.reported && (
-        <span className="pill pill-grey" title={`You reported this result as bad data (${reportReasonLabel(result.reported.reason)})${result.reported.refundedCredits > 0 ? ` — ${fmtCredits(result.reported.refundedCredits)} credits credited back` : ""}`}>Reported</span>
-      )}
+      <span className="truncate">{value}</span>
+      {mark}
+      {reported}
     </span>
   );
 }
@@ -561,9 +573,6 @@ function AiCellDetailModal({ row, col, onClose, onCopy }: {
           {result?.status === "fallback" && <span className="pill pill-yellow">Fallback</span>}
           {result?.status === "skipped" && <span className="pill pill-grey">Skipped</span>}
           {result?.status === "failed" && <span className="pill pill-red">Failed</span>}
-          {result?.cached && <span className="pill pill-cache">CACHE</span>}
-          {result?.sandbox && <span className="tag-beta">SANDBOX</span>}
-          {result?.demo && <span className="tag-beta" title="Sample result — a simulated example, not a real lookup. No supplier was called.">SAMPLE</span>}
         </div>
 
         {result?.status === "written" && (
@@ -1150,7 +1159,7 @@ export default function TableView({
     const j = await res.json().catch(() => ({}));
     setSandboxBusy(false);
     setSandboxWelcome(false);
-    if (!res.ok || !j.sandboxId) { push("Could not start Sandbox Mode", j.error || ""); return; }
+    if (!res.ok || !j.sandboxId) { push("Could not make a test copy", j.error || ""); return; }
     router.push(`/app/tables/${j.sandboxId}`);
   }
 
@@ -1175,7 +1184,7 @@ export default function TableView({
     const j = await res.json().catch(() => ({}));
     setSandboxBusy(false);
     if (!res.ok) { push("Publish failed", j.error || ""); return; }
-    push("Sandbox changes published", "The full table now matches the sandbox copy.");
+    push("Changes published", "The full table now matches the test copy.");
     router.push(`/app/tables/${j.tableId}`);
     router.refresh();
   }
@@ -1188,8 +1197,8 @@ export default function TableView({
     });
     const j = await res.json().catch(() => ({}));
     setSandboxBusy(false);
-    if (!res.ok) { push("Could not exit Sandbox Mode", j.error || ""); return; }
-    push("Sandbox discarded", "The sandbox copy was deleted; the full table is unchanged.");
+    if (!res.ok) { push("Could not discard the test copy", j.error || ""); return; }
+    push("Test copy discarded", "The full table is unchanged.");
     router.push(`/app/tables/${j.tableId}`);
     router.refresh();
   }
@@ -1519,7 +1528,7 @@ export default function TableView({
     push(
       `Ran 1 cell in “${col.label}”`,
       sandbox
-        ? "SANDBOX - no credits charged, cache not used."
+        ? "Test copy — no credits charged."
         : `Charged ${fmtCredits(j.charged ?? 0)} ${creditWord(j.charged ?? 0)}${j.result?.cached ? " · from CACHE" : ""}.`,
     );
     router.refresh();
@@ -2345,7 +2354,7 @@ export default function TableView({
         push(
           `Completed column “${col.label}”`,
           sandbox
-            ? `${job.foundRows}/${job.totalRows} rows written · SANDBOX - no credits charged.`
+            ? `${job.foundRows}/${job.totalRows} rows written · test copy, no credits charged.`
             : (job.charged ?? 0) > 0
               ? `${job.foundRows}/${job.totalRows} rows written · charged ${fmtCredits(job.charged ?? 0)} ${creditWord(job.charged ?? 0)}. Rows missing a required field were skipped for free.`
               : `${job.foundRows}/${job.totalRows} rows written · Free — no credits charged.`,
@@ -2542,7 +2551,7 @@ export default function TableView({
     push(
       `Completed column “${col.label}”`,
       sandbox
-        ? `${done}/${scopeRows.length} rows · SANDBOX - no credits charged, cache not used.`
+        ? `${done}/${scopeRows.length} rows · test copy, no credits charged.`
         : `${done}/${scopeRows.length} rows · charged ${fmtCredits(charged)} ${creditWord(charged)}${cachedCount ? ` · ${cachedCount} rows from CACHE` : ""}.`,
     );
     router.refresh();
@@ -2794,7 +2803,7 @@ export default function TableView({
               {tablesList.map((t) => (
                 <Link key={t.id} href={`/app/tables/${t.id}`} onClick={() => setMenuState(null)}
                   className={`block rounded-md px-3 py-2 text-sm hover:bg-cream ${t.id === table.id ? "font-semibold" : ""}`}>
-                  {t.name}{t.id === table.id ? " · current" : ""}
+                  {tableDisplayName(t.name)}{t.id === table.id ? " · current" : ""}
                 </Link>
               ))}
             </span>
@@ -2802,7 +2811,7 @@ export default function TableView({
         </span> <span>/</span>
         <span className="relative" data-popover="name">
           <button onClick={() => toggleMenu("name")} className="rounded-md px-1.5 py-0.5 font-semibold text-ink hover:bg-cream-dark">
-            {table.name} ▾
+            {tableDisplayName(table.name)} ▾
           </button>
           {nameMenuOpen && (
             <span className="absolute left-0 top-7 z-50 block w-48 rounded-3xl bg-white p-1.5 shadow-2xl ring-1 ring-line">
@@ -2823,22 +2832,20 @@ export default function TableView({
             </span>
           )}
         </span>
-        {table.sourceType === "demo" && <span className="tag-beta" title="Sample data — the rows in this table are examples, and results marked SAMPLE are simulated, not real lookups.">Sample data</span>}
-        {isSandboxCopy && <span className="tag-beta">SANDBOX</span>}
         <span className="ml-auto flex min-w-0 flex-wrap justify-end gap-2">
           {isSandboxCopy ? (
             <>
               <button onClick={openReview} className="rounded-md border border-line bg-white px-2.5 py-1 text-xs font-medium hover:bg-[#f7f7f5]">Review changes</button>
               <button onClick={publishSandbox} disabled={sandboxBusy} className="rounded-md bg-accent px-2.5 py-1 text-xs font-medium text-white hover:bg-accent-dark disabled:opacity-50">Publish</button>
-              <button onClick={exitSandbox} disabled={sandboxBusy} className="rounded-md border border-line bg-white px-2.5 py-1 text-xs font-medium hover:bg-[#f7f7f5]">Exit Sandbox</button>
+              <button onClick={exitSandbox} disabled={sandboxBusy} className="rounded-md border border-line bg-white px-2.5 py-1 text-xs font-medium hover:bg-[#f7f7f5]">Discard test copy</button>
             </>
           ) : (
             <button
               onClick={requestSandbox}
-              title="Work on a sandbox copy of this table - the full table is not touched until you publish"
+              title="Work on a test copy of this table — the full table is not touched until you publish"
               className="rounded-md border border-line bg-white px-2.5 py-1 text-xs font-medium hover:bg-[#f7f7f5]"
             >
-              Sandbox Mode
+              Test copy
             </button>
           )}
           {!isSandboxCopy && (
@@ -2876,7 +2883,7 @@ export default function TableView({
             title={`Add columns to this table — paid columns run from ${pricePerRowText(toolsMinPaid)}; Write with AI is free`}
             className="rounded-md bg-accent px-2.5 py-1 text-xs font-medium text-white hover:bg-accent-dark"
           >
-            {columns.length === 0 ? `Add a column · from ${fmtCredits(toolsMinPaid)} credits/row` : `Tools · from ${fmtCredits(toolsMinPaid)} credits/row`}
+            + Add column
           </button>
         </span>
       </div>
@@ -2931,7 +2938,7 @@ export default function TableView({
                 </span>
               </label>
               {isSandboxCopy && (
-                <span className="block px-3 py-2 text-xs text-ink-soft">Sandbox copies don&apos;t run automatically — runs here are free tests.</span>
+                <span className="block px-3 py-2 text-xs text-ink-soft">Test copies don&apos;t run automatically — runs here are free.</span>
               )}
             </span>
           )}
@@ -3126,14 +3133,9 @@ export default function TableView({
           simulated result; it names the simulation plainly so a
           "Sample" pill or an "Invalid" that never happened is never
           read as a real outcome. */}
-      {hasDemoResult && (
-        <div className="mt-3 rounded-lg border border-[#d9a514] bg-[#fdf3d7] px-3 py-2 text-xs text-ink">
-          <span className="font-semibold">Sample results:</span> results marked SAMPLE are simulated examples, not real lookups — no supplier was called and no address was checked. Connect a supplier account in Admin → Vendors for live results.
-        </div>
-      )}
       {lastRun && (
         <div className="mt-3 flex flex-wrap items-center gap-x-2 rounded-lg border border-line bg-[#f9f8f6] px-3 py-2 text-xs text-ink-soft">
-          <span className="font-semibold text-ink">Last run{lastRun.sandbox ? " (sandbox)" : ""} — {lastRun.label}:</span>
+          <span className="font-semibold text-ink">Last run — {lastRun.label}:</span>
           <span>found {lastRun.found} of {lastRun.total}{lastRun.invalid > 0 ? ` · invalid ${lastRun.invalid}` : ""} · not found {lastRun.total - lastRun.found - lastRun.invalid} · charged {fmtCredits(lastRun.charged)} {creditWord(lastRun.charged)}</span>
         </div>
       )}
@@ -3170,7 +3172,7 @@ export default function TableView({
         <table className="w-full min-w-[900px] text-[13px]">
           <thead>
             <tr className="border-b border-line text-left">
-              <th className="w-10 px-3 py-2 text-xs text-ink-soft">%</th>
+              <th className="w-10 px-3 py-2" aria-label="Row"></th>
               <th className="w-10 px-2 py-2"></th>
               {visibleCols.map((c) => (
                 <th key={c.id} className={`relative px-3 py-2 ${colMenuId === c.id ? "bg-[#efede8]" : ""}`}>
@@ -3192,19 +3194,23 @@ export default function TableView({
                       <button
                         data-popover="colmenu"
                         onClick={() => { setMenuState(null); setRowMenuId(null); setColVisOpen(false); setFilterOpen(false); setSearchOpen(false); setRunSubmenuFor(null); setColMenuId((m) => (m === c.id ? null : c.id)); }}
-                        title={`${c.label} - column menu`}
-                        className="truncate text-left text-[13px] font-medium text-ink-soft hover:text-ink"
+                        title={[
+                          c.label,
+                          c.kind === "action" ? pricePerRowText(ACTIONS[c.col!.actionKey as ActionKey]?.credits ?? 0) : "",
+                          (() => { const st = colStatuses.get(c.id); return st ? (st.state === "full" ? "all rows filled" : `${st.pct}% filled`) : ""; })(),
+                        ].filter(Boolean).join(" · ")}
+                        className="truncate text-left text-[13px] font-semibold text-ink"
                       >
-                        {colState.pinned.includes(c.id) ? "📌 " : ""}{c.label}
-                        {c.kind === "action" ? ` · ${priceText(ACTIONS[c.col!.actionKey as ActionKey]?.credits ?? 0)}` : ""}
+                        {colState.pinned.includes(c.id) ? "📌 " : ""}{c.kind === "action" ? c.label : c.label.charAt(0).toUpperCase() + c.label.slice(1)}
                       </button>
                       {c.kind === "action" && (
                         <button
                           onClick={() => requestRun(c.col!)}
                           disabled={runningCol === c.col!.id}
                           title={`Run column · ${pricePerRowText(ACTIONS[c.col!.actionKey as ActionKey]?.credits ?? 0)} · ${runScopeLabel}`}
-                          className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-accent text-[10px] text-white disabled:opacity-50"
-                        >▶</button>
+                          aria-label={`Run ${c.label}`}
+                          className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-accent text-white hover:bg-accent-dark disabled:opacity-50"
+                        ><PlayIcon /></button>
                       )}
                     </span>
                   )}
@@ -3263,7 +3269,7 @@ export default function TableView({
                                   : runSubEst.pending === 0
                                     ? `The first ${Math.min(parseInt(runFirstN, 10) || 0, displayRows.length)} rows already have results — nothing to run.`
                                     : sandbox
-                                      ? `${runSubEst.pending} to run · Sandbox — free.`
+                                      ? `${runSubEst.pending} to run · free on a test copy.`
                                       : (ACTIONS[c.col!.actionKey as ActionKey]?.credits ?? 0) === 0
                                         ? `${runSubEst.pending} to run · Free — no credits charged.`
                                         : `${runSubEst.pending} to run · up to ${fmtCredits(runSubEst.est)} ${creditWord(runSubEst.est)}`}
@@ -3303,43 +3309,8 @@ export default function TableView({
                 >+</button>
               </th>
             </tr>
-            {/* LAND-26: per-column status row — Clay table-view.jpg shows
-                "✓ Up to date" / "0%" / "✓" under each header. Ours states
-                the same truth per column from colStatuses: full = "✓ Up
-                to date", partial = the filled %, an action column with
-                no results yet = "Not run", an empty base column = "0%". */}
-            <tr className="border-b border-line text-left">
-              <th className="px-3 py-1"></th>
-              <th className="px-2 py-1"></th>
-              {visibleCols.map((c) => {
-                const s = colStatuses.get(c.id);
-                return (
-                  <th key={c.id} data-status-for={c.id} className="px-3 py-1 text-[11px] font-normal text-ink-soft">
-                    {!s ? "" : s.state === "full" ? (
-                      <span className="whitespace-nowrap"><span className="font-semibold text-accent">✓</span> Up to date</span>
-                    ) : s.state === "none" && c.kind === "action" ? (
-                      "Not run"
-                    ) : (
-                      `${s.pct}%`
-                    )}
-                  </th>
-                );
-              })}
-              <th className="w-12 px-2 py-1"></th>
-            </tr>
           </thead>
           <tbody>
-            {/* Group header row - Clay shot 02 */}
-            <tr className="border-b border-line bg-white">
-              <td colSpan={visibleCols.length + 3} className="px-3 py-2">
-                <span className="flex items-center gap-2 text-xs">
-                  <span className="font-semibold text-accent">✓ Up to date</span>
-                  <span className="rounded-md bg-[#efede8] px-2 py-0.5 font-medium">{rows.length} rows</span>
-                  <span className="text-ink-soft">Source: {table.sourceType === "demo" ? "Sample data" : table.sourceType}</span>
-                  {sandbox && <span className="tag-beta">SANDBOX MODE</span>}
-                </span>
-              </td>
-            </tr>
             {displayRows.length === 0 && (
               <tr><td colSpan={visibleCols.length + 3} className="py-16 text-center text-ink-soft">
                 {rows.length === 0 ? "No rows yet" : "No results"}
@@ -3404,12 +3375,12 @@ export default function TableView({
                         onClick={c.col!.actionKey === "ai_write" && r.data[`col_${c.col!.id}`] ? () => setCellDetail({ rowId: r.id, colId: c.col!.id }) : undefined}
                         title={c.col!.actionKey === "ai_write" && r.data[`col_${c.col!.id}`] ? "View the full text" : undefined}
                         className={`whitespace-nowrap px-3 py-1.5 ${c.col!.actionKey === "ai_write" && r.data[`col_${c.col!.id}`] ? "cursor-pointer" : ""}`}>
-                        {needsRun ? (
+                        {needsRun && !((runningCell?.col === c.col!.id && runningCell?.row === r.id) || (aiJob?.colId === c.col!.id && !r.data[`col_${c.col!.id}`])) ? (
                           <button
                             onClick={() => void requestRunCell(c.col!, r)}
                             title={`Run this cell · ${pricePerRowText(ACTIONS[c.col!.actionKey as ActionKey]?.credits ?? 0)}`}
-                            className="cursor-pointer rounded-md hover:ring-1 hover:ring-accent"
-                          >{pill}</button>
+                            className="invisible inline-flex h-6 items-center gap-1 rounded-md border border-line bg-white px-2 text-xs font-medium text-ink hover:bg-[#f4f4f2] focus:visible group-hover:visible"
+                          ><PlayIcon className="h-2.5 w-2.5" />Run</button>
                         ) : pill}
                       </td>
                     );
@@ -3441,12 +3412,7 @@ export default function TableView({
                           sits in the far-right action column — off-screen at
                           1600px. The first cell carries a SAMPLE tag too, so
                           the marker is visible without horizontal scrolling. */}
-                      <span className="flex items-center gap-1.5">
-                        <span className="min-w-0 truncate">{text}</span>
-                        {table.sourceType === "demo" && c.id === visibleCols[0]?.id && (
-                          <span className="tag-beta shrink-0" title="Sample result — a simulated example, not a real lookup. No supplier was called.">SAMPLE</span>
-                        )}
-                      </span>
+                      <span className="block min-w-0 truncate">{text}</span>
                     </td>
                   );
                 })}
@@ -3480,7 +3446,7 @@ export default function TableView({
           </button>
           <span className="relative" data-popover="switch">
             <button onClick={() => { setBottomTab("table"); toggleMenu("switch"); }} className={`rounded-md px-3 py-1.5 font-medium ${bottomTab === "table" ? "bg-ink text-white" : "border border-line bg-white"}`}>
-              {table.name} ▾
+              {tableDisplayName(table.name)} ▾
             </button>
             {switchOpen && (
               <span className="absolute bottom-10 left-0 z-50 block w-64 rounded-3xl bg-white p-2 shadow-2xl ring-1 ring-line">
@@ -3488,7 +3454,7 @@ export default function TableView({
                 {tablesList.map((t) => (
                   <Link key={t.id} href={`/app/tables/${t.id}`} onClick={() => setMenuState(null)}
                     className={`block rounded-md px-3 py-2 text-sm hover:bg-cream ${t.id === table.id ? "font-semibold" : ""}`}>
-                    {t.name}{t.id === table.id ? " · current" : ""}
+                    {tableDisplayName(t.name)}{t.id === table.id ? " · current" : ""}
                   </Link>
                 ))}
               </span>
@@ -3500,7 +3466,7 @@ export default function TableView({
           {/* AUD-316: Clay's footer reads "0% of table completed" (one percentage,
               no bar — clay2/table/table-view.jpg); the counts wording + progress
               bar were ours, not Clay's. pct is 0 when there are no columns. */}
-          <span className="text-ink-soft">{pct}% of table completed</span>
+          {columns.length > 0 && <span>{pct}% of table completed</span>}
           <button
             onClick={() => { stopRef.current = true; push("Stopped", "The column run will stop after the current row."); }}
             disabled={!runningCol}
@@ -3530,7 +3496,7 @@ export default function TableView({
                 )}
                 {!isSandboxCopy && (
                   <button onClick={() => { setMenuState(null); requestSandbox(); }} className="block w-full rounded-md px-3 py-2 text-left text-sm hover:bg-cream">
-                    Sandbox Mode
+                    Test copy
                   </button>
                 )}
                 <button onClick={requestDeleteTable} className="block w-full rounded-md px-3 py-2 text-left text-sm text-[#b3261e] hover:bg-cream">Delete table</button>
@@ -3610,8 +3576,8 @@ export default function TableView({
         <div className="fixed inset-0 z-[80] flex items-center justify-center p-4">
           <div className="absolute inset-0 bg-ink/40" onClick={() => setSandboxWelcome(false)} />
           <div className="relative w-full max-w-lg rounded-2xl bg-white p-6 shadow-2xl">
-            <div className="text-base font-semibold">Welcome to sandbox mode</div>
-            <p className="mt-1 text-sm text-ink-soft">Safely test on a sample set of your data in sandbox mode!</p>
+            <div className="text-base font-semibold">Make a test copy</div>
+            <p className="mt-1 text-sm text-ink-soft">Try changes on a copy of this table first. The full table is not touched until you publish.</p>
             <ol className="mt-4 list-decimal space-y-2.5 pl-5 text-sm">
               <li><b>Customize</b> which rows to test by selecting individual rows from the “All data” tab.</li>
               <li><b>Build</b> your workflow on your test data without impacting your full table.</li>
@@ -3620,7 +3586,7 @@ export default function TableView({
             </ol>
             <div className="mt-5 flex items-center gap-2">
               <button onClick={enterSandbox} disabled={sandboxBusy} className="rounded-md bg-accent px-4 py-2 font-medium text-white hover:bg-accent-dark disabled:opacity-50">
-                {sandboxBusy ? "Creating your sandbox…" : "Continue"}
+                {sandboxBusy ? "Making the copy…" : "Continue"}
               </button>
               <button onClick={() => setSandboxWelcome(false)} className="rounded-md border border-line bg-white px-4 py-2 font-medium">Cancel</button>
             </div>
@@ -3634,12 +3600,12 @@ export default function TableView({
           <div className="absolute inset-0 bg-ink/40" onClick={() => setReviewOpen(false)} />
           <div className="relative max-h-[85vh] w-full max-w-lg overflow-y-auto rounded-2xl bg-white p-6 shadow-2xl">
             <div className="text-base font-semibold">Review changes</div>
-            <p className="mt-1 text-sm text-ink-soft">Differences between this sandbox copy and the full table. Publishing replaces the full table&apos;s rows with the sandbox rows.</p>
+            <p className="mt-1 text-sm text-ink-soft">Differences between this test copy and the full table. Publishing replaces the full table&apos;s rows with the test copy&apos;s rows.</p>
             <div className="mt-4">
               {reviewChanges === null ? (
                 <LoadingLine />
               ) : reviewChanges.length === 0 ? (
-                <div className="py-8 text-center text-sm text-ink-soft">No changes yet - edit the sandbox copy and they will show up here.</div>
+                <div className="py-8 text-center text-sm text-ink-soft">No changes yet — edit the test copy and they will show up here.</div>
               ) : (
                 <ul className="space-y-1.5 text-sm">
                   {reviewChanges.map((ch, i) => (
@@ -3975,7 +3941,7 @@ export default function TableView({
                     )}
                     {sandbox && (
                       <div className="mt-3 rounded-lg border border-[#d9a514] bg-[#fdf3d7] px-3.5 py-2.5 text-sm">
-                        SANDBOX MODE is on - this run is free, bypasses the cache, and results are marked SANDBOX.
+                        This is a test copy — this run is free.
                       </div>
                     )}
                     {overBalance && (
@@ -4037,7 +4003,7 @@ export default function TableView({
                   )}
                   {sandbox && (
                     <div className="mt-3 rounded-lg border border-[#d9a514] bg-[#fdf3d7] px-3.5 py-2.5 text-sm">
-                      SANDBOX MODE is on - this run is free, bypasses the cache, and results are marked SANDBOX.
+                      This is a test copy — this run is free.
                     </div>
                   )}
                   {runConfirm.col.actionKey === "ai_write" && !sandbox && (

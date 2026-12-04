@@ -267,9 +267,6 @@ export default function FindForm({ kind, variant = "standard", rerunTableId, fro
   // Target companies radio (AUD-238): Currently work at (default) /
   // Previously worked at / Currently or previously worked at.
   const [targetMode, setTargetMode] = useState<Tenure>("current");
-  // Provider combobox (AUD-231): only "Clay" in this workspace; more
-  // appear when providers connect (no provider surface exists yet).
-  const [provider, setProvider] = useState("Clay");
   // Excluded people "+ Add" input (AUD-239): opened by the button inside
   // the collapsible row; the comma-separated value still excludes.
   const [excludedAddOpen, setExcludedAddOpen] = useState(false);
@@ -2630,13 +2627,7 @@ export default function FindForm({ kind, variant = "standard", rerunTableId, fro
               {/* Criteria editor mode (AUD-138, people only — Clay's menu has
                   exactly Filters / Query; the companies modes were not
                   captured, so no dropdown is guessed there). */}
-              {kind === "people" && (
-                <Menu id="editor-mode" openId={openMenu} onToggle={toggleMenu}
-                  button={<><span title="Criteria editor mode">{editorMode === "filters" ? "Filters" : "Query"}</span> ▾</>}>
-                  <MenuItem label="Filters" onClick={() => { setEditorMode("filters"); setOpenMenu(null); }} />
-                  <MenuItem label="Query" onClick={() => { setEditorMode("query"); setOpenMenu(null); }} />
-                </Menu>
-              )}
+
             </div>
             {criteriaBodyOpen && kind === "people" && editorMode === "query" ? (
               <>
@@ -2710,30 +2701,22 @@ export default function FindForm({ kind, variant = "standard", rerunTableId, fro
             )}
             {kind === "people" && (
               <>
-                {/* Provider combobox (AUD-231, Clay field-map): only "Clay"
-                    in this workspace ("Clay's database of people and
-                    companies", Recommended); more appear when providers
-                    connect. */}
-                <div className="mt-3">
-                  <span className="text-sm font-medium">Provider</span>
-                  <div className="mt-1">
-                    <Menu id="provider" openId={openMenu} onToggle={toggleMenu} wide
-                      button={<><span>{provider}</span><span className="rounded bg-[#e8f5e9] px-1.5 py-0.5 text-[11px] font-semibold text-[#1a7f37]">Recommended</span> ▾</>}>
-                      <button type="button" role="menuitem" onClick={() => { setProvider("Clay"); setOpenMenu(null); }}
-                        className="block w-full px-3 py-2 text-left hover:bg-[#f9f8f6]">
-                        <span className="flex items-center gap-2 font-medium">Clay <span className="rounded bg-[#e8f5e9] px-1.5 py-0.5 text-[11px] font-semibold text-[#1a7f37]">Recommended</span></span>
-                        <span className="mt-0.5 block text-xs text-ink-soft">Clay's database of people and companies</span>
-                      </button>
-                    </Menu>
+                {/* Same "Suggested filters" block as Find Companies. Which
+                    data source answers a search is never shown here. */}
+                <div className="mt-3.5 flex items-center justify-between">
+                  <span className="text-xs font-medium text-ink-soft">Suggested filters</span>
+                  <button type="button" onClick={() => setSuggestedHidden((v) => !v)} className="text-xs font-medium text-ink-soft hover:text-ink">
+                    {suggestedHidden ? "Show" : "Hide"}
+                  </button>
+                </div>
+                {!suggestedHidden && (
+                  <div className="mt-2 flex flex-wrap gap-1.5">
+                    <QuickChip label="Job title" target="title" onAdd={() => addChipRow("title")} />
+                    <QuickChip label="Seniority" target="seniority" onAdd={() => addChipRow("seniority")} />
+                    <QuickChip label="Country" target="country" icon="country" onAdd={() => addChipRow("country")} />
+                    <QuickChip label="Industry" target="industry" icon="industry" onAdd={() => addChipRow("industry")} />
                   </div>
-                </div>
-                <div className="mt-3.5 text-xs font-medium text-ink-soft">Quick filters</div>
-                <div className="mt-2 flex flex-wrap gap-1.5">
-                  <QuickChip label="Job title" target="title" onAdd={() => addChipRow("title")} />
-                  <QuickChip label="Seniority" target="seniority" onAdd={() => addChipRow("seniority")} />
-                  <QuickChip label="Country" target="country" onAdd={() => addChipRow("country")} />
-                  <QuickChip label="Company: Industry" target="industry" icon="industry" onAdd={() => addChipRow("industry")} />
-                </div>
+                )}
               </>
             )}
 
@@ -3277,7 +3260,7 @@ export default function FindForm({ kind, variant = "standard", rerunTableId, fro
                     <tr key={i} className="border-b border-line/60 hover:bg-[#f9f8f6]">
                       <td className="whitespace-nowrap px-3 py-2 text-ink-soft">{i + 1}</td>
                       <td className="max-w-[220px] truncate whitespace-nowrap px-3 py-2 font-medium">{r.company}{storeOwned?.[i] && (<span className="ml-2 rounded border border-line bg-[#f9f8f6] px-1.5 py-0.5 align-middle text-[11px] font-medium text-ink-soft">In {shelfNoun}</span>)}</td>
-                      <td className="max-w-[260px] truncate whitespace-nowrap px-3 py-2 text-ink-soft">{r.description}</td>
+                      <td className="max-w-[260px] truncate whitespace-nowrap px-3 py-2">{r.description}</td>
                       <td className="max-w-[180px] truncate whitespace-nowrap px-3 py-2">{r.industry}</td>
                       <td className="max-w-[120px] truncate whitespace-nowrap px-3 py-2">{r.size} employees</td>
                       <td className="max-w-[160px] truncate whitespace-nowrap px-3 py-2">{r.type}</td>

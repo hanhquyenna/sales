@@ -4,6 +4,7 @@ import { EmptyLine } from "@/components/ui/EmptyState";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useToasts } from "./Toasts";
+import { tableDisplayName } from "@/lib/table-name";
 
 export interface FileRow {
   id: string; name: string; sourceType: string; favorite: boolean;
@@ -499,7 +500,7 @@ export default function HomeFiles({ firstName, files, folders, showCreditStrip, 
         <div className="mt-4 flex flex-wrap items-center gap-3 rounded-lg border border-line bg-white p-4 dark:bg-[#222221] dark:border-[#2c2c2b]">
           <div className="min-w-0 flex-1">
             <div className="text-xs font-semibold uppercase tracking-wide text-ink-soft dark:text-[#a3a29b]">Continue where you left off</div>
-            <div className="mt-1 truncate font-bold">{localFiles[0].name}</div>
+            <div className="mt-1 truncate font-bold">{tableDisplayName(localFiles[0].name)}</div>
             <div className="text-sm text-ink-soft dark:text-[#a3a29b]">Last opened {localFiles[0].updated} · {localFiles[0].rows} {localFiles[0].rows === 1 ? "row" : "rows"}</div>
           </div>
           <Link href={`/app/tables/${localFiles[0].id}`} className="btn-app btn-app-primary shrink-0">Open table</Link>
@@ -901,7 +902,7 @@ export default function HomeFiles({ firstName, files, folders, showCreditStrip, 
                   <td className="px-5 py-2">
                     <Link href={`/app/tables/${t.id}`} className="font-medium hover:underline">
                       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} className="mr-1.5 inline h-4 w-4 align-[-2px] text-ink-soft dark:text-[#a3a29b]" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M3 10h18M9 10v10M15 10v10" /></svg>
-                      {t.name}
+                      {tableDisplayName(t.name)}
                     </Link>
                     {t.sourceType === "demo" && <span className="tag-beta ml-2">Sample</span>}
                     <span className="ml-2 text-xs text-ink-soft dark:text-[#a3a29b]">{t.rows} rows</span>

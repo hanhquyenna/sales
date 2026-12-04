@@ -48,7 +48,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
       const t = await tx.dataTable.create({
         data: {
           workspaceId: ctx.workspace.id,
-          name: `${table.name} (Sandbox)`,
+          name: `${table.name} (test copy)`,
           sourceType: table.sourceType,
           filters: table.filters,
           columnState: table.columnState,

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { creditWord, fmtCredits } from "@/lib/pricing";
 import { useToasts } from "./Toasts";
+import { tableDisplayName } from "@/lib/table-name";
 
 // LAND-30: the workbook Overview as a flow canvas (Clay parity; the
 // independent audit's P1 "Workflow overview as a flow"). Clay draws
@@ -371,7 +372,7 @@ export default function FlowCanvas({ currentTableId, onBackToTable }: { currentT
                       <div className="flex items-center gap-2">
                         <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded bg-[#e8f1fd]"><TableGlyph /></span>
                         <span className="min-w-0">
-                          <span className="block truncate text-[13px] font-semibold leading-tight">{t.name}</span>
+                          <span className="block truncate text-[13px] font-semibold leading-tight">{tableDisplayName(t.name)}</span>
                           <span className="block text-[11px] leading-tight text-ink-soft">{t.kind === "company" ? "Company table" : t.kind === "person" ? "Person table" : "Table"}</span>
                         </span>
                       </div>
@@ -418,7 +419,7 @@ export default function FlowCanvas({ currentTableId, onBackToTable }: { currentT
               {data.tables.map((t) => (
                 <button key={t.id} onClick={() => setSelectedId(t.id)} className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm hover:bg-cream">
                   <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded bg-[#e8f1fd]"><TableGlyph /></span>
-                  <span className="min-w-0 flex-1 truncate">{t.name}</span>
+                  <span className="min-w-0 flex-1 truncate">{tableDisplayName(t.name)}</span>
                   <span className="text-xs text-ink-soft">{t.rows} rows</span>
                 </button>
               ))}
@@ -480,7 +481,7 @@ function TablePanel({ table, tables, isCurrent, onBackToTable, onSelect, onPatch
       <div className="flex items-start gap-2">
         <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded bg-[#e8f1fd]"><TableGlyph /></span>
         <div className="min-w-0 flex-1">
-          <div className="truncate text-sm font-bold" title={table.name}>{table.name}</div>
+          <div className="truncate text-sm font-bold" title={table.name}>{tableDisplayName(table.name)}</div>
           <div className="text-[11px] text-ink-soft">{table.kind === "company" ? "Company table" : table.kind === "person" ? "Person table" : "Table"}</div>
         </div>
       </div>
