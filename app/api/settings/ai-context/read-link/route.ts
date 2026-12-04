@@ -28,10 +28,13 @@ export async function POST(req: Request) {
   ) {
     return NextResponse.json({ error: "That link can't be read." }, { status: 400 });
   }
-  // Profile sites rate-limit now and then; one short retry.
+  // linkedin.com without "www" answers with a browser check; the www
+  // address serves the public page.
+  if (host === "linkedin.com") url.hostname = "www.linkedin.com";
+  // Profile sites rate-limit now and then; a few short retries.
   let signals = await fetchWebsiteSignals(url.toString());
-  if (!signals.reachable) {
-    await new Promise((r) => setTimeout(r, 1500));
+  for (let attempt = 1; attempt <= 3 && !signals.reachable; attempt++) {
+    await new Promise((r) => setTimeout(r, 1200 * attempt));
     signals = await fetchWebsiteSignals(url.toString());
   }
   const name = `${signals.domain}${url.pathname !== "/" ? url.pathname.replace(/\/$/, "") : ""}`.slice(0, 120);
@@ -40,7 +43,8 @@ export async function POST(req: Request) {
     .filter(Boolean);
   // A login wall reads as "Sign in" / "Join LinkedIn" with no real text.
   const text = Array.from(new Set(parts)).join("\n").slice(0, 8000);
-  const wall = /sign ?in|log ?in|join linkedin|authwall|create an account/i.test(signals.title) && text.length < 400;
+  const wall = (/sign ?in|log ?in|join linkedin|authwall|create an account/i.test(signals.title) && text.length < 400)
+    || /checking your browser|captcha|access denied|just a moment/i.test(signals.title);
   if (!signals.reachable || wall || text.length < 60) {
     return NextResponse.json({ name, url: url.toString(), readable: false });
   }

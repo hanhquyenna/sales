@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { CLAY_BLUE, inputCls } from "./controls";
 import { useToasts } from "../Toasts";
@@ -184,6 +184,21 @@ function sectionLabel(title: string): string {
 // Links to public profiles are read as extra pages; the first plain
 // website link becomes the company website.
 const PROFILE_HOSTS = /(^|\.)(linkedin\.com|crunchbase\.com|g2\.com|capterra\.com|producthunt\.com|twitter\.com|x\.com|facebook\.com|instagram\.com|youtube\.com|medium\.com|substack\.com|notion\.site|docs\.google\.com)$/i;
+// "https://www.linkedin.com/company/acme/" -> "linkedin.com/company/acme"
+function linkName(v: string): string {
+  try {
+    const u = new URL(/^https?:\/\//i.test(v) ? v : `https://${v}`);
+    return `${u.hostname.replace(/^www\./, "")}${u.pathname !== "/" ? u.pathname.replace(/\/$/, "") : ""}`.slice(0, 120);
+  } catch { return v; }
+}
+function isLinkedIn(v: string): boolean {
+  return /(^|\.)linkedin\.com/i.test(linkName(v));
+}
+// The saved link rows fill the LinkedIn / other-page fields on load.
+function linkFieldValue(rows: { name: string; type: string }[], linkedin: boolean): string {
+  const row = rows.find((r) => r.type === "link" && isLinkedIn(r.name) === linkedin);
+  return row ? `https://${row.name}` : "";
+}
 function looksLikeLink(v: string): boolean {
   return !/\s/.test(v) && /^(https?:\/\/)?[a-z0-9-]+(\.[a-z0-9-]+)+(:\d+)?(\/\S*)?$/i.test(v);
 }
@@ -271,9 +286,12 @@ export default function AiContextForm({ website, context, files, sections: secti
   const [stepIdx, setStepIdx] = useState(0);
   const [draftNote, setDraftNote] = useState("");
   // The one paste box: a link or a few lines of text.
-  const [linkInput, setLinkInput] = useState("");
+  const [webIn, setWebIn] = useState(website);
+  const [liIn, setLiIn] = useState(() => linkFieldValue(parseFiles(files), true));
+  const [otherIn, setOtherIn] = useState(() => linkFieldValue(parseFiles(files), false));
   const [linkBusy, setLinkBusy] = useState(false);
-  const [linkNote, setLinkNote] = useState<string | null>(null);
+  const [sourcesOpen, setSourcesOpen] = useState(false);
+  const [rowNote, setRowNote] = useState<Record<string, { ok: boolean; msg: string }>>({});
   const [dragging, setDragging] = useState(false);
   const [busy, setBusy] = useState(false);
   const [openMenu, setOpenMenu] = useState<string | null>(null);
@@ -484,7 +502,14 @@ export default function AiContextForm({ website, context, files, sections: secti
         if ((j.aiSources as SourcesState).used.companyJobId) setCompanyAvailable(null);
       }
       setCompanyPending(!!j.companyPending);
-      if (j.reachable === false && site_.trim()) setDraftNote(`We couldn't open ${domainOf(site_)}. Copy the text from your homepage and paste it above.`);
+      if (site_.trim()) {
+        setRowNote((prev) => ({
+          ...prev,
+          website: j.reachable === false
+            ? { ok: false, msg: `We couldn't open ${domainOf(site_)}. Copy the text from your homepage into "A few lines" below.` }
+            : { ok: true, msg: "Read" },
+        }));
+      }
       setPhase("filled");
       push("Filled in", "Check each part and change anything that's off.");
       // The draft writes the targeting fields server-side (T1–T5 from
@@ -501,49 +526,59 @@ export default function AiContextForm({ website, context, files, sections: secti
     }
   }
 
-  // One box takes anything: a website, a LinkedIn or other profile
-  // link, or a few lines of text. Each is read and the Hub refills.
-  async function fillFromBox() {
-    const v = linkInput.trim();
-    setLinkNote(null);
-    if (!v) { await runDraft(); return; }
-    if (!looksLikeLink(v)) {
-      const nextText = text.trim() ? `${text.trim()}\n\n${v}` : v;
-      setText(nextText);
-      setLinkInput("");
-      await runDraft({ text: nextText });
-      return;
-    }
-    const host = domainOf(v);
-    const isProfile = PROFILE_HOSTS.test(host);
-    if (!isProfile && (!site.trim() || domainOf(site) === host)) {
-      setSite(v);
-      setLinkInput("");
-      await runDraft({ site: v });
-      return;
-    }
-    setLinkBusy(true);
+  // Every source has its own field: website, LinkedIn page, any other
+  // page, files and a few lines of text. "Fill in" reads them all and
+  // refills the Hub; each field says whether it was read.
+  async function readLink(url: string): Promise<{ row?: AttachedFile; error?: string }> {
     try {
       const res = await fetch("/api/settings/ai-context/read-link", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ url: v }),
+        body: JSON.stringify({ url }),
       });
       const j = await res.json().catch(() => ({}));
-      if (!res.ok) { setLinkNote(j.error || "That link can't be read."); return; }
-      if (!j.readable) {
-        setLinkNote(`${host} didn't let us read that page. Copy the text from it and paste it here instead.`);
-        return;
-      }
-      const row: AttachedFile = { name: String(j.name || host), size: 0, type: "link", content: String(j.content) };
-      const next = [...attached.filter((a) => a.name !== row.name), row].slice(-MAX_FILES);
-      setAttached(next);
-      setLinkInput("");
-      await runDraft({ attached: next });
+      if (!res.ok) return { error: j.error || "That link can't be read." };
+      if (!j.readable) return { error: "blocked" };
+      return { row: { name: String(j.name || linkName(url)), size: 0, type: "link", content: String(j.content) } };
     } catch {
-      setLinkNote("That link can't be read right now. Try again.");
-    } finally {
-      setLinkBusy(false);
+      return { error: "That link can't be read right now. Try again." };
     }
+  }
+
+  async function fillFromBox() {
+    const web = webIn.trim();
+    const li = liIn.trim();
+    const other = otherIn.trim();
+    const notes: Record<string, { ok: boolean; msg: string }> = {};
+    if (web && !looksLikeLink(web)) notes.website = { ok: false, msg: "That doesn't look like a website. Try something like yourcompany.com" };
+    if (li && (!looksLikeLink(li) || !isLinkedIn(li))) notes.linkedin = { ok: false, msg: "Paste a LinkedIn link here, like linkedin.com/company/your-company" };
+    if (other && !looksLikeLink(other)) notes.other = { ok: false, msg: "That doesn't look like a link." };
+    if (Object.keys(notes).length) { setRowNote(notes); return; }
+
+    setLinkBusy(true);
+    setRowNote({});
+    // Files stay; link rows are rebuilt from what the two link fields
+    // hold now (a cleared field removes its page).
+    let next = attached.filter((a) => a.type !== "link");
+    for (const [key, val] of [["linkedin", li], ["other", other]] as const) {
+      if (!val) continue;
+      const existing = attached.find((a) => a.type === "link" && a.name === linkName(val));
+      if (existing?.content) { next.push(existing); notes[key] = { ok: true, msg: "Read" }; continue; }
+      const r = await readLink(val);
+      if (r.row) { next.push(r.row); notes[key] = { ok: true, msg: "Read" }; }
+      else notes[key] = {
+        ok: false,
+        msg: r.error === "blocked"
+          ? `${key === "linkedin" ? "LinkedIn" : domainOf(val)} didn't let us read this page. Copy its text into "A few lines" below.`
+          : r.error ?? "That link can't be read.",
+      };
+    }
+    next = next.slice(-MAX_FILES);
+    setLinkBusy(false);
+    setRowNote(notes);
+    if (Object.values(notes).some((n) => !n.ok)) setSourcesOpen(true);
+    setSite(web);
+    setAttached(next);
+    await runDraft({ site: web, attached: next, text });
   }
 
   // ---- Late-source offers ----
@@ -926,48 +961,70 @@ export default function AiContextForm({ website, context, files, sections: secti
   );
 
   const busyAny = busy || linkBusy;
-  const linkBox = (big: boolean) => (
-    <div>
-      <form onSubmit={(e) => { e.preventDefault(); fillFromBox(); }} className="flex gap-2">
-        <span className="relative block min-w-0 flex-1">
-          <svg viewBox="0 0 24 24" className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#1a1a1a] dark:text-white" fill="none" stroke="currentColor" strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1" /><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" /></svg>
-          <input
-            value={linkInput} onChange={(e) => { setLinkInput(e.target.value); setLinkNote(null); }}
-            placeholder={big ? "Paste your website or LinkedIn page" : "Paste a link or a few lines about your business"}
-            aria-label="Paste a link or text"
-            style={{ paddingLeft: 36 }}
-            className={`${inputCls} max-w-none ${big ? "h-11" : ""}`}
-          />
-        </span>
-        <button
-          type="submit" disabled={busyAny}
-          className={`shrink-0 rounded-lg px-4 text-sm font-medium text-white ${CLAY_BLUE} disabled:cursor-not-allowed disabled:opacity-50`}
-        >
-          {busyAny ? "Reading…" : big ? "Fill in for me" : "Fill in"}
-        </button>
-      </form>
-      {linkNote && <p className="mt-2 rounded-lg bg-[#fdf6e3] px-3 py-2 text-sm text-[#7a5b00] dark:bg-[#2e2410] dark:text-[#e8c96a]">{linkNote}</p>}
-      {draftNote && !linkNote && <p className="mt-2 rounded-lg bg-[#fdf6e3] px-3 py-2 text-sm text-[#7a5b00] dark:bg-[#2e2410] dark:text-[#e8c96a]">{draftNote}</p>}
-    </div>
-  );
-
-  // What the Hub was filled from, as removable chips.
-  const sourceChips: { key: string; label: string; bad?: boolean; onRemove?: () => void }[] = [];
-  if (site.trim()) sourceChips.push({ key: "site", label: domainOf(site), onRemove: () => clearSource("website") });
-  for (const f of attached) sourceChips.push({ key: `f:${f.name}:${f.size}`, label: f.name, bad: f.unreadable, onRemove: () => removeFile(f) });
-  if (text.trim()) sourceChips.push({ key: "notes", label: "Your notes", onRemove: () => clearSource("about") });
-  if (srcState.used.hubspot && hubspotConnected) sourceChips.push({ key: "hubspot", label: "HubSpot customers" });
-
-  const aboutField = (
-    <label className="mt-5 block">
-      <span className="text-sm font-medium">Or write a few lines</span>
-      <textarea
-        ref={aboutRef}
-        value={text} onChange={(e) => setText(e.target.value)} rows={4}
-        placeholder="What you sell and who buys it"
-        className="mt-1.5 w-full rounded-lg border border-[#d9d9d6] bg-white px-3 py-2 text-sm outline-none placeholder:text-[#8a8984] focus:border-[#0a7a44] focus:ring-2 focus:ring-[#0a7a44]/20 dark:border-[#3a3a38] dark:bg-[#1a1a19]"
+  const rowStatus = (key: string) => {
+    const n = rowNote[key];
+    if (!n) return null;
+    return n.ok
+      ? <span className="mt-1 block text-xs font-medium text-[#0a7a44]">✓ {n.msg}</span>
+      : <span className="mt-1 block rounded-md bg-[#fdf6e3] px-2 py-1 text-xs text-[#7a5b00] dark:bg-[#2e2410] dark:text-[#e8c96a]">{n.msg}</span>;
+  };
+  const sourceRow = (key: string, label: string, value: string, set: (v: string) => void, placeholder: string, icon: ReactNode) => (
+    <label className="block">
+      <span className="flex items-center gap-2 text-sm font-medium">{icon}{label}</span>
+      <input
+        value={value}
+        onChange={(e) => { set(e.target.value); setRowNote((prev) => { const n = { ...prev }; delete n[key]; return n; }); }}
+        placeholder={placeholder}
+        className={`${inputCls} mt-1.5 max-w-none`}
       />
+      {rowStatus(key)}
     </label>
+  );
+  const globeIcon = <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round"><circle cx="12" cy="12" r="9" /><path d="M3 12h18M12 3c2.5 2.6 3.9 5.7 3.9 9s-1.4 6.4-3.9 9c-2.5-2.6-3.9-5.7-3.9-9S9.5 5.6 12 3z" /></svg>;
+  const linkedinIcon = <svg viewBox="0 0 24 24" className="h-4 w-4 text-[#0a66c2]" fill="currentColor"><path d="M20.4 20.4h-3.6v-5.6c0-1.3 0-3-1.8-3s-2.1 1.4-2.1 2.9v5.7H9.3V9h3.4v1.6h.1c.5-.9 1.6-1.8 3.4-1.8 3.6 0 4.3 2.4 4.3 5.5v6.1zM5.3 7.4a2.1 2.1 0 1 1 0-4.2 2.1 2.1 0 0 1 0 4.2zM7.1 20.4H3.5V9h3.6v11.4zM22.2 0H1.8C.8 0 0 .8 0 1.7v20.6c0 .9.8 1.7 1.8 1.7h20.4c1 0 1.8-.8 1.8-1.7V1.7C24 .8 23.2 0 22.2 0z" /></svg>;
+  const linkIcon = <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1" /><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1" /></svg>;
+  const fileIcon = <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" /><path d="M14 2v6h6" /></svg>;
+  const penIcon = <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round"><path d="M12 20h9" /><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z" /></svg>;
+
+  const fileRows = attached.filter((a) => a.type !== "link");
+  const sourcesForm = (
+    <form onSubmit={(e) => { e.preventDefault(); fillFromBox(); }} className="space-y-4">
+      {sourceRow("website", "Website", webIn, setWebIn, "yourcompany.com", globeIcon)}
+      {sourceRow("linkedin", "LinkedIn company page", liIn, setLiIn, "linkedin.com/company/your-company", linkedinIcon)}
+      {sourceRow("other", "Any other page", otherIn, setOtherIn, "A product page, blog post, Crunchbase or G2 page", linkIcon)}
+      <div>
+        <span className="flex items-center gap-2 text-sm font-medium">{fileIcon}Pitch deck or document</span>
+        <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+          {fileRows.map((f) => (
+            <span key={`${f.name}-${f.size}`} className={`inline-flex h-8 max-w-[280px] items-center gap-1 rounded-lg border px-2.5 text-sm ${f.unreadable ? "border-[#f3c1bc] text-[#b42318]" : "border-[#d9d9d6] dark:border-[#3a3a38]"}`} title={f.unreadable ? "Couldn't read this" : f.name}>
+              <span className="truncate">{f.name}</span>
+              {f.unreadable && <span className="shrink-0 text-xs">· couldn&apos;t read</span>}
+              <button type="button" aria-label={`Remove ${f.name}`} onClick={() => removeFile(f)} className="rounded px-0.5 hover:text-red-600">×</button>
+            </span>
+          ))}
+          <button type="button" onClick={() => fileRef.current?.click()} className="inline-flex h-8 items-center rounded-lg border border-dashed border-[#d9d9d6] px-3 text-sm font-medium hover:border-[#0a7a44] dark:border-[#3a3a38]">
+            {fileRows.length ? "+ Add another" : "Upload PDF, PowerPoint or Word"}
+          </button>
+          <input ref={fileRef} type="file" accept={ACCEPT} multiple className="hidden" onChange={(e) => { const list = e.target.files ? Array.from(e.target.files) : []; e.target.value = ""; if (list.length) addFiles(list); }} />
+        </div>
+      </div>
+      <label className="block">
+        <span className="flex items-center gap-2 text-sm font-medium">{penIcon}A few lines</span>
+        <textarea
+          ref={aboutRef}
+          value={text} onChange={(e) => setText(e.target.value)} rows={3}
+          placeholder="What you sell, who buys it, where they are"
+          className="mt-1.5 w-full rounded-lg border border-[#d9d9d6] bg-white px-3 py-2 text-sm outline-none placeholder:text-[#8a8984] focus:border-[#0a7a44] focus:ring-2 focus:ring-[#0a7a44]/20 dark:border-[#3a3a38] dark:bg-[#1a1a19]"
+        />
+      </label>
+      {srcState.used.hubspot && hubspotConnected && <p className="text-sm">✓ Your HubSpot customers are used too.</p>}
+      <button
+        type="submit" disabled={busyAny}
+        className={`w-full rounded-lg px-4 py-2.5 text-sm font-medium text-white ${CLAY_BLUE} disabled:cursor-not-allowed disabled:opacity-50`}
+      >
+        {busyAny ? "Reading…" : "Fill in for me"}
+      </button>
+    </form>
   );
 
   // ---- Reading ----
@@ -1022,30 +1079,20 @@ export default function AiContextForm({ website, context, files, sections: secti
                 + Add section
               </button>
             </div>
-            <div className="mt-4 rounded-xl border border-[#e5e5e2] bg-white p-4 dark:border-[#2c2c2a] dark:bg-[#1a1a19]">
-              {linkBox(false)}
-              <div className="mt-3 flex flex-wrap items-center gap-1.5">
-                {sourceChips.map((c) => (
-                  <span key={c.key} className={`inline-flex h-7 max-w-[260px] items-center gap-1 rounded-full border px-2.5 text-xs font-medium ${c.bad ? "border-[#f3c1bc] text-[#b42318]" : "border-[#d9d9d6] dark:border-[#3a3a38]"}`} title={c.bad ? "Couldn't read this" : c.label}>
-                    <span className="truncate">{c.label}</span>
-                    {c.onRemove && (
-                      <button type="button" aria-label={`Remove ${c.label}`} onClick={c.onRemove} disabled={!!clearing} className="rounded px-0.5 hover:text-red-600">×</button>
-                    )}
-                  </span>
-                ))}
-                <button type="button" onClick={() => fileRef.current?.click()} className="inline-flex h-7 items-center rounded-full border border-dashed border-[#d9d9d6] px-2.5 text-xs font-medium hover:border-[#0a7a44] dark:border-[#3a3a38]">+ Upload a file</button>
-                <button type="button" onClick={() => setChatOpen(true)} className="inline-flex h-7 items-center rounded-full border border-dashed border-[#d9d9d6] px-2.5 text-xs font-medium hover:border-[#0a7a44] dark:border-[#3a3a38]">Ask for a change</button>
-                <input
-                  ref={fileRef} type="file" accept={ACCEPT} multiple className="hidden"
-                  onChange={async (e) => {
-                    const list = e.target.files ? Array.from(e.target.files) : [];
-                    e.target.value = "";
-                    if (!list.length) return;
-                    const next = await addFiles(list);
-                    await runDraft({ attached: next });
-                  }}
-                />
-              </div>
+            <details open={sourcesOpen} onToggle={(e) => setSourcesOpen((e.target as HTMLDetailsElement).open)} className="mt-4 rounded-xl border border-[#e5e5e2] bg-white dark:border-[#2c2c2a] dark:bg-[#1a1a19]">
+              <summary className="flex cursor-pointer items-center justify-between gap-3 px-4 py-3 text-sm">
+                <span className="font-semibold">Filled in from</span>
+                <span className="flex min-w-0 flex-1 flex-wrap gap-1.5">
+                  {([site.trim() && domainOf(site), ...attached.map((f) => f.name), text.trim() && "Your notes", srcState.used.hubspot && hubspotConnected && "HubSpot"].filter(Boolean) as string[]).map((label) => (
+                    <span key={label} className="max-w-[220px] truncate rounded-full border border-[#d9d9d6] px-2.5 py-0.5 text-xs font-medium dark:border-[#3a3a38]">{label}</span>
+                  ))}
+                </span>
+                <span className="shrink-0 font-medium text-[#0a7a44] underline">{sourcesOpen ? "Close" : "Add or change"}</span>
+              </summary>
+              <div className="border-t border-[#f0f0ed] px-4 py-4 dark:border-[#2c2c2a]">{sourcesForm}</div>
+            </details>
+            <div className="mt-2 flex justify-end">
+              <button type="button" onClick={() => setChatOpen(true)} className="text-sm font-medium underline">Ask for a change</button>
             </div>
             {showHubspotOffer && offerCard("hubspot", "Use your HubSpot customers?", "Pick what to update.")}
             {showCompanyOffer && companyAvailable && offerCard("company", `We found more about ${companyAvailable.domain}`, "Pick what to update.")}
@@ -1284,22 +1331,7 @@ export default function AiContextForm({ website, context, files, sections: secti
       <div className="rounded-xl border border-[#e5e5e2] bg-white px-6 py-7 dark:border-[#2c2c2a] dark:bg-[#1a1a19]">
         <h1 className="text-center text-[22px] font-semibold tracking-tight">Tell BeeBlast about your business</h1>
         <div className="mt-6">
-          {linkBox(true)}
-          <div className="mt-5 flex items-center gap-3 text-xs" aria-hidden="true">
-            <span className="h-px flex-1 bg-[#e5e5e2] dark:bg-[#2c2c2a]" />
-            <span>or</span>
-            <span className="h-px flex-1 bg-[#e5e5e2] dark:bg-[#2c2c2a]" />
-          </div>
-          {dropZone}
-          {aboutField}
-          {(attached.length > 0 || text.trim()) && (
-            <button
-              type="button" onClick={() => fillFromBox()} disabled={busyAny}
-              className={`mt-4 w-full rounded-lg px-4 py-2.5 text-sm font-medium text-white ${CLAY_BLUE} disabled:cursor-not-allowed disabled:opacity-50`}
-            >
-              {busyAny ? "Reading…" : "Fill in for me"}
-            </button>
-          )}
+          {sourcesForm}
           {firstRun ? (
             <button type="button" onClick={skipFirstRun} className="mt-3 w-full text-center text-sm font-medium underline">
               Skip for now
