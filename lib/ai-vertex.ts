@@ -47,6 +47,8 @@ export interface PlatformAi {
   available(): boolean;
   generateText(req: AiTextRequest): Promise<AiTextOutcome>;
   extractPdfText(bytes: Buffer): Promise<AiTextOutcome>;
+  // Conversations: audio in, JSON transcript out (see lib/conversations.ts).
+  transcribeAudio(bytes: Buffer, mimeType: string, prompt: string): Promise<AiTextOutcome>;
 }
 
 // ---------------------------------------------------------------------------
@@ -217,6 +219,19 @@ class VertexPlatformAi implements PlatformAi {
     return first.outcome;
   }
 
+  // Gemini hears audio natively: the recording goes inline (Vertex
+  // takes inline data up to ~20 MB) and the model writes the
+  // transcript as JSON in the shape the prompt asks for.
+  async transcribeAudio(bytes: Buffer, mimeType: string, prompt: string): Promise<AiTextOutcome> {
+    const { outcome } = await this.call(
+      [{ inlineData: { mimeType, data: bytes.toString("base64") } }, { text: prompt }],
+      "You are a careful transcriber of sales calls and meetings. You write exactly what was said, in order, and label who said it.",
+      8192,
+      0,
+    );
+    return outcome;
+  }
+
   // Gemini reads PDFs natively: the document goes inline and the
   // model returns its text in reading order.
   async extractPdfText(bytes: Buffer): Promise<AiTextOutcome> {
@@ -289,6 +304,23 @@ class DoublePlatformAi implements PlatformAi {
     return { kind: "hit", text, demo: true };
   }
 
+  // Deterministic stand-in transcript so the whole pipeline can be
+  // walked locally without Vertex.
+  async transcribeAudio(bytes: Buffer): Promise<AiTextOutcome> {
+    if (!bytes.length) return { kind: "error", message: "double_audio_empty" };
+    const lines = [
+      { t: 2, speaker: "Speaker 1", text: "Hi Owen, it's Sam from BeeBlast. Um, you're opening the Leeds depot in Q1, right?" },
+      { t: 8, speaker: "Speaker 2", text: "That's right, end of January if all goes well." },
+      { t: 14, speaker: "Speaker 1", text: "How do you find subcontractors for a new site today?" },
+      { t: 19, speaker: "Speaker 2", text: "We use two agencies, but they're, you know, slow to start and pricey." },
+      { t: 31, speaker: "Speaker 1", text: "Who signs off a new supplier on your side?" },
+      { t: 35, speaker: "Speaker 2", text: "Procurement does. I'd need them on the next call." },
+      { t: 44, speaker: "Speaker 1", text: "Would Thursday at ten work with procurement?" },
+      { t: 49, speaker: "Speaker 2", text: "Thursday at ten works." },
+    ];
+    return { kind: "hit", text: JSON.stringify({ durationSec: 55, lines }), demo: true };
+  }
+
   async generateText(req: AiTextRequest): Promise<AiTextOutcome> {
     const prompt = req.user;
     const wantsJson = /json/i.test(req.system) || /json/i.test(prompt);
@@ -355,6 +387,9 @@ class UnavailablePlatformAi implements PlatformAi {
     return { kind: "error", message: "ai_not_configured" };
   }
   async extractPdfText(): Promise<AiTextOutcome> {
+    return { kind: "error", message: "ai_not_configured" };
+  }
+  async transcribeAudio(): Promise<AiTextOutcome> {
     return { kind: "error", message: "ai_not_configured" };
   }
 }

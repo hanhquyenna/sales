@@ -107,6 +107,16 @@ model Workspace {
   icpConfig      String?
   // Call script (Calls page): JSON [{ id, question, answers[] }].
   callScript     String?
+  // Extra fit scores for teams and regions (Knowledge Hub > Fit score):
+  // JSON [{ id, name, usedBy, ...IcpConfig, caps }]. The first entry of
+  // icpConfig stays the default score everywhere.
+  icpScores      String?
+  // Script templates for Prepare script (Calls): JSON [{ id, name, parts[] }].
+  callTemplates  String?
+  // Conversations (lib/conversations.ts): JSON { recordCalls, pullMeetings,
+  // meetingBots, announce, announceText, autoNotes, autoSend, keepDays,
+  // listen: { owner, managers, team } }.
+  recordingSettings String?
   betaEnrolled   Boolean        @default(false)
   // Signup onboarding (AUD-126): Clay names the workspace and asks
   // segmentation questions before the app opens. Accounts created after
@@ -144,6 +154,7 @@ model Workspace {
   calendarConnections CalendarConnection[]
   callLogs      CallLog[]
   tasks         Task[]
+  conversations Conversation[]
 }
 
 // Workspace team membership. The workspace owner is always an Admin member
@@ -501,6 +512,60 @@ model CallLog {
   createdAt   DateTime  @default(now())
 
   @@index([workspaceId, calledAt])
+}
+
+// ---- Conversations (lib/conversations.ts) ----
+// One recorded conversation, whichever way it came in: a call made in
+// BeeBlast, a meeting pulled in after it ended, or an uploaded file.
+// Always the same steps: the raw recording + word-for-word transcript
+// are saved first (never changed), then a clean transcript, then AI
+// notes, then (on the user's press) values sent to the table.
+// status: saved | cleaning | notes_ready | failed
+// rawTranscript / cleanTranscript JSON: [{ t: seconds, speaker, text }]
+// notes JSON: { summary, needs[], objections[], whoDecides[], nextStep[],
+//   promises[], facts: [{ label, value }], stage?, followUp?: { title, dueAt } }
+model Conversation {
+  id              String    @id @default(cuid())
+  workspaceId     String
+  workspace       Workspace @relation(fields: [workspaceId], references: [id])
+  source          String // call | meeting | upload
+  title           String    @default("")
+  personName      String    @default("")
+  companyName     String    @default("")
+  tableId         String?
+  rowId           String?
+  orderId         String?
+  callLogId       String?
+  occurredAt      DateTime  @default(now())
+  durationSec     Int       @default(0)
+  status          String    @default("saved")
+  error           String    @default("")
+  speakers        String    @default("{}")
+  rawTranscript   String    @default("[]")
+  cleanTranscript String    @default("[]")
+  notes           String    @default("{}")
+  notesEditedAt   DateTime?
+  sentAt          DateTime?
+  audioMime       String    @default("")
+  audioBytes      Int       @default(0)
+  audioDeletedAt  DateTime?
+  createdBy       String    @default("")
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+  audio           ConversationAudio?
+
+  @@index([workspaceId, occurredAt])
+  @@index([workspaceId, personName])
+}
+
+// The raw audio, kept apart so lists never load it. Deleted after the
+// workspace's keep-for period; the transcript and notes stay.
+model ConversationAudio {
+  id             String       @id @default(cuid())
+  conversationId String       @unique
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  data           Bytes
+  createdAt      DateTime     @default(now())
 }
 
 // ---- Tasks (lib/tasks.ts) ----

@@ -32,7 +32,7 @@ type IconName =
   | "hub"
   | "calls"
   | "tasks"
-  | "bell";
+  | "bell" | "conversations";
 
 const ICON_PATHS: Record<IconName, React.ReactNode> = {
   home: (
@@ -78,6 +78,12 @@ const ICON_PATHS: Record<IconName, React.ReactNode> = {
   calls: (
     <>
       <path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2" />
+    </>
+  ),
+  conversations: (
+    <>
+      <rect x="9" y="3" width="6" height="11" rx="3" />
+      <path d="M5 11a7 7 0 0 0 14 0M12 18v3" />
     </>
   ),
   tasks: (
@@ -315,6 +321,7 @@ export default function AppShell({ data, children }: { data: ShellData; children
     { href: "/app/people", label: "People", icon: "people", active: pathname === "/app/people" },
     { href: "/app/orders", label: "Meetings", icon: "orders", active: pathname.startsWith("/app/orders") },
     { href: "/app/calls", label: "Calls", icon: "calls", active: pathname.startsWith("/app/calls") },
+    { href: "/app/conversations", label: "Conversations", icon: "conversations", active: pathname.startsWith("/app/conversations") },
     { href: "/app/tasks", label: "Tasks", icon: "tasks", active: pathname.startsWith("/app/tasks") },
     { href: "/app/knowledge-hub", label: "Knowledge Hub", icon: "hub", active: pathname.startsWith("/app/knowledge-hub") },
   ];
@@ -397,6 +404,7 @@ export default function AppShell({ data, children }: { data: ShellData; children
             <NavItem href="/app/people" label="People" icon="people" active={pathname === "/app/people"} />
             <NavItem href="/app/orders" label="Meetings" icon="orders" active={pathname.startsWith("/app/orders")} />
             <NavItem href="/app/calls" label="Calls" icon="calls" active={pathname.startsWith("/app/calls")} />
+            <NavItem href="/app/conversations" label="Conversations" icon="conversations" active={pathname.startsWith("/app/conversations")} />
             <NavItem href="/app/tasks" label="Tasks" icon="tasks" active={pathname.startsWith("/app/tasks")} />
             <NavItem href="/app/knowledge-hub" label="Knowledge Hub" icon="hub" active={pathname.startsWith("/app/knowledge-hub")} />
           </nav>
