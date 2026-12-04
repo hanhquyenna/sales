@@ -3376,11 +3376,16 @@ export default function TableView({
                         title={c.col!.actionKey === "ai_write" && r.data[`col_${c.col!.id}`] ? "View the full text" : undefined}
                         className={`whitespace-nowrap px-3 py-1.5 ${c.col!.actionKey === "ai_write" && r.data[`col_${c.col!.id}`] ? "cursor-pointer" : ""}`}>
                         {needsRun && !((runningCell?.col === c.col!.id && runningCell?.row === r.id) || (aiJob?.colId === c.col!.id && !r.data[`col_${c.col!.id}`])) ? (
-                          <button
-                            onClick={() => void requestRunCell(c.col!, r)}
-                            title={`Run this cell · ${pricePerRowText(ACTIONS[c.col!.actionKey as ActionKey]?.credits ?? 0)}`}
-                            className="invisible inline-flex h-6 items-center gap-1 rounded-md border border-line bg-white px-2 text-xs font-medium text-ink hover:bg-[#f4f4f2] focus:visible group-hover:visible"
-                          ><PlayIcon className="h-2.5 w-2.5" />Run</button>
+                          <span className="flex items-center gap-2">
+                            {/* A Not found / Failed result keeps its words;
+                                Run (again) appears beside it on hover. */}
+                            {r.data[`col_${c.col!.id}`] ? pill : null}
+                            <button
+                              onClick={() => void requestRunCell(c.col!, r)}
+                              title={`${r.data[`col_${c.col!.id}`] ? "Run this cell again" : "Run this cell"} · ${pricePerRowText(ACTIONS[c.col!.actionKey as ActionKey]?.credits ?? 0)}`}
+                              className="invisible inline-flex h-6 items-center gap-1 rounded-md border border-line bg-white px-2 text-xs font-medium text-ink hover:bg-[#f4f4f2] focus:visible group-hover:visible"
+                            ><PlayIcon className="h-2.5 w-2.5" />{r.data[`col_${c.col!.id}`] ? "Run again" : "Run"}</button>
+                          </span>
                         ) : pill}
                       </td>
                     );
