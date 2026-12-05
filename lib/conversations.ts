@@ -350,22 +350,33 @@ export async function sweepOldAudio(workspaceId: string, keepDays: number): Prom
 }
 
 /** What to remember before the next call: the latest notes for this person. */
-export async function beforeYouCall(workspaceId: string, personName: string, companyName = ""): Promise<{ lines: string[]; count: number; lastId: string | null }> {
-  if (!personName.trim()) return { lines: [], count: 0, lastId: null };
-  const convs = await prisma.conversation.findMany({
-    where: { workspaceId, personName, status: "notes_ready", ...(companyName ? { companyName } : {}) },
+export async function beforeYouCall(
+  workspaceId: string, personName: string, companyName = "", rowId = "",
+): Promise<{ lines: string[]; count: number; lastId: string | null; recent: Array<{ id: string; source: string; occurredAt: string; takeaway: string }> }> {
+  if (!personName.trim() && !rowId) return { lines: [], count: 0, lastId: null, recent: [] };
+  const who = [
+    ...(rowId ? [{ rowId }] : []),
+    ...(personName.trim() ? [{ personName, ...(companyName ? { companyName } : {}) }] : []),
+  ];
+  const all = await prisma.conversation.findMany({
+    where: { workspaceId, OR: who },
     orderBy: { occurredAt: "desc" },
-    take: 3,
-    select: { id: true, notes: true },
+    take: 10,
+    select: { id: true, notes: true, status: true, source: true, occurredAt: true },
   });
+  const ready = all.filter((c) => c.status === "notes_ready").slice(0, 3);
   const lines: string[] = [];
-  for (const c of convs) {
+  for (const c of ready) {
     const n = parseNotes(c.notes);
     for (const x of [...n.needs.slice(0, 1), ...n.objections.slice(0, 1), ...n.whoDecides.slice(0, 1), ...n.promises.map((p) => `You promised: ${p}`), ...n.nextStep.slice(0, 1)]) {
-      if (!lines.includes(x)) lines.push(x);
+      if (x && !lines.includes(x)) lines.push(x);
     }
   }
-  return { lines: lines.slice(0, 5), count: convs.length, lastId: convs[0]?.id ?? null };
+  const recent = all.slice(0, 5).map((c) => {
+    const n = parseNotes(c.notes);
+    return { id: c.id, source: c.source, occurredAt: c.occurredAt.toISOString(), takeaway: (n.summary || "").split(/(?<=[.!?])\s+/)[0].slice(0, 140) };
+  });
+  return { lines: lines.slice(0, 5), count: all.length, lastId: all[0]?.id ?? null, recent };
 }
 
 export const STATUS_LABEL: Record<string, string> = {

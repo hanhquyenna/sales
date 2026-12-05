@@ -10,6 +10,6 @@ export async function GET(req: Request) {
   const ctx = await getCurrentWorkspace();
   if (!ctx) return NextResponse.json({ error: "unauthorized" }, { status: 401 });
   const url = new URL(req.url);
-  const r = await beforeYouCall(ctx.workspace.id, url.searchParams.get("person") ?? "", url.searchParams.get("company") ?? "");
+  const r = await beforeYouCall(ctx.workspace.id, url.searchParams.get("person") ?? "", url.searchParams.get("company") ?? "", url.searchParams.get("row") ?? "");
   return NextResponse.json(r);
 }

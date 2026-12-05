@@ -1,0 +1,270 @@
+<title>BeeBlast Build Plan</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap">
+<style>
+/* Layout: one reading column, wide tables scroll in their own box, sections in build order */
+:root {
+  --bg: #fafaf9; --surface: #ffffff; --fg: #18181b; --line: #e4e4e7; --soft: #f4f4f5;
+  --accent: #0f6b3a; --accent-soft: #e7f2ec; --warn: #8a4b00; --warn-soft: #fbf1e3;
+  --display: "Space Grotesk", Inter, system-ui, sans-serif; --body: Inter, system-ui, sans-serif;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #121413; --surface: #1a1d1b; --fg: #ececea; --line: #2c302d; --soft: #222624;
+  --accent: #5fbf8a; --accent-soft: #1d2d24; --warn: #e8b46a; --warn-soft: #2e2618; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #121413; --surface: #1a1d1b; --fg: #ececea; --line: #2c302d; --soft: #222624;
+  --accent: #5fbf8a; --accent-soft: #1d2d24; --warn: #e8b46a; --warn-soft: #2e2618; color-scheme: dark }
+* { box-sizing: border-box }
+body { background: var(--bg); color: var(--fg); font: 15px/1.6 var(--body); padding-block: 40px 80px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)) }
+main { max-width: 980px; margin: 0 auto; display: flex; flex-direction: column; gap: 48px }
+h1, h2, h3 { font-family: var(--display); text-wrap: balance; margin: 0; line-height: 1.2 }
+h1 { font-size: 40px; letter-spacing: -.01em }
+h2 { font-size: 26px; margin-bottom: 6px }
+h3 { font-size: 17px }
+p { margin: 0; max-width: 68ch }
+.lede { font-size: 17px; margin-top: 10px }
+.meta { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px }
+.chip { display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); font-size: 12.5px; font-weight: 500; white-space: nowrap }
+.chip i { width: 7px; height: 7px; border-radius: 4px; background: var(--accent) }
+.chip.w i { background: var(--warn) }
+.chip.n i { background: var(--fg); opacity: .35 }
+nav.toc { display: flex; flex-wrap: wrap; gap: 6px }
+nav.toc a { color: var(--fg); text-decoration: none; font-size: 13px; padding: 4px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface) }
+nav.toc a:hover { background: var(--soft) }
+section { display: flex; flex-direction: column; gap: 14px }
+.box { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; overflow-x: auto }
+table { border-collapse: collapse; width: 100%; font-size: 13.5px; min-width: 640px }
+th { text-align: left; font-size: 12px; font-weight: 600; letter-spacing: .03em; text-transform: uppercase; padding: 10px 14px; border-bottom: 1px solid var(--line); background: var(--soft) }
+td { padding: 10px 14px; border-bottom: 1px solid var(--line); vertical-align: top }
+tr:last-child td { border-bottom: 0 }
+td b { font-weight: 600 }
+code { font: 12.5px ui-monospace, Menlo, monospace; background: var(--soft); padding: 1px 5px; border-radius: 4px }
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 12px }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; display: flex; flex-direction: column; gap: 8px; min-width: 0 }
+.card ul { margin: 0; padding-left: 18px; font-size: 13.5px }
+.card li { margin: 2px 0 }
+.tag { font-size: 11.5px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--accent) }
+.note { background: var(--warn-soft); border: 1px solid var(--line); border-radius: 10px; padding: 12px 16px; font-size: 14px }
+.note b { color: var(--warn) }
+pre.mermaid { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 16px; overflow-x: auto; margin: 0 }
+.wave { display: grid; grid-template-columns: 120px minmax(0, 1fr); gap: 14px; padding: 14px 16px; border-bottom: 1px solid var(--line) }
+.wave:last-child { border-bottom: 0 }
+.wave h3 { font-size: 15px }
+.lanes { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px }
+.lane { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; font-size: 13px; background: var(--bg) }
+.lane b { display: block; font-size: 13.5px; margin-bottom: 2px }
+ol.rules { margin: 0; padding-left: 20px; font-size: 14px; max-width: 72ch }
+ol.rules li { margin: 4px 0 }
+@media (max-width: 560px) { h1 { font-size: 30px } .wave { grid-template-columns: 1fr } }
+</style>
+
+<main>
+<header>
+  <h1>BeeBlast build plan</h1>
+  <p class="lede">What we are building, how the app is put together, and how Claude and Codex share the work. Everything is a fix to the current repo, matching the consolidated design canvas. Nothing in steps 1 to 9 is built yet.</p>
+  <div class="meta">
+    <span class="chip"><i></i>Design ready</span>
+    <span class="chip n"><i></i>Not built</span>
+    <span class="chip w"><i></i>2 decisions needed from you</span>
+    <span class="chip n"><i></i>Updated 5 Dec 2026</span>
+  </div>
+</header>
+
+<nav class="toc" aria-label="Sections">
+  <a href="#features">Features</a><a href="#architecture">Architecture</a><a href="#data">Data</a><a href="#steps">Build steps</a><a href="#agents">How the work runs</a><a href="#decisions">Decisions</a>
+</nav>
+
+<section id="features">
+  <h2>Features</h2>
+  <p>Grouped the way the new menu groups them. Every screen uses the same components and the same person and company fields.</p>
+  <div class="grid">
+    <div class="card"><span class="tag">Everywhere</span><h3>Menu and components</h3><ul>
+      <li>Sidebar with hover menus and the real logo</li>
+      <li>One component set: buttons, inputs, dropdowns, tabs, side panel, tooltips</li>
+      <li>Grey tags with a status dot, fit as a number</li></ul></div>
+    <div class="card"><span class="tag">Home</span><h3>Today</h3><ul>
+      <li>First visit: 3 setup steps</li>
+      <li>Once set up: calls due, meetings, reps, best time to call</li></ul></div>
+    <div class="card"><span class="tag">Find leads</span><h3>Search</h3><ul>
+      <li>Companies, People, Jobs, Local businesses, Lookalikes, Import a CSV</li>
+      <li>Clay-style dropdown filters with the full lists (365 industries, 250 countries, 143 titles)</li>
+      <li>Is any of / is none of, + Add filter, saved searches</li>
+      <li>Real match count, save and enrich</li></ul></div>
+    <div class="card"><span class="tag">Leads</span><h3>Person and company records</h3><ul>
+      <li>12 standard person fields, 9 standard company fields</li>
+      <li>Editable, with an Edited mark and fixed lists</li>
+      <li>Person links to company: signals and people there</li>
+      <li>Activity with transcripts</li></ul></div>
+    <div class="card"><span class="tag">Nurture</span><h3>Calls and follow-ups</h3><ul>
+      <li>Call queue in your free time</li>
+      <li>Team call guide filled in for each person</li>
+      <li>Find out fields filled from the call</li>
+      <li>Outcome sets the next step</li>
+      <li>Conversations: recordings, transcripts, notes</li></ul></div>
+    <div class="card"><span class="tag">Meetings</span><h3>Book and follow up</h3><ul>
+      <li>Book from shared free time, send invite</li>
+      <li>Upcoming, outcomes, book meetings for you</li></ul></div>
+    <div class="card"><span class="tag">Setup</span><h3>Set up once</h3><ul>
+      <li>Knowledge Hub, integrations, HubSpot sync</li>
+      <li>Pipeline stages, follow-up steps timed after something</li>
+      <li>Team call guide: 3 call types, 5 fixed parts, fill-ins</li></ul></div>
+    <div class="card"><span class="tag">Settings</span><h3>Team rules</h3><ul>
+      <li>Profile, team, calendar, notifications, billing</li>
+      <li>Phone numbers: local number, flagged number switch, missed-call text</li>
+      <li>MCP connector: tools On, Ask first or Off, change log with undo</li></ul></div>
+  </div>
+</section>
+
+<section id="architecture">
+  <h2>Architecture</h2>
+  <p>One Next.js 16 app (React 19, Tailwind 4) with server routes and a Prisma database (SQLite today). Outside services sit behind <code>lib/</code> so customers never see who supplies the data.</p>
+  <pre class="mermaid">
+flowchart LR
+  subgraph Browser
+    UI[App screens<br/>Home, Find, Leads, Calls, Meetings, Setup, Settings]
+    AIapp[Your AI app<br/>via MCP connector]
+  end
+  subgraph App[Next.js app]
+    API[Server routes<br/>app/api/*]
+    MCP[MCP server<br/>app/api/mcp]
+    SVC[Services in lib/<br/>store, pipeline, follow-ups,<br/>call guide, calls, conversations,<br/>meetings, hubspot, calendar]
+    DB[(Prisma database)]
+    JOBS[Background jobs<br/>enrich, reminders, sync]
+  end
+  subgraph Outside[Outside services]
+    DATA[Company and people data<br/>hidden behind lib/router]
+    CRM[HubSpot]
+    CAL[Google Calendar]
+    AI[AI for notes and fill-ins]
+    PHONE[Calling account<br/>step 9]
+  end
+  UI --> API --> SVC --> DB
+  AIapp --> MCP --> SVC
+  SVC --> JOBS
+  SVC --> DATA
+  SVC --> CRM
+  SVC --> CAL
+  SVC --> AI
+  SVC --> PHONE
+  </pre>
+  <div class="box"><table>
+    <thead><tr><th>Layer</th><th>Today</th><th>Changes</th></tr></thead>
+    <tbody>
+      <tr><td><b>Screens</b></td><td><code>app/app/*</code>, <code>components/app/*</code></td><td>New shell and <code>components/ui</code> kit. Shared record panel used by Leads, Find and Calls.</td></tr>
+      <tr><td><b>Server routes</b></td><td><code>app/api/*</code> (find, store, calls, conversations, meetings, tasks)</td><td>New: pipeline, follow-ups, call guide, phone rules, MCP. Tasks routes retire.</td></tr>
+      <tr><td><b>Services</b></td><td><code>lib/store.ts</code>, <code>lib/calls.ts</code>, <code>lib/conversations.ts</code>, <code>lib/hubspot.ts</code>, <code>lib/calendar</code></td><td>New: <code>lib/pipeline.ts</code>, <code>lib/follow-ups.ts</code>, <code>lib/call-guide.ts</code>, <code>lib/fields.ts</code>, <code>lib/mcp/*</code>. <code>lib/call-prep.ts</code> is replaced.</td></tr>
+      <tr><td><b>Find search</b></td><td><code>lib/demo.ts</code>: about 39 sample rows, at most 12 per search</td><td>Step 8 swaps in a real data source behind the same filter shape.</td></tr>
+      <tr><td><b>Deploy</b></td><td>Push to main, image builds, run deploy with the image digest</td><td>No change. Never push from a stale main.</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section id="data">
+  <h2>Data</h2>
+  <p>Fix in place. No new tables for steps 1 to 4: we reuse what the database already has and add one settings field.</p>
+  <div class="box"><table>
+    <thead><tr><th>What</th><th>Where it lives</th><th>Change</th></tr></thead>
+    <tbody>
+      <tr><td><b>Person and company fields</b></td><td><code>StoreRecord.data</code></td><td>Standard field names, plus a small edited flag per field. A person points to its company by website domain.</td></tr>
+      <tr><td><b>Team call guide</b></td><td><code>Workspace.callScript</code> (already exists)</td><td>Store the 3 call types, 5 parts, find-out fields and objections in it.</td></tr>
+      <tr><td><b>Stages and follow-up steps</b></td><td>New field <code>Workspace.followUpRules</code></td><td>The only database change. Stages, steps timed after something, who set them.</td></tr>
+      <tr><td><b>Next step per person</b></td><td><code>Task</code> (already exists)</td><td>The follow-up date and what to do. The Tasks page becomes the follow-up list.</td></tr>
+      <tr><td><b>Calls</b></td><td><code>CallLog</code>, <code>Conversation</code> (already exist)</td><td>Store find-out answers in <code>answers</code>; notes already fill from transcripts.</td></tr>
+      <tr><td><b>Calendar</b></td><td><code>CalendarConnection</code> (already exists)</td><td>Free time for the call queue and booking.</td></tr>
+      <tr><td><b>MCP connector, phone rules</b></td><td>Later</td><td>New tables only when we build them (step 7 and step 9).</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section id="steps">
+  <h2>Build steps</h2>
+  <p>Each step changes existing files in the current repo. Nothing is rebuilt from scratch.</p>
+  <div class="box"><table>
+    <thead><tr><th>Step</th><th>Ships</th><th>Files</th><th>Size</th></tr></thead>
+    <tbody>
+      <tr><td><b>0</b></td><td>Clean up: commit the 2 local commits, drop the old call-script code</td><td>git only</td><td>Small</td></tr>
+      <tr><td><b>1</b></td><td>Menu regrouped with hover menus and the real logo</td><td><code>components/app/AppShell.tsx</code></td><td>Small</td></tr>
+      <tr><td><b>2</b></td><td>Find filters as Clay-style dropdowns with full lists</td><td><code>FindForm.tsx</code>, <code>FilterCatalog.tsx</code></td><td>Medium</td></tr>
+      <tr><td><b>3</b></td><td>Person panel: standard fields, editable, company section and link</td><td><code>StoreView.tsx</code>, <code>lib/store-shared.ts</code></td><td>Medium</td></tr>
+      <tr><td><b>4</b></td><td>Call screen: team guide filled per person, find-out, outcome sets next step</td><td><code>components/app/calls/*</code>, <code>lib/calls.ts</code></td><td>Medium</td></tr>
+      <tr><td><b>5</b></td><td>Follow-up steps and stages in Setup; Tasks becomes the follow-up list</td><td><code>prisma/schema.prisma</code> (one field), <code>lib/tasks.ts</code>, <code>components/app/tasks/*</code></td><td>Medium</td></tr>
+      <tr><td><b>6</b></td><td>Setup: call guide editor</td><td>Knowledge Hub area, <code>app/api/settings</code></td><td>Small</td></tr>
+      <tr><td><b>7</b></td><td>MCP connector in Settings</td><td>New <code>app/api/mcp</code></td><td>Large, later</td></tr>
+      <tr><td><b>8</b></td><td>Real data for Find</td><td><code>lib/router</code>, <code>lib/demo.ts</code></td><td>Needs your decision</td></tr>
+      <tr><td><b>9</b></td><td>Real calling</td><td><code>lib/calls.ts</code></td><td>Needs your decision</td></tr>
+    </tbody>
+  </table></div>
+</section>
+
+<section id="agents">
+  <h2>How the work runs</h2>
+  <p>Claude leads. Codex writes the code. Claude checks every change and sends it back to Codex until it passes. Then Claude commits, pushes and deploys.</p>
+  <pre class="mermaid">
+flowchart TD
+  A[Claude writes a brief per task<br/>design, files it owns, done checks] --> B[Codex workers run in parallel<br/>one per task, same repo, own files]
+  B --> C[Claude runs the checks<br/>type check, self-tests, build]
+  C --> D[Claude opens the app locally<br/>and compares each screen with the design]
+  D --> E[Review agent reads the diff<br/>for bugs and broken rules]
+  E -->|Problems found| F[Claude writes a fix brief]
+  F --> B
+  E -->|All clear| G[Claude commits each task]
+  G --> H[Push when main is 0 behind<br/>build image, deploy]
+  H --> I[Check the live app]
+  </pre>
+
+  <div class="box">
+    <div class="wave"><h3>Round 1</h3><div class="lanes">
+      <div class="lane"><b>Codex: menu</b>Step 1. Owns <code>AppShell.tsx</code>.</div>
+      <div class="lane"><b>Codex: Find filters</b>Step 2. Owns <code>FindForm.tsx</code>, <code>FilterCatalog.tsx</code>.</div>
+      <div class="lane"><b>Codex: person panel</b>Step 3. Owns <code>StoreView.tsx</code>, <code>lib/store-shared.ts</code>.</div>
+      <div class="lane"><b>Codex: follow-ups</b>Step 5. The only worker that may touch <code>prisma/schema.prisma</code>.</div>
+    </div></div>
+    <div class="wave"><h3>Round 2</h3><div class="lanes">
+      <div class="lane"><b>Codex: call screen</b>Step 4, after step 3's panel and step 5's next step are in.</div>
+      <div class="lane"><b>Codex: call guide editor</b>Step 6. Owns the Setup call guide screen and its route.</div>
+    </div></div>
+    <div class="wave"><h3>Later</h3><div class="lanes">
+      <div class="lane"><b>Codex: MCP connector</b>Step 7.</div>
+      <div class="lane"><b>Codex: data and calling</b>Steps 8 and 9, after your decisions.</div>
+    </div></div>
+    <div class="wave"><h3>Claude, every round</h3><div class="lanes">
+      <div class="lane"><b>Lead</b>Writes briefs, watches the workers, merges results, keeps the build plan up to date.</div>
+      <div class="lane"><b>Checker</b>Type check, self-tests, production build, then the screens in the browser pane.</div>
+      <div class="lane"><b>Reviewer</b>Reads each diff for bugs and for the design rules.</div>
+    </div></div>
+  </div>
+
+  <h3>Checks a task must pass</h3>
+  <div class="box"><table>
+    <thead><tr><th>Check</th><th>How</th></tr></thead>
+    <tbody>
+      <tr><td><b>Types</b></td><td><code>npx tsc --noEmit</code> clean</td></tr>
+      <tr><td><b>Self-tests</b></td><td>A <code>scripts/*-selftest.ts</code> per task for its logic (field mapping, follow-up timing, guide fill-ins), run with node</td></tr>
+      <tr><td><b>Build</b></td><td><code>npm run build</code> passes</td></tr>
+      <tr><td><b>Screens</b></td><td>Local dev server, each changed screen opened and compared with its design board</td></tr>
+      <tr><td><b>Design rules</b></td><td>No grey helper text, no jargon, no dot separators, no supplier names, one status per row</td></tr>
+      <tr><td><b>Review</b></td><td>A review agent finds no real bugs in the diff</td></tr>
+    </tbody>
+  </table></div>
+
+  <h3>Rules for every worker</h3>
+  <ol class="rules">
+    <li>Edit only the files your brief lists. Other workers are editing other files in the same repo at the same time.</li>
+    <li>No git commands, no database push, no dev server. Claude does those.</li>
+    <li>Change existing screens. Do not redesign pages the brief does not name.</li>
+    <li>Match the design board for your screen.</li>
+    <li>Never name data or calling suppliers in the app.</li>
+    <li>No secrets in code or logs.</li>
+    <li>End with a short report: files changed, checks run, anything left.</li>
+  </ol>
+  <p>Codex runs as <code>codex exec -s workspace-write -C</code> on the repo, one brief per worker, with a log per worker that Claude reads.</p>
+</section>
+
+<section id="decisions">
+  <h2>Decisions needed</h2>
+  <div class="note"><b>Step 8:</b> which company and people data source to use, and what it costs. It needs an account in your name.</div>
+  <div class="note"><b>Step 9:</b> a calling account in your name, with payment details you enter yourself.</div>
+  <p>Steps 0 to 7 need neither, so rounds 1 and 2 can start now.</p>
+</section>
+</main>
