@@ -6,6 +6,7 @@ const TABS = [
   { href: "/app/knowledge-hub", label: "Your business" },
   { href: "/app/knowledge-hub/icp", label: "Fit score" },
   { href: "/app/knowledge-hub/follow-ups", label: "Pipeline and follow-ups" },
+  { href: "/app/knowledge-hub/call-guide", label: "Call guide" },
 ];
 
 export default function HubTabs() {

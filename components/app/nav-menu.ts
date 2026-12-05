@@ -45,6 +45,7 @@ export const navMenu = [
       { label: "Knowledge Hub", href: "/app/knowledge-hub" },
       { label: "Fit score", href: "/app/knowledge-hub/icp" },
       { label: "Pipeline and follow-ups", href: "/app/knowledge-hub/follow-ups" },
+      { label: "Call guide", href: "/app/knowledge-hub/call-guide" },
       { label: "Integrations", href: "/app/settings/connections" },
       { label: "Calendar", href: "/app/settings/calendar" },
     ],
