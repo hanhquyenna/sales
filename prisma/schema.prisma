@@ -771,6 +771,7 @@ model VendorAccount {
   // worker's next check re-stamps the real state).
   keyHandoffExpiredAt DateTime?
   sessionSignInAt     DateTime?
+  dailyCapUsd         Float? // live search spend cap per day for this account; null = no cap
 
   reservations JobReservation[]
   routingSteps RoutingLog[]
@@ -996,6 +997,9 @@ model VendorProfile {
   requiredInputs       String   @default("") // JSON array of standard field keys
   requiredInputsSource String   @default("") // research citation for the input set
   requiredInputsDate   DateTime? // date of that source
+  reuseHours     Int      @default(0) // how long live search results from this vendor may be reused; 0 = never store
+  resaleDealAt   DateTime? // an admin marked a signed resale deal; with resale "Allowed…" this lets the vendor serve customer searches
+  resaleDealBy   String   @default("")
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
 }
@@ -1066,4 +1070,62 @@ model QuarryMigration {
   appliedAt DateTime @default(now())
 
   @@map("_quarry_migrations")
+}
+
+// ---- Live search (lib/search). A customer's Find search asks a vendor
+// live through the worker's fast lane; nothing is pre-scraped.
+// phase: count | page | save. status: queued | claimed | done | failed.
+model SearchRequest {
+  id          String    @id @default(cuid())
+  workspaceId String
+  kind        String // companies | people | jobs | local | lookalikes
+  phase       String
+  queryHash   String
+  query       String // JSON SearchQuery (lib/search/types.ts)
+  offset      Int       @default(0)
+  limit       Int       @default(25)
+  status      String    @default("queued")
+  workerId    String?
+  result      String    @default("") // JSON SearchResult
+  vendor      String    @default("") // vendor that answered (admin only)
+  steps       String    @default("[]") // JSON per-vendor attempts (admin search log)
+  records     Int       @default(0)
+  costUsd     Float     @default(0)
+  sample      Boolean   @default(false) // answered from sample rows, no vendor
+  error       String    @default("")
+  userName    String    @default("")
+  createdAt   DateTime  @default(now())
+  claimedAt   DateTime?
+  finishedAt  DateTime?
+
+  @@index([status, createdAt])
+  @@index([workspaceId, createdAt])
+}
+
+// Reused live results, only for vendors whose VendorProfile.reuseHours > 0.
+model SearchCache {
+  id          String   @id @default(cuid())
+  workspaceId String
+  queryHash   String
+  phase       String
+  offset      Int      @default(0)
+  payload     String
+  vendor      String
+  expiresAt   DateTime
+  createdAt   DateTime @default(now())
+
+  @@unique([workspaceId, queryHash, phase, offset])
+  @@index([expiresAt])
+}
+
+// Remove-me list: never returned by any search. kind: email | linkedin | domain | name_company
+model Suppression {
+  id        String   @id @default(cuid())
+  kind      String
+  value     String // normalised (lowercase, trimmed)
+  reason    String   @default("")
+  addedBy   String   @default("")
+  createdAt DateTime @default(now())
+
+  @@unique([kind, value])
 }

@@ -11,6 +11,7 @@ import { runAccountSync, type AccountSyncResult } from "./account-sync";
 import { runClayDriverPass } from "./clay-driver";
 import { createBrowserClayAdapter } from "./clay-driver-browser";
 import { runKeyPickupPass } from "./key-pickup";
+import { runSearchLane } from "./search-lane";
 import { runSessionSync, type SessionSyncResult } from "./session-sync";
 
 // Quarry headless router worker — NO UI, NO browser (9Router-style:
@@ -27,7 +28,8 @@ import { runSessionSync, type SessionSyncResult } from "./session-sync";
 //   WORKER_ID           label shown on claimed jobs (default mac1-<host>)
 //   QUARRY_KEYS_FILE    key file path (default ~/quarry-keys/.env)
 //   ROUTER_CONCURRENCY  parallel rows per job (default 8)
-//   ROUTER_TEST_DOUBLES 1 = simulate vendors (verification only)
+//   ROUTER_TEST_DOUBLES 1 = simulate router vendors (verification only)
+//   SEARCH_TEST_VENDORS 1 = use fictional search records (verification only)
 //   POLL_MS             idle poll interval (default 3000)
 //   WORKER_ONCE         1 = process at most one job, then exit
 //   SESSION_SYNC_MS     session-account check interval (default 300000)
@@ -63,29 +65,31 @@ const KEYS_FILE_PATH = process.env.QUARRY_KEYS_FILE ?? join(process.env.HOME ?? 
 
 // Load the key file in place. Values go into this process's env only —
 // never printed, never written anywhere else.
-function loadKeyFile(): void {
+export function loadKeyFile(): ReadonlySet<string> {
+  const loadedKeyNames = new Set<string>();
   const path = KEYS_FILE_PATH;
   if (!existsSync(path)) {
     log(`WARNING: key file not found at ${path} — accounts whose keys live there will be skipped as not configured.`);
-    return;
+    return loadedKeyNames;
   }
-  let count = 0;
   for (const line of readFileSync(path, "utf8").split(/\r?\n/)) {
     const m = line.match(/^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*)$/);
     if (!m) continue;
     const [, name, raw] = m;
     if (process.env[name]) continue; // real env wins
     process.env[name] = raw.replace(/^["']|["']$/g, "");
-    count++;
+    loadedKeyNames.add(name);
   }
-  log(`Loaded ${count} key(s) from the key file (names only shown in Admin; values stay in this process).`);
+  log(`Loaded ${loadedKeyNames.size} key(s) from the key file (names only shown in Admin; values stay in this process).`);
+  return loadedKeyNames;
 }
 
-async function api(path: string, body: unknown): Promise<{ status: number; json: any }> {
+async function api(path: string, body: unknown, signal?: AbortSignal): Promise<{ status: number; json: any }> {
   const res = await fetch(`${PLATFORM_URL}${path}`, {
     method: "POST",
     headers: { "Content-Type": "application/json", Authorization: `Bearer ${WORKER_TOKEN}` },
     body: JSON.stringify(body ?? {}),
+    signal,
   });
   const json = res.status === 204 ? null : await res.json().catch(() => null);
   return { status: res.status, json };
@@ -301,7 +305,8 @@ async function main(): Promise<void> {
     console.error("[quarry-worker] WORKER_TOKEN is not set — refusing to start (the platform's worker endpoints require it).");
     process.exit(1);
   }
-  loadKeyFile();
+  const loadedKeyNames = loadKeyFile();
+  if (!ONCE) void runSearchLane({ api, workerId: WORKER_ID, log, loadedKeyNames });
   log(`Started (id=${WORKER_ID}, platform=${PLATFORM_URL}, concurrency=${CONCURRENCY}${TEST_DOUBLES ? ", TEST DOUBLES ON" : ""}).`);
   // Session accounts: check once at startup, then on the sync
   // interval. In WORKER_ONCE mode the startup pass is the only one.
