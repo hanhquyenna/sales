@@ -1,14 +1,17 @@
-// Calls (/app/calls): the call queue, the call script and the call log.
+// Calls (/app/calls): the call queue and the call log.
 //
 // Pure module: no prisma, no server imports — safe in client components
 // and testable on its own. The route (app/api/calls) does the writes.
 //
-// - Outcomes copy HubSpot's call outcomes exactly.
+// Legacy table calls use the original HubSpot outcomes.
 // - The queue is the chosen people table's rows that carry a phone,
 //   sorted by ICP score; people already called today with a final
 //   outcome drop out.
 // - No answer / Left voicemail books the next call 2 days later, up to
 //   3 attempts in all for that person.
+
+// @ts-expect-error Node's strip-types selftest requires the source extension.
+import { OUTCOMES } from "./call-outcome.ts";
 
 export const CALL_OUTCOMES = [
   "Busy",
@@ -22,7 +25,9 @@ export const CALL_OUTCOMES = [
 export type CallOutcome = (typeof CALL_OUTCOMES)[number];
 
 /** Outcomes that end the person's calling for the day. */
-export const FINAL_OUTCOMES: readonly CallOutcome[] = ["Connected", "Meeting booked", "Wrong number"];
+export const FINAL_OUTCOMES: readonly (CallOutcome | (typeof OUTCOMES)[number])[] = [
+  "Connected", "Meeting booked", "Wrong number", "Interested", "Call back", "Not now", "Wrong person",
+];
 /** Outcomes that book the next call attempt automatically. */
 export const RETRY_OUTCOMES: readonly CallOutcome[] = ["No answer", "Left voicemail"];
 export const MAX_CALL_ATTEMPTS = 3;
@@ -35,158 +40,6 @@ export function isCallOutcome(v: unknown): v is CallOutcome {
 
 export function isFinalOutcome(v: string): boolean {
   return (FINAL_OUTCOMES as readonly string[]).includes(v);
-}
-
-// ---- Script ----
-
-export interface ScriptStep {
-  id: string;
-  question: string;
-  answers: string[];
-}
-
-/** Placeholders filled at render time only — the stored script keeps them. */
-export const SCRIPT_TOKENS = { first: "{first}", me: "{me}", us: "{us}" } as const;
-
-export const DEFAULT_SCRIPT: ScriptStep[] = [
-  { id: "q1", question: "Hi {first}, it's {me} from {us}. Have I caught you at a good time?", answers: [] },
-  { id: "q2", question: "How do you find subcontractors for a new site today?", answers: ["In-house", "Agency", "Mix"] },
-  { id: "q3", question: "Who signs off a new supplier?", answers: ["Ops lead", "Procurement", "MD"] },
-  { id: "q4", question: "Would Thursday 10:00 or Friday 11:30 work for 30 minutes?", answers: ["Thu 10:00", "Fri 11:30", "Other time"] },
-];
-
-let seq = 0;
-export function newStepId(): string {
-  return `q${Date.now().toString(36)}${(seq++).toString(36)}`;
-}
-
-/** Parse Workspace.callScript; anything unreadable or empty -> the default. */
-export function parseScript(raw: string | null | undefined): ScriptStep[] {
-  try {
-    const v = JSON.parse(raw || "null");
-    if (Array.isArray(v)) {
-      const steps = v
-        .filter((s) => s && typeof s === "object")
-        .map((s: Record<string, unknown>) => ({
-          id: String(s.id || newStepId()),
-          question: String(s.question ?? ""),
-          answers: Array.isArray(s.answers) ? s.answers.map((a) => String(a)).filter((a) => a.trim() !== "") : [],
-        }));
-      if (steps.length > 0) return steps;
-    }
-  } catch {
-    /* fall through to the default */
-  }
-  return DEFAULT_SCRIPT.map((s) => ({ ...s, answers: [...s.answers] }));
-}
-
-/** Clean a script for storage: trims, drops blank questions, caps sizes. */
-export function sanitizeScript(input: unknown): ScriptStep[] {
-  if (!Array.isArray(input)) return [];
-  const out: ScriptStep[] = [];
-  const ids = new Set<string>();
-  for (const s of input.slice(0, 30)) {
-    if (!s || typeof s !== "object") continue;
-    const r = s as Record<string, unknown>;
-    const question = String(r.question ?? "").trim().slice(0, 500);
-    if (!question) continue;
-    let id = String(r.id ?? "").trim().slice(0, 40) || newStepId();
-    if (ids.has(id)) id = newStepId();
-    ids.add(id);
-    const answers = (Array.isArray(r.answers) ? r.answers : [])
-      .map((a) => String(a ?? "").trim().slice(0, 60))
-      .filter(Boolean)
-      .slice(0, 8);
-    out.push({ id, question, answers });
-  }
-  return out;
-}
-
-export function firstNameOf(full: string): string {
-  return String(full ?? "").trim().split(/\s+/)[0] ?? "";
-}
-
-/** Fill {first}/{me}/{us}. A missing value removes the token and its stray punctuation. */
-export function renderQuestion(q: string, ctx: { first?: string; me?: string; us?: string }): string {
-  let s = q
-    .replaceAll(SCRIPT_TOKENS.first, ctx.first ?? "")
-    .replaceAll(SCRIPT_TOKENS.me, ctx.me ?? "")
-    .replaceAll(SCRIPT_TOKENS.us, ctx.us ?? "");
-  s = s.replace(/\s+,/g, ",").replace(/\bfrom\s*\./g, ".").replace(/,?\s*it's\s*\./gi, ".").replace(/\s{2,}/g, " ").replace(/^\s*,\s*/, "");
-  return s.trim();
-}
-
-/** A deterministic script from the person's title and company and the ICP rules' values. */
-export function draftScript(p: { title?: string; company?: string; topics?: string[] }): ScriptStep[] {
-  const company = (p.company ?? "").trim();
-  const title = (p.title ?? "").trim();
-  const topic = (p.topics ?? []).map((t) => t.trim()).find(Boolean);
-  const steps: ScriptStep[] = [
-    { id: newStepId(), question: `Hi {first}, it's {me} from {us}. Have I caught you at a good time?`, answers: [] },
-    {
-      id: newStepId(),
-      question: title
-        ? `As ${/^[aeiou]/i.test(title) ? "an" : "a"} ${title}${company ? ` at ${company}` : ""}, what takes most of your week right now?`
-        : `What takes most of your week right now${company ? ` at ${company}` : ""}?`,
-      answers: ["Hiring", "Suppliers", "Projects"],
-    },
-    {
-      id: newStepId(),
-      question: topic ? `How do you handle ${topic.toLowerCase()} today?` : "How do you handle this today?",
-      answers: ["In-house", "Agency", "Mix"],
-    },
-    { id: newStepId(), question: "Who else would be part of a decision on this?", answers: ["Just me", "My manager", "A team"] },
-    { id: newStepId(), question: "Would Thursday 10:00 or Friday 11:30 work for 30 minutes?", answers: ["Thu 10:00", "Fri 11:30", "Other time"] },
-  ];
-  return steps;
-}
-
-/** Parse an AI reply into steps (JSON array, possibly fenced). */
-export function scriptFromAiText(text: string): ScriptStep[] {
-  const m = String(text ?? "").match(/\[[\s\S]*\]/);
-  if (!m) return [];
-  try {
-    return sanitizeScript(JSON.parse(m[0]));
-  } catch {
-    return [];
-  }
-}
-
-// ---- The call's answers and notes ----
-
-export interface StepAnswer {
-  answer: string;
-  note: string;
-}
-
-/** Deterministic "Summarise call": question -> answer, then the notes. */
-export function summariseCall(
-  steps: ScriptStep[],
-  answers: Record<string, StepAnswer | undefined>,
-  render: (q: string) => string = (q) => q,
-): string {
-  const lines: string[] = [];
-  for (const s of steps) {
-    const a = answers[s.id];
-    const answer = a?.answer?.trim() ?? "";
-    const note = a?.note?.trim() ?? "";
-    if (!answer && !note) continue;
-    const q = render(s.question).replace(/[?.!]+$/, "");
-    const body = [answer, note].filter(Boolean).join(". ");
-    lines.push(`${q}: ${body}${/[.!?]$/.test(body) ? "" : "."}`);
-  }
-  return lines.join("\n");
-}
-
-/** The answers kept on the CallLog row (JSON). */
-export function answersForLog(
-  steps: ScriptStep[],
-  answers: Record<string, StepAnswer | undefined>,
-  render: (q: string) => string = (q) => q,
-): Array<{ question: string; answer: string; note: string }> {
-  return steps
-    .map((s) => ({ question: render(s.question), answer: answers[s.id]?.answer ?? "", note: answers[s.id]?.note ?? "" }))
-    .filter((a) => a.answer || a.note);
 }
 
 // ---- Auto tasks ----
@@ -324,16 +177,17 @@ export const MEETING_LOCATIONS = [
 ] as const;
 export type MeetingLocation = (typeof MEETING_LOCATIONS)[number]["key"];
 
-export const MEETING_DURATIONS = [15, 30, 45, 60] as const;
-
 export interface LogCallInput {
+  recordId: string | null;
+  findOut: Record<string, string>;
+  callBackAt?: Date;
   tableId: string | null;
   rowId: string | null;
   personName: string;
   companyName: string;
   personEmail: string;
   phone: string;
-  outcome: CallOutcome;
+  outcome: CallOutcome | (typeof OUTCOMES)[number];
   calledAt: Date;
   durationSec: number;
   notes: string;
@@ -354,13 +208,46 @@ const str = (v: unknown, max = 2000) => String(v ?? "").trim().slice(0, max);
 export function parseLogCall(body: unknown): { ok: true; input: LogCallInput } | { ok: false; error: string } {
   if (!body || typeof body !== "object") return { ok: false, error: "invalid_body" };
   const b = body as Record<string, unknown>;
+  if (b.recordId != null && (typeof b.recordId !== "string" || !b.recordId.trim() || b.recordId.length > 60)) {
+    return { ok: false, error: "invalid_record_id" };
+  }
+  const recordId = typeof b.recordId === "string" ? b.recordId.trim() : null;
   const personName = str(b.personName, 200);
-  if (!personName) return { ok: false, error: "person_required" };
-  if (!isCallOutcome(b.outcome)) return { ok: false, error: "invalid_outcome" };
+  if (!personName && !recordId) return { ok: false, error: "person_required" };
+  const outcome = b.outcome;
+  const isOutcome = (value: unknown): value is (typeof OUTCOMES)[number] =>
+    typeof value === "string" && (OUTCOMES as readonly string[]).includes(value);
+  if (!isCallOutcome(outcome) && !isOutcome(outcome)) return { ok: false, error: "invalid_outcome" };
+
+  let callBackAt: Date | undefined;
+  if (b.callBackAt !== undefined) {
+    if (typeof b.callBackAt !== "string" || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:\d{2})$/.test(b.callBackAt)) {
+      return { ok: false, error: "invalid_call_back_time" };
+    }
+    callBackAt = new Date(b.callBackAt);
+    const datePart = b.callBackAt.slice(0, 10);
+    const calendarDate = new Date(`${datePart}T00:00:00Z`);
+    if (!Number.isFinite(callBackAt.getTime()) || calendarDate.toISOString().slice(0, 10) !== datePart) {
+      return { ok: false, error: "invalid_call_back_time" };
+    }
+  }
+  if (outcome === "Call back" && !callBackAt) return { ok: false, error: "call_back_time_required" };
+
+  let findOut: Record<string, string> = {};
+  if (b.findOut !== undefined) {
+    if (!b.findOut || typeof b.findOut !== "object" || Array.isArray(b.findOut)) {
+      return { ok: false, error: "invalid_find_out" };
+    }
+    const entries = Object.entries(b.findOut);
+    if (entries.length > 20 || entries.some(([, value]) => typeof value !== "string" || value.length > 500)) {
+      return { ok: false, error: "invalid_find_out" };
+    }
+    findOut = Object.fromEntries(entries);
+  }
   const calledAt = b.calledAt ? new Date(String(b.calledAt)) : new Date();
   if (Number.isNaN(calledAt.getTime())) return { ok: false, error: "invalid_date" };
   let meeting: LogCallInput["meeting"] = null;
-  if (b.outcome === "Meeting booked") {
+  if (outcome === "Meeting booked" && !recordId) {
     const m = (b.meeting ?? {}) as Record<string, unknown>;
     const startAt = new Date(String(m.startAt ?? ""));
     if (Number.isNaN(startAt.getTime())) return { ok: false, error: "meeting_time_required" };
@@ -381,13 +268,16 @@ export function parseLogCall(body: unknown): { ok: true; input: LogCallInput } |
   return {
     ok: true,
     input: {
+      recordId,
+      findOut,
+      callBackAt,
       tableId: str(b.tableId, 60) || null,
       rowId: str(b.rowId, 60) || null,
       personName,
       companyName: str(b.companyName, 200),
       personEmail: str(b.personEmail, 200),
       phone: str(b.phone, 60),
-      outcome: b.outcome,
+      outcome,
       calledAt,
       durationSec: Math.max(0, Math.min(24 * 3600, Math.round(Number(b.durationSec) || 0))),
       notes: str(b.notes, 10000),
@@ -421,38 +311,12 @@ export function meetingAttendees(
   return out;
 }
 
-const WEEKDAYS = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
-
-/**
- * A meeting slot read from a tapped answer like "Thu 10:00" or "Friday 11:30":
- * the next such weekday after today at that time. Null when the answer has no time.
- */
-export function slotFromAnswer(answer: string, now: Date): Date | null {
-  const s = String(answer ?? "").toLowerCase();
-  const t = s.match(/(\d{1,2})[:.](\d{2})/);
-  if (!t) return null;
-  const h = Number(t[1]);
-  const m = Number(t[2]);
-  if (h > 23 || m > 59) return null;
-  const dayIdx = WEEKDAYS.findIndex((d) => new RegExp(`\\b${d}`).test(s));
-  const d = new Date(now.getTime());
-  d.setHours(h, m, 0, 0);
-  if (dayIdx >= 0) {
-    let diff = (dayIdx - now.getDay() + 7) % 7;
-    if (diff === 0) diff = 7;
-    d.setDate(d.getDate() + diff);
-  } else if (d.getTime() <= now.getTime()) {
-    d.setDate(d.getDate() + 1);
+export function planTableCall(input: Pick<LogCallInput, "outcome" | "personName" | "callBackAt" | "followUp">, previousCalls: number, now: Date): AutoTask | null {
+  if (input.outcome === "Call back" && input.callBackAt) {
+    return { title: "Call back", type: "call", dueAt: input.callBackAt, attempt: 1 };
   }
-  return d;
-}
-
-/** The next weekday after `now` at hh:mm — the meeting form's default. */
-export function nextWorkdayAt(now: Date, h = 10, m = 0): Date {
-  const d = new Date(now.getTime());
-  d.setHours(h, m, 0, 0);
-  do d.setDate(d.getDate() + 1); while (d.getDay() === 0 || d.getDay() === 6);
-  return d;
+  return autoCallTask(input.outcome, input.personName, previousCalls + 1, now)
+    ?? (input.followUp ? followUpTask(input.personName, now) : null);
 }
 
 export function fmtDuration(sec: number): string {

@@ -43,6 +43,7 @@ export const DEFAULT_RULES: Rules = {
     { id: "called-linkedin", stage: "called", after: "previous_step", days: 3, channel: "linkedin", text: "Send a LinkedIn note" },
     { id: "interested-email", stage: "interested", after: "entered_stage", days: 0, channel: "email", text: "Send the details discussed on the call" },
     { id: "interested-call", stage: "interested", after: "no_reply", days: 2, channel: "call", text: "Call to follow up" },
+    { id: "interested-retry", stage: "interested", after: "no_answer", days: 2, channel: "call", text: "Call again" },
     { id: "meeting-held-email", stage: "meeting_held", after: "entered_stage", days: 1, channel: "email", text: "Send a recap and next steps" },
     { id: "not-now-move", stage: "not_now", after: "entered_stage", days: 90, channel: "move_stage", text: "Resume outreach", moveTo: "new" },
   ],
@@ -284,10 +285,11 @@ export function nextStep(rules: Rules, stageKey: string, lastEvent: LastEvent): 
       step = steps.find(({ after }) => after === "entered_stage");
       break;
     case "no_answer":
-      step = completed < 0
-        ? lastEvent.stepId === undefined ? steps.find(({ after }) => after === "no_answer") : undefined
-        : steps[completed + 1];
-      if (step?.after !== "no_answer" && step?.after !== "previous_step") step = undefined;
+      if (completed >= 0) {
+        step = steps.slice(completed + 1).find(({ after }) => after === "no_answer" || after === "previous_step");
+      } else if (lastEvent.stepId === undefined) {
+        step = steps.find(({ after }) => after === "no_answer");
+      }
       break;
     case "step_done":
       step = completed < 0 ? undefined : steps[completed + 1];

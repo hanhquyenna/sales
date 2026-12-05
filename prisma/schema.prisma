@@ -500,6 +500,7 @@ model CallLog {
   userName    String    @default("")
   tableId     String?
   rowId       String?
+  recordId    String? // the saved person (StoreRecord) when called from Saved people
   personName  String
   companyName String    @default("")
   phone       String    @default("")
@@ -513,6 +514,7 @@ model CallLog {
   createdAt   DateTime  @default(now())
 
   @@index([workspaceId, calledAt])
+  @@index([workspaceId, recordId])
 }
 
 // ---- Conversations (lib/conversations.ts) ----
@@ -582,6 +584,8 @@ model Task {
   companyName String    @default("")
   tableId     String?
   rowId       String?
+  recordId    String? // the saved person (StoreRecord) this step is for
+  stepId      String? // the follow-up step (lib/follow-ups.ts) that created it
   dueAt       DateTime
   assignedTo  String    @default("")
   attempt     Int       @default(1)

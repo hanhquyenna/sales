@@ -100,6 +100,13 @@ assert.deepEqual(nextStep(newYorkRules, "interested", { kind: "entered_stage", a
 assert.deepEqual(nextStep(DEFAULT_RULES, "interested", { kind: "step_done", stepId: interested[0].id, at: fri }), {
   step: interested[1], dueAt: tue,
 });
+assert.deepEqual(nextStep(DEFAULT_RULES, "interested", { kind: "no_answer", stepId: interested[1].id, at: fri }), {
+  step: interested[2], dueAt: tue,
+});
+assert.deepEqual(nextStep(DEFAULT_RULES, "interested", { kind: "no_answer", stepId: interested[0].id, at: fri }), {
+  step: interested[2], dueAt: tue,
+});
+assert.equal(nextStep(DEFAULT_RULES, "interested", { kind: "no_answer", stepId: interested[2].id, at: fri }), null);
 assert.deepEqual(nextStep(DEFAULT_RULES, "not_now", { kind: "step_done", at: fri }), { stop: "not_now" });
 assert.deepEqual(nextStep(DEFAULT_RULES, "not_now", { kind: "entered_stage", at: fri }), {
   step: notNow[0], dueAt: addWorkingDays(fri, 90, DEFAULT_RULES.workingDays),
