@@ -7,7 +7,9 @@ import { enableOrAddRule, matchesRuleValue, rowsToShow, ruleSummary, ruleValues 
 import { fieldCls } from "@/components/ui/fields";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { filterPreviewRows, findTableName, selectFindRows, matchQualityOf, PREVIEW_CAP } from "@/lib/demo";
+import { filterPreviewRows, findTableName, matchQualityOf } from "@/lib/demo";
+import { findErrorMessage, formatFindCount, toFindRow } from "./find/live-search";
+import { useLiveSearch } from "./find/useLiveSearch";
 import { isFindSetup, parseTableFilters } from "@/lib/find-setup";
 import { identityKeys } from "@/lib/dedupe";
 import { canonicalRecord, storeKindForFind, storeNoun } from "@/lib/store-shared";
@@ -342,7 +344,8 @@ export default function FindForm({ kind, variant = "standard", rerunTableId, fro
   // `storePlan` is the save-preview the destination menu quotes (the
   // same plan the save performs); null = not loaded or the call failed,
   // in which case the menu item shows no counts and never guesses.
-  const [storeOwned, setStoreOwned] = useState<boolean[] | null>(null);
+  const [ownership, setOwnership] = useState<{ key: string; owned: boolean[] } | null>(null);
+  const [ownershipRevision, setOwnershipRevision] = useState(0);
   const [storePlan, setStorePlan] = useState<{ total: number; added: number; alreadyOwned: number; unkeyed: number } | null>(null);
   const [storeSaving, setStoreSaving] = useState(false);
   const [criteriaOpen, setCriteriaOpen] = useState(true);
@@ -1042,7 +1045,7 @@ export default function FindForm({ kind, variant = "standard", rerunTableId, fro
     });
     const j = await res.json().catch(() => ({}));
     setSaveBusy(false);
-    if (!res.ok) { setSaveError(j.error || "Could not save this search."); return; }
+    if (!res.ok) { setSaveError(findErrorMessage(j, "Could not save this search.")); return; }
     setSaveDialogOpen(false);
     setSaveName("");
     setSaveDesc("");
@@ -1329,12 +1332,6 @@ export default function FindForm({ kind, variant = "standard", rerunTableId, fro
     () => findTableName(kind, filters as Parameters<typeof findTableName>[1]) ?? title,
     [kind, filters, title],
   );
-  // One counting model (SW-02): every count on this screen comes from the
-  // preview set itself — `previewMatched` (rows matching the filters,
-  // uncapped) and `previewRows` (the capped rows a created table starts
-  // with). The old hash-derived "matches" figure (a percentage of a
-  // 48.4M/300.6M universe) contradicted the preview counts on the same
-  // screen, so it is gone: the screen only states numbers it knows.
   const hasFilters = useMemo(() => {
     if (kind === "people") {
       // Effective filters only: a disabled chip (or a disabled group)
@@ -1349,38 +1346,27 @@ export default function FindForm({ kind, variant = "standard", rerunTableId, fro
     }
     return Object.entries(f).some(([, v]) => typeof v === "string" && v.trim() !== "");
   }, [f, groups, industryGroups, topCountry, kind]);
-  // Preview rows are the sample dataset filtered by the selected criteria -
-  // the visible subset changes as filters change (and can be empty).
-  const previewRows = useMemo(
-    () => filterPreviewRows(kind, filters),
-    [kind, filters],
-  );
-  // Total matches in the preview set: the same filtered rows before the
-  // display cap. Header, footer and the Save control all read these two
-  // numbers (previewRows.length shown/created, previewMatched matched),
-  // so no surface can contradict another (SW-02).
-  const previewMatched = useMemo(
-    () => filterPreviewRows(kind, filters, Number.MAX_SAFE_INTEGER).length,
-    [kind, filters],
-  );
-  // AUD-294, save panel block 1 — how many results a new table takes.
-  // The counts come from selectFindRows, the same selection /api/find
-  // performs, so the number the panel quotes IS the number created.
-  // "Max available" takes everything the preview shows (the per-company
-  // cap still applies); "Custom" takes the typed number, clamped to
-  // what is actually there.
+  const searchKind = kind === "companies" && variant !== "standard" ? variant : kind;
+  const { total, records, loading, error: searchError, retry } = useLiveSearch(searchKind, filters);
+  const previewRows = useMemo(() => records.map(toFindRow), [records]);
+
   const perCompanyNum = kind === "people" ? Number.parseInt(perCompanyInput, 10) : NaN;
   const perCompany = Number.isFinite(perCompanyNum) && perCompanyNum > 0 ? perCompanyNum : undefined;
   const customNum = Number.parseInt(customCount, 10);
-  const limit = limitMode === "custom" && Number.isFinite(customNum) && customNum > 0 ? Math.min(customNum, PREVIEW_CAP) : undefined;
-  const maxCount = useMemo(
-    () => selectFindRows(kind, filters, { perCompany }).length,
-    [kind, filters, perCompany],
-  );
-  const saveCount = useMemo(
-    () => selectFindRows(kind, filters, { limit, perCompany }).length,
-    [kind, filters, limit, perCompany],
-  );
+  const limit = limitMode === "custom" && Number.isFinite(customNum) && customNum > 0 ? customNum : undefined;
+  const maxCount = useMemo(() => {
+    if (perCompany === undefined) return total ?? previewRows.length;
+
+    const byCompany = new Map<string, number>();
+    for (const row of previewRows) {
+      const company = (row.company || "").toLowerCase();
+      byCompany.set(company, (byCompany.get(company) ?? 0) + 1);
+    }
+    return Array.from(byCompany.values()).reduce((count, rows) => count + Math.min(rows, perCompany), 0);
+  }, [total, previewRows, perCompany]);
+  const saveCount = Math.min(maxCount, limit ?? maxCount);
+  const saveCountKnown = !loading && !searchError && total !== null &&
+    (total <= previewRows.length || (limit !== undefined && limit <= Math.min(maxCount, previewRows.length)));
   // Save panel block 3 — enrichments that run on create, priced from
   // the decided ACTIONS records. Display order is Clay's (enrich
   // first); execution order puts Find work email before Verify, so a
@@ -1404,143 +1390,6 @@ export default function FindForm({ kind, variant = "standard", rerunTableId, fro
     if (kind === "people" && key === "enrich_person") return; // locked on (Mirror Clay)
     setEnrichSel((prev) => { const next = new Set(prev); if (next.has(key)) next.delete(key); else next.add(key); return next; });
   };
-  // AUD-294 (was SW-18) built this ladder: the zero-match state named
-  // the filters that were empty on their own (SOLO counts) and offered
-  // the best SINGLE removal, then the best PAIR when no single removal
-  // restored a match. LAND-35 (owner correction, 2 Dec — the aggregator
-  // model): the preview is a SAMPLE of the supplier data, so a
-  // sample-zero is not a zero. The dead-filter verdicts ("has no
-  // companies in the results at all") are GONE — no surface may state
-  // them. LAND-51 (owner correction 2 Dec 19:27): the removal buttons
-  // no longer carry "in the sample" labels either — the counts are
-  // plain counts. A DIMENSION is one removable filter slice of this search;
-  // each knows how to clear itself from a candidate filter set and how
-  // to clear itself from the real state.
-  type ZeroDim = {
-    id: string;
-    label: string;
-    values: string[];
-    clear: (c: typeof filters) => typeof filters;
-    apply: () => void;
-  };
-  const zeroMatch = useMemo(() => {
-    const empty = {
-      single: null as { label: string; count: number; apply: () => void } | null,
-      pair: null as { labelA: string; labelB: string; count: number; apply: () => void } | null,
-    };
-    if (previewMatched !== 0 || !hasFilters) return empty;
-    const countOf = (candidate: typeof filters) => filterPreviewRows(kind, candidate, Number.MAX_SAFE_INTEGER).length;
-    const dims: ZeroDim[] = [];
-    const mg = (filters as { matchGroups?: MatchGroupFilter[] }).matchGroups;
-    if (kind === "people" && mg && mg.length > 0) {
-      const stripKey = (candidate: typeof filters, key: "titleChips" | "seniority" | "industryChips") => {
-        const groups = (candidate as { matchGroups?: MatchGroupFilter[] }).matchGroups;
-        if (!groups) return { ...candidate, matchGroups: undefined };
-        const next = groups
-          .map((g) => ({ ...g, [key]: [] as never[] }))
-          .filter((g) => g.titleChips.length + g.seniority.length + g.countryChips.length + g.industryChips.length > 0);
-        return { ...candidate, matchGroups: next.length > 0 ? next : undefined };
-      };
-      if (mg.some((g) => g.titleChips.length > 0)) {
-        dims.push({
-          id: "title", label: "Job title",
-          values: mg.flatMap((g) => g.titleChips.map((c) => c.value)),
-          clear: (c) => stripKey(c, "titleChips"),
-          apply: () => setGroups((prev) => pruneEmpty(prev.map((g) => ({ ...g, chips: g.chips.filter((c) => c.field !== "title") })))),
-        });
-      }
-      if (mg.some((g) => g.seniority.length > 0)) {
-        dims.push({
-          id: "seniority", label: "Seniority",
-          values: [...new Set(mg.flatMap((g) => g.seniority))],
-          clear: (c) => ({ ...stripKey(c, "seniority"), seniority: [] }),
-          apply: () => setGroups((prev) => pruneEmpty(prev.map((g) => ({ ...g, chips: g.chips.filter((c) => c.field !== "seniority") })))),
-        });
-      }
-      if (mg.some((g) => g.industryChips.length > 0)) {
-        dims.push({
-          id: "industry", label: "Company industry",
-          values: mg.flatMap((g) => g.industryChips.map((c) => c.value)),
-          clear: (c) => stripKey(c, "industryChips"),
-          apply: () => setIndustryGroups([]),
-        });
-      }
-    }
-    const countryChips = (filters as { countryChips?: TitleChip[] }).countryChips;
-    if (countryChips && countryChips.length > 0) {
-      dims.push({
-        id: "country", label: "Country",
-        values: countryChips.map((c) => c.value),
-        clear: (c) => ({ ...c, countryChips: undefined }),
-        apply: () => setTopCountry([]),
-      });
-    }
-    const FLAT_LABELS: Record<string, string> = {
-      languages: "Languages", targetCompanies: "Target companies", excludedPeople: "Excluded people",
-      companyIndustry: "Company industry", industry: "Industry", country: "Country", size: "Company size",
-      type: "Company type", location: "Location", description: "Description", companyName: "Company name",
-      domain: "Domain", title: "Job title",
-      // LAND-34: the lookalikes seed set is one dimension ("Starting
-      // companies"); match quality is one too (clearing it returns the
-      // evaluator to its balanced default).
-      seedTerms: "Starting companies", matchQuality: "Match quality",
-    };
-    // LAND-34: the seed bookkeeping keys describe HOW the seeds were
-    // picked, not a filter dimension of their own — removing the
-    // Starting companies dimension clears them all together.
-    const SEED_BOOKKEEPING = ["seedSource", "seedTableId", "seedTableName", "seedSegmentId", "seedSegmentName", "seedUrls", "seedCompany", "seedDomain"];
-    for (const [k, v] of Object.entries(filters)) {
-      // targetCompaniesMode is the mode OF the target-companies filter,
-      // not a dimension of its own — removing targetCompanies clears it.
-      if (typeof v !== "string" || v.trim() === "" || k === "variant" || k === "targetCompaniesMode" || SEED_BOOKKEEPING.includes(k)) continue;
-      dims.push({
-        id: `flat:${k}`, label: FLAT_LABELS[k] ?? k,
-        values: [v],
-        clear: k === "seedTerms"
-          ? (c) => ({ ...c, seedTerms: undefined, seedSource: undefined })
-          : (c) => ({ ...c, [k]: undefined }),
-        apply: k === "seedTerms"
-          ? () => setF((prev) => {
-              const next = { ...prev };
-              for (const key of ["seedTerms", "seedTableId", "seedTableName", "seedSegmentId", "seedSegmentName", "seedUrls", "seedCompany", "seedDomain"]) delete next[key];
-              // Explicitly disarmed, not deleted: the lookalikes record
-              // composes a default seed source, and only an empty one
-              // keeps the search a plain criteria search after the
-              // seeds are removed. Picking a source again re-arms it.
-              next.seedSource = "";
-              return next;
-            })
-          : () => setF((prev) => { const next = { ...prev }; delete next[k]; return next; }),
-      });
-    }
-    if (dims.length === 0) return empty;
-    // Single removals: the best one is offered (SW-18).
-    let single: { label: string; count: number; apply: () => void } | null = null;
-    for (const d of dims) {
-      const count = countOf(d.clear({ ...filters }));
-      if (count > 0 && (!single || count > single.count)) single = { label: d.label, count, apply: d.apply };
-    }
-    // Pair ladder: only when no single removal restores a match.
-    let pair: { labelA: string; labelB: string; count: number; apply: () => void } | null = null;
-    if (!single) {
-      for (let i = 0; i < dims.length; i++) {
-        for (let j = i + 1; j < dims.length; j++) {
-          const a = dims[i], b = dims[j];
-          if (a.label === b.label) continue;
-          const count = countOf(b.clear(a.clear({ ...filters })));
-          if (count > 0 && (!pair || count > pair.count)) {
-            pair = { labelA: a.label, labelB: b.label, count, apply: () => { a.apply(); b.apply(); } };
-          }
-        }
-      }
-    }
-    return { single, pair };
-  }, [previewMatched, hasFilters, filters, kind]);
-  // A created table starts with the preview rows (filterPreviewRows,
-  // capped at 12 — the same call /api/find makes). SP-07 (owner
-  // decision, 1 Dec): saving search results is FREE, and SW-01: the
-  // Save control itself states the rows it will create + Free,
-  // before the click — no credit total anywhere on Find.
   // The </> view: the real query for this tab - the search kind plus every
   // criterion currently in effect (blank fields are not part of the query).
   const query = useMemo(() => {
@@ -1579,7 +1428,7 @@ export default function FindForm({ kind, variant = "standard", rerunTableId, fro
         setRanEmptyKey(JSON.stringify(filters));
         push(`No ${kind === "people" ? "people" : "companies"} matched this search`, "Nothing was saved.");
       } else {
-        push("Could not create table", j.error || "");
+        push("Could not create table", findErrorMessage(j, "Try again."));
       }
       return;
     }
@@ -1686,8 +1535,9 @@ export default function FindForm({ kind, variant = "standard", rerunTableId, fro
     () => JSON.stringify(previewRows.map((r) => identityKeys(canonicalRecord(storeKind, r), storeKind))),
     [previewRows, storeKind],
   );
+  const storeOwned = ownership?.key === storeRowsKey ? ownership.owned : null;
   useEffect(() => {
-    if (previewRows.length === 0) { setStoreOwned(null); return; }
+    if (previewRows.length === 0) return;
     let live = true;
     const t = setTimeout(() => {
       void (async () => {
@@ -1697,15 +1547,14 @@ export default function FindForm({ kind, variant = "standard", rerunTableId, fro
             body: JSON.stringify({ kind, keySets: JSON.parse(storeRowsKey) as string[][] }),
           });
           const j = await res.json().catch(() => ({}));
-          if (live && res.ok && Array.isArray(j.owned)) setStoreOwned(j.owned as boolean[]);
-          else if (live) setStoreOwned(null);
-        } catch { if (live) setStoreOwned(null); }
+          if (live && res.ok && Array.isArray(j.owned)) setOwnership({ key: storeRowsKey, owned: j.owned as boolean[] });
+          else if (live) setOwnership(null);
+        } catch { if (live) setOwnership(null); }
       })();
     }, 250);
     return () => { live = false; clearTimeout(t); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [storeRowsKey, kind]);
-  const storeOwnedCount = storeOwned ? storeOwned.filter(Boolean).length : 0;
+  }, [storeRowsKey, kind, ownershipRevision]);
 
   // The destination menu quotes the save BEFORE it happens: the
   // save-preview endpoint runs the same plan function as the save
@@ -1750,7 +1599,7 @@ export default function FindForm({ kind, variant = "standard", rerunTableId, fro
           setRanEmptyKey(JSON.stringify(filters));
           push(`No ${unit} matched this search`, `Nothing was saved to ${shelfNoun}.`);
         } else {
-          push("Could not save", j.message || j.error || "Try again.");
+          push("Could not save", findErrorMessage(j, "Try again."));
         }
         return;
       }
@@ -1765,10 +1614,8 @@ export default function FindForm({ kind, variant = "standard", rerunTableId, fro
       } else {
         push(`Saved to ${shelfNoun}`, `${j.added} ${unit} saved to ${shelfNoun}. Free.` + unkeyedNote);
       }
-      // The saved rows are owned now: drop the stale plan and mark the
-      // preview owned in place; the check re-runs on the next change.
       setStorePlan(null);
-      setStoreOwned(previewRows.map(() => true));
+      setOwnershipRevision((revision) => revision + 1);
     } finally {
       setStoreSaving(false);
     }
@@ -1821,7 +1668,7 @@ export default function FindForm({ kind, variant = "standard", rerunTableId, fro
           const tName = tablesList.find((t) => t.id === tableId)?.name;
           push(`No ${kind === "people" ? "people" : "companies"} matched this search`, tName ? `Nothing was added to “${tName}”.` : "Nothing was added.");
         } else {
-          push("Could not check this table", j.message || j.error || "Try again.");
+          push("Could not check this table", findErrorMessage(j, "Try again."));
         }
         return;
       }
@@ -1860,7 +1707,7 @@ export default function FindForm({ kind, variant = "standard", rerunTableId, fro
         if (!res.ok) {
           // LAND-51: an empty re-run is an outcome, not a failure.
           if (data.error === "no_rows") { push("Nothing new to add", "No rows match the latest filters — the table was not changed."); return; }
-          push("Could not add the results", data.message || "Something went wrong — the table was not changed."); return;
+          push("Could not add the results", findErrorMessage(data, "Something went wrong — the table was not changed.")); return;
         }
         if ((data.added ?? 0) > 0) {
           push("Results added", `Added ${data.added} new ${data.added === 1 ? "row" : "rows"} to “${rerunTable.name}” for free. Skipped ${data.skipped ?? 0} already in the table.${autoRunNote(data.autoRun)}`);
@@ -1874,7 +1721,7 @@ export default function FindForm({ kind, variant = "standard", rerunTableId, fro
           body: JSON.stringify({ kind, tableId: rerunTable.id, filters, limit, perCompany }),
         });
         const data = (await res.json().catch(() => ({}))) as { rows?: number; replaced?: number; message?: string; autoRun?: { ran?: number; charged?: number; stopped?: string } | null };
-        if (!res.ok) { push("Could not replace the results", data.message || "Something went wrong — the table was not changed."); return; }
+        if (!res.ok) { push("Could not replace the results", findErrorMessage(data, "Something went wrong — the table was not changed.")); return; }
         push("Table updated", `“${rerunTable.name}” now holds the ${data.rows ?? 0} ${(data.rows ?? 0) === 1 ? "result" : "results"} matching the latest filters — the ${data.replaced ?? 0} previous ${(data.replaced ?? 0) === 1 ? "row was" : "rows were"} replaced. Free.${autoRunNote(data.autoRun)}`);
         router.push(`/app/tables/${rerunTable.id}`);
       }
@@ -1902,7 +1749,7 @@ export default function FindForm({ kind, variant = "standard", rerunTableId, fro
         setRanEmptyKey(JSON.stringify(filters));
         push(`No ${kind === "people" ? "people" : "companies"} matched this search`, `Nothing was added to “${tableName}”.`);
       } else {
-        push("Could not save rows", j.error || "");
+        push("Could not save rows", findErrorMessage(j, "Try again."));
       }
       return;
     }
@@ -2320,8 +2167,8 @@ export default function FindForm({ kind, variant = "standard", rerunTableId, fro
         <div className="mt-3 space-y-2 border-t border-line px-1 pt-2.5">
           <label className="block text-xs font-semibold">
             Number of results
-            <input type="number" min={1} max={previewRows.length || undefined}
-              value={limitMode === "custom" ? customCount : ""} placeholder={String(maxCount)}
+            <input type="number" min={1} max={!loading && !searchError ? total ?? undefined : undefined}
+              value={limitMode === "custom" ? customCount : ""} placeholder={!loading && !searchError ? String(maxCount) : undefined}
               onChange={(event) => {
                 setCustomCount(event.target.value);
                 setLimitMode(event.target.value ? "custom" : "max");
@@ -2346,14 +2193,16 @@ export default function FindForm({ kind, variant = "standard", rerunTableId, fro
           <input type="radio" name="find-limit" checked={limitMode === "max"} onChange={() => setLimitMode("max")} className="mt-1 h-3.5 w-3.5 shrink-0 accent-[#0177f1]" />
           <span>
             <span className="block">Max available</span>
-            <span className="mt-0.5 block text-xs text-ink-soft">{maxCount} of {previewMatched} total results</span>
+            {!loading && !searchError && total !== null && (
+              <span className="mt-0.5 block text-xs text-ink-soft">{total.toLocaleString("en-US")} total results</span>
+            )}
           </span>
         </label>
         <label className="mt-2 flex cursor-pointer items-start gap-2">
           <input type="radio" name="find-limit" checked={limitMode === "custom"} onChange={() => setLimitMode("custom")} className="mt-1 h-3.5 w-3.5 shrink-0 accent-[#0177f1]" />
           <span>
             <span className="block">Custom</span>
-            <input type="number" min={1} max={previewRows.length} value={customCount} disabled={limitMode !== "custom"}
+            <input type="number" min={1} max={!loading && !searchError ? total ?? undefined : undefined} value={customCount} disabled={limitMode !== "custom"}
               onChange={(e) => setCustomCount(e.target.value)}
               placeholder="Number of results" aria-label="Number of results"
               className="mt-1 h-8 w-40 rounded-md border border-line bg-white px-2 text-sm text-ink disabled:opacity-50" />
@@ -2365,16 +2214,6 @@ export default function FindForm({ kind, variant = "standard", rerunTableId, fro
             <input type="number" min={1} value={perCompanyInput} onChange={(e) => setPerCompanyInput(e.target.value)} aria-label="People per company"
               className="h-8 w-20 rounded-md border border-line bg-white px-2 text-sm text-ink" />
           </label>
-        )}
-        {/* LAND-51: the old zero note ("The preview sample shows no rows
-            for this combination — … the full search covers all the data,
-            not just the sample") is DELETED. It was plumbing, and its
-            corpus claim was false as shipped: the search reads the same
-            base the preview does (lib/demo.ts previewBase()). At zero,
-            Save runs the search and the outcome is stated by the zero
-            panel + toast; this block needs no paragraph. */}
-        {previewMatched > previewRows.length && (
-          <p className="mt-1.5 text-xs leading-relaxed text-ink-soft">{rerun ? `A re-run takes up to ${previewRows.length} rows from one search.` : `A new table takes up to ${previewRows.length} rows from one search.`}</p>
         )}
       </div>
     );
@@ -3106,8 +2945,8 @@ export default function FindForm({ kind, variant = "standard", rerunTableId, fro
           {/* AUD-295: the preview table scrolls horizontally at narrow
               widths instead of being clipped with no way to reach the
               right columns. */}
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
+          <div className={`overflow-x-auto transition-opacity ${loading ? "opacity-70" : ""}`}>
+            <table className="w-full text-sm" aria-busy={loading}>
               <thead>
                 {kind === "companies" ? (
                   <tr className="border-b border-line text-left text-xs text-ink-soft">
@@ -3129,88 +2968,42 @@ export default function FindForm({ kind, variant = "standard", rerunTableId, fro
                 )}
               </thead>
               <tbody>
-                {previewRows.length === 0 && (
+                {!loading && !searchError && previewRows.length === 0 && (
                   <tr>
                     <td colSpan={kind === "companies" ? 6 : 5} className="px-4 py-12 text-center">
-                      {kind === "companies" && variant === "lookalikes" && seedTermsShown.length === 0 ? (
-                        /* LAND-34: Clay's Similarity empty state, verbatim
-                           from 14-find-companies-similarity.jpg — shown
-                           until starting companies are entered. */
-                        <div className="mx-auto max-w-md">
-                          <p className="font-medium text-ink">Results will show here</p>
-                          <p className="mt-1 text-ink-soft">Once you enter company identifiers, grouped lookalike companies will show here.</p>
+                      {ranEmpty ? "Nothing was saved."
+                        : searchKind === "lookalikes" && f.seedSource !== "" && seedTermsShown.length === 0
+                          ? "Add starting companies to see results."
+                          : "No results to show."}
+                      {hasFilters && (
+                        <div className="mt-3 flex justify-center">
+                          <AppButton onClick={clearAll}>Clear all filters</AppButton>
                         </div>
-                      ) : hasFilters ? (
-                        <div className="mx-auto max-w-md">
-                          {/* LAND-35's honesty core stands (owner rule
-                              2 Dec 11:22): a preview zero never claims an
-                              absolute "no companies match" — the preview
-                              is a few rows, not the full data. LAND-51
-                              (owner correction 2 Dec 19:27) strips the
-                              surface framing: no "sample" counts, no
-                              paragraph of plumbing. The body names THIS
-                              panel's own primary action (button-truth:
-                              Continue exists on the criteria stage, Save
-                              on the save stage) — or, once the search has
-                              actually run empty on these filters
-                              (ranEmpty), states the outcome in one line. */}
-                          <p className="font-medium text-ink">No {kind === "people" ? "people" : "companies"} in the preview match this combination of filters.</p>
-                          <p className="mt-1 text-ink-soft">
-                            {ranEmpty
-                              ? <>No {kind === "people" ? "people" : "companies"} matched this search. Nothing was saved.</>
-                              : findStage === "save"
-                                ? <>Press Save to run this search.</>
-                                : <>Press Continue to run this search.</>}
-                          </p>
-                          {(zeroMatch.single || zeroMatch.pair) && (
-                            <p className="mt-1 text-ink-soft">Removing a filter brings rows back:</p>
-                          )}
-                          <div className="mt-3 flex flex-wrap justify-center gap-2">
-                            {zeroMatch.single && (
-                              <button type="button" onClick={zeroMatch.single.apply}
-                                className="flex h-8 items-center rounded-md border border-line bg-white px-3 text-sm font-medium hover:bg-[#f9f8f6]">
-                                Remove the {zeroMatch.single.label} filter
-                              </button>
-                            )}
-                            {!zeroMatch.single && zeroMatch.pair && (
-                              <button type="button" onClick={zeroMatch.pair.apply}
-                                className="flex h-8 items-center rounded-md border border-line bg-white px-3 text-sm font-medium hover:bg-[#f9f8f6]">
-                                Remove the {zeroMatch.pair.labelA} and {zeroMatch.pair.labelB} filters
-                              </button>
-                            )}
-                            <button type="button" onClick={clearAll}
-                              className="flex h-8 items-center rounded-md border border-line bg-white px-3 text-sm font-medium hover:bg-[#f9f8f6]">
-                              Clear all filters
-                            </button>
-                          </div>
-                        </div>
-                      ) : (
-                        <span className="text-ink-soft">No rows to show.</span>
                       )}
                     </td>
                   </tr>
                 )}
                 {previewRows.map((r, i) => (
                   kind === "companies" ? (
-                    <tr key={i} className="border-b border-line/60 hover:bg-[#f9f8f6]">
+                    <tr key={records[i].identity || i} className="border-b border-line/60 hover:bg-[#f9f8f6]">
                       <td className="whitespace-nowrap px-3 py-2 text-ink-soft">{i + 1}</td>
-                      <td className="max-w-[220px] truncate whitespace-nowrap px-3 py-2 font-medium">{r.company}{storeOwned?.[i] && (<span className="ml-2 rounded border border-line bg-[#f9f8f6] px-1.5 py-0.5 align-middle text-[11px] font-medium text-ink-soft">In {shelfNoun}</span>)}</td>
-                      <td className="max-w-[260px] truncate whitespace-nowrap px-3 py-2">{r.description}</td>
-                      <td className="max-w-[180px] truncate whitespace-nowrap px-3 py-2">{r.industry}</td>
-                      <td className="max-w-[120px] truncate whitespace-nowrap px-3 py-2">{r.size} employees</td>
-                      <td className="max-w-[160px] truncate whitespace-nowrap px-3 py-2">{r.type}</td>
+                      <td className="max-w-[220px] truncate whitespace-nowrap px-3 py-2 font-medium">{r.company || "Not found"}{storeOwned?.[i] && (<span className="ml-2 rounded border border-line bg-[#f9f8f6] px-1.5 py-0.5 align-middle text-[11px] font-medium text-ink-soft">In {shelfNoun}</span>)}</td>
+                      <td className="max-w-[260px] truncate whitespace-nowrap px-3 py-2">{r.description || "Not found"}</td>
+                      <td className="max-w-[180px] truncate whitespace-nowrap px-3 py-2">{r.industry || "Not found"}</td>
+                      <td className="max-w-[120px] truncate whitespace-nowrap px-3 py-2">{r.size ? (/\bemployees?$/i.test(r.size) ? r.size : `${r.size} employees`) : "Not found"}</td>
+                      <td className="max-w-[160px] truncate whitespace-nowrap px-3 py-2">{r.type || "Not found"}</td>
                     </tr>
                   ) : (
-                    <tr key={i} className="border-b border-line/60 hover:bg-[#f9f8f6]">
+                    <tr key={records[i].identity || i} className="border-b border-line/60 hover:bg-[#f9f8f6]">
                       <td className="whitespace-nowrap px-3 py-2 text-ink-soft">{i + 1}</td>
-                      <td className="max-w-[220px] truncate whitespace-nowrap px-3 py-2 font-medium">{r.person}{storeOwned?.[i] && (<span className="ml-2 rounded border border-line bg-[#f9f8f6] px-1.5 py-0.5 align-middle text-[11px] font-medium text-ink-soft">In {shelfNoun}</span>)}</td>
+                      <td className="max-w-[220px] truncate whitespace-nowrap px-3 py-2 font-medium">{r.person || "Not found"}{storeOwned?.[i] && (<span className="ml-2 rounded border border-line bg-[#f9f8f6] px-1.5 py-0.5 align-middle text-[11px] font-medium text-ink-soft">In {shelfNoun}</span>)}</td>
                       <td className="max-w-[260px] truncate whitespace-nowrap px-3 py-2">
-                        {r.title}, {r.company}
+                        {[r.title, r.company].filter(Boolean).join(", ") || "Not found"}
                       </td>
-                      <td className="max-w-[180px] truncate whitespace-nowrap px-3 py-2">{r.location}</td>
+                      <td className="max-w-[180px] truncate whitespace-nowrap px-3 py-2">{r.location || "Not found"}</td>
                       <td className="max-w-[180px] truncate whitespace-nowrap px-3 py-2 text-accent">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" className="mr-1 inline h-3.5 w-3.5 align-[-2px]" aria-hidden="true"><path d="M10 14a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7" /><path d="M14 10a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7" /></svg>
-                        {r.linkedin}
+                        {r.linkedin && <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" className="mr-1 inline h-3.5 w-3.5 align-[-2px]" aria-hidden="true"><path d="M10 14a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7" /><path d="M14 10a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7" /></svg>}
+                        {r.linkedin || "Not found"}
                       </td>
                     </tr>
                   )
@@ -3219,25 +3012,15 @@ export default function FindForm({ kind, variant = "standard", rerunTableId, fro
             </table>
           </div>
 
-          {/* AUD-295: the footer wraps — once the criteria + preview row
-              stacks below md, the footer is full-width instead of being
-              crushed off-screen at 420px. It carries the counts only
-              since AUD-299 moved the save controls out. */}
-          <div className="mt-3 flex flex-wrap items-center gap-4 border-t border-line px-1 py-3 text-ink">
-            <div>
-              <div className="text-base font-semibold">{previewMatched} {previewMatched === 1 ? "match" : "matches"}{storeOwnedCount > 0 ? `, ${storeOwnedCount} already in your ${shelfNoun}` : ""}</div>
-              {/* LAND-51: the ONE honest line about the preview — the
-                  only place its nature is stated. No pool size, no
-                  "sample" counts anywhere else on the surface. */}
-              <div className="text-xs text-ink-soft">Preview shows a few rows — the full results load when you save.</div>
-            </div>
-            {/* AUD-299: the save controls that lived here (the
-                "Create table" split button + its destination popover)
-                are retired — Clay's shape instead: the fixed
-                bottom-right Continue opens the save panel in the
-                criteria column, and its Back + Save footer performs
-                the save. The counts above stay: one count story,
-                one source (SW-02). */}
+          <div className="mt-3 border-t border-line px-1 py-3 text-ink" aria-live="polite">
+            {searchError ? (
+              <div className="flex items-center gap-2">
+                <span>{searchError}</span>
+                <AppButton onClick={retry}>Retry</AppButton>
+              </div>
+            ) : (!loading || previewRows.length > 0) && (
+              <div className="text-base font-semibold">{formatFindCount(searchKind, total, previewRows.length)}</div>
+            )}
           </div>
         </div>
       </div>
@@ -3316,7 +3099,9 @@ export default function FindForm({ kind, variant = "standard", rerunTableId, fro
                           ? `Save to ${shelfNoun}, free`
                           : `Save ${storePlan.added} new to ${shelfNoun}, free`
                       : `Save to ${shelfNoun}, free`
-                    : `Save ${saveCount} ${saveCount === 1 ? "row" : "rows"}, ${enrichTotal > 0 ? `${fmtCredits(enrichTotal)} ${creditWord(enrichTotal)}` : "free"}`}
+                    : saveCountKnown
+                      ? `Save ${saveCount} ${saveCount === 1 ? "row" : "rows"}, ${enrichTotal > 0 ? `${fmtCredits(enrichTotal)} ${creditWord(enrichTotal)}` : "free"}`
+                      : "Save results"}
               </button>
             )}
           </>
