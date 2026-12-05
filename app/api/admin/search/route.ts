@@ -6,6 +6,26 @@ import { DEFAULT_SEARCH_CHAINS, hasLiveConnection, resaleAllowed, RESALE_BLOCKED
 import { DEFAULT_SEARCH_LIMITS, type SearchActionKey } from "@/lib/search/types";
 
 const actionKeys = Object.keys(DEFAULT_SEARCH_CHAINS) as SearchActionKey[];
+const SPEND_SCAN_CAP = 5000;
+
+// Sum step costs per account. When the scan hit its cap, add a
+// { accountKey: null } row so the page says the figure is partial.
+function todaySpendByAccount(rows: { steps: string }[]): { accountKey: string | null; spent: number }[] {
+  const totals = new Map<string, number>();
+  for (const row of rows.slice(0, SPEND_SCAN_CAP)) {
+    const steps = parseJson(row.steps);
+    if (!Array.isArray(steps)) continue;
+    for (const step of steps) {
+      if (!step || typeof step !== "object") continue;
+      const { accountKey, costUsd } = step as { accountKey?: unknown; costUsd?: unknown };
+      if (typeof accountKey !== "string" || typeof costUsd !== "number" || !(costUsd > 0)) continue;
+      totals.set(accountKey, (totals.get(accountKey) ?? 0) + costUsd);
+    }
+  }
+  const out: { accountKey: string | null; spent: number }[] = [...totals].map(([accountKey, spent]) => ({ accountKey, spent }));
+  if (rows.length > SPEND_SCAN_CAP) out.push({ accountKey: null, spent: 0 });
+  return out;
+}
 
 export async function GET(req: Request) {
   const user = await getCurrentUser();
@@ -50,32 +70,14 @@ export async function GET(req: Request) {
       },
     }),
     prisma.searchRequest.count({ where: { status: "queued" } }),
-    // Bound the read using the (status, createdAt) index before expanding JSON steps.
-    prisma.$queryRaw<{ accountKey: string | null; spent: number }[]>`
-      WITH done AS (
-        SELECT finishedAt, costUsd, steps FROM SearchRequest
-        WHERE status = 'done' ORDER BY createdAt DESC LIMIT 5001
-      ), failed AS (
-        SELECT finishedAt, costUsd, steps FROM SearchRequest
-        WHERE status = 'failed' ORDER BY createdAt DESC LIMIT 5001
-      ), recent AS (
-        SELECT * FROM (SELECT * FROM done LIMIT 5000)
-        UNION ALL
-        SELECT * FROM (SELECT * FROM failed LIMIT 5000)
-      ), costs AS (
-        SELECT
-          CASE WHEN step.type = 'object' THEN json_extract(step.value, '$.accountKey') END AS accountKey,
-          CASE WHEN step.type = 'object' THEN json_extract(step.value, '$.costUsd') END AS cost
-        FROM recent, json_each(CASE WHEN json_valid(recent.steps) THEN recent.steps ELSE '[]' END) AS step
-        WHERE recent.finishedAt >= ${dayStart.getTime()} AND recent.costUsd > 0
-      )
-      SELECT accountKey, CAST(SUM(cost) AS REAL) AS spent FROM costs
-      WHERE typeof(accountKey) = 'text' AND typeof(cost) IN ('integer', 'real') AND cost > 0
-      GROUP BY accountKey
-      UNION ALL
-      SELECT NULL, 0.0
-      WHERE (SELECT COUNT(*) FROM done) > 5000 OR (SELECT COUNT(*) FROM failed) > 5000
-    `,
+    // Portable across SQLite (local) and Postgres (production): read today's
+    // costed requests (capped) and add up the per-account step costs in code.
+    prisma.searchRequest.findMany({
+      where: { createdAt: { gte: dayStart }, costUsd: { gt: 0 }, status: { in: ["done", "failed"] } },
+      orderBy: { createdAt: "desc" },
+      take: SPEND_SCAN_CAP + 1,
+      select: { steps: true },
+    }).then((rows) => todaySpendByAccount(rows)),
   ]);
   const workspaces = await prisma.workspace.findMany({
     where: { id: { in: [...new Set(requests.map((request) => request.workspaceId))] } },
