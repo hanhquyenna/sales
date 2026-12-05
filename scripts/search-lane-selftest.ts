@@ -4,6 +4,8 @@ import { registerHooks } from "node:module";
 import type { ResolveHook } from "node:module";
 
 const vendor = "Crustdata";
+// The lane only routes vendors whose real connection is built; treat the mocked one as built.
+process.env.SEARCH_LIVE_VENDORS = vendor;
 const record = (email: string) => ({ kind: "person", identity: email, data: { email } });
 const preview = {
   vendor,

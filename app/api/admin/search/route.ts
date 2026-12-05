@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { isResaleBlocked, normalizeSuppression, parseJson, parseSearchSteps, parseWorkerSeen, resaleState, stringList, suppressionSearch, SUPPRESSION_PAGE_SIZE, validateChain, validateLimits } from "@/lib/search/admin";
-import { DEFAULT_SEARCH_CHAINS, resaleAllowed, RESALE_BLOCKED } from "@/lib/search/chains";
+import { DEFAULT_SEARCH_CHAINS, hasLiveConnection, resaleAllowed, RESALE_BLOCKED } from "@/lib/search/chains";
 import { DEFAULT_SEARCH_LIMITS, type SearchActionKey } from "@/lib/search/types";
 
 const actionKeys = Object.keys(DEFAULT_SEARCH_CHAINS) as SearchActionKey[];
@@ -107,7 +107,8 @@ export async function GET(req: Request) {
       resaleDealAt: profile?.resaleDealAt ?? null,
       resaleDealBy: profile?.resaleDealBy ?? "",
       resaleTermsAllow: resaleAllowed(profile ? { ...profile, resaleDealAt: null } : null),
-      liveReady: allowed && hasKey,
+      liveReady: allowed && hasKey && hasLiveConnection(vendor),
+      connectionBuilt: hasLiveConnection(vendor),
       hasKey,
       accounts: vendorAccounts.map((account) => ({
         id: account.id, label: account.label, cap: account.dailyCapUsd,

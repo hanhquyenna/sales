@@ -1,5 +1,5 @@
 import { prisma } from "../prisma";
-import { DEFAULT_SEARCH_CHAINS, RESALE_BLOCKED, resaleAllowed } from "./chains";
+import { DEFAULT_SEARCH_CHAINS, RESALE_BLOCKED, hasLiveConnection, resaleAllowed } from "./chains";
 import type { AccountLite } from "./engine";
 import { ACTION_FOR, DEFAULT_SEARCH_LIMITS, type SearchKind, type SearchLimits, type SearchResult, type SearchStep } from "./types";
 
@@ -80,7 +80,8 @@ export async function searchChain(kind: SearchKind): Promise<string[]> {
   const vendors = parseJson<unknown>(override?.vendors, null);
   const chain = Array.isArray(vendors) && vendors.every((vendor) => typeof vendor === "string")
     ? vendors as string[] : DEFAULT_SEARCH_CHAINS[actionKey];
-  const candidates = [...new Set(chain.filter((vendor) => !blocked(vendor)))];
+  const candidates = [...new Set(chain.filter((vendor) => !blocked(vendor) && hasLiveConnection(vendor)))];
+  if (candidates.length === 0) return [];
   const profiles = await prisma.vendorProfile.findMany({
     where: { vendor: { in: candidates } },
     select: { vendor: true, resale: true, resaleDealAt: true },
