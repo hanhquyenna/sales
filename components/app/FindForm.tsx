@@ -1,6 +1,9 @@
 "use client";
 import Link from "next/link";
 import Badge from "@/components/ui/Badge";
+import { AppButton } from "@/components/ui/buttons";
+import FilterRow, { FilterChevron, FilterTextInput } from "./find/FilterRow";
+import { enableOrAddRule, matchesRuleValue, rowsToShow, ruleSummary, ruleValues } from "./find/filter-rows";
 import { fieldCls } from "@/components/ui/fields";
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -32,7 +35,6 @@ const SENIORITY = ["Founder", "Owner", "Board member", "Partner", "C-suite", "VP
 // LAND-29 filter catalogue (one list, two surfaces). COMPANY_SIZES
 // lives in lib/find-fields.ts (the ICP→Find mapping reads it too).
 const COMPANY_TYPES = ["Private company", "Private limited company", "Public company", "Non-profit", "Partnership"];
-const LOCATION_TYPES = ["City", "Country", "Metro area", "Postal code", "Region", "State or province"];
 
 // LAND-23 (owner decision 2 Dec 2026 — MIRROR CLAY): the people save
 // panel's AI-summary row — Clay's "Summarize LinkedIn profile". Ours is
@@ -75,46 +77,6 @@ function FieldDiv({ id, label, children }: { id: string; label: string; children
 /* Field spec unified in components/ui/fields.ts (FIX WAVE F). */
 const inputCls = `w-full ${fieldCls}`;
 
-function GatedChip({ label }: { label: string }) {
-  return <Badge variant="gated" title="Upgrade required">{label}</Badge>;
-}
-
-function ChipIcon({ name }: { name: "industry" | "country" | "size" | "description" }) {
-  const common = "h-3 w-3 shrink-0";
-  if (name === "industry") {
-    return (<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} className={common} aria-hidden="true"><circle cx="12" cy="12" r="8" /><circle cx="12" cy="12" r="2.4" fill="currentColor" stroke="none" /></svg>);
-  }
-  if (name === "country") {
-    return (<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" className={common} aria-hidden="true"><path d="M12 21s-6.5-5.3-6.5-10.3a6.5 6.5 0 0 1 13 0C18.5 15.7 12 21 12 21z" /><circle cx="12" cy="10.6" r="2.3" /></svg>);
-  }
-  if (name === "size") {
-    return (<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" className={common} aria-hidden="true"><path d="M9.5 4L7.5 20M16.5 4l-2 16M4.5 9h16M3.5 15h16" /></svg>);
-  }
-  return (<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" className={common} aria-hidden="true"><path d="M5 6h14M12 6v13" /></svg>);
-}
-
-function QuickChip({ label, target, icon, onAdd }: { label: string; target: string; icon?: "industry" | "country" | "size" | "description"; onAdd?: () => void }) {
-  function go() {
-    // AUD-232: on Find People a chip click ADDS A NEW row of that field
-    // (AND semantics) instead of scrolling to + refocusing the flat field;
-    // clicking again adds another row. The companies chips keep the old
-    // scroll-and-focus behaviour (no row model there).
-    if (onAdd) { onAdd(); return; }
-    const el = document.getElementById(`f-${target}`);
-    if (!el) return;
-    el.scrollIntoView({ behavior: "smooth", block: "center" });
-    const input = el.querySelector("input, select, button:not([data-chip-remove])") as HTMLElement | null;
-    input?.focus();
-  }
-  return (
-    <button type="button" onClick={go} className="flex items-center gap-1.5 rounded-md border border-line bg-[#f9f8f6] px-2.5 py-1 text-xs font-medium text-ink hover:bg-[#efede8]">
-      {icon && <ChipIcon name={icon} />}
-      {label}
-    </button>
-  );
-}
-
-/* Clay preview headers carry a tiny column-type glyph before the label. */
 function ThIcon({ type }: { type: "text" | "link" }) {
   if (type === "link") {
     return (<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" className="mr-1.5 inline h-3 w-3 align-[-1px]" aria-hidden="true"><path d="M10 14a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7" /><path d="M14 10a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7" /></svg>);
@@ -174,7 +136,13 @@ function Menu({ id, openId, onToggle, button, children, wide }: {
 }) {
   const open = openId === id;
   return (
-    <span className="relative inline-flex" data-popover="find-dropdowns">
+    <span className="relative inline-flex" data-popover="find-dropdowns"
+      onKeyDown={(event) => {
+        if (event.key !== "Escape" || !open || !event.currentTarget.closest('[data-popover="find-filter-row"]')) return;
+        event.stopPropagation();
+        onToggle(id);
+        event.currentTarget.querySelector("button")?.focus();
+      }}>
       <button type="button" onClick={() => onToggle(id)} aria-expanded={open} aria-haspopup="menu"
         className="flex h-8 items-center gap-1 rounded-md border border-line bg-white px-2.5 text-sm font-medium hover:bg-[#f9f8f6]">
         {button}
@@ -379,13 +347,12 @@ export default function FindForm({ kind, variant = "standard", rerunTableId, fro
   const [storeSaving, setStoreSaving] = useState(false);
   const [criteriaOpen, setCriteriaOpen] = useState(true);
   const [criteriaBodyOpen, setCriteriaBodyOpen] = useState(true);
-  const [suggestedHidden, setSuggestedHidden] = useState(false);
   const [queryOpen, setQueryOpen] = useState(false);
   const [criteriaQuery, setCriteriaQuery] = useState("");
-  // LAND-29: the "Search filters" box opens Clay's filter catalogue
-  // (standard variant only — the other variants' catalogues were never
-  // captured, so their box keeps the type-to-hide-fields behaviour).
   const [catalogOpen, setCatalogOpen] = useState(false);
+  const [openFilter, setOpenFilter] = useState<string | null>(null);
+  const [addedFilters, setAddedFilters] = useState<Set<string>>(() => new Set());
+  const addFilterButton = useRef<HTMLDivElement>(null);
   const [editorMode, setEditorMode] = useState<"filters" | "query">("filters");
   const [openMenu, setOpenMenu] = useState<string | null>(null);
   const [editingChip, setEditingChip] = useState<{ groupId: string; chipId: string } | null>(null);
@@ -418,27 +385,25 @@ export default function FindForm({ kind, variant = "standard", rerunTableId, fro
   usePopoverDismiss(targetAddOpen, () => setTargetAddOpen(false), "find-target-add");
   usePopoverDismiss(settingsOpen, () => setSettingsOpen(false), "find-search-settings");
   usePopoverDismiss(catalogOpen, () => setCatalogOpen(false), "find-filter-catalog");
+  usePopoverDismiss(openFilter !== null, () => setOpenFilter(null), "find-filter-row");
   // AUD-299: the save panel is not a popover — like Clay's, it stays until
   // Back or Save, so it has no outside-click/Escape dismissal.
   const openSavePanel = () => {
     setCatalogOpen(false);
+    setOpenFilter(null);
     setSaveDestView("menu");
-    // LAND-41: a store-opened find (?toStore=1) opens the panel on the
-    // store destination every time; any other find keeps AUD-299's
-    // new-table default.
-    setDestSel(toStore ? "store" : "new");
     setCriteriaOpen(true);
     setFindStage("save");
     void loadStorePlan();
   };
   const closeSavePanel = () => { setFindStage("criteria"); setSaveDestView("menu"); };
-  const criteriaSearchRef = useRef<HTMLInputElement>(null);
   function scrollToField(target: string) {
     const el = document.getElementById(`f-${target}`);
     if (!el) return;
     el.scrollIntoView({ behavior: "smooth", block: "center" });
     const input = el.querySelector("input, select, button:not([data-chip-remove])") as HTMLElement | null;
     input?.focus();
+    if (variant === "standard") setOpenFilter(target);
   }
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setOpenMenu(null); };
@@ -459,7 +424,7 @@ export default function FindForm({ kind, variant = "standard", rerunTableId, fro
   // preview/API matching already splits on commas with OR semantics, so
   // the filter behaviour is unchanged.
   const csvValues = (s?: string) => (s ?? "").split(",").map((x) => x.trim()).filter(Boolean);
-  const setCsv = (k: string) => (vals: string[]) => setF({ ...f, [k]: vals.join(", ") });
+  const setCsv = (k: string) => (vals: string[]) => setF((prev) => ({ ...prev, [k]: vals.join(", ") }));
 
   // --- grouped criteria helpers (people) ---------------------------------
   const pruneEmpty = (gs: MatchGroup[]) => gs.filter((g) => g.chips.length > 0);
@@ -475,7 +440,7 @@ export default function FindForm({ kind, variant = "standard", rerunTableId, fro
     // row of that field, never the first chip. A suggested-filter chip
     // click adds a new row; re-typing then fills that row while earlier
     // rows keep their values. (Country / industry have their own
-    // top-level / group state — see setCountryValues / setIndustryValues.)
+    // top-level / group state.)
     const v = value;
     const empty = v.trim() === "";
     if (field === "country") {
@@ -530,19 +495,6 @@ export default function FindForm({ kind, variant = "standard", rerunTableId, fro
       return pruneEmpty([{ ...g0, chips }, ...base.slice(1)]);
     });
   }
-  function toggleSeniority(value: string) {
-    const chips0 = groups[0]?.chips ?? [];
-    const has = chips0.some((c) => c.field === "seniority" && c.value === value);
-    if (has) {
-      setGroups((prev) => pruneEmpty(prev.map((g, i) => (i === 0 ? { ...g, chips: g.chips.filter((c) => !(c.field === "seniority" && c.value === value)) } : g))));
-    } else {
-      // AUD-232: a chip click may have added an empty seniority row —
-      // fill it instead of adding a second row for the same value.
-      const emptyChip = chips0.find((c) => c.field === "seniority" && c.value.trim() === "");
-      if (emptyChip && groups[0]) patchChip(groups[0].id, emptyChip.id, { value });
-      else upsertChip("seniority", value);
-    }
-  }
   // AUD-232: a suggested-filter chip click ADDS A NEW row of that field
   // (AND semantics). Select-type rows auto-fill Clay's observed starter
   // value (AUD-236 Country → "France", AUD-237 Industry → "Accounting");
@@ -569,44 +521,11 @@ export default function FindForm({ kind, variant = "standard", rerunTableId, fro
       return [{ ...g0, chips: [...g0.chips, chip] }, ...base.slice(1)];
     });
   }
-  const primaryChips = (field: ChipField) => (groups[0]?.chips ?? []).filter((c) => c.field === field);
-  // AUD-232: the flat field shows/edits the LAST row of its field (the
-  // most recently added), not the first.
-  const flatValue = (field: ChipField) => {
-    const cs = primaryChips(field);
-    return cs[cs.length - 1]?.value ?? "";
-  };
-  const flatSeniority = () => primaryChips("seniority").map((c) => c.value);
-  // Country is a multi-select in Clay (typeahead over the full country
-  // list): the flat field edits ALL top-level country chips (AUD-235),
-  // keeping chips that are already there (and their disabled state).
-  const countryValues = () => topCountry.map((c) => c.value);
-  function setCountryValues(next: string[]) {
-    setTopCountry((prev) => {
-      const existing = new Map(prev.map((c) => [c.value, c]));
-      return next.map((v) => existing.get(v) ?? { id: newId(), field: "country" as const, operator: "is" as TextOperator, value: v, disabled: false });
-    });
-  }
   function patchTopCountry(chipId: string, patch: Partial<Chip>) {
     setTopCountry((prev) => prev.map((c) => (c.id === chipId ? { ...c, ...patch } : c)));
   }
   function removeTopCountry(chipId: string) {
     setTopCountry((prev) => prev.filter((c) => c.id !== chipId));
-  }
-  // Company industry (AUD-237): the flat typeahead edits ALL industry
-  // chips of the industry group, keeping chips already there.
-  const industryValues = () => (industryGroups[0]?.chips ?? []).filter((c) => c.field === "industry").map((c) => c.value);
-  function setIndustryValues(next: string[]) {
-    setIndustryGroups((prev) => {
-      const base = prev.length > 0 ? prev : [newGroup()];
-      const g0 = base[0];
-      const existing = new Map(g0.chips.filter((c) => c.field === "industry").map((c) => [c.value, c]));
-      const chips = [
-        ...g0.chips.filter((c) => c.field !== "industry"),
-        ...next.map((v) => existing.get(v) ?? { id: newId(), field: "industry" as const, operator: "is" as TextOperator, value: v, disabled: false }),
-      ];
-      return pruneEmpty([{ ...g0, chips }, ...base.slice(1)]);
-    });
   }
   function patchIndustryGroup(groupId: string, patch: Partial<MatchGroup>) {
     setIndustryGroups((prev) => prev.map((g) => (g.id === groupId ? { ...g, ...patch } : g)));
@@ -871,6 +790,8 @@ export default function FindForm({ kind, variant = "standard", rerunTableId, fro
     setExcludedAddText("");
     setF({});
     setClearConfirmOpen(false);
+    setOpenFilter(null);
+    setAddedFilters(new Set());
   }
   async function loadSavedSearches() {
     if (savedLoaded) return;
@@ -1268,7 +1189,7 @@ export default function FindForm({ kind, variant = "standard", rerunTableId, fro
   const groupChips = (list: MatchGroup[], field: ChipField): Chip[] =>
     (list[0]?.chips ?? []).filter((c) => c.field === field);
   const hasLiveChip = (list: MatchGroup[], field: ChipField): boolean =>
-    groupChips(list, field).some((c) => c.value.trim() !== "");
+    list.some((group) => !group.disabled && group.chips.some((c) => c.field === field && !c.disabled && c.value.trim() !== ""));
 
   const catalogRails: CatalogRail[] = kind === "people"
     ? [{ id: "people", label: "People" }, { id: "company", label: "Company" }]
@@ -1333,7 +1254,7 @@ export default function FindForm({ kind, variant = "standard", rerunTableId, fro
     {
       id: "country", label: "Country", breadcrumb: "People › Location", group: "Popular", rail: "people",
       glyph: "select", editorKind: "values", options: COUNTRIES, operators: COUNTRY_OPERATORS,
-      applied: topCountry.some((c) => c.value.trim() !== ""),
+      applied: topCountry.some((c) => !c.disabled && c.value.trim() !== ""),
       readDraft: () => ({ kind: "values", values: topCountry.map((c) => c.value), operator: topCountry[0]?.operator ?? "is" }),
       commit: (d) => {
         if (d.kind !== "values") return;
@@ -1363,17 +1284,10 @@ export default function FindForm({ kind, variant = "standard", rerunTableId, fro
     },
     {
       id: "excluded", label: "Excluded people", breadcrumb: "People", group: "People", rail: "people",
-      glyph: "text", editorKind: "chips", placeholder: "e.g. Jane Smith",
+      glyph: "text", editorKind: "text", placeholder: "Names or URLs, comma-separated",
       applied: csvValues(f.excludedPeople).length > 0,
-      readDraft: () => ({
-        kind: "chips",
-        chips: csvValues(f.excludedPeople).map((v, i) => ({ id: `ex${i}`, operator: "", value: v })),
-      }),
-      commit: (d) => {
-        if (d.kind !== "chips") return;
-        const vals = d.chips.map((c) => c.value.trim()).filter(Boolean);
-        setF((prev) => ({ ...prev, excludedPeople: vals.join(", ") }));
-      },
+      readDraft: () => ({ kind: "text", value: f.excludedPeople ?? "" }),
+      commit: (d) => { if (d.kind === "text") setF((prev) => ({ ...prev, excludedPeople: d.value })); },
       clear: () => setF((prev) => ({ ...prev, excludedPeople: "" })),
     },
     flatSingleEntry("size", "Company size", "Company", "size", COMPANY_SIZES, "Any size"),
@@ -1398,8 +1312,8 @@ export default function FindForm({ kind, variant = "standard", rerunTableId, fro
   ] : [
     flatValuesEntry("industry", "Industry", "Popular", "industry", INDUSTRIES),
     flatValuesEntry("country", "Country", "Popular", "country", COUNTRIES),
-    flatTextEntry("location", "Location", "Popular", "location", "e.g. Manchester", CITIES),
     flatSingleEntry("size", "Company size", "Popular", "size", COMPANY_SIZES, "Any size"),
+    flatTextEntry("location", "Location", "Popular", "location", "e.g. Manchester"),
     flatTextEntry("description", "Description", "Popular", "description", "Keywords in the company description"),
     flatSingleEntry("type", "Company type", "Company", "type", COMPANY_TYPES, "Any type"),
     flatTextEntry("companyName", "Company name", "Company", "companyName", "e.g. Tata Consultancy Services"),
@@ -1682,7 +1596,7 @@ export default function FindForm({ kind, variant = "standard", rerunTableId, fro
         : ` Enrichments ran on ${rowsSaved} ${rowsSaved === 1 ? "row" : "rows"} — charged ${fmtCredits(outcome.charged)} ${creditWord(outcome.charged)}.`;
     }
     setCreating(false);
-    push("Table created", `“${autoTableName}” · ${rowsSaved} ${rowsSaved === 1 ? "row" : "rows"} saved. Saving is free.${enrichNote}`);
+    push("Table created", `Saved ${rowsSaved} ${rowsSaved === 1 ? "row" : "rows"} to “${autoTableName}” for free.${enrichNote}`);
     router.push(`/app/tables/${j.tableId}`);
     router.refresh();
   }
@@ -1845,11 +1759,11 @@ export default function FindForm({ kind, variant = "standard", rerunTableId, fro
         ? ` ${j.unkeyed} ${j.unkeyed === 1 ? "record has" : "records have"} no email, LinkedIn or company domain — they can't be recognised as duplicates later.`
         : "";
       if (j.added === 0) {
-        push(`All ${j.total} already in ${shelfNoun}`, "Nothing new to save — and saving is free either way." + unkeyedNote);
+        push(`All ${j.total} ${j.total === 1 ? "is" : "are"} already in ${shelfNoun}`, "Nothing new to save — and saving is free either way." + unkeyedNote);
       } else if (j.alreadyOwned > 0) {
-        push(`Saved to ${shelfNoun}`, `${j.added} saved to ${shelfNoun} · ${j.alreadyOwned} already in ${shelfNoun} — skipped, not charged.` + unkeyedNote);
+        push(`Saved to ${shelfNoun}`, `Saved ${j.added} to ${shelfNoun} for free and skipped ${j.alreadyOwned} already there.` + unkeyedNote);
       } else {
-        push(`Saved to ${shelfNoun}`, `${j.added} ${unit} saved to ${shelfNoun} · Free.` + unkeyedNote);
+        push(`Saved to ${shelfNoun}`, `${j.added} ${unit} saved to ${shelfNoun}. Free.` + unkeyedNote);
       }
       // The saved rows are owned now: drop the stale plan and mark the
       // preview owned in place; the check re-runs on the next change.
@@ -1923,7 +1837,7 @@ export default function FindForm({ kind, variant = "standard", rerunTableId, fro
   function autoRunNote(autoRun?: { ran?: number; charged?: number; stopped?: string } | null): string {
     if (!autoRun || !(autoRun.ran && autoRun.ran > 0)) return "";
     const charged = autoRun.charged ?? 0;
-    return ` Auto-run: ${autoRun.ran} ${autoRun.ran === 1 ? "cell" : "cells"} ran — ${charged > 0 ? `charged ${fmtCredits(charged)} ${creditWord(charged)}` : "free"}${autoRun.stopped === "insufficient_credits" ? " · stopped early: out of credits" : ""}.`;
+    return ` Ran ${autoRun.ran} ${autoRun.ran === 1 ? "cell" : "cells"}, ${charged > 0 ? `charged ${fmtCredits(charged)} ${creditWord(charged)}` : "free"}${autoRun.stopped === "insufficient_credits" ? ". Stopped early because you ran out of credits" : ""}.`;
   }
 
   // AUD-317: the Apply button of Clay's Add/Replace menu. Add appends
@@ -1949,7 +1863,7 @@ export default function FindForm({ kind, variant = "standard", rerunTableId, fro
           push("Could not add the results", data.message || "Something went wrong — the table was not changed."); return;
         }
         if ((data.added ?? 0) > 0) {
-          push("Results added", `${data.added} new ${data.added === 1 ? "row" : "rows"} added to “${rerunTable.name}” · ${data.skipped ?? 0} already in the table — skipped · Free.${autoRunNote(data.autoRun)}`);
+          push("Results added", `Added ${data.added} new ${data.added === 1 ? "row" : "rows"} to “${rerunTable.name}” for free. Skipped ${data.skipped ?? 0} already in the table.${autoRunNote(data.autoRun)}`);
         } else {
           push("Nothing new to add", `All ${data.skipped ?? 0} matching rows are already in “${rerunTable.name}”.`);
         }
@@ -1961,7 +1875,7 @@ export default function FindForm({ kind, variant = "standard", rerunTableId, fro
         });
         const data = (await res.json().catch(() => ({}))) as { rows?: number; replaced?: number; message?: string; autoRun?: { ran?: number; charged?: number; stopped?: string } | null };
         if (!res.ok) { push("Could not replace the results", data.message || "Something went wrong — the table was not changed."); return; }
-        push("Table updated", `“${rerunTable.name}” now holds the ${data.rows ?? 0} ${(data.rows ?? 0) === 1 ? "result" : "results"} matching the latest filters — the ${data.replaced ?? 0} previous ${(data.replaced ?? 0) === 1 ? "row was" : "rows were"} replaced · Free.${autoRunNote(data.autoRun)}`);
+        push("Table updated", `“${rerunTable.name}” now holds the ${data.rows ?? 0} ${(data.rows ?? 0) === 1 ? "result" : "results"} matching the latest filters — the ${data.replaced ?? 0} previous ${(data.replaced ?? 0) === 1 ? "row was" : "rows were"} replaced. Free.${autoRunNote(data.autoRun)}`);
         router.push(`/app/tables/${rerunTable.id}`);
       }
     } catch {
@@ -2055,7 +1969,7 @@ export default function FindForm({ kind, variant = "standard", rerunTableId, fro
         </button>
         {chip.field === "title" ? (
           <Menu id={`op-${chip.id}`} openId={openMenu} onToggle={toggleMenu}
-            button={<>{chip.operator} ▾</>}>
+            button={<>{chip.operator} <FilterChevron /></>}>
             {TEXT_OPERATORS.map((op) => (
               <MenuItem key={op} label={op} onClick={() => { h.patch({ operator: op }); setOpenMenu(null); }} />
             ))}
@@ -2064,7 +1978,7 @@ export default function FindForm({ kind, variant = "standard", rerunTableId, fro
           // AUD-234: the 4-option select-type operator menu (is / is not /
           // is empty / isn't empty), captured from Clay's Country row.
           <Menu id={`op-${chip.id}`} openId={openMenu} onToggle={toggleMenu}
-            button={<>{chip.operator} ▾</>}>
+            button={<>{chip.operator} <FilterChevron /></>}>
             {COUNTRY_OPERATORS.map((op) => (
               <MenuItem key={op} label={op} onClick={() => { h.patch({ operator: op }); setOpenMenu(null); }} />
             ))}
@@ -2081,7 +1995,7 @@ export default function FindForm({ kind, variant = "standard", rerunTableId, fro
             }} />
         ) : chip.field === "seniority" ? (
           <Menu id={`val-${chip.id}`} openId={openMenu} onToggle={toggleMenu}
-            button={<>{chip.value || emptyHint} ▾</>}>
+            button={<>{chip.value || emptyHint} <FilterChevron /></>}>
             {SENIORITY.map((s) => (
               <MenuItem key={s} label={s} onClick={() => {
                 setOpenMenu(null);
@@ -2118,7 +2032,7 @@ export default function FindForm({ kind, variant = "standard", rerunTableId, fro
         <div className="flex flex-wrap items-center gap-1.5 text-sm">
           <GripIcon />
           <Menu id={`countop-${g.id}`} openId={openMenu} onToggle={toggleMenu}
-            button={<>{g.op} ▾</>}>
+            button={<>{g.op} <FilterChevron /></>}>
             {COUNT_OPERATORS.map((op) => (
               <MenuItem key={op} label={op} onClick={() => { patchG(g.id, { op }); setOpenMenu(null); }} />
             ))}
@@ -2133,14 +2047,14 @@ export default function FindForm({ kind, variant = "standard", rerunTableId, fro
             </button>
           )}
           <Menu id={`tenure-${g.id}`} openId={openMenu} onToggle={toggleMenu}
-            button={<>{g.tenure} ▾</>}>
+            button={<>{g.tenure} <FilterChevron /></>}>
             {TENURES.map((t) => (
               <MenuItem key={t} label={t.charAt(0).toUpperCase() + t.slice(1)} onClick={() => { patchG(g.id, { tenure: t }); setOpenMenu(null); }} />
             ))}
           </Menu>
           <span className="text-sm">experience is:</span>
           <Menu id={`gmenu-${g.id}`} openId={openMenu} onToggle={toggleMenu} button={<>⋯</>}>
-            <MenuItem label="Add filter" onClick={() => { setOpenMenu(null); criteriaSearchRef.current?.focus(); criteriaSearchRef.current?.scrollIntoView({ behavior: "smooth", block: "center" }); }} />
+            <MenuItem label="Add filter" onClick={() => { setOpenMenu(null); addChipRow(scope === "industry" ? "industry" : "title"); }} />
             <MenuItem label="Duplicate" onClick={() => { dupG(g.id); setOpenMenu(null); }} />
             <MenuItem label={g.disabled ? "Enable" : "Disable"} onClick={() => { patchG(g.id, { disabled: !g.disabled }); setOpenMenu(null); }} />
             <MenuItem label="Delete" danger onClick={() => { rmG(g.id); setOpenMenu(null); }} />
@@ -2152,6 +2066,272 @@ export default function FindForm({ kind, variant = "standard", rerunTableId, fro
       </div>
     );
   }
+  function renderFilterRows() {
+    // Older people setups can have a separate flat company-industry rule.
+    const legacyIndustry = f.companyIndustry ?? "";
+    const rows = rowsToShow(catalogEntries, addedFilters);
+    const shown = new Set(rows.map((entry) => entry.id));
+    return (
+      <div className="mt-2">
+        {rows.map((entry) => {
+          const draft = entry.readDraft();
+          const field = kind === "people" ? entry.id : "";
+          const matchingGroups = field === "industry" ? industryGroups : groups;
+          const grouped = field === "title" || field === "seniority" || field === "industry";
+          const keyed = field === "country" || grouped;
+          const countryListMode = field === "country" && (
+            topCountry.every((chip) => !chip.disabled && chip.operator === "is") ||
+            (topCountry.length === 1 && !topCountry[0].disabled && topCountry[0].operator === "is not")
+          );
+          const countryExcludes = countryListMode && topCountry[0]?.operator === "is not";
+          const countryValues = ruleValues(topCountry.flatMap((chip) =>
+            csvValues(chip.value).map((value) => ({ ...chip, value })),
+          ));
+          const industryGroup = industryGroups[0];
+          const industryListMode = field === "industry" && (!industryGroup || (
+            !industryGroup.disabled && industryGroup.tenure === "current" &&
+            (industryGroup.op === "no" || (industryGroup.op === "≥" && industryGroup.count === 1)) &&
+            industryGroup.chips.every((chip) => chip.field === "industry" && chip.operator === "is" && !chip.disabled)
+          ));
+          const industryExcludes = industryListMode && industryGroup?.op === "no";
+          const groupRuleValues = (group: MatchGroup) => ruleValues(
+            group.disabled ? [] : group.chips.filter((chip) => chip.field === field),
+            group.op === "no",
+          );
+          const groupsForField = grouped ? matchingGroups.map(groupRuleValues) : [];
+          const primaryValues = groupsForField[0] ?? ruleValues([]);
+          const summary = field === "country" ? ruleSummary(countryValues) : grouped
+            ? ruleSummary({
+                included: [
+                  ...groupsForField.flatMap((values) => values.included),
+                  ...(field === "industry" ? csvValues(legacyIndustry) : []),
+                ],
+                excluded: groupsForField.flatMap((values) => values.excluded),
+                empty: groupsForField.flatMap((values) => values.empty),
+              })
+            : draft.kind === "chips" ? ruleSummary(ruleValues(draft.chips))
+              : draft.kind === "values" ? draft.values : draft.kind === "target" ? f.targetCompanies ?? "" : draft.value;
+
+          function clear() {
+            if (field === "industry" && legacyIndustry) setF((prev) => ({ ...prev, companyIndustry: "" }));
+            if (entry.group !== "Popular" && !addedFilters.has(entry.id)) setOpenFilter(null);
+            if (grouped) {
+              const setMatchingGroups = field === "industry" ? setIndustryGroups : setGroups;
+              setMatchingGroups((prev) => pruneEmpty(prev.map((group) => ({
+                ...group, chips: group.chips.filter((chip) => chip.field !== field),
+              }))));
+            } else {
+              entry.clear();
+            }
+          }
+
+          function addGroupedOption(field: Exclude<ChipField, "country">, value: string) {
+            const setMatchingGroups = field === "industry" ? setIndustryGroups : setGroups;
+            setMatchingGroups((prev) => {
+              const matches = (chip: Chip) => chip.field === field && matchesRuleValue(chip, value);
+              const existing = prev.find((group) => !group.disabled && group.chips.some(matches)) ??
+                prev.find((group) => group.chips.some(matches));
+              if (existing) {
+                return prev.map((group) => group === existing ? {
+                  ...group, disabled: false,
+                  chips: enableOrAddRule(group.chips, matches, () => group.chips),
+                } : group);
+              }
+
+              const primary = prev[0] ?? newGroup();
+              const empty = field === "industry" ? undefined : primary.chips.find((chip) =>
+                chip.field === field && !chip.value.trim() && ruleValues([{ ...chip, value }]).included.length > 0,
+              );
+              const chips: Chip[] = empty
+                ? primary.chips.map((chip) => chip === empty ? { ...chip, value } : chip)
+                : [...primary.chips, {
+                    id: newId(), field, operator: field === "title" ? "is similar to" : "is", value, disabled: false,
+                  }];
+              return [{ ...primary, chips }, ...prev.slice(1)];
+            });
+          }
+
+          const selected = field === "country" ? countryValues.included
+            : grouped ? groupsForField.flatMap((values) => values.included)
+            : draft.kind === "values" ? draft.values
+            : draft.kind === "chips" ? ruleValues(draft.chips).included
+              : draft.kind === "single" && draft.value ? [draft.value] : [];
+          const excluded = countryExcludes ? countryValues.excluded : industryExcludes ? primaryValues.excluded : undefined;
+          const listSelection = excluded ?? selected;
+
+          function setCountryList(values: string[], exclude: boolean) {
+            if (exclude) {
+              // Country negates a comma-separated list inside one chip.
+              setTopCountry((prev) => [{
+                id: prev[0]?.id ?? newId(), field: "country", operator: "is not",
+                value: values.join(", "), disabled: false,
+              }]);
+            } else {
+              setTopCountry((prev) => values.map((value) => ({
+                id: prev.find((chip) => chip.value === value)?.id ?? newId(),
+                field: "country", operator: "is", value, disabled: false,
+              })));
+            }
+          }
+
+          function setIndustryList(values: string[], exclude: boolean) {
+            // The existing group count can require zero matching industries.
+            setIndustryGroups((prev) => {
+              const primary = prev[0] ?? newGroup();
+              const chips = values.map((value) => primary.chips.find((chip) => chip.value === value) ?? {
+                id: newId(), field: "industry" as const, operator: "is" as const, value, disabled: false,
+              });
+              return [{ ...primary, op: exclude ? "no" : "≥", count: 1, chips }, ...prev.slice(1)];
+            });
+          }
+
+          function toggleOption(value: string) {
+            const next = listSelection.includes(value) ? listSelection.filter((option) => option !== value) : [...listSelection, value];
+
+            if (countryExcludes || (countryListMode && selected.includes(value))) setCountryList(next, countryExcludes);
+            else if (field === "country") {
+              setTopCountry((prev) => selected.includes(value)
+                ? prev.flatMap((chip) => {
+                    const parts = csvValues(chip.value);
+                    if (!ruleValues([{ ...chip, value }]).included.length || !parts.includes(value)) return [chip];
+                    const rest = parts.filter((part) => part !== value);
+                    return rest.length ? [{ ...chip, value: rest.join(", ") }] : [];
+                  })
+                : enableOrAddRule(prev, (chip) => matchesRuleValue(chip, value, true), () =>
+                    [...prev, { id: newId(), field: "country", operator: "is", value, disabled: false }]));
+            } else if (grouped && selected.includes(value) && !excluded) {
+              const setMatchingGroups = field === "industry" ? setIndustryGroups : setGroups;
+              setMatchingGroups((prev) => pruneEmpty(prev.map((group) => group.disabled ? group : {
+                ...group,
+                chips: group.chips.filter((chip) => chip.field !== field ||
+                  !ruleValues([chip], group.op === "no").included.includes(value)),
+              })));
+            } else if (industryExcludes && primaryValues.excluded.includes(value)) {
+              setIndustryList(primaryValues.excluded.filter((option) => option !== value), true);
+            } else if (grouped) {
+              addGroupedOption(field, value);
+            } else if (draft.kind === "single") {
+              entry.commit({ ...draft, value: draft.value === value ? "" : value });
+            } else if (draft.kind === "values") {
+              entry.commit({ ...draft, values: next });
+            }
+          }
+
+          return (
+            <FilterRow key={entry.id} id={entry.id} label={entry.label} values={summary} active={entry.applied || (field === "industry" && !!legacyIndustry.trim())}
+              open={openFilter === entry.id} onToggle={() => {
+                setCatalogOpen(false);
+                setOpenFilter(openFilter === entry.id ? null : entry.id);
+              }}
+              onClose={() => setOpenFilter(null)} onCloseNested={openMenu ? () => setOpenMenu(null) : undefined} onClear={clear}
+              onRemove={entry.group !== "Popular" && addedFilters.has(entry.id) ? () => {
+                clear();
+                setAddedFilters((prev) => {
+                  const next = new Set(prev);
+                  next.delete(entry.id);
+                  return next;
+                });
+                setOpenFilter(null);
+                addFilterButton.current?.querySelector("button")?.focus();
+              } : undefined}
+              picker={entry.options ? {
+                options: entry.options, selected, excluded, onToggle: toggleOption,
+                onAdd: field === "title" ? (value) => addGroupedOption("title", value) : undefined,
+                match: countryListMode || industryListMode ? (
+                  <select aria-label="Match" value={countryExcludes || industryExcludes ? "none" : "any"}
+                    className={`${fieldCls} w-32`} onChange={(event) => {
+                      const exclude = event.target.value === "none";
+                      if (countryListMode) setCountryList(listSelection, exclude);
+                      else setIndustryList(industryExcludes ? primaryValues.excluded : primaryValues.included, exclude);
+                    }}>
+                    <option value="any">is any of</option>
+                    <option value="none">is none of</option>
+                  </select>
+                ) : undefined,
+                controls: field === "title" ? (
+                  <select aria-label="Which job" value={groups[0]?.tenure ?? "current"} className={`${fieldCls} w-full`}
+                    onChange={(event) => {
+                      const tenure = event.target.value as Tenure;
+                      setGroups((prev) => prev.length ? [{ ...prev[0], tenure }, ...prev.slice(1)] : [{ ...newGroup(), tenure }]);
+                    }}>
+                    <option value="current">Current job</option>
+                    <option value="current or past">Current or past job</option>
+                    <option value="past">Past job only</option>
+                  </select>
+                ) : undefined,
+              } : undefined}>
+              {draft.kind === "text" && (
+                <input autoFocus aria-label={entry.label} value={draft.value} placeholder={entry.placeholder}
+                  onChange={(event) => entry.commit({ ...draft, value: event.target.value })} className={`${fieldCls} w-full`} />
+              )}
+              {draft.kind === "target" && (
+                <>
+                  <FilterTextInput label={entry.label} value={f.targetCompanies ?? ""}
+                    placeholder="Names or domains, comma-separated"
+                    onCommit={(value) => entry.commit({ ...draft, text: value })} />
+                  <details className="mt-2">
+                    <summary className="cursor-pointer rounded-md px-2 py-1 text-[13px] hover:bg-cream">Sources and employment</summary>
+                    {renderTargetCompanies()}
+                  </details>
+                </>
+              )}
+              {field === "industry" && legacyIndustry && (
+                <label className="mb-2 block text-xs font-semibold">
+                  Saved industry text
+                  <input value={legacyIndustry} onChange={(event) => {
+                    const value = event.target.value;
+                    setF((prev) => ({ ...prev, companyIndustry: value }));
+                  }} className={`${fieldCls} mt-1 block w-full`} />
+                </label>
+              )}
+              {keyed && (
+                <details>
+                  <summary className="cursor-pointer rounded-md px-2 py-1 text-[13px] hover:bg-cream">
+                    {field === "country" ? "Country rules" : "Match groups"}
+                  </summary>
+                  {field === "country"
+                    ? topCountry.map((chip) => renderChipRow(chip, { scope: "country" }))
+                    : matchingGroups.map((group) => renderGroup(group, field === "industry" ? "industry" : "people"))}
+                </details>
+              )}
+            </FilterRow>
+          );
+        })}
+        <div ref={addFilterButton} className="relative mt-1.5" data-popover="find-filter-catalog">
+          <AppButton className="w-full" aria-expanded={catalogOpen} aria-haspopup="dialog"
+            onClick={() => {
+              setOpenFilter(null);
+              setCriteriaQuery("");
+              setCatalogOpen(!catalogOpen);
+            }}>+ Add filter</AppButton>
+          {catalogOpen && (
+            <FilterCatalog entries={catalogEntries} rails={catalogRails} query={criteriaQuery} onQueryChange={setCriteriaQuery}
+              shown={shown} onEscape={() => {
+                setCatalogOpen(false);
+                addFilterButton.current?.querySelector("button")?.focus();
+              }} onPick={(entry) => {
+                if (entry.group !== "Popular") setAddedFilters((prev) => new Set([...prev, entry.id]));
+                setCatalogOpen(false);
+                setCriteriaQuery("");
+                setOpenFilter(entry.id);
+              }} />
+          )}
+        </div>
+        <div className="mt-3 space-y-2 border-t border-line px-1 pt-2.5">
+          <label className="block text-xs font-semibold">
+            Number of results
+            <input type="number" min={1} max={previewRows.length || undefined}
+              value={limitMode === "custom" ? customCount : ""} placeholder={String(maxCount)}
+              onChange={(event) => {
+                setCustomCount(event.target.value);
+                setLimitMode(event.target.value ? "custom" : "max");
+              }} className={`${fieldCls} mt-1 block w-full`} />
+          </label>
+        </div>
+      </div>
+    );
+  }
+
   // Target companies (AUD-238) and Excluded people (AUD-239) sections,
   // rendered in Filters mode and in Query mode alike (Clay keeps both
   // below the editor in either mode).
@@ -2379,7 +2559,7 @@ export default function FindForm({ kind, variant = "standard", rerunTableId, fro
         <div className="mt-3 flex flex-wrap items-center gap-2 rounded-lg border border-line bg-[#f9f8f6] px-3 py-2 text-sm">
           <span>
             Setup for table <span className="font-medium">“{rerunTable.name}”</span>
-            <span className="text-ink-soft"> · {rerunTable.rows} {rerunTable.rows === 1 ? "row" : "rows"} in the table now. Edit the setup, then Apply to update this table.</span>
+            <span className="text-ink-soft">. {rerunTable.rows} {rerunTable.rows === 1 ? "row" : "rows"} in the table now. Edit the setup, then Apply to update this table.</span>
           </span>
           <Link href={`/app/tables/${rerunTable.id}`} className="ml-auto font-medium underline underline-offset-2 hover:text-ink">Open table</Link>
         </div>
@@ -2401,10 +2581,10 @@ export default function FindForm({ kind, variant = "standard", rerunTableId, fro
               <span>
                 Started from your Knowledge Hub ICP
                 {icpNote.applied.length > 0 && (
-                  <span className="text-ink-soft"> · Applied: {icpNote.applied.join(" · ")}</span>
+                  <span className="text-ink-soft">. Applied: {icpNote.applied.join(", ")}</span>
                 )}
                 {icpNote.applied.length === 0 && (
-                  <span className="text-ink-soft"> · None of it maps to a filter on this Find</span>
+                  <span className="text-ink-soft">. None of it maps to a filter on this Find</span>
                 )}
                 .
               </span>
@@ -2419,8 +2599,8 @@ export default function FindForm({ kind, variant = "standard", rerunTableId, fro
       )}
 
       {/* Sub-bar - [Filters ▾] [</>] + preview count. Clay's top bar (AUD-138,
-          Mac 2 capture): Clear search · Save and view searches · Search
-          settings · Hide setup. */}
+          Mac 2 capture): Clear search. Save and view searches. Search
+          settings. Hide setup. */}
       <div className="mt-3 flex flex-wrap items-center gap-2 text-sm">
         <button onClick={() => setCriteriaOpen((v) => !v)} className="flex h-8 items-center rounded-md border border-line bg-white px-2.5 font-medium hover:bg-[#f9f8f6]">
           Filters {criteriaOpen ? "▴" : "▾"}
@@ -2514,7 +2694,7 @@ export default function FindForm({ kind, variant = "standard", rerunTableId, fro
           </button>
         )}
         {/* LAND-51 (owner correction 2 Dec 19:27): the toolbar no longer
-            carries a count. The old "Preview sample · {shown} of
+            carries a count. The old "Preview sample. {shown} of
             {matched}" span was plumbing — the user never asked how big
             the preview pool is. The one count story lives in the footer
             below the preview (SW-02): how many rows match. */}
@@ -2617,12 +2797,16 @@ export default function FindForm({ kind, variant = "standard", rerunTableId, fro
             container below), exactly as Clay's panel replaces its
             criteria column. */}
         {criteriaOpen && findStage === "criteria" && (
-          <div className="w-full shrink-0 border-line md:w-[356px] md:border-r md:pr-4">
+          <aside aria-label="Filters" className={`relative z-10 w-full shrink-0 border-line md:border-r md:pr-3 ${variant === "standard" ? "md:w-[280px]" : "md:w-[356px]"}`}>
             <div className="flex items-center justify-between gap-2">
-              <button type="button" onClick={() => setCriteriaBodyOpen((v) => !v)} aria-expanded={criteriaBodyOpen}
+              <button type="button" onClick={() => {
+                setCriteriaBodyOpen((v) => !v);
+                setOpenFilter(null);
+                setCatalogOpen(false);
+              }} aria-expanded={criteriaBodyOpen}
                 className="flex items-center gap-1.5 text-left">
                 <Chevron open={criteriaBodyOpen} />
-                <span className="text-sm font-semibold">Criteria</span>
+                <span className="text-sm font-semibold">{variant === "standard" ? "Filters" : "Criteria"}</span>
               </button>
               {/* Criteria editor mode (AUD-138, people only — Clay's menu has
                   exactly Filters / Query; the companies modes were not
@@ -2657,378 +2841,157 @@ export default function FindForm({ kind, variant = "standard", rerunTableId, fro
             ) : (
               criteriaBodyOpen && (
               <>
-            <div className="relative mt-2" data-popover="find-filter-catalog">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" className="pointer-events-none absolute left-2.5 top-1/2 z-10 h-3.5 w-3.5 -translate-y-1/2 text-ink-soft" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
-              <input
-                ref={criteriaSearchRef}
-                value={criteriaQuery}
-                onChange={(e) => setCriteriaQuery(e.target.value)}
-                onFocus={() => { if (variant === "standard") setCatalogOpen(true); }}
-                onClick={() => { if (variant === "standard") setCatalogOpen(true); }}
-                placeholder="Search filters"
-                className={`${inputCls} field-app-icon`}
-              />
-              {/* LAND-29: Clay's filter catalogue opens from this box
-                  (standard variant; see the catalogOpen state note). */}
-              {catalogOpen && variant === "standard" && (
-                <FilterCatalog entries={catalogEntries} rails={catalogRails} query={criteriaQuery} onQueryChange={setCriteriaQuery} />
-              )}
-            </div>
-
-            {kind === "companies" && variant === "standard" && (
+            {variant === "standard" ? renderFilterRows() : (
               <>
-                <div className="mt-3.5 flex items-center justify-between">
-                  <span className="text-xs font-medium text-ink-soft">Suggested filters</span>
-                  <button type="button" onClick={() => setSuggestedHidden((v) => !v)} className="text-xs font-medium text-ink-soft hover:text-ink">
-                    {suggestedHidden ? "Show" : "Hide"}
-                  </button>
-                </div>
-                {!suggestedHidden && (
-                  <>
-                    <div className="mt-2 flex flex-wrap gap-1.5">
-                      <QuickChip label="Industry" target="industry" icon="industry" />
-                      <QuickChip label="Country" target="country" icon="country" />
-                      <QuickChip label="Company size" target="size" icon="size" />
-                      <QuickChip label="Description" target="description" icon="description" />
-                    </div>
-                    <div className="mt-2 flex flex-wrap gap-1.5">
-                      <GatedChip label="Department headcount ≥ 10" />
-                      <GatedChip label="Hiring for ≥ 5 roles" />
-                    </div>
-                  </>
-                )}
-              </>
-            )}
-            {kind === "people" && (
-              <>
-                {/* Same "Suggested filters" block as Find Companies. Which
-                    data source answers a search is never shown here. */}
-                <div className="mt-3.5 flex items-center justify-between">
-                  <span className="text-xs font-medium text-ink-soft">Suggested filters</span>
-                  <button type="button" onClick={() => setSuggestedHidden((v) => !v)} className="text-xs font-medium text-ink-soft hover:text-ink">
-                    {suggestedHidden ? "Show" : "Hide"}
-                  </button>
-                </div>
-                {!suggestedHidden && (
-                  <div className="mt-2 flex flex-wrap gap-1.5">
-                    <QuickChip label="Job title" target="title" onAdd={() => addChipRow("title")} />
-                    <QuickChip label="Seniority" target="seniority" onAdd={() => addChipRow("seniority")} />
-                    <QuickChip label="Country" target="country" icon="country" onAdd={() => addChipRow("country")} />
-                    <QuickChip label="Industry" target="industry" icon="industry" onAdd={() => addChipRow("industry")} />
-                  </div>
-                )}
-              </>
-            )}
+                <input aria-label="Search filters" value={criteriaQuery}
+                  onChange={(e) => setCriteriaQuery(e.target.value)} placeholder="Search filters" className={`${inputCls} mt-2`} />
+                <div className="mt-4 space-y-3">
+                  {kind === "companies" && variant === "jobs" && (
+                    <>
+                      {showField("Job title") && <Field id="title" label="Job title contains"><input value={f.title ?? ""} onChange={set("title")} placeholder="e.g. Hiring Manager" className={inputCls} /></Field>}
+                      {showField("Company") && <Field id="company" label="Company"><input value={f.company ?? ""} onChange={set("company")} placeholder="Company name" className={inputCls} /></Field>}
+                      {showField("Location") && (
+                        <Field id="location" label="Location">
+                          <SingleTypeahead options={CITIES} value={f.location ?? ""} onChange={(v) => setF({ ...f, location: v })} placeholder="e.g. Manchester" ariaLabel="Location" />
+                        </Field>
+                      )}
+                      {showField("Posted within") && (
+                        <Field id="posted" label="Posted within">
+                          <select value={f.posted ?? ""} onChange={set("posted")} className={inputCls}>
+                            <option value="">Any time</option>
+                            {["Last 7 days", "Last 30 days", "Last 90 days"].map((s) => <option key={s}>{s}</option>)}
+                          </select>
+                        </Field>
+                      )}
+                    </>
+                  )}
 
-            {/* "People match:" groups (AUD-138). One group appears once a
-                filter exists; the qualifier row reads "≥ 1 current experience
-                is:" and the chips below it are field / operator / value.
-                Country rows sit at the TOP level, OUTSIDE the experience
-                group (AUD-235); industry has its own experience-style group
-                (AUD-237). */}
-            {kind === "people" && editorMode === "filters" && (groups.length > 0 || industryGroups.length > 0 || topCountry.length > 0) && (
-              <div className="mt-4">
-                <div className="text-xs font-semibold">People match:</div>
-                {groups.map((g) => renderGroup(g, "people"))}
-                {industryGroups.map((g) => renderGroup(g, "industry"))}
-                {topCountry.length > 0 && (
-                  <div className="mt-1.5 space-y-1.5">
-                    {topCountry.map((chip) => renderChipRow(chip, { scope: "country" }))}
-                  </div>
-                )}
-              </div>
-            )}
+                  {kind === "companies" && variant === "local" && (
+                    <>
+                      {showField("Business category") && <Field id="industry" label="Business category"><input value={f.industry ?? ""} onChange={set("industry")} placeholder="e.g. Cafe, Dental clinic" className={inputCls} /></Field>}
+                      {showField("Location") && <Field id="location" label="Location"><input value={f.location ?? ""} onChange={set("location")} placeholder="e.g. Amsterdam" className={inputCls} /></Field>}
+                      {showField("Radius") && (
+                        <Field id="radius" label="Radius">
+                          <select value={f.radius ?? ""} onChange={set("radius")} className={inputCls}>
+                            <option value="">Any distance</option>
+                            {["Within 1 km", "Within 5 km", "Within 10 km", "Within 25 km"].map((s) => <option key={s}>{s}</option>)}
+                          </select>
+                        </Field>
+                      )}
+                      {showField("Country") && (
+                        <FieldDiv id="country" label="Country">
+                          <MultiTypeahead options={COUNTRIES} values={csvValues(f.country)} onChange={setCsv("country")} placeholder="Search countries" ariaLabel="Country" />
+                        </FieldDiv>
+                      )}
+                    </>
+                  )}
 
-            <div className="mt-4 space-y-3">
-              {kind === "companies" && variant === "standard" && (
-                <>
-                  {/* LAND-29: Job title has no fixed field on this form,
-                      but the evaluator honours it and the filter
-                      catalogue can set it — render it as a removable
-                      chip so an applied catalogue filter is always
-                      visible in the setup. */}
-                  {showField("Job title") && (f.title ?? "").trim() !== "" && (
-                    <div id="f-title" className="scroll-mt-4">
-                      <span className="text-sm font-medium">Job title</span>
-                      <div className="mt-1">
-                        <span className="inline-flex max-w-full items-center gap-1.5 rounded-md border border-line bg-[#f9f8f6] px-2 py-1 text-xs font-medium">
-                          <span className="truncate">contains: {f.title}</span>
-                          <button type="button" aria-label="Remove job title filter" onClick={() => setF({ ...f, title: "" })} className="shrink-0 text-ink-soft hover:text-ink">×</button>
-                        </span>
-                      </div>
-                    </div>
-                  )}
-                  {showField("Industry") && (
-                    <FieldDiv id="industry" label="Industry">
-                      <MultiTypeahead options={INDUSTRIES} values={csvValues(f.industry)} onChange={setCsv("industry")} placeholder="Search industries" ariaLabel="Industry" />
-                    </FieldDiv>
-                  )}
-                  {showField("Country") && (
-                    <FieldDiv id="country" label="Country">
-                      <MultiTypeahead options={COUNTRIES} values={csvValues(f.country)} onChange={setCsv("country")} placeholder="Search countries" ariaLabel="Country" />
-                    </FieldDiv>
-                  )}
-                  {showField("Company size") && (
-                    <Field id="size" label="Company size">
-                      <select value={f.size ?? ""} onChange={set("size")} className={inputCls}>
-                        <option value="">Any size</option>
-                        {["1-10", "11-50", "51-200", "201-500", "501-1000", "1001-5000", "5001+"].map((s) => <option key={s} value={s}>{s} employees</option>)}
-                      </select>
-                    </Field>
-                  )}
-                  {showField("Description") && <Field id="description" label="Description"><input value={f.description ?? ""} onChange={set("description")} placeholder="Keywords in the company description" className={inputCls} /></Field>}
-                  {showField("Company type") && (
-                    <Field id="type" label="Company type">
-                      <select value={f.type ?? ""} onChange={set("type")} className={inputCls}>
-                        <option value="">Any type</option>
-                        {["Private company", "Private limited company", "Public company", "Non-profit", "Partnership"].map((s) => <option key={s}>{s}</option>)}
-                      </select>
-                    </Field>
-                  )}
-                  {showField("Annual revenue") && (
-                    <Field id="revenue" label="Annual revenue">
-                      <select value={f.revenue ?? ""} onChange={set("revenue")} className={inputCls}>
-                        <option value="">Any revenue</option>
-                        {REVENUE_RANGES.map((r) => <option key={r} value={r}>{r}</option>)}
-                      </select>
-                    </Field>
-                  )}
-                  {showField("Year founded") && (
-                    <Field id="founded" label="Year founded">
-                      <select value={f.founded ?? ""} onChange={set("founded")} className={inputCls}>
-                        <option value="">Any year</option>
-                        {FOUNDED_OPTIONS.map((y) => <option key={y} value={y}>{y}</option>)}
-                      </select>
-                    </Field>
-                  )}
-                  {showField("Location") && (
-                    <Field id="location" label="Location">
-                      <div className="flex gap-1.5">
-                        <select value={f.locationType ?? "City"} onChange={set("locationType")} className={`w-32 shrink-0 ${fieldCls}`}>
-                          {LOCATION_TYPES.map((t) => <option key={t}>{t}</option>)}
-                        </select>
-                        <SingleTypeahead options={CITIES} value={f.location ?? ""} onChange={(v) => setF({ ...f, location: v })} placeholder="e.g. Manchester" ariaLabel="Location" className="min-w-0 flex-1" />
-                      </div>
-                    </Field>
-                  )}
-                </>
-              )}
-
-              {kind === "companies" && variant === "jobs" && (
-                <>
-                  {showField("Job title") && <Field id="title" label="Job title contains"><input value={f.title ?? ""} onChange={set("title")} placeholder="e.g. Hiring Manager" className={inputCls} /></Field>}
-                  {showField("Company") && <Field id="company" label="Company"><input value={f.company ?? ""} onChange={set("company")} placeholder="Company name" className={inputCls} /></Field>}
-                  {showField("Location") && (
-                    <Field id="location" label="Location">
-                      <SingleTypeahead options={CITIES} value={f.location ?? ""} onChange={(v) => setF({ ...f, location: v })} placeholder="e.g. Manchester" ariaLabel="Location" />
-                    </Field>
-                  )}
-                  {showField("Posted within") && (
-                    <Field id="posted" label="Posted within">
-                      <select value={f.posted ?? ""} onChange={set("posted")} className={inputCls}>
-                        <option value="">Any time</option>
-                        {["Last 7 days", "Last 30 days", "Last 90 days"].map((s) => <option key={s}>{s}</option>)}
-                      </select>
-                    </Field>
-                  )}
-                </>
-              )}
-
-              {kind === "companies" && variant === "local" && (
-                <>
-                  {showField("Business category") && <Field id="industry" label="Business category"><input value={f.industry ?? ""} onChange={set("industry")} placeholder="e.g. Cafe, Dental clinic" className={inputCls} /></Field>}
-                  {showField("Location") && <Field id="location" label="Location"><input value={f.location ?? ""} onChange={set("location")} placeholder="e.g. Amsterdam" className={inputCls} /></Field>}
-                  {showField("Radius") && (
-                    <Field id="radius" label="Radius">
-                      <select value={f.radius ?? ""} onChange={set("radius")} className={inputCls}>
-                        <option value="">Any distance</option>
-                        {["Within 1 km", "Within 5 km", "Within 10 km", "Within 25 km"].map((s) => <option key={s}>{s}</option>)}
-                      </select>
-                    </Field>
-                  )}
-                  {showField("Country") && (
-                    <FieldDiv id="country" label="Country">
-                      <MultiTypeahead options={COUNTRIES} values={csvValues(f.country)} onChange={setCsv("country")} placeholder="Search countries" ariaLabel="Country" />
-                    </FieldDiv>
-                  )}
-                </>
-              )}
-
-              {kind === "companies" && variant === "lookalikes" && (
-                <>
-                  {/* LAND-34: Clay's Similarity shape (audit Step 17 +
-                      clay2/workflow-trace-20261201/14-find-companies-similarity.jpg):
-                      "Starting companies" (Start from Table / Segment /
-                      List of URLs) + "Match quality". Clay's per-result
-                      price chips are NOT shown — BeeBlast find pricing
-                      is decided in lib/pricing.ts and carries no
-                      per-result lookalike charge. The old Seed company /
-                      Seed domain fields are gone: they were never read
-                      by the evaluator, and old records' values ride in
-                      as the URL source's terms (see the filters memo). */}
-                  {showField("Starting companies") && (
-                    <div id="f-seedSource" className="scroll-mt-4">
-                      <span className="text-sm font-semibold">Starting companies</span>
-                      <div className="mt-2">
-                        <span className="text-sm font-medium">Start from</span>
-                        <div className="mt-1.5 space-y-2">
-                          {([["table", "Table", "Up to 15K companies"], ["segment", "Segment", "Up to 15K companies"], ["urls", "List of URLs", "Up to 10 companies"]] as const).map(([value, label, sub]) => (
-                            <label key={value} className="flex cursor-pointer items-start gap-2">
-                              <input type="radio" name="seed-source" aria-label={label} checked={seedSourceShown === value} onChange={() => setSeedSource(value)} className="mt-1" />
-                              <span>
-                                <span className="block text-sm font-medium">{label}</span>
-                                <span className="block text-xs text-ink-soft">{sub}</span>
+                  {kind === "companies" && variant === "lookalikes" && (
+                    <>
+                      {/* LAND-34: Clay's Similarity shape (audit Step 17 +
+                          clay2/workflow-trace-20261201/14-find-companies-similarity.jpg):
+                          "Starting companies" (Start from Table / Segment /
+                          List of URLs) + "Match quality". Clay's per-result
+                          price chips are NOT shown — BeeBlast find pricing
+                          is decided in lib/pricing.ts and carries no
+                          per-result lookalike charge. The old Seed company /
+                          Seed domain fields are gone: they were never read
+                          by the evaluator, and old records' values ride in
+                          as the URL source's terms (see the filters memo). */}
+                      {showField("Starting companies") && (
+                        <div id="f-seedSource" className="scroll-mt-4">
+                          <span className="text-sm font-semibold">Starting companies</span>
+                          <div className="mt-2">
+                            <span className="text-sm font-medium">Start from</span>
+                            <div className="mt-1.5 space-y-2">
+                              {([["table", "Table", "Up to 15K companies"], ["segment", "Segment", "Up to 15K companies"], ["urls", "List of URLs", "Up to 10 companies"]] as const).map(([value, label, sub]) => (
+                                <label key={value} className="flex cursor-pointer items-start gap-2">
+                                  <input type="radio" name="seed-source" aria-label={label} checked={seedSourceShown === value} onChange={() => setSeedSource(value)} className="mt-1" />
+                                  <span>
+                                    <span className="block text-sm font-medium">{label}</span>
+                                    <span className="block text-xs text-ink-soft">{sub}</span>
+                                  </span>
+                                </label>
+                              ))}
+                            </div>
+                          </div>
+                          {seedSourceShown === "table" && (
+                            <div className="mt-3">
+                              <Field id="seedTable" label="Table">
+                                <select aria-label="Seed table" value={f.seedTableId ?? ""} onChange={(e) => { const t = targetTables.find((x) => x.id === e.target.value); if (t) void pickSeedTable(t); }} className={inputCls}>
+                                  <option value="">Select a table</option>
+                                  {targetTables.map((t) => <option key={t.id} value={t.id}>{t.name} ({t.rows} rows)</option>)}
+                                </select>
+                              </Field>
+                              {seedBusy && <p className="mt-1 text-xs text-ink-soft">Loading its companies…</p>}
+                              {!targetTablesLoaded && <p className="mt-1 text-xs text-ink-soft">Loading your tables…</p>}
+                              {targetTablesLoaded && targetTables.length === 0 && <p className="mt-1 text-xs text-ink-soft">You have no company tables yet — create one from a Find Companies search first.</p>}
+                            </div>
+                          )}
+                          {seedSourceShown === "segment" && (
+                            <div className="mt-3">
+                              <Field id="seedSegment" label="Segment">
+                                <select aria-label="Seed segment" value={f.seedSegmentId ?? ""} onChange={(e) => { const s = targetSearches.find((x) => x.id === e.target.value); if (s) pickSeedSegment(s); }} className={inputCls}>
+                                  <option value="">Select a segment</option>
+                                  {targetSearches.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
+                                </select>
+                              </Field>
+                              <p className="mt-1 text-xs text-ink-soft">Segments are your saved Companies searches.</p>
+                              {targetSearchesLoaded && targetSearches.length === 0 && <p className="mt-1 text-xs text-ink-soft">None saved yet — save a search from Find Companies and it will appear here.</p>}
+                            </div>
+                          )}
+                          {seedSourceShown === "urls" && (
+                            <div id="f-seedUrls" className="mt-3 scroll-mt-4">
+                              <span className="text-sm font-medium">Company URLs</span>
+                              <p className="mt-0.5 text-xs text-ink-soft">Add LinkedIn URLs or domains.</p>
+                              <input aria-label="Company URLs" value={seedUrlsShown} onChange={(e) => editSeedUrls(e.target.value)} placeholder="amazon.com, microsoft.com" className={`${inputCls} mt-1`} />
+                            </div>
+                          )}
+                          {seedTermsShown.length > 0 && (
+                            <p className="mt-2 text-xs text-ink-soft">{seedTermsShown.length} starting {seedTermsShown.length === 1 ? "company" : "companies"}</p>
+                          )}
+                        </div>
+                      )}
+                      {showField("Match quality") && (
+                        <div id="f-matchQuality" className="scroll-mt-4">
+                          <span className="text-sm font-semibold">Match quality</span>
+                          <div className="mt-2">
+                            <span className="text-sm font-medium">Match quality</span>
+                            <input type="range" min={0} max={2} step={1} aria-label="Match quality"
+                              value={MATCH_QUALITY_INDEX.indexOf(matchQualityShown)}
+                              onChange={(e) => setF((prev) => ({ ...prev, matchQuality: MATCH_QUALITY_INDEX[Number(e.target.value)] }))}
+                              className="mt-1 w-full accent-[#0177f1]" />
+                            <p className="mt-0.5 text-xs text-ink-soft">More precise means fewer matches.</p>
+                          </div>
+                        </div>
+                      )}
+                      {/* Flat filters can still narrow a lookalikes search
+                          (set from the filter catalogue, or restored with a
+                          saved search) — they render as removable chips so
+                          no applied filter is ever invisible on this panel. */}
+                      {([["industry", "Industry"], ["country", "Country"], ["size", "Company size"], ["type", "Company type"], ["location", "Location"], ["description", "Description"], ["companyName", "Company name"], ["domain", "Domain"], ["title", "Job title"]] as const)
+                        .filter(([k]) => (f[k] ?? "").trim() !== "")
+                        .map(([k, label]) => (
+                          <div key={k} id={`f-${k}`} className="scroll-mt-4">
+                            <span className="text-sm font-medium">{label}</span>
+                            <div className="mt-1">
+                              <span className="inline-flex max-w-full items-center gap-1.5 rounded-md border border-line bg-[#f9f8f6] px-2 py-1 text-xs font-medium">
+                                <span className="truncate">{f[k]}</span>
+                                <button type="button" aria-label={`Remove ${label} filter`} onClick={() => setF({ ...f, [k]: "" })} className="shrink-0 text-ink-soft hover:text-ink">×</button>
                               </span>
-                            </label>
-                          ))}
-                        </div>
-                      </div>
-                      {seedSourceShown === "table" && (
-                        <div className="mt-3">
-                          <Field id="seedTable" label="Table">
-                            <select aria-label="Seed table" value={f.seedTableId ?? ""} onChange={(e) => { const t = targetTables.find((x) => x.id === e.target.value); if (t) void pickSeedTable(t); }} className={inputCls}>
-                              <option value="">Select a table</option>
-                              {targetTables.map((t) => <option key={t.id} value={t.id}>{t.name} ({t.rows} rows)</option>)}
-                            </select>
-                          </Field>
-                          {seedBusy && <p className="mt-1 text-xs text-ink-soft">Loading its companies…</p>}
-                          {!targetTablesLoaded && <p className="mt-1 text-xs text-ink-soft">Loading your tables…</p>}
-                          {targetTablesLoaded && targetTables.length === 0 && <p className="mt-1 text-xs text-ink-soft">You have no company tables yet — create one from a Find Companies search first.</p>}
-                        </div>
-                      )}
-                      {seedSourceShown === "segment" && (
-                        <div className="mt-3">
-                          <Field id="seedSegment" label="Segment">
-                            <select aria-label="Seed segment" value={f.seedSegmentId ?? ""} onChange={(e) => { const s = targetSearches.find((x) => x.id === e.target.value); if (s) pickSeedSegment(s); }} className={inputCls}>
-                              <option value="">Select a segment</option>
-                              {targetSearches.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-                            </select>
-                          </Field>
-                          <p className="mt-1 text-xs text-ink-soft">Segments are your saved Companies searches.</p>
-                          {targetSearchesLoaded && targetSearches.length === 0 && <p className="mt-1 text-xs text-ink-soft">None saved yet — save a search from Find Companies and it will appear here.</p>}
-                        </div>
-                      )}
-                      {seedSourceShown === "urls" && (
-                        <div id="f-seedUrls" className="mt-3 scroll-mt-4">
-                          <span className="text-sm font-medium">Company URLs</span>
-                          <p className="mt-0.5 text-xs text-ink-soft">Add LinkedIn URLs or domains.</p>
-                          <input aria-label="Company URLs" value={seedUrlsShown} onChange={(e) => editSeedUrls(e.target.value)} placeholder="amazon.com, microsoft.com" className={`${inputCls} mt-1`} />
-                        </div>
-                      )}
-                      {seedTermsShown.length > 0 && (
-                        <p className="mt-2 text-xs text-ink-soft">{seedTermsShown.length} starting {seedTermsShown.length === 1 ? "company" : "companies"}</p>
-                      )}
-                    </div>
-                  )}
-                  {showField("Match quality") && (
-                    <div id="f-matchQuality" className="scroll-mt-4">
-                      <span className="text-sm font-semibold">Match quality</span>
-                      <div className="mt-2">
-                        <span className="text-sm font-medium">Match quality</span>
-                        <input type="range" min={0} max={2} step={1} aria-label="Match quality"
-                          value={MATCH_QUALITY_INDEX.indexOf(matchQualityShown)}
-                          onChange={(e) => setF((prev) => ({ ...prev, matchQuality: MATCH_QUALITY_INDEX[Number(e.target.value)] }))}
-                          className="mt-1 w-full accent-[#0177f1]" />
-                        <p className="mt-0.5 text-xs text-ink-soft">More precise means fewer matches.</p>
-                      </div>
-                    </div>
-                  )}
-                  {/* Flat filters can still narrow a lookalikes search
-                      (set from the filter catalogue, or restored with a
-                      saved search) — they render as removable chips so
-                      no applied filter is ever invisible on this panel. */}
-                  {([["industry", "Industry"], ["country", "Country"], ["size", "Company size"], ["type", "Company type"], ["location", "Location"], ["description", "Description"], ["companyName", "Company name"], ["domain", "Domain"], ["title", "Job title"]] as const)
-                    .filter(([k]) => (f[k] ?? "").trim() !== "")
-                    .map(([k, label]) => (
-                      <div key={k} id={`f-${k}`} className="scroll-mt-4">
-                        <span className="text-sm font-medium">{label}</span>
-                        <div className="mt-1">
-                          <span className="inline-flex max-w-full items-center gap-1.5 rounded-md border border-line bg-[#f9f8f6] px-2 py-1 text-xs font-medium">
-                            <span className="truncate">{f[k]}</span>
-                            <button type="button" aria-label={`Remove ${label} filter`} onClick={() => setF({ ...f, [k]: "" })} className="shrink-0 text-ink-soft hover:text-ink">×</button>
-                          </span>
-                        </div>
-                      </div>
-                    ))}
-                </>
-              )}
-
-              {kind === "people" && (
-                <>
-                  {/* LAND-29: Company size likewise has no fixed field
-                      on Find People; the catalogue can set it, so it
-                      renders here as a removable chip. */}
-                  {showField("Company size") && (f.size ?? "") !== "" && (
-                    <div id="f-size" className="scroll-mt-4">
-                      <span className="text-sm font-medium">Company size</span>
-                      <div className="mt-1">
-                        <span className="inline-flex max-w-full items-center gap-1.5 rounded-md border border-line bg-[#f9f8f6] px-2 py-1 text-xs font-medium">
-                          <span className="truncate">is: {f.size} employees</span>
-                          <button type="button" aria-label="Remove company size filter" onClick={() => setF({ ...f, size: "" })} className="shrink-0 text-ink-soft hover:text-ink">×</button>
-                        </span>
-                      </div>
-                    </div>
-                  )}
-                  {showField("Job title") && (
-                    <Field id="title" label="Job title">
-                      <SingleTypeahead options={JOB_TITLES} value={flatValue("title")} onChange={(v) => upsertChip("title", v)} placeholder="e.g. Hiring Manager, HR Director" ariaLabel="Job title" />
-                    </Field>
-                  )}
-                  {showField("Seniority") && (
-                    <div id="f-seniority" className="scroll-mt-4">
-                      <span className="text-sm font-medium">Seniority</span>
-                      <div className="mt-1 flex flex-wrap gap-1.5">
-                        {SENIORITY.map((s) => (
-                          <button key={s} type="button"
-                            onClick={() => toggleSeniority(s)}
-                            className={`rounded-md border px-2.5 py-1 text-xs font-medium ${flatSeniority().includes(s) ? "border-ink bg-ink text-white" : "border-line bg-white hover:bg-[#f9f8f6]"}`}>
-                            {s}
-                          </button>
+                            </div>
+                          </div>
                         ))}
-                      </div>
-                    </div>
+                    </>
                   )}
-                  {showField("Country") && (
-                    <FieldDiv id="country" label="Country">
-                      <MultiTypeahead options={COUNTRIES} values={countryValues()} onChange={setCountryValues} placeholder="Search countries" ariaLabel="Country" />
-                    </FieldDiv>
-                  )}
-                  {showField("Company: Industry") && (
-                    <FieldDiv id="industry" label="Company: Industry">
-                      <MultiTypeahead options={INDUSTRIES} values={industryValues()} onChange={setIndustryValues} placeholder="Search industries" ariaLabel="Company industry" />
-                    </FieldDiv>
-                  )}
-                  {showField("Languages") && (
-                    <FieldDiv id="languages" label="Languages">
-                      <MultiTypeahead options={LANGUAGES} values={csvValues(f.languages)} onChange={setCsv("languages")} placeholder="Search languages" ariaLabel="Languages" />
-                    </FieldDiv>
-                  )}
-                  {showField("Target companies") && renderTargetCompanies()}
-                  {showField("Excluded people") && renderExcludedPeople()}
-                </>
-              )}
-            </div>
 
-            {kind === "companies" && variant === "standard" && (
-              <div className="mt-2">
-                {(showField("Company name") || showField("Domain") || showField("LinkedIn URL")) && (
-                  <FilterGroup title="Company identifiers" forceOpen={!!criteriaQuery}>
-                    {showField("Company name") && <Field id="companyName" label="Company name"><input value={f.companyName ?? ""} onChange={set("companyName")} placeholder="e.g. Tata Consultancy Services" className={inputCls} /></Field>}
-                    {showField("Domain") && <Field id="domain" label="Domain"><input value={f.domain ?? ""} onChange={set("domain")} placeholder="e.g. acme.co.uk" className={inputCls} /></Field>}
-                    {showField("LinkedIn URL") && <Field id="linkedin" label="LinkedIn URL"><input value={f.linkedin ?? ""} onChange={set("linkedin")} placeholder="e.g. linkedin.com/company/acme" className={inputCls} /></Field>}
-                  </FilterGroup>
-                )}
-                {showField("Excluded companies") && (
-                  <FilterGroup title="Excluded companies" pill forceOpen={!!criteriaQuery}>
-                    <input aria-label="Excluded companies" value={f.excludedCompanies ?? ""} onChange={set("excludedCompanies")} placeholder="Company names or domains, comma-separated" className={inputCls} />
-                  </FilterGroup>
-                )}
-              </div>
+                </div>
+              </>
             )}
               </>
               )
             )}
-          </div>
+          </aside>
         )}
 
         {/* AUD-299: the save panel — Clay's three blocks (AUD-294 content,
@@ -3044,9 +3007,6 @@ export default function FindForm({ kind, variant = "standard", rerunTableId, fro
                     choice — the table already exists. Only the result
                     limits, then Apply (footer) offers Add / Replace. */}
                 {renderHowMany(true)}
-                <p className="mt-2 border-t border-line px-1 py-2.5 text-xs leading-relaxed text-ink-soft">
-                  Applying updates “{rerunTable.name}”. Its name and columns stay as they are — Apply asks whether the new results are added to the table or replace what is in it. Saving search results is free.
-                </p>
               </>
             ) : saveDestView === "menu" ? (
               <>
@@ -3060,44 +3020,21 @@ export default function FindForm({ kind, variant = "standard", rerunTableId, fro
                   <div className="px-1 pb-0.5 pt-2 font-medium">What would you like to do with these results?</div>
                   <label className="flex cursor-pointer items-start gap-2 px-1 py-2 hover:bg-[#f9f8f6]">
                     <input type="radio" name="find-dest" checked={destSel === "store"} onChange={() => setDestSel("store")} className="mt-1 h-3.5 w-3.5 shrink-0 accent-[#0177f1]" />
-                    <span>
-                      <span className="block font-medium">Save to {shelfNoun}</span>
-                      <span className="mt-0.5 block text-xs text-ink-soft">
-                        {storePlan
-                          ? storePlan.added === 0 && storePlan.total > 0
-                            ? `All ${storePlan.total} already in ${shelfNoun} · Free`
-                            : storePlan.added === 0
-                              ? `Excludes results already in ${shelfNoun} · Free`
-                              : `Excludes results already in ${shelfNoun} · ${storePlan.added} new · Free`
-                          : `Excludes results already in ${shelfNoun} · Free`}
-                      </span>
-                    </span>
+                    <span className="font-medium">Save to {shelfNoun}</span>
                   </label>
                   <button type="button" onClick={() => { setSaveDestView("tables"); void loadTables(); }}
                     className="block w-full py-2 pl-[34px] pr-1 text-left hover:bg-[#f9f8f6]">
                     <span className="block font-medium">Save to existing table</span>
-                    <span className="mt-0.5 block text-xs text-ink-soft">Appends the rows · skips rows already in the table · Free</span>
                   </button>
                   <label className="flex cursor-pointer items-start gap-2 px-1 py-2 hover:bg-[#f9f8f6]">
                     <input type="radio" name="find-dest" checked={destSel === "new"} onChange={() => setDestSel("new")} className="mt-1 h-3.5 w-3.5 shrink-0 accent-[#0177f1]" />
-                    <span>
-                      <span className="block font-medium">Save to new table</span>
-                      <span className="mt-0.5 block text-xs text-ink-soft">{saveCount} {saveCount === 1 ? "row" : "rows"} · {enrichTotal > 0 ? `${fmtCredits(enrichTotal)} ${creditWord(enrichTotal)} with enrichments` : "Free"}</span>
-                    </span>
+                    <span className="font-medium">Save to new table</span>
                   </label>
                 </div>
-                {/* Alignment item 13 — dedupe transparency (display only):
-                    the found / already-owned / new split from the store
-                    check. Numbers are storePlan's own — the same figures
-                    the destination rows above are built from. LAND-51
-                    trimmed the explainer sentence ("Duplicates are
-                    matched by email, LinkedIn profile, or company
-                    domain + name") — how dedupe matches is plumbing;
-                    the counts stay. */}
-                {storePlan && (
-                  <p className="px-1 pt-1 text-xs text-ink-soft">
-                    Dedupe: {storePlan.total} found · {storePlan.alreadyOwned} already in {shelfNoun} · {storePlan.added} new.
-                    {storePlan.unkeyed > 0 && <> {storePlan.unkeyed} can&rsquo;t be deduped — no email, LinkedIn or domain.</>}
+                {destSel === "store" && storePlan && (
+                  <p className="px-1 pt-1 text-xs">
+                    Skip ones already saved ({storePlan.alreadyOwned} in {shelfNoun}, {storePlan.added} new).
+                    {storePlan.unkeyed > 0 && <> We can&rsquo;t check {storePlan.unkeyed} for duplicates.</>}
                   </p>
                 )}
                 {/* Block 3 — enrichments (AUD-294). LAND-23 (owner
@@ -3107,25 +3044,23 @@ export default function FindForm({ kind, variant = "standard", rerunTableId, fro
                     panel presents them; companies keeps the AUD-294
                     nothing-pre-ticked default. */}
                 <div className="mt-2 border-t border-line px-1 py-2.5">
-                  <div className="font-medium">Enrich to add more data?</div>
+                  <div className="font-medium">Add more details to a new table</div>
                   <div className="mt-1.5 space-y-1.5">
                     {enrichOptions.map((a) => {
                       const locked = kind === "people" && a.key === "enrich_person";
                       return (
                         <label key={a.key} className={`flex items-center gap-2 ${locked ? "cursor-not-allowed opacity-60" : "cursor-pointer"}`}>
                           <input type="checkbox" checked={enrichSelEff.has(a.key)} disabled={locked} onChange={() => toggleEnrich(a.key)} className="h-4 w-4 shrink-0 accent-[#0177f1]" />
-                          <span className="flex-1">{a.key === "ai_write" ? AI_SUMMARY_LABEL : a.label}</span>
+                          <span className="flex-1">
+                            {a.key === "ai_write" ? AI_SUMMARY_LABEL
+                              : a.key === "enrich_person" ? "Add person details"
+                              : a.key === "enrich_company" ? "Add company details" : a.label}
+                          </span>
                           <span className="text-xs text-ink-soft">{a.credits > 0 ? `${fmtCredits(a.credits)} ${creditWord(a.credits)} / row` : "Free"}</span>
                         </label>
                       );
                     })}
                   </div>
-                  <p className="mt-2 text-xs leading-relaxed text-ink-soft">
-                    {enrichTicked.length > 0
-                      ? <>Total: {fmtCredits(enrichTotal)} {creditWord(enrichTotal)} — {saveCount} {saveCount === 1 ? "row" : "rows"} × {fmtCredits(enrichPerRow)} {creditWord(enrichPerRow)} per row. Charged only for rows that come back with a result.</>
-                      : "Nothing ticked — the table is saved on its own, free."}
-                  </p>
-                  <p className="mt-1 text-xs text-ink-soft">Enrichments run when you save to a new table.</p>
                 </div>
               </>
             ) : (
@@ -3149,7 +3084,7 @@ export default function FindForm({ kind, variant = "standard", rerunTableId, fro
                   <button key={t.id} type="button" disabled={appendingId !== null || previewingId !== null} onClick={() => void requestAppendPreview(t.id)}
                     className="flex w-full items-center justify-between gap-2 px-1 py-2 text-left hover:bg-[#f9f8f6] disabled:opacity-50">
                     <span className="min-w-0 truncate font-medium">{t.name}</span>
-                    <span className="shrink-0 text-xs text-ink-soft">{appendingId === t.id ? "Saving…" : previewingId === t.id ? "Checking…" : `${t.rows} ${t.rows === 1 ? "row" : "rows"}${createdLabel ? ` · ${createdLabel}` : ""}`}</span>
+                    <span className="shrink-0 text-xs text-ink-soft">{appendingId === t.id ? "Saving…" : previewingId === t.id ? "Checking…" : `${t.rows} ${t.rows === 1 ? "row" : "rows"}${createdLabel ? `, ${createdLabel}` : ""}`}</span>
                   </button>
                   );
                 })}
@@ -3234,13 +3169,13 @@ export default function FindForm({ kind, variant = "standard", rerunTableId, fro
                             {zeroMatch.single && (
                               <button type="button" onClick={zeroMatch.single.apply}
                                 className="flex h-8 items-center rounded-md border border-line bg-white px-3 text-sm font-medium hover:bg-[#f9f8f6]">
-                                Remove the {zeroMatch.single.label} filter · {zeroMatch.single.count}
+                                Remove the {zeroMatch.single.label} filter
                               </button>
                             )}
                             {!zeroMatch.single && zeroMatch.pair && (
                               <button type="button" onClick={zeroMatch.pair.apply}
                                 className="flex h-8 items-center rounded-md border border-line bg-white px-3 text-sm font-medium hover:bg-[#f9f8f6]">
-                                Remove {zeroMatch.pair.labelA} and {zeroMatch.pair.labelB} · {zeroMatch.pair.count}
+                                Remove the {zeroMatch.pair.labelA} and {zeroMatch.pair.labelB} filters
                               </button>
                             )}
                             <button type="button" onClick={clearAll}
@@ -3270,7 +3205,7 @@ export default function FindForm({ kind, variant = "standard", rerunTableId, fro
                       <td className="whitespace-nowrap px-3 py-2 text-ink-soft">{i + 1}</td>
                       <td className="max-w-[220px] truncate whitespace-nowrap px-3 py-2 font-medium">{r.person}{storeOwned?.[i] && (<span className="ml-2 rounded border border-line bg-[#f9f8f6] px-1.5 py-0.5 align-middle text-[11px] font-medium text-ink-soft">In {shelfNoun}</span>)}</td>
                       <td className="max-w-[260px] truncate whitespace-nowrap px-3 py-2">
-                        {r.title} · {r.company}
+                        {r.title}, {r.company}
                       </td>
                       <td className="max-w-[180px] truncate whitespace-nowrap px-3 py-2">{r.location}</td>
                       <td className="max-w-[180px] truncate whitespace-nowrap px-3 py-2 text-accent">
@@ -3290,7 +3225,7 @@ export default function FindForm({ kind, variant = "standard", rerunTableId, fro
               since AUD-299 moved the save controls out. */}
           <div className="mt-3 flex flex-wrap items-center gap-4 border-t border-line px-1 py-3 text-ink">
             <div>
-              <div className="text-base font-semibold">{previewMatched} {previewMatched === 1 ? "match" : "matches"}{storeOwnedCount > 0 ? ` · ${storeOwnedCount} already in your ${shelfNoun}` : ""}</div>
+              <div className="text-base font-semibold">{previewMatched} {previewMatched === 1 ? "match" : "matches"}{storeOwnedCount > 0 ? `, ${storeOwnedCount} already in your ${shelfNoun}` : ""}</div>
               {/* LAND-51: the ONE honest line about the preview — the
                   only place its nature is stated. No pool size, no
                   "sample" counts anywhere else on the surface. */}
@@ -3344,25 +3279,18 @@ export default function FindForm({ kind, variant = "standard", rerunTableId, fro
                   <button type="button" role="menuitemradio" aria-checked={applyMode === "add"} onClick={() => setApplyMode("add")}
                     className={`flex w-full items-start gap-2.5 rounded-lg px-2.5 py-2 text-left hover:bg-[#f9f8f6] ${applyMode === "add" ? "bg-[#eef4fd] ring-1 ring-[#0177f1]" : ""}`}>
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.9} strokeLinecap="round" className="mt-0.5 h-4 w-4 shrink-0 text-ink-soft" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
-                    <span>
-                      <span className="block text-sm font-medium">Add new results to table</span>
-                      <span className="mt-0.5 block text-xs leading-relaxed text-ink-soft">Bring new results into table without deleting what is already in the table.</span>
-                    </span>
+                    <span className="text-sm font-medium">Add new results to table</span>
                   </button>
                   <button type="button" role="menuitemradio" aria-checked={applyMode === "replace"} onClick={() => setApplyMode("replace")}
                     className={`mt-1 flex w-full items-start gap-2.5 rounded-lg px-2.5 py-2 text-left hover:bg-[#f9f8f6] ${applyMode === "replace" ? "bg-[#eef4fd] ring-1 ring-[#0177f1]" : ""}`}>
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.9} strokeLinecap="round" strokeLinejoin="round" className="mt-0.5 h-4 w-4 shrink-0 text-ink-soft" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36" /><path d="M21 3v6h-6" /></svg>
-                    <span>
-                      <span className="block text-sm font-medium">Replace existing results in table</span>
-                      <span className="mt-0.5 block text-xs leading-relaxed text-ink-soft">Delete all results that are already in the table and import only the ones matching the latest search filters.</span>
-                    </span>
+                    <span className="text-sm font-medium">Replace existing results in table</span>
                   </button>
                   <span className="mt-1.5 block border-t border-line px-1 pb-1 pt-2">
                     <button type="button" disabled={!applyMode || applying} onClick={() => void executeRerunApply()}
                       className="flex h-8 w-full items-center justify-center rounded-md bg-[#0177f1] px-4 text-sm font-medium text-white hover:bg-[#0166cc] disabled:opacity-50">
-                      {applying ? "Applying…" : "Apply"}
+                      {applying ? "Applying…" : "Apply, free"}
                     </button>
-                    <span className="mt-1.5 block text-center text-xs text-ink-soft">Free — saving search results costs no credits.</span>
                   </span>
                 </span>
               )}
@@ -3383,12 +3311,12 @@ export default function FindForm({ kind, variant = "standard", rerunTableId, fro
                   : destSel === "store"
                     ? storePlan
                       ? storePlan.added === 0 && storePlan.total > 0
-                        ? `Save · all ${storePlan.total} already in ${shelfNoun} · Free`
+                        ? `All ${storePlan.total} ${storePlan.total === 1 ? "is" : "are"} already in ${shelfNoun}`
                         : storePlan.added === 0
-                          ? `Save to ${shelfNoun} · Free`
-                          : `Save · ${storePlan.added} new to ${shelfNoun} · Free`
-                      : `Save to ${shelfNoun} · Free`
-                    : `Save · ${saveCount} ${saveCount === 1 ? "row" : "rows"} · ${enrichTotal > 0 ? `${fmtCredits(enrichTotal)} ${creditWord(enrichTotal)}` : "Free"}`}
+                          ? `Save to ${shelfNoun}, free`
+                          : `Save ${storePlan.added} new to ${shelfNoun}, free`
+                      : `Save to ${shelfNoun}, free`
+                    : `Save ${saveCount} ${saveCount === 1 ? "row" : "rows"}, ${enrichTotal > 0 ? `${fmtCredits(enrichTotal)} ${creditWord(enrichTotal)}` : "free"}`}
               </button>
             )}
           </>
