@@ -105,6 +105,7 @@ model Workspace {
   // rules:[{id, field, op, values[], action:'add'|'subtract', points}] }.
   // Empty = defaults built from the booking order (defaultIcpConfig()).
   icpConfig      String?
+  followUpRules  String? // JSON, see lib/follow-ups.ts.
   // Call script (Calls page): JSON [{ id, question, answers[] }].
   callScript     String?
   // Extra fit scores for teams and regions (Knowledge Hub > Fit score):

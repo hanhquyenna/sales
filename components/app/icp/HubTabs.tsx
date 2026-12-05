@@ -2,15 +2,15 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
-// Knowledge Hub sub-navigation: the hub itself (Overview) and ICP scoring.
 const TABS = [
   { href: "/app/knowledge-hub", label: "Your business" },
   { href: "/app/knowledge-hub/icp", label: "Fit score" },
+  { href: "/app/knowledge-hub/follow-ups", label: "Pipeline and follow-ups" },
 ];
 
 export default function HubTabs() {
   const pathname = usePathname() ?? "";
-  const active = pathname.startsWith("/app/knowledge-hub/icp") ? "/app/knowledge-hub/icp" : "/app/knowledge-hub";
+  const active = TABS.slice(1).find(({ href }) => pathname === href || pathname.startsWith(href + "/"))?.href ?? TABS[0].href;
   return (
     <nav className="mx-auto flex max-w-[1080px] gap-5 border-b border-line dark:border-[#2c2c2a]" aria-label="Knowledge Hub">
       {TABS.map((t) => {
