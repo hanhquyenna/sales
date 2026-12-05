@@ -37,20 +37,22 @@ export interface StoreSavePlan {
   refreshes: Array<{ id: string; data: Record<string, any> }>;
 }
 
-// The store-update merge (brief §2.6): per field, a non-empty new value
-// wins; an empty result never erases a held value; results[actionKey]
+// The store-update merge (brief §2.6): a non-empty new value
+// wins unless the user edited the field; results[actionKey]
 // is replaced by the latest result for that action.
 export function mergeStoreData(
   existing: Record<string, any>,
   incoming: Record<string, any>,
 ): Record<string, any> {
   const out: Record<string, any> = { ...existing };
+  const edits = existing._edits ?? {};
   for (const [k, v] of Object.entries(incoming)) {
-    if (k === "results") continue;
+    if (k === "results" || k === "_edits" || Object.hasOwn(edits, k)) continue;
     if (v === undefined || v === null) continue;
     if (typeof v === "string" && v.trim() === "") continue;
     out[k] = v;
   }
+  if (Object.hasOwn(edits, "results")) return out;
   const oldResults = existing.results && typeof existing.results === "object" ? existing.results : {};
   const newResults = incoming.results && typeof incoming.results === "object" ? incoming.results : {};
   const merged = { ...oldResults, ...newResults };

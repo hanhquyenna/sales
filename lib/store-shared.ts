@@ -11,6 +11,7 @@
 // rows, so existing helpers (cache keys, findFirstEmail, the run route's
 // identity builder) keep working on store-shaped data unchanged.
 import { findFirstEmail } from "./lookup-cache-key";
+import { fieldValue, normaliseSize } from "./record-fields";
 
 export type StoreKind = "person" | "company";
 
@@ -26,19 +27,9 @@ export function storeNoun(kind: StoreKind): "People" | "Companies" {
   return kind === "person" ? "People" : "Companies";
 }
 
-// A cell value: base fields are plain strings; a column result is an
-// object carrying its value. Read through both shapes.
-function cellText(v: unknown): string {
-  if (typeof v === "string") return v;
-  if (v && typeof v === "object" && typeof (v as { value?: unknown }).value === "string") {
-    return (v as { value: string }).value;
-  }
-  return "";
-}
-
 function pick(row: Record<string, any>, ...names: string[]): string {
   for (const n of names) {
-    const t = cellText(row[n]);
+    const t = fieldValue(row, n);
     if (t.trim() !== "") return t;
   }
   return "";
@@ -54,7 +45,7 @@ export function canonicalRecord(kind: StoreKind, row: Record<string, any>): Reco
       company: pick(row, "company"),
       domain: pick(row, "domain"),
       industry: pick(row, "industry"),
-      size: pick(row, "size"),
+      size: normaliseSize(pick(row, "size")),
       location: pick(row, "location"),
       type: pick(row, "type"),
       description: pick(row, "description"),

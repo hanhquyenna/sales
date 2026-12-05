@@ -5,6 +5,8 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useToasts } from "./Toasts";
 import type { StoreKind } from "@/lib/store-shared";
 import { BALANCE_UPDATED_EVENT } from "@/lib/shell-data";
+import { fieldValue, type RecordData } from "@/lib/record-fields";
+import RecordPanel, { mergeRecordEdit, type RecordView as StoreRecordView } from "./record/RecordPanel";
 
 // AUD-287 Slice 2: the Companies/People sections ARE the saved store
 // (brief §3.3). One component renders both shelves: the live count
@@ -29,16 +31,6 @@ import { BALANCE_UPDATED_EVENT } from "@/lib/shell-data";
 // Sending is FREE and lands the caller in the table (C1 step 7 /
 // C3 step 3); an existing-table send quotes its plan first (SP-06).
 
-interface StoreRecordView {
-  id: string;
-  kind: string;
-  data: Record<string, any>;
-  source: string;
-  sourceLabel: string;
-  hubspotId: string;
-  createdAt: string;
-}
-
 interface DestTable {
   id: string;
   name: string;
@@ -57,28 +49,22 @@ const RUN_ACTION: Record<StoreKind, { actionKey: string; label: string; noun: st
   company: { actionKey: "enrich_company", label: "Enrich companies", noun: "companies" },
 };
 
-function fmtDay(iso: string): string {
-  return new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short" });
+function displayName(kind: StoreKind, data: RecordData): string {
+  return fieldValue(data, kind === "person" ? "person" : "company").trim();
 }
 
-function displayName(kind: StoreKind, data: Record<string, any>): string {
-  return String(kind === "person" ? data.person ?? "" : data.company ?? "").trim();
+function recordSummary(kind: StoreKind, data: RecordData): string {
+  const keys = kind === "person" ? ["title", "company"] : ["industry", "size"];
+  return keys.map((key) => fieldValue(data, key).trim()).filter(Boolean).join(kind === "person" ? " at " : ", ");
 }
 
-function subLine(kind: StoreKind, data: Record<string, any>): string {
-  const parts =
-    kind === "person"
-      ? [data.title, data.company]
-      : [data.industry, data.size];
-  return parts.map((v) => String(v ?? "").trim()).filter(Boolean).join(" · ");
-}
-
-function emailLine(data: Record<string, any>): string | null {
-  const email = String(data.email ?? "").trim();
+function emailDetails(data: RecordData) {
+  const email = fieldValue(data, "email").trim();
   if (!email) return null;
-  const status = String(data.emailStatus ?? "").trim().toLowerCase();
+  const status = fieldValue(data, "emailStatus").trim().toLowerCase();
   const label = status === "verified" ? "Verified" : status === "invalid" ? "Invalid" : "Found";
-  return `${email} · ${label}`;
+  const color = status === "verified" ? "bg-[#0a7a44]" : status === "invalid" ? "bg-[#b3261e]" : "bg-[#71717a]";
+  return { email, label, color };
 }
 
 export default function StoreView({ kind }: { kind: StoreKind }) {
@@ -89,6 +75,7 @@ export default function StoreView({ kind }: { kind: StoreKind }) {
   const [counts, setCounts] = useState<{ person: number; company: number }>({ person: 0, company: 0 });
   const [loading, setLoading] = useState(true);
   const [query, setQuery] = useState("");
+  const [panelId, setPanelId] = useState<string | null>(null);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [removeTarget, setRemoveTarget] = useState<StoreRecordView[] | null>(null);
   const [sendOpen, setSendOpen] = useState(false);
@@ -306,7 +293,7 @@ export default function StoreView({ kind }: { kind: StoreKind }) {
     for (const s of (j.skipped ?? []) as { reason: string; count: number }[]) {
       parts.push(`${s.count} skipped (${s.reason})`);
     }
-    push("Synced to HubSpot", parts.join(" · "));
+    push("Synced to HubSpot", parts.join(", "));
   }
 
   const load = useCallback(async () => {
@@ -325,6 +312,7 @@ export default function StoreView({ kind }: { kind: StoreKind }) {
     setLoading(true);
     setSelected(new Set(restoreSelection()));
     setQuery("");
+    setPanelId(null);
     void load();
   }, [kind, load]);
 
@@ -333,8 +321,8 @@ export default function StoreView({ kind }: { kind: StoreKind }) {
     if (!q) return records;
     return records.filter((r) => {
       const d = r.data;
-      return [d.person, d.company, d.domain, d.email, d.title, d.industry]
-        .map((v) => String(v ?? "").toLowerCase())
+      return ["person", "company", "domain", "email", "title", "industry"]
+        .map((key) => fieldValue(d, key).toLowerCase())
         .join(" ")
         .includes(q);
     });
@@ -368,6 +356,7 @@ export default function StoreView({ kind }: { kind: StoreKind }) {
     }
     setBusy(false);
     setRemoveTarget(null);
+    setPanelId((current) => recs.some((record) => record.id === current) ? null : current);
     setSelected(new Set());
     await load();
     push(
@@ -400,7 +389,7 @@ export default function StoreView({ kind }: { kind: StoreKind }) {
       push("Couldn't send to a table", j.message ?? "Something went wrong.");
       return;
     }
-    push("Sent to table", `${j.added} ${j.added === 1 ? "record" : "records"} sent to “${j.tableName}” · Free.`);
+    push("Sent to table", `${j.added} ${j.added === 1 ? "record" : "records"} sent to “${j.tableName}”.`);
     router.push(`/app/tables/${j.tableId}`);
   }
 
@@ -434,14 +423,16 @@ export default function StoreView({ kind }: { kind: StoreKind }) {
       push("Couldn't send to a table", j.message ?? "Something went wrong.");
       return;
     }
-    push("Sent to table", `${j.added} added to “${j.tableName}” · ${j.skipped} already in it · Free.`);
+    push("Sent to table", `${j.added} added to “${j.tableName}”, ${j.skipped} already in it.`);
     router.push(`/app/tables/${j.tableId}`);
   }
 
   const selCount = selected.size;
+  const savedCount = counts[kind];
+  const savedNoun = savedCount === 1 ? kind : noun.toLowerCase();
 
   return (
-    <div className="px-8 py-8">
+    <div className={`px-8 py-8 ${panelId ? "xl:mr-[380px]" : ""}`}>
       {/* Slim switcher (§3.3): the two shelves + search, nothing else. */}
       <div className="flex flex-wrap items-center gap-2">
         {(["person", "company"] as const).map((k) => (
@@ -450,7 +441,7 @@ export default function StoreView({ kind }: { kind: StoreKind }) {
             href={k === "person" ? "/app/people" : "/app/companies"}
             className={`rounded-lg px-3 py-1.5 text-sm ${k === kind ? "bg-[#e2f4e8] font-semibold" : "hover:bg-[#f4f4f0]"}`}
           >
-            {NOUN[k]} · {counts[k]}
+            {NOUN[k]} ({counts[k]})
           </Link>
         ))}
         <input
@@ -463,7 +454,7 @@ export default function StoreView({ kind }: { kind: StoreKind }) {
       </div>
 
       <h1 className="mt-6 text-2xl font-bold">
-        {noun} · {counts[kind]} saved
+        {savedCount} {savedNoun} saved
       </h1>
 
       {/* LAND-41 (owner's 1 Dec store spec): the store's own Find and
@@ -518,7 +509,7 @@ export default function StoreView({ kind }: { kind: StoreKind }) {
               title="Push these records to your HubSpot contacts — matches update, new records are created. Syncing is free."
               className="flex items-center gap-1.5 rounded-lg bg-[#e8590c] px-3 py-1.5 text-sm font-semibold text-white hover:bg-[#d9480f] disabled:opacity-50"
             >
-              {syncBusy ? "Syncing…" : `Sync to HubSpot · ${filtered.length === records.length ? `all ${records.length}` : `${filtered.length} of ${records.length}`} · Free`}
+              {syncBusy ? "Syncing…" : `Sync to HubSpot, ${filtered.length === records.length ? `all ${records.length}` : `${filtered.length} of ${records.length}`}, Free`}
             </button>
           ) : (
             <button
@@ -533,7 +524,7 @@ export default function StoreView({ kind }: { kind: StoreKind }) {
           )}
           {lastSync && (
             <span className="text-xs text-ink-soft">
-              Last synced {new Date(lastSync.at).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })} · {lastSync.updated} updated{lastSync.created ? ` · ${lastSync.created} created` : ""}
+              Last synced {new Date(lastSync.at).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}, {lastSync.updated} updated{lastSync.created ? `, ${lastSync.created} created` : ""}
             </span>
           )}
         </div>
@@ -681,29 +672,41 @@ export default function StoreView({ kind }: { kind: StoreKind }) {
               {filtered.map((r) => {
                 const d = r.data;
                 const name = displayName(kind, d);
-                const sub = subLine(kind, d);
-                const email = kind === "person" ? emailLine(d) : null;
+                const summary = recordSummary(kind, d);
+                const email = kind === "person" ? emailDetails(d) : null;
+                const panelOpen = panelId === r.id;
                 return (
-                  <div key={r.id} className="flex items-start gap-3 border-b border-line px-4 py-3 last:border-b-0 hover:bg-[#f9f8f6]">
+                  <div
+                    key={r.id}
+                    onClick={() => setPanelId(r.id)}
+                    className={`flex cursor-pointer items-start gap-3 border-b border-line px-4 py-3 last:border-b-0 ${panelOpen ? "bg-[#f4f4f5] hover:bg-[#e4e4e7] dark:bg-[#27272a] dark:hover:bg-[#3f3f46]" : "hover:bg-[#f9f8f6]"}`}
+                  >
                     <input
                       type="checkbox"
                       aria-label={`Select ${name}`}
                       checked={selected.has(r.id)}
+                      onClick={(event) => event.stopPropagation()}
                       onChange={() => toggleOne(r.id)}
                       className="mt-1 h-4 w-4 shrink-0 accent-[#0a7a44]"
                     />
                     <div className="min-w-0 flex-1">
-                      <div className="truncate font-semibold">{name || "—"}</div>
-                      {sub && <div className="truncate text-sm text-ink-soft">{sub}</div>}
-                      {d.domain && <div className="truncate text-sm text-ink-soft">{d.domain}</div>}
-                      {email && <div className="mt-0.5 text-sm">{email}</div>}
-                      <div className="mt-1 text-xs text-ink-soft">
-                        {r.sourceLabel || r.source} · In {noun} since {fmtDay(r.createdAt)}
-                        {r.hubspotId ? " · Synced to HubSpot" : ""}
-                      </div>
+                      <button type="button" aria-expanded={panelOpen} className="block max-w-full truncate text-left font-semibold hover:underline">{name || "Not found"}</button>
+                      {summary && <div className="truncate text-sm text-ink">{summary}</div>}
+                      {email && (
+                        <div className="mt-0.5 flex items-center gap-2 text-sm text-ink">
+                          <span className="truncate">{email.email}</span>
+                          <span className="inline-flex shrink-0 items-center gap-1">
+                            <span aria-hidden="true" className={`size-2 rounded-full ${email.color}`} />
+                            {email.label}
+                          </span>
+                        </div>
+                      )}
                     </div>
                     <button
-                      onClick={() => setRemoveTarget([r])}
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        setRemoveTarget([r]);
+                      }}
                       className="shrink-0 rounded-lg px-2.5 py-1 text-[13px] text-ink-soft hover:bg-cream hover:text-ink"
                     >
                       Remove
@@ -714,6 +717,15 @@ export default function StoreView({ kind }: { kind: StoreKind }) {
             </div>
           )}
         </>
+      )}
+
+      {panelId && (
+        <RecordPanel
+          key={panelId}
+          initialId={panelId}
+          onClose={() => setPanelId(null)}
+          onSaved={(updated, key) => setRecords((current) => current.map((record) => mergeRecordEdit(record, updated, key)))}
+        />
       )}
 
       {/* Remove confirm — plain words, consequence stated (C3 step 2). */}
@@ -753,8 +765,8 @@ export default function StoreView({ kind }: { kind: StoreKind }) {
           <div className="w-full max-w-md rounded-2xl bg-white p-5 shadow-2xl ring-1 ring-line">
             <h2 className="text-base font-bold">Send to “{sendPlan.tableName}”?</h2>
             <p className="mt-2 text-sm leading-relaxed text-ink-soft">
-              {sendPlan.total} {sendPlan.total === 1 ? "record" : "records"} · {sendPlan.added} new to this table
-              {sendPlan.skipped > 0 ? ` · ${sendPlan.skipped} already in it` : ""} · Free
+              {sendPlan.total} {sendPlan.total === 1 ? "record" : "records"}, {sendPlan.added} new to this table
+              {sendPlan.skipped > 0 ? `, ${sendPlan.skipped} already in it` : ""}
             </p>
             <div className="mt-5 flex justify-end gap-2">
               <button
@@ -783,15 +795,14 @@ export default function StoreView({ kind }: { kind: StoreKind }) {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 px-4" role="dialog" aria-modal="true">
           <div className="w-full max-w-md rounded-2xl bg-white p-5 shadow-2xl ring-1 ring-line">
             <h2 className="text-base font-bold">
-              {runPreview.actionLabel} · {runPreview.total} {RUN_ACTION[kind].noun}
+              {runPreview.actionLabel}, {runPreview.total} {RUN_ACTION[kind].noun}
             </h2>
             <p className="mt-2 text-sm leading-relaxed text-ink-soft">
-              {runPreview.freshPrice} {runPreview.freshPrice === 1 ? "credit" : "credits"} per row · Saved result{" "}
+              {runPreview.freshPrice} {runPreview.freshPrice === 1 ? "credit" : "credits"} per row, Saved result{" "}
               {runPreview.cachedPrice} {runPreview.cachedPrice === 1 ? "credit" : "credits"}
             </p>
             <p className="mt-1 text-sm leading-relaxed text-ink-soft">
-              {runPreview.fresh} new · {runPreview.cached} already saved · Total up to {runPreview.est} credits ·
-              Your balance {runPreview.balance}
+              {runPreview.fresh} new, {runPreview.cached} already saved, Total up to {runPreview.est} credits, your balance {runPreview.balance}
             </p>
             <p className="mt-1 text-sm leading-relaxed text-ink-soft">Not found costs nothing.</p>
             <p className="mt-1 text-sm leading-relaxed text-ink-soft">
@@ -816,7 +827,7 @@ export default function StoreView({ kind }: { kind: StoreKind }) {
                 disabled={runBusy || runPreview.balance < runPreview.est}
                 className="rounded-lg bg-[#0a7a44] px-3 py-1.5 text-sm font-semibold text-white hover:bg-[#075c33] disabled:opacity-50"
               >
-                {runBusy ? "Running…" : `Run · up to ${runPreview.est} credits`}
+                {runBusy ? "Running…" : `Run, up to ${runPreview.est} credits`}
               </button>
             </div>
           </div>
@@ -834,12 +845,12 @@ export default function StoreView({ kind }: { kind: StoreKind }) {
               Sync {syncPreview.total} {syncPreview.total === 1 ? (kind === "person" ? "person" : "company") : noun.toLowerCase()} to HubSpot
             </h2>
             <p className="mt-2 text-sm leading-relaxed text-ink-soft">
-              {syncPreview.toUpdate} to update · {syncPreview.toCreate} to create
-              {syncPreview.unchanged > 0 ? ` · ${syncPreview.unchanged} already up to date` : ""}
-              {syncPreview.skipped.map((s) => ` · ${s.count} skipped (${s.reason})`).join("")}
+              {syncPreview.toUpdate} to update, {syncPreview.toCreate} to create
+              {syncPreview.unchanged > 0 ? `, ${syncPreview.unchanged} already up to date` : ""}
+              {syncPreview.skipped.map((s) => `, ${s.count} skipped (${s.reason})`).join("")}
             </p>
             <p className="mt-1 text-sm leading-relaxed text-ink-soft">
-              Free · via your default connection. Syncing is free — no credits are charged.
+              Free, via your default connection. Syncing is free — no credits are charged.
             </p>
             {syncPreview.toUpdate === 0 && syncPreview.toCreate === 0 && (
               <p className="mt-2 text-sm leading-relaxed text-ink-soft">
@@ -860,7 +871,7 @@ export default function StoreView({ kind }: { kind: StoreKind }) {
                   disabled={syncBusy}
                   className="rounded-lg bg-[#e8590c] px-3 py-1.5 text-sm font-semibold text-white hover:bg-[#d9480f] disabled:opacity-50"
                 >
-                  {syncBusy ? "Syncing…" : "Sync to HubSpot · Free"}
+                  {syncBusy ? "Syncing…" : "Sync to HubSpot, Free"}
                 </button>
               )}
             </div>
