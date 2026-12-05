@@ -1,3 +1,4 @@
+import VendorSearchSettings from "@/components/admin/search/VendorSearchSettings";
 import { ensureVendorDefaults, SUPPORTED_ACCOUNT_VENDORS, CLAY_VENDOR } from "@/lib/vendors";
 import { ensureVendorTracking, sellInfoFor, marginPct, freshnessOf, costCreditsFor, costUsdFor, TRACKED_VENDORS, CONNECTION_PROVIDER_KEY, connectionStatusFor, keyStatusFor } from "@/lib/vendor-tracking";
 import { ACTIONS, UPGRADES, CREDIT_USD, type ActionKey } from "@/lib/pricing";
@@ -649,6 +650,12 @@ export default async function AdminVendorsPage() {
       <div className="mt-6">
         <AdminVendors vendors={vendorSummaries} overview={overview} sections={sections} notRouted={notRouted} outcomeSections={outcomeSections} supportedVendors={supportedVendors} usedKeyRefs={usedKeyRefs} />
       </div>
+
+      <VendorSearchSettings
+        accounts={accounts.flatMap(({ accountKey, vendor, label, dailyCapUsd }) =>
+          accountKey ? [{ accountKey, vendor, label, dailyCapUsd }] : [])}
+        profiles={profiles.map(({ vendor, reuseHours }) => ({ vendor, reuseHours }))}
+      />
 
       <h2 className="mt-12 text-lg font-semibold">Vendor tracking</h2>
       <p className="mt-1 text-sm text-ink-soft">What each vendor sells, their price per unit, their terms and where each price came from.</p>

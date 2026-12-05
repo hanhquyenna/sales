@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getCurrentUser } from "@/lib/auth";
 import { ensureVendorDefaults, SUPPORTED_ACCOUNT_VENDORS } from "@/lib/vendors";
+import { isNonnegativeUsd, isNonnegativeInt32 } from "@/lib/search/admin";
 import { DbStore } from "@/lib/router/store-db";
 
 function slugifyKey(s: string): string {
@@ -102,6 +103,21 @@ export async function PATCH(req: Request) {
   const body = await req.json().catch(() => ({}));
   const { vendor, accountKey, enabled, monthlyCreditsBalance, label, balanceNative, freeBalanceNative } = body ?? {};
 
+  if (body?.reuseHours !== undefined) {
+    if (typeof vendor !== "string" || !vendor || !isNonnegativeInt32(body.reuseHours)) {
+      return NextResponse.json({ error: "Choose a vendor and enter a nonnegative whole number of hours." }, { status: 400 });
+    }
+    const result = await prisma.vendorProfile.updateMany({
+      where: { vendor },
+      data: { reuseHours: body.reuseHours },
+    });
+    if (!result.count) return NextResponse.json({ error: "Vendor profile not found." }, { status: 404 });
+    return NextResponse.json({ ok: true });
+  }
+  if (body?.dailyCapUsd !== undefined && body.dailyCapUsd !== null && !isNonnegativeUsd(body.dailyCapUsd)) {
+    return NextResponse.json({ error: "Enter a daily cap of zero or more, or leave it empty." }, { status: 400 });
+  }
+
   // Fallback-order move (AUD-249c, 9Router ↑/↓ pattern): swap the
   // account with its neighbour inside the VENDOR's stack. The whole
   // stack is renormalised to 0..n-1 in current display order first,
@@ -172,6 +188,7 @@ export async function PATCH(req: Request) {
       ...(reenable ? { status: reenableStatus, statusReason: reenableStatus === "stale" ? account.statusReason : "" } : {}),
       ...(monthlyCreditsBalance === null || typeof monthlyCreditsBalance === "number" ? { monthlyCreditsBalance } : {}),
       ...(label ? { label: String(label) } : {}),
+      ...(body?.dailyCapUsd === null || isNonnegativeUsd(body?.dailyCapUsd) ? { dailyCapUsd: body.dailyCapUsd } : {}),
     },
   });
   return NextResponse.json({ vendor: updated });
