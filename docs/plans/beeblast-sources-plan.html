@@ -1,0 +1,182 @@
+<title>BeeBlast Sources Plan</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap">
+<style>
+/* Layout: one reading column, wide tables scroll on their own, a flow strip at the top. */
+:root {
+  --bg: #fbfbf8; --fg: #1b1d1a; --line: #e2e3dc; --panel: #ffffff; --accent: #1f6b45; --soft: #eef3ee;
+  --ok: #1f8a4c; --warn: #b7791f; --bad: #c0392b;
+  --f-display: "Space Grotesk", system-ui, sans-serif; --f-body: "Inter", system-ui, sans-serif;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #141614; --fg: #e9ebe6; --line: #2d312c; --panel: #1b1e1b; --accent: #6fcf97; --soft: #1f2a22; color-scheme: dark } }
+:root[data-theme="dark"] { --bg: #141614; --fg: #e9ebe6; --line: #2d312c; --panel: #1b1e1b; --accent: #6fcf97; --soft: #1f2a22; color-scheme: dark }
+body { background: var(--bg); color: var(--fg); font-family: var(--f-body); font-size: 15px; line-height: 1.6; }
+.wrap { max-width: 980px; margin: 0 auto; padding-block: 40px 80px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: flex; flex-direction: column; gap: 36px; }
+h1, h2, h3 { font-family: var(--f-display); text-wrap: balance; margin: 0; line-height: 1.2; }
+h1 { font-size: 34px; } h2 { font-size: 22px; } h3 { font-size: 16px; }
+p { margin: 0; max-width: 68ch; }
+section { display: flex; flex-direction: column; gap: 14px; }
+.lead { font-size: 17px; }
+.flow { display: flex; flex-wrap: wrap; gap: 8px; align-items: stretch; }
+.step { flex: 1 1 150px; min-width: 0; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; display: flex; flex-direction: column; gap: 4px; }
+.step b { font-family: var(--f-display); font-size: 14px; }
+.tw { overflow-x: auto; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); }
+table { border-collapse: collapse; width: 100%; min-width: 760px; font-size: 14px; }
+th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-family: var(--f-display); font-weight: 600; font-size: 12.5px; letter-spacing: .04em; text-transform: uppercase; background: var(--soft); }
+tr:last-child td { border-bottom: 0; }
+.dot { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.dot::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: currentColor; flex: none; }
+.ok { color: var(--ok); } .warn { color: var(--warn); } .bad { color: var(--bad); }
+.dot span { color: var(--fg); }
+ul, ol { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; max-width: 72ch; }
+.grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 16px; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.note { background: var(--soft); border-radius: 10px; padding: 14px 16px; }
+code { font-size: 13px; background: var(--soft); padding: 1px 5px; border-radius: 4px; }
+.num { font-variant-numeric: tabular-nums; }
+</style>
+
+<div class="wrap">
+  <header style="display:flex;flex-direction:column;gap:10px">
+    <h1>BeeBlast Sources Plan</h1>
+    <p class="lead">Every search a customer runs asks a vendor live and returns fresh results. Nothing is scraped or stored ahead of time. Vendors, keys and costs are set in the admin portal; customers never see which vendor answered.</p>
+  </header>
+
+  <section>
+    <h2>How one search works</h2>
+    <div class="flow">
+      <div class="step"><b>1. Customer searches</b>Find leads filters, as today.</div>
+      <div class="step"><b>2. Count first</b>Ask the vendor how many match. Most vendors do this free or cheap.</div>
+      <div class="step"><b>3. First page</b>Fetch 25 records live, map them to our standard fields, show them.</div>
+      <div class="step"><b>4. Save</b>Only now fetch the rest, up to the number the customer picked.</div>
+      <div class="step"><b>5. Fallback</b>If the first vendor fails or finds too few, the next one in the admin chain fills the gap.</div>
+    </div>
+    <ul>
+      <li><b>Keys stay on the worker Mac.</b> Admin pastes a key once; the worker picks it up into its key file, as it does today. The platform and database only see the key's name.</li>
+      <li><b>A fast lane for searches.</b> Today the worker collects jobs by polling, which is too slow for a live search. Searches get their own lane: the worker keeps a connection open and answers within a few seconds. Big saves still go through the normal job queue.</li>
+      <li><b>Our filters, translated per vendor.</b> Each vendor connection turns our filter set into that vendor's query. A filter a vendor cannot handle is applied after the results come back, so the customer's filters always mean the same thing.</li>
+      <li><b>Short reuse, where terms allow.</b> The same search within 24 hours reuses the results instead of paying twice. Turned off per vendor when its terms forbid storing results.</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>Sources per search type</h2>
+    <p>Main source first, fallback second. Prices are the vendors' own published figures from December 2026; resale status is what their public terms say.</p>
+    <div class="tw"><table>
+      <thead><tr><th>Search type</th><th>Main</th><th>Fallback</th><th>Live or stored</th><th>Cost</th><th>Resale</th></tr></thead>
+      <tbody>
+        <tr><td><b>Companies</b></td><td>Crustdata</td><td>Coresignal</td><td>Crustdata has a live search; Coresignal is their stored set, refreshed often</td><td class="num">Crustdata 0.03 credits per result stored, 2 live; Coresignal search free, 20 credits per full record</td><td><span class="dot warn"><span>Deal needed for both</span></span></td></tr>
+        <tr><td><b>People</b></td><td>Crustdata</td><td>Prospeo</td><td>Live and stored</td><td class="num">Prospeo 1 credit per page of 25</td><td><span class="dot warn"><span>Deal needed; Prospeo bans resale today</span></span></td></tr>
+        <tr><td><b>Jobs</b></td><td>TheirStack</td><td>Coresignal jobs</td><td>Stored, refreshed daily</td><td class="num">1 credit per job, plans from $19 a month</td><td><span class="dot warn"><span>Not stated; ask</span></span></td></tr>
+        <tr><td><b>Local businesses</b></td><td>Outscraper (Google Maps)</td><td>Companies House for UK, OpenCorporates</td><td>Live</td><td class="num">$3 per 1,000 places; Companies House free</td><td><span class="dot warn"><span>Outscraper: no ban, get it in writing</span></span>; <span class="dot ok"><span>Companies House allowed</span></span></td></tr>
+        <tr><td><b>Lookalikes</b></td><td>Ocean.io</td><td>Exa Websets</td><td>Stored; Exa searches the live web</td><td class="num">Ocean 0.2 credits per result; Exa $0.10 per unit</td><td><span class="dot warn"><span>Not stated; ask</span></span></td></tr>
+        <tr><td><b>Signals</b> (hiring, news, funding)</td><td>PredictLeads</td><td>TheirStack</td><td>Stored</td><td class="num">From $0.04 down to $0.0025 per credit</td><td><span class="dot warn"><span>API licence needed</span></span></td></tr>
+        <tr><td><b>Tech stack</b></td><td>BuiltWith</td><td>TheirStack</td><td>Stored</td><td class="num">Lists $295 to $995 a month</td><td><span class="dot ok"><span>Allowed with a Data Licence</span></span></td></tr>
+      </tbody>
+    </table></div>
+  </section>
+
+  <section>
+    <h2>Keys you already have</h2>
+    <p>The worker Mac already holds keys for these vendors. Their standard terms decide whether they can answer customer searches today; a signed resale deal changes that.</p>
+    <div class="tw"><table>
+      <thead><tr><th>Vendor</th><th>What it can search</th><th>Resale under standard terms</th><th>Free key check</th></tr></thead>
+      <tbody>
+        <tr><td><b>Companies House</b></td><td>UK companies, officers</td><td><span class="dot ok"><span>Allowed (Open Government Licence)</span></span></td><td>Search call is free</td></tr>
+        <tr><td><b>Overheid.io</b></td><td>Dutch companies (KvK)</td><td><span class="dot ok"><span>Allowed in our app, but asks for a source credit</span></span></td><td>Not confirmed</td></tr>
+        <tr><td><b>MillionVerifier</b></td><td>Email verify</td><td><span class="dot ok"><span>Allowed</span></span></td><td>Balance endpoint</td></tr>
+        <tr><td><b>Crustdata</b></td><td>Companies, people, jobs (no lookalikes)</td><td><span class="dot bad"><span>Banned; enterprise deal may differ</span></span></td><td><code>GET /account/credits</code></td></tr>
+        <tr><td><b>AI Ark</b></td><td>Companies, people, lookalikes, email, mobile</td><td><span class="dot bad"><span>Banned</span></span></td><td><code>GET /v1/payments/credits</code></td></tr>
+        <tr><td><b>TheCompaniesAPI</b></td><td>Companies, similar companies; free count</td><td><span class="dot bad"><span>Banned; they offer a separate data licence</span></span></td><td><code>GET /v2/team/:id</code></td></tr>
+        <tr><td><b>Prospeo</b></td><td>People, email, mobile</td><td><span class="dot bad"><span>Banned</span></span></td><td>Not confirmed</td></tr>
+        <tr><td><b>RocketReach</b></td><td>People, companies, verify</td><td><span class="dot bad"><span>Banned</span></span></td><td><code>GET /api/v2/account/</code></td></tr>
+        <tr><td><b>SignalHire</b></td><td>People, email, phone</td><td><span class="dot bad"><span>Banned</span></span></td><td><code>GET /api/v1/credits</code></td></tr>
+        <tr><td><b>BetterContact</b></td><td>Email and mobile waterfall, lead finder</td><td><span class="dot warn"><span>Internal use only; ask</span></span></td><td><code>GET /api/v2/account</code></td></tr>
+        <tr><td><b>Apollo, Wiza, Findymail</b></td><td>People, contact details</td><td><span class="dot bad"><span>Banned</span></span></td><td>Not used</td></tr>
+      </tbody>
+    </table></div>
+    <p class="note">Routing follows this table: a vendor answers customer searches only when its resale status is Allowed or an admin marks a signed deal. Until deals land, live customer search covers UK and Dutch companies; everything else stays on samples. The fastest unlock is a written licence from TheCompaniesAPI (they offer one) and Crustdata (enterprise).</p>
+  </section>
+
+  <section>
+    <h2>Contact details</h2>
+    <p>These already run through the admin router; the plan only adds accounts and fixes the chain order.</p>
+    <div class="tw"><table>
+      <thead><tr><th>Action</th><th>Main</th><th>Fallback</th><th>Cost</th><th>Resale</th></tr></thead>
+      <tbody>
+        <tr><td><b>Email</b></td><td>LeadMagic</td><td>Icypeas</td><td class="num">1 credit, only when found</td><td><span class="dot ok"><span>LeadMagic allowed; Icypeas allowed</span></span></td></tr>
+        <tr><td><b>Mobile</b></td><td>LeadMagic</td><td>Exa</td><td class="num">5 credits, only when found; Exa $0.07</td><td><span class="dot ok"><span>LeadMagic allowed</span></span>; <span class="dot warn"><span>Exa not stated</span></span></td></tr>
+        <tr><td><b>Verify</b></td><td>MillionVerifier</td><td>LeadMagic</td><td class="num">MillionVerifier $0.0039; LeadMagic 0.25 credits</td><td><span class="dot ok"><span>Both allowed</span></span></td></tr>
+        <tr><td><b>Company details</b></td><td>People Data Labs</td><td>Companies House</td><td class="num">PDL plans from $98 a month</td><td><span class="dot ok"><span>PDL: show inside our app only</span></span></td></tr>
+      </tbody>
+    </table></div>
+  </section>
+
+  <section>
+    <h2>Left out on purpose</h2>
+    <ul>
+      <li><b>Apollo, Lusha, Wiza, Hunter, SerpApi:</b> their terms ban resale without written approval.</li>
+      <li><b>Apify LinkedIn actors and any LinkedIn scraping:</b> LinkedIn's terms forbid it. Apify stays available only as a customer's own key in Settings, as now.</li>
+      <li><b>Google Places:</b> its terms limit storing results and showing them off a Google map.</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>Admin portal</h2>
+    <div class="grid">
+      <div class="card"><h3>Chains</h3><p>One chain per search type and contact action. Drag to reorder vendors; switch one off without deleting it.</p></div>
+      <div class="card"><h3>Accounts</h3><p>Add an account, paste the key once, press Test key. Shows balance, health and the last error in plain words.</p></div>
+      <div class="card"><h3>Spend limits</h3><p>A daily cap per vendor and per workspace, and a per-search cap. At the cap, the chain moves to the next vendor or stops.</p></div>
+      <div class="card"><h3>Search log</h3><p>Every search: who, filters, which vendor answered, records, cost, time taken. Admin only.</p></div>
+      <div class="card"><h3>Terms</h3><p>Each vendor carries its resale status and whether results may be reused for 24 hours. Routing refuses a vendor marked resale banned.</p></div>
+      <div class="card"><h3>Sample mode</h3><p>With no vendor set up for a search type, Find keeps the current sample rows. Admin sees which searches ran on samples.</p></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Money</h2>
+    <ul>
+      <li>Customer credits are charged per record shown or saved, never per vendor call, and nothing for a search that finds nothing.</li>
+      <li>Each vendor's cost per record is in the admin price book, so the margin per search type is visible.</li>
+      <li>The count step stops expensive mistakes: a search matching 40,000 people only fetches the 25 shown until the customer saves.</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>Personal data</h2>
+    <ul>
+      <li>Remove-me requests: one place in admin to add an email or person. Every search filters them out, and vendors are told where their terms require it (LeadMagic does).</li>
+      <li>UK and EU people: we record where each record came from and when, so we can answer a "where did you get my data" request.</li>
+      <li>Crustdata and Coresignal people data is likely LinkedIn-derived. Their contracts should say they carry that risk, not us.</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2>What only you can do</h2>
+    <ol>
+      <li>Sign up for LeadMagic (business email and phone needed). It is the only fully resale-clean contact source and unblocks email and mobile right away.</li>
+      <li>Ask Crustdata and Coresignal for a resale or white-label deal. This decides company and people search.</li>
+      <li>Ask TheirStack, Ocean.io, PredictLeads and Outscraper to confirm resale in writing.</li>
+      <li>Paste each key in Admin, Vendors yourself. I never handle real keys.</li>
+    </ol>
+  </section>
+
+  <section>
+    <h2>Build order</h2>
+    <p>Each step is a Codex round with tests, a review and a browser check, like rounds 1 and 2. Steps 1 and 2 need no vendor accounts; they run against test vendors that return realistic fake responses.</p>
+    <div class="tw"><table>
+      <thead><tr><th>Step</th><th>What</th><th>Needs from you</th></tr></thead>
+      <tbody>
+        <tr><td class="num">1</td><td>Search actions in the router, the fast lane, our filter set as one standard query, count then page then save, 24-hour reuse, search log.</td><td>Nothing</td></tr>
+        <tr><td class="num">2</td><td>Admin: chains for the new search types, spend caps, terms flags, remove-me list, Test key.</td><td>Nothing</td></tr>
+        <tr><td class="num">3</td><td>Vendor connections for companies and people (Crustdata, Coresignal, Prospeo), switched on as accounts arrive.</td><td>Accounts and resale answers</td></tr>
+        <tr><td class="num">4</td><td>Jobs, local businesses, lookalikes, signals and tech stack connections.</td><td>Accounts and resale answers</td></tr>
+        <tr><td class="num">5</td><td>LeadMagic first in the email and mobile chains.</td><td>LeadMagic account</td></tr>
+      </tbody>
+    </table></div>
+  </section>
+
+  <p class="note">Prices and terms come from each vendor's public pages in December 2026. Anything marked "not stated" needs a written answer from the vendor before it carries customer searches.</p>
+</div>
