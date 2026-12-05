@@ -2,7 +2,7 @@
 import Image from "next/image";
 import { PackChip } from "@/components/billing/PackCard";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { creditWord, fmtCredits, isLowBalance, TOPUP_PACKS, UPGRADES } from "@/lib/pricing";
 import type { ShellNotification } from "@/lib/shell-data";
@@ -10,6 +10,7 @@ import { BALANCE_UPDATED_EVENT } from "@/lib/shell-data";
 import { GuideOverlay } from "./Guide";
 import { useToasts } from "./Toasts";
 import { usePopoverDismiss } from "./usePopoverDismiss";
+import { activeGroup, activeMenuHref, canHoverNavGroup, navMenu, type NavFlyout, type NavSection } from "./nav-menu";
 
 export interface ShellData {
   userName: string;
@@ -23,16 +24,7 @@ export interface ShellData {
   guideDismissed: boolean;
 }
 
-type IconName =
-  | "home"
-  | "find"
-  | "people"
-  | "companies"
-  | "orders"
-  | "hub"
-  | "calls"
-  | "tasks"
-  | "bell" | "conversations";
+type IconName = NavSection["id"] | "bell";
 
 const ICON_PATHS: Record<IconName, React.ReactNode> = {
   home: (
@@ -48,20 +40,7 @@ const ICON_PATHS: Record<IconName, React.ReactNode> = {
       <path d="m20 20-3.5-3.5" />
     </>
   ),
-  people: (
-    <>
-      <circle cx="12" cy="8" r="4" />
-      <path d="M4 21c0-4 3.6-6 8-6s8 2 8 6" />
-    </>
-  ),
-  companies: (
-    <>
-      <path d="M4 21V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v16" />
-      <path d="M16 9h3a1 1 0 0 1 1 1v11" />
-      <path d="M2 21h20" />
-      <path d="M8 7h2M8 11h2M8 15h2M12 7h1M12 11h1M12 15h1" />
-    </>
-  ),
+  leads: <path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01" />,
   orders: (
     <>
       <rect x="3" y="5" width="18" height="16" rx="2" />
@@ -69,27 +48,19 @@ const ICON_PATHS: Record<IconName, React.ReactNode> = {
       <path d="m9 16 2 2 4-4" />
     </>
   ),
-  hub: (
-    <>
-      <path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8L12 3z" />
-      <path d="M18.5 15l.9 2.3 2.3.9-2.3.9-.9 2.3-.9-2.3-2.3-.9 2.3-.9.9-2.3z" />
-    </>
+  nurture: (
+    <path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2" />
   ),
-  calls: (
-    <>
-      <path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2" />
-    </>
-  ),
-  conversations: (
-    <>
-      <rect x="9" y="3" width="6" height="11" rx="3" />
-      <path d="M5 11a7 7 0 0 0 14 0M12 18v3" />
-    </>
-  ),
-  tasks: (
+  setup: (
     <>
       <rect x="4" y="4" width="16" height="16" rx="2" />
       <path d="m8 12 3 3 5-6" />
+    </>
+  ),
+  settings: (
+    <>
+      <circle cx="12" cy="12" r="3" />
+      <path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1" />
     </>
   ),
   bell: (
@@ -117,26 +88,150 @@ function Icon({ name, className = "h-4 w-4 shrink-0" }: { name: IconName; classN
   );
 }
 
-function NavItem({ href, label, active, tag, icon }: { href: string; label: string; active?: boolean; tag?: string; icon: IconName }) {
+function Chevron({ right = false, className }: { right?: boolean; className?: string }) {
   return (
-    <Link
-      href={href}
-      title={label}
-      className={`flex items-center justify-center gap-2 rounded-md px-3 py-1.5 text-sm md:justify-start ${active ? "bg-[#f0efec] font-medium dark:bg-[#2c2c2b]" : "hover:bg-[#f4f4f0] dark:hover:bg-[#232322]"}`}
-    >
-      <Icon name={icon} />
-      <span className="hidden flex-1 md:inline">{label}</span>
-      {tag === "Upgrade" && <span className="tag-upgrade hidden md:inline">Upgrade</span>}
-      {tag === "Beta" && <span className="tag-beta hidden md:inline">Beta</span>}
+    <svg aria-hidden="true" width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" className={className}>
+      <path d={right ? "m6 4 4 4-4 4" : "m4 6 4 4 4-4"} />
+    </svg>
+  );
+}
+
+function navRowClass(active: boolean) {
+  return `flex h-8 shrink-0 items-center justify-center gap-2 rounded-md px-2 text-sm md:justify-start ${active ? "bg-[#f0efec] font-medium dark:bg-[#2c2c2b]" : "hover:bg-[#f4f4f0] dark:hover:bg-[#232322]"}`;
+}
+
+function NavItem({ section, active }: { section: NavSection; active: boolean }) {
+  return (
+    <Link href={section.links[0].href} title={section.label} aria-current={active ? "page" : undefined} className={navRowClass(active)}>
+      <Icon name={section.id} />
+      <span className="hidden md:inline">{section.label}</span>
     </Link>
   );
 }
 
-interface RailItem {
-  href: string;
-  label: string;
-  icon: IconName;
-  active?: boolean;
+function railNavClass(active: boolean) {
+  return `flex h-9 w-9 shrink-0 items-center justify-center rounded-md ${active ? "bg-[#f0efec] dark:bg-[#2c2c2b]" : "hover:bg-[#f4f4f0] dark:hover:bg-[#232322]"}`;
+}
+
+function NavGroup({ section, active, rail, open, currentHref, onOpen, onClose }: {
+  section: NavFlyout;
+  active: boolean;
+  rail: boolean;
+  open: boolean;
+  currentHref?: string;
+  onOpen: () => void;
+  onClose: () => void;
+}) {
+  const triggerRef = useRef<HTMLAnchorElement>(null);
+  const firstLinkRef = useRef<HTMLAnchorElement>(null);
+  const pointerType = useRef("");
+  const openedByHover = useRef(false);
+  const focusFirstLink = useRef(false);
+  const [position, setPosition] = useState({ top: 0, left: 0 });
+  const flyoutId = `nav-${section.id}`;
+
+  function canHover(input: string) {
+    return canHoverNavGroup(rail, window.matchMedia("(min-width: 48rem)").matches, input);
+  }
+
+  useEffect(() => {
+    if (open && focusFirstLink.current) {
+      focusFirstLink.current = false;
+      firstLinkRef.current?.focus({ preventScroll: true });
+    }
+  }, [open, position]);
+
+  function openFlyout(byHover: boolean, moveFocus = false) {
+    const trigger = triggerRef.current;
+    if (!trigger) return;
+    openedByHover.current = byHover;
+    focusFirstLink.current = moveFocus;
+    const { top, right } = trigger.getBoundingClientRect();
+    const cardHeight = 40 + section.links.length * 33;
+    setPosition({ left: right, top: Math.max(8, Math.min(top - 4, window.innerHeight - cardHeight - 8)) });
+    onOpen();
+  }
+
+  return (
+    <div
+      className="shrink-0"
+      data-popover={flyoutId}
+      onPointerEnter={(event) => {
+        if (canHover(event.pointerType) && !open) openFlyout(true);
+      }}
+      onPointerLeave={(event) => {
+        if (event.pointerType === "mouse" && openedByHover.current) onClose();
+      }}
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget)) onClose();
+      }}
+      onKeyDown={(event) => {
+        if (event.key === "Escape" && open) {
+          triggerRef.current?.focus();
+          onClose();
+        }
+      }}
+    >
+      <Link
+        ref={triggerRef}
+        href={section.links[0].href}
+        title={section.label}
+        aria-expanded={open}
+        aria-controls={open ? flyoutId : undefined}
+        onPointerDown={(event) => { pointerType.current = event.pointerType; }}
+        onClick={(event) => {
+          const keyboard = event.detail === 0;
+          if (!keyboard && canHover(pointerType.current)) return;
+
+          event.preventDefault();
+          if (open && !keyboard) onClose();
+          else openFlyout(false, keyboard);
+        }}
+        onKeyDown={(event) => {
+          if (event.key === "Enter" || event.key === " ") {
+            event.preventDefault();
+            openFlyout(false, true);
+          }
+        }}
+        onNavigate={onClose}
+        className={rail ? railNavClass(active) : navRowClass(active)}
+      >
+        <Icon name={section.id} />
+        {!rail && (
+          <>
+            <span className="hidden flex-1 md:inline">{section.label}</span>
+            <Chevron right className="hidden shrink-0 opacity-55 md:block" />
+          </>
+        )}
+      </Link>
+      {open && (
+        // Fixed positioning clears the scroll container. Left padding keeps
+        // the pointer inside the group as it crosses to the flyout.
+        <div id={flyoutId} className="fixed z-50 pl-2" style={position}>
+          <div
+            className="flex w-max min-w-[200px] flex-col gap-px overflow-y-auto rounded-[10px] border border-line bg-white p-[5px] shadow-[0_12px_28px_rgba(0,0,0,.12)] dark:border-[#3a3a38] dark:bg-[#222221]"
+            style={{ maxHeight: `calc(100dvh - ${position.top + 8}px)` }}
+          >
+            <div className="px-2 pt-1.5 pb-1 text-[11px] font-semibold tracking-[.04em] text-ink uppercase dark:text-[#f2f1ec]">
+              {section.label}
+            </div>
+            {section.links.map(({ href, label }, index) => (
+              <Link
+                key={href}
+                ref={index === 0 ? firstLinkRef : undefined}
+                href={href}
+                onNavigate={onClose}
+                aria-current={href === currentHref ? "page" : undefined}
+                className={`flex h-8 shrink-0 items-center rounded-md px-2 text-sm hover:bg-[#f4f4f0] dark:hover:bg-[#2c2c2b] ${href === currentHref ? "font-semibold" : ""}`}
+              >
+                {label}
+              </Link>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  );
 }
 
 // AUD-266 SP-08 — the billing popover, shared by the full sidebar and
@@ -184,30 +279,26 @@ function BillingPopover({ balance, monthlyGrant, workspaceName, planName, onClos
 
 export default function AppShell({ data, children }: { data: ShellData; children: React.ReactNode }) {
   const pathname = usePathname();
+  const variant = useSearchParams().get("variant");
+  const currentGroup = activeGroup(pathname);
   const router = useRouter();
   const { push } = useToasts();
-  // One shared piece of state for every shell popover (find-leads flyout,
-  // credits popover, profile menu, notifications panel, top-up modal):
-  // opening one closes the others by construction, and usePopoverDismiss
-  // gives all of them Escape + outside-click close.
-  type Panel = "find" | "billing" | "ws" | "notif" | "topup";
+  // Share state so the nav flyouts, popovers and top-up modal are mutually exclusive.
+  type Panel = NavFlyout["id"] | "billing" | "ws" | "notif" | "topup";
   const [panel, setPanel] = useState<Panel | null>(null);
   const togglePanel = (p: Panel) => setPanel((cur) => (cur === p ? null : p));
-  const findOpen = panel === "find";
   const billingOpen = panel === "billing";
   const wsOpen = panel === "ws";
   const notifOpen = panel === "notif";
   const topupOpen = panel === "topup";
-  usePopoverDismiss(panel !== null, () => setPanel(null));
-  const [findPos, setFindPos] = useState<{ top: number; left: number }>({ top: 96, left: 248 });
-  const findBtnRef = useRef<HTMLButtonElement>(null);
-  function toggleFind() {
-    if (!findOpen) {
-      const r = findBtnRef.current?.getBoundingClientRect();
-      if (r) setFindPos({ top: r.top, left: r.right + 8 });
-    }
-    togglePanel("find");
-  }
+  const openFlyout = panel !== null && !billingOpen && !wsOpen && !notifOpen && !topupOpen;
+  usePopoverDismiss(panel !== null, () => setPanel(null), openFlyout ? `nav-${panel}` : null);
+  useEffect(() => {
+    if (!openFlyout) return;
+    const close = () => setPanel(null);
+    window.addEventListener("resize", close);
+    return () => window.removeEventListener("resize", close);
+  }, [openFlyout]);
   const [guideOpen, setGuideOpen] = useState(false);
   const [balance, setBalance] = useState(data.balance);
   useEffect(() => { setBalance(data.balance); }, [data.balance]);
@@ -279,7 +370,7 @@ export default function AppShell({ data, children }: { data: ShellData; children
 
   // Popovers never survive navigation - a panel left open on one page must
   // not sit over the next page intercepting its clicks.
-  useEffect(() => { setPanel(null); }, [pathname ]);
+  useEffect(() => { setPanel(null); }, [pathname, variant]);
 
   async function logout() {
     await fetch("/api/auth/logout", { method: "POST" });
@@ -309,22 +400,20 @@ export default function AppShell({ data, children }: { data: ShellData; children
     }
   }
 
-  // AUD-292 (owner, 1 Dec): the customer rail holds ONLY the three
-  // parts of the app — Find leads (which leads to Companies and
-  // People), Meetings, Knowledge Hub — plus Home. Everything else
-  // lives under Settings; Admin stays out of the customer app
-  // entirely (owner-only at /admin, reached from the account menu).
-  const railItems: RailItem[] = [
-    { href: "/app", label: "Home", icon: "home", active: pathname === "/app" },
-    { href: "/app/find/companies", label: "Find leads", icon: "find", active: pathname.startsWith("/app/find") },
-    { href: "/app/companies", label: "Companies", icon: "companies", active: pathname === "/app/companies" },
-    { href: "/app/people", label: "People", icon: "people", active: pathname === "/app/people" },
-    { href: "/app/orders", label: "Meetings", icon: "orders", active: pathname.startsWith("/app/orders") },
-    { href: "/app/calls", label: "Calls", icon: "calls", active: pathname.startsWith("/app/calls") },
-    { href: "/app/conversations", label: "Conversations", icon: "conversations", active: pathname.startsWith("/app/conversations") },
-    { href: "/app/tasks", label: "Tasks", icon: "tasks", active: pathname.startsWith("/app/tasks") },
-    { href: "/app/knowledge-hub", label: "Knowledge Hub", icon: "hub", active: pathname.startsWith("/app/knowledge-hub") },
-  ];
+  function renderNavGroup(section: NavFlyout) {
+    return (
+      <NavGroup
+        key={section.id}
+        section={section}
+        rail={isRail}
+        active={section.id === currentGroup}
+        open={panel === section.id}
+        currentHref={activeMenuHref(section, pathname, variant)}
+        onOpen={() => setPanel(section.id)}
+        onClose={() => setPanel((current) => current === section.id ? null : current)}
+      />
+    );
+  }
 
   if (isSettings) {
     return <div className="q-app min-h-screen bg-white dark:bg-[#141413]">{children}</div>;
@@ -338,17 +427,19 @@ export default function AppShell({ data, children }: { data: ShellData; children
             {/* AUD-173: the rail mark is above the fold on every app page — preload it. */}
             <Image src="/brand/quarry-mark.webp" alt="BeeBlast" width={64} height={58} className="h-[26px] w-[26px] rounded object-contain" priority />
           </Link>
-          <nav className="flex flex-1 flex-col items-center gap-0.5 overflow-y-auto">
-            {railItems.map((item) => (
+          <nav aria-label="Main" className="flex min-h-0 flex-1 flex-col items-center gap-0.5 overflow-y-auto"
+            onScroll={() => { if (openFlyout) setPanel(null); }}
+          >
+            {navMenu.map((section) => section.id === "home" || section.id === "settings" ? (
               <Link
-                key={item.label}
-                href={item.href}
-                title={item.label}
-                className={`flex h-9 w-9 items-center justify-center rounded-md ${item.active ? "bg-[#f0efec] dark:bg-[#2c2c2b]" : "hover:bg-[#f4f4f0] dark:hover:bg-[#232322]"}`}
+                key={section.id}
+                href={section.links[0].href}
+                title={section.label}
+                className={`${railNavClass(section.id === currentGroup)} ${section.id === "settings" ? "mt-auto" : ""}`}
               >
-                <Icon name={item.icon} />
+                <Icon name={section.id} />
               </Link>
-            ))}
+            ) : renderNavGroup(section))}
           </nav>
           {/* AUD-266 SP-08 — the rail hid the balance entirely: table and
               audience pages showed only "Upgrade your plan". The rail
@@ -382,31 +473,20 @@ export default function AppShell({ data, children }: { data: ShellData; children
             <Image src="/brand/quarry-mark.webp" alt="BeeBlast" width={64} height={58} className="h-[26px] w-[26px] rounded object-contain" priority />
             <span className="hidden text-lg font-extrabold tracking-tight md:inline">BeeBlast</span>
           </Link>
-          <nav className="flex-1 space-y-0.5 overflow-y-auto">
-            <NavItem href="/app" label="Home" icon="home" active={pathname === "/app"} />
-            <div data-popover>
-              <button
-                ref={findBtnRef}
-                onClick={toggleFind}
-                title="Find leads"
-                className="flex w-full items-center justify-center gap-2 rounded-md px-3 py-1.5 text-left text-sm hover:bg-[#f4f4f0] dark:hover:bg-[#232322] md:justify-start"
-              >
-                <Icon name="find" />
-                <span className="hidden flex-1 md:inline">Find leads</span><span className="hidden md:inline">▾</span>
-              </button>
-            </div>
-            {/* AUD-292: one flat list — the three parts of the app.
-                Find leads leads to Companies and People; Meetings and
-                the Knowledge Hub are their own parts. Settings is
-                reached from the account menu below; Help lives under
-                Settings; Admin is not part of the customer app. */}
-            <NavItem href="/app/companies" label="Companies" icon="companies" active={pathname === "/app/companies"} />
-            <NavItem href="/app/people" label="People" icon="people" active={pathname === "/app/people"} />
-            <NavItem href="/app/orders" label="Meetings" icon="orders" active={pathname.startsWith("/app/orders")} />
-            <NavItem href="/app/calls" label="Calls" icon="calls" active={pathname.startsWith("/app/calls")} />
-            <NavItem href="/app/conversations" label="Conversations" icon="conversations" active={pathname.startsWith("/app/conversations")} />
-            <NavItem href="/app/tasks" label="Tasks" icon="tasks" active={pathname.startsWith("/app/tasks")} />
-            <NavItem href="/app/knowledge-hub" label="Knowledge Hub" icon="hub" active={pathname.startsWith("/app/knowledge-hub")} />
+          <nav
+            aria-label="Main"
+            className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto"
+            onScroll={() => { if (openFlyout) setPanel(null); }}
+          >
+            {navMenu.map((section) => (
+              section.id === "home" || section.id === "settings" ? (
+                <div key={section.id} className={section.id === "settings" ? "mt-auto" : undefined}>
+                  <NavItem section={section} active={section.id === currentGroup} />
+                </div>
+              ) : (
+                renderNavGroup(section)
+              )
+            ))}
           </nav>
 
           {/* Credits button + shared BillingPopover (Clay billing-popover
@@ -417,7 +497,7 @@ export default function AppShell({ data, children }: { data: ShellData; children
               <span className="hidden text-sm font-semibold md:inline">{fmtCredits(balance)} {creditWord(balance)}</span>
               <span className="text-sm font-semibold md:hidden">{fmtCredits(balance)}</span>
               {lowBalance && <span className="hidden text-[11px] font-semibold text-[#b3261e] md:inline">Low balance</span>}
-              <span className="ml-auto hidden text-ink-soft md:inline">⌄</span>
+              <Chevron className="ml-auto hidden shrink-0 text-ink-soft md:block" />
             </button>
             {billingOpen && (
               <BillingPopover balance={balance} monthlyGrant={data.monthlyGrant} workspaceName={data.workspaceName} planName={data.planName} onClose={() => setPanel(null)} onTopup={() => setPanel("topup")} />
@@ -434,7 +514,7 @@ export default function AppShell({ data, children }: { data: ShellData; children
                 <span className="block truncate text-sm font-semibold">{data.userName}</span>
                 <span className="block truncate text-xs text-ink-soft">{data.workspaceName}</span>
               </span>
-              <span className="ml-auto hidden text-ink-soft md:inline">⌄</span>
+              <Chevron className="ml-auto hidden shrink-0 text-ink-soft md:block" />
             </button>
             {wsOpen && (
               <div className="animate-pop absolute bottom-full left-0 z-50 mb-2 w-72 rounded-3xl bg-white p-2 shadow-2xl ring-1 ring-line dark:bg-[#222221] dark:ring-[#2c2c2b]">
@@ -479,7 +559,7 @@ export default function AppShell({ data, children }: { data: ShellData; children
       </div>
 
       {/* Notifications panel - Clay structure (Addendum 3): a ~350px card
-          anchored top-right under the header, an "All ⌄" filter that really
+          anchored top-right under the header, an "All" filter that really
           filters (All / Unread / Read) and "Mark all as read" that persists
           per-workspace read state. Content = real ledger + order events. */}
       {notifOpen && (
@@ -502,7 +582,7 @@ export default function AppShell({ data, children }: { data: ShellData; children
                   className="flex items-center gap-1 rounded-md px-1.5 py-1 text-[13px] text-ink-soft hover:bg-cream dark:text-[#a3a29b] dark:hover:bg-[#2c2c2b]"
                   aria-expanded={notifFilterOpen}
                 >
-                  {notifFilter} <span aria-hidden>⌄</span>
+                  {notifFilter} <Chevron />
                 </button>
                 {notifFilterOpen && (
                   <div className="animate-pop absolute left-0 top-full z-10 mt-1 w-32 rounded-xl bg-white p-1 shadow-lg ring-1 ring-line dark:bg-[#2c2c2b] dark:ring-[#3a3a38]">
@@ -585,54 +665,6 @@ export default function AppShell({ data, children }: { data: ShellData; children
             <button onClick={() => setPanel(null)} className="btn-app mt-4 w-full">Close</button>
           </div>
         </div>
-      )}
-
-      {/* Find leads flyout - Clay shot 06. Rendered at root level with fixed
-          positioning: inside the scrolling nav it would be clipped. */}
-      {findOpen && (
-        <>
-          <div className="fixed inset-0 z-40" onClick={() => setPanel(null)} />
-          <div
-            data-popover
-            className="animate-pop fixed z-50 w-80 rounded-3xl bg-white p-4 shadow-2xl ring-1 ring-line dark:bg-[#222221] dark:ring-[#2c2c2b]"
-            style={{ top: findPos.top, left: findPos.left }}
-          >
-            <div className="text-xs font-bold uppercase tracking-wider text-ink-soft dark:text-[#a3a29b]">Get started with Audiences</div>
-            <div className="mt-1 font-semibold">Find, add, or import data</div>
-            <div className="mt-3 space-y-1">
-              <Link href="/app/find/companies" onClick={() => setPanel(null)} className="block rounded-2xl px-3 py-2 hover:bg-cream dark:hover:bg-[#2c2c2b]">
-                <div className="text-sm font-semibold">Find companies</div>
-                <div className="text-xs text-ink-soft dark:text-[#a3a29b]">Build a one-time list of companies that match your filters.</div>
-              </Link>
-              <Link href="/app/find/people" onClick={() => setPanel(null)} className="block rounded-2xl px-3 py-2 hover:bg-cream dark:hover:bg-[#2c2c2b]">
-                <div className="text-sm font-semibold">Find people</div>
-                <div className="text-xs text-ink-soft dark:text-[#a3a29b]">Build a one-time list of people that match your filters.</div>
-              </Link>
-              <Link href="/app/import" onClick={() => setPanel(null)} className="block rounded-2xl px-3 py-2 hover:bg-cream dark:hover:bg-[#2c2c2b]">
-                <div className="text-sm font-semibold">CSV file</div>
-                <div className="text-xs text-ink-soft dark:text-[#a3a29b]">Upload a CSV of people or companies and turn it into a table.</div>
-              </Link>
-              <Link href="/app/import" onClick={() => setPanel(null)} className="block rounded-2xl px-3 py-2 hover:bg-cream dark:hover:bg-[#2c2c2b]">
-                <div className="text-sm font-semibold">BeeBlast table</div>
-                <div className="text-xs text-ink-soft dark:text-[#a3a29b]">Pull rows from an existing table as a one-time import.</div>
-              </Link>
-              <Link href="/integrations" onClick={() => setPanel(null)} className="block rounded-2xl px-3 py-2 hover:bg-cream dark:hover:bg-[#2c2c2b]">
-                <div className="text-sm font-semibold">Browse all sources</div>
-                <div className="text-xs text-ink-soft dark:text-[#a3a29b]">Every data source BeeBlast routes to, on the integrations page.</div>
-              </Link>
-            </div>
-            <div className="mt-3 border-t border-line pt-3 dark:border-[#2c2c2b]">
-              <div className="text-xs font-bold uppercase tracking-wider text-ink-soft dark:text-[#a3a29b]">Search directly</div>
-              <div className="mt-2 flex flex-wrap gap-1.5">
-                <Link href="/app/find/people" onClick={() => setPanel(null)} className="rounded-md bg-[#efede8] px-2.5 py-1 text-xs font-medium dark:bg-[#2c2c2b]">People</Link>
-                <Link href="/app/find/companies" onClick={() => setPanel(null)} className="rounded-md bg-[#efede8] px-2.5 py-1 text-xs font-medium dark:bg-[#2c2c2b]">Companies</Link>
-                <Link href="/app/find/companies?variant=jobs" onClick={() => setPanel(null)} className="rounded-md bg-[#efede8] px-2.5 py-1 text-xs font-medium dark:bg-[#2c2c2b]">Jobs</Link>
-                <Link href="/app/find/companies?variant=local" onClick={() => setPanel(null)} className="rounded-md bg-[#efede8] px-2.5 py-1 text-xs font-medium dark:bg-[#2c2c2b]">Local businesses</Link>
-                <Link href="/app/find/companies?variant=lookalikes" onClick={() => setPanel(null)} className="rounded-md bg-[#efede8] px-2.5 py-1 text-xs font-medium dark:bg-[#2c2c2b]">Company lookalikes</Link>
-              </div>
-            </div>
-          </div>
-        </>
       )}
 
       <GuideOverlay
