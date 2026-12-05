@@ -14,7 +14,7 @@ export function Chevron({ className = "" }: { className?: string }) {
 export function Select({ className = "", children, ...props }: SelectHTMLAttributes<HTMLSelectElement> & { children: ReactNode }) {
   return (
     <div className={`relative ${className}`}>
-      <select {...props} className={`${fieldCls} w-full cursor-pointer appearance-none pr-8`}>
+      <select {...props} className={`${fieldCls} w-full cursor-pointer appearance-none pr-8 hover:border-[#a4a19a] disabled:cursor-default dark:hover:border-[#787771]`}>
         {children}
       </select>
       <span className="pointer-events-none absolute inset-y-0 right-2.5 flex items-center text-ink dark:text-[#f2f1ec]">
@@ -24,7 +24,7 @@ export function Select({ className = "", children, ...props }: SelectHTMLAttribu
   );
 }
 
-/** Small chip button (+ Question, ✦ Write with AI, ✦ Summarise call). */
+/** Compact action button. */
 export function Chip({ children, className = "", ...props }: React.ButtonHTMLAttributes<HTMLButtonElement>) {
   return (
     <button
