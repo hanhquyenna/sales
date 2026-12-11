@@ -63,18 +63,24 @@
   /* contact form: posts to /api/contact; success only after the server confirms; on failure offers a prefilled email and WhatsApp */
   $$('[data-contact-form]').forEach(function(f){var btn=$('button[type=submit]',f),err=$('.ct2-err',f);
     var steps=$$('[data-step]',f),cur=0,names=['About you','Your sales','Your needs'];
-    var back=$('[data-back]',f),next=$('[data-next]',f),lab=$('[data-step-label]',f),nm=$('[data-step-name]',f),bar=$('[data-step-bar]',f);
+    var back=$('[data-back]',f),next=$('[data-next]',f),skip=$('[data-skip]',f),lab=$('[data-step-label]',f),nm=$('[data-step-name]',f),bar=$('[data-step-bar]',f);
     var rm=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
     function first(st){return $('input:not([type=hidden]),select,textarea',st)}
     function show(i,focus){cur=i;steps.forEach(function(st,k){st.hidden=k!==i;st.classList.toggle('ct4-in',k===i&&!rm)});
-      if(back)back.hidden=i===0;if(next)next.hidden=i===steps.length-1;if(btn)btn.hidden=i!==steps.length-1;
+      if(back)back.hidden=i===0;if(skip){skip.hidden=i===0;skip.textContent=i===steps.length-1?'Skip and send':'Skip'}if(next)next.hidden=i===steps.length-1;if(btn)btn.hidden=i!==steps.length-1;
       if(lab)lab.textContent='Step '+(i+1)+' of '+steps.length;if(nm)nm.textContent=names[i]||'';if(bar)bar.style.width=((i+1)/steps.length*100)+'%';
       if(focus){var el=first(steps[i]);if(el)el.focus({preventScroll:true});var top=f.getBoundingClientRect().top;if(top<80)f.scrollIntoView({block:'start',behavior:rm?'auto':'smooth'})}}
-    function valid(st){var els=$$('input,select,textarea',st).filter(function(e){return !e.closest('[hidden]')});for(var k=0;k<els.length;k++){if(!els[k].checkValidity()){els[k].reportValidity();els[k].focus();return false}}return true}
+    var EMAIL=/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+    function valid(st){var em=$('input[name=email]',st);
+      if(em){var ee=$('.ct4-ferr',st),bad=!EMAIL.test(em.value.trim());if(ee)ee.hidden=!bad;em.setAttribute('aria-invalid',bad?'true':'false');if(bad){em.focus();return false}}
+      var els=$$('input,select,textarea',st).filter(function(e){return !e.closest('[hidden]')});for(var k=0;k<els.length;k++){if(!els[k].checkValidity()){els[k].reportValidity();els[k].focus();return false}}return true}
+    var emIn=$('input[name=email]',f);if(emIn)emIn.addEventListener('input',function(){if(EMAIL.test(emIn.value.trim())){emIn.setAttribute('aria-invalid','false');var ee=$('.ct4-ferr',f);if(ee)ee.hidden=true}});
     /* "Other" reveals a short text field */
     $$('select',f).forEach(function(se){var box=se.closest('.ct4-f'),o=box&&$('.ct4-other',box);if(!o)return;var inp=$('input',o);
-      se.addEventListener('change',function(){var on=se.value==='Other';o.hidden=!on;inp.required=on;if(on)inp.focus()})});
+      se.addEventListener('change',function(){var on=se.value==='Other';o.hidden=!on;if(!on)inp.value='';if(on)inp.focus()})});
     if(next)next.addEventListener('click',function(){if(valid(steps[cur]))show(cur+1,true)});
+    if(skip)skip.addEventListener('click',function(){$$('select,textarea',steps[cur]).forEach(function(x){x.value=''});$$('.ct4-other',steps[cur]).forEach(function(o){o.hidden=true;var i=$('input',o);if(i)i.value=''});
+      if(cur<steps.length-1)show(cur+1,true);else f.requestSubmit()});
     if(back)back.addEventListener('click',function(){show(cur-1,true)});
     f.addEventListener('keydown',function(e){if(e.key!=='Enter'||e.target.tagName==='TEXTAREA'||e.target.tagName==='BUTTON'||e.target.tagName==='A')return;if(cur<steps.length-1){e.preventDefault();if(valid(steps[cur]))show(cur+1,true)}});
     if(steps.length)show(0,false);
@@ -82,9 +88,9 @@
       for(var k=0;k<steps.length;k++){var st=steps[k];var hid=st.hidden;st.hidden=false;var ok=valid(st);st.hidden=hid;if(!ok){show(k,false);valid(st);return}}
       var v=function(n){var el=f.elements[n];return el?String(el.value||'').trim():''};
       var pick=function(n){var x=v(n);if(!x)return 'Not answered';if(x==='Other'){var o=v(n+'_other');return 'Other'+(o?': '+o:'')}return x};
-      var body='Role: '+pick('role')+'\nIndustry: '+pick('industry')+'\nRegion: '+pick('region')+'\nCompany: '+v('company')+'\nPhone: '+(v('phone')||'-')+'\nAverage deal size: '+pick('deal')+'\nSales cycle: '+pick('cycle')+'\nCost of one new meeting today: '+pick('cost')+'\nMeetings needed a month: '+pick('need')+'\nLead list: '+pick('list')+'\nMessage: '+(v('note')||'-');
-      var mail='mailto:business@beeblast.com?subject='+encodeURIComponent('New enquiry from '+v('name')+(v('company')?' ('+v('company')+')':''))+'&body='+encodeURIComponent('Name: '+v('name')+'\nEmail: '+v('email')+'\n'+body);
-      var wa='https://wa.me/31626280534?text='+encodeURIComponent('Hi BeeBlast, this is '+v('name')+' from '+v('company')+'. I want to meet: '+pick('role')+', '+pick('industry')+', '+pick('region'));
+      var body='Role: '+pick('role')+'\nIndustry: '+pick('industry')+'\nRegion: '+pick('region')+'\nCompany: '+(v('company')||'-')+'\nPhone: '+(v('phone')||'-')+'\nAverage deal size: '+pick('deal')+'\nSales cycle: '+pick('cycle')+'\nCost of one new meeting today: '+pick('cost')+'\nMeetings needed a month: '+pick('need')+'\nLead list: '+pick('list')+'\nMessage: '+(v('note')||'-');
+      var who=v('name')||v('email');var mail='mailto:business@beeblast.com?subject='+encodeURIComponent('New enquiry from '+who+(v('company')?' ('+v('company')+')':''))+'&body='+encodeURIComponent('Name: '+(v('name')||'-')+'\nEmail: '+v('email')+'\n'+body);
+      var wa='https://wa.me/31626280534?text='+encodeURIComponent('Hi BeeBlast, this is '+who+(v('company')?' from '+v('company'):'')+'. My email is '+v('email')+'.');
       btn.disabled=true;var label=btn.innerHTML;btn.textContent='Sending…';
       fetch('/api/contact',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:v('name'),email:v('email'),message:body})})
       .then(function(r){if(!r.ok)throw new Error('status '+r.status);return r.json()})

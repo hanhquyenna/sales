@@ -741,3 +741,28 @@ details[open] .st-c,details[open] .acc-c{animation:ucOpen .35s cubic-bezier(.075
  .ct4-nav:has(.ct4-back[hidden]) .ct4-next{grid-column:1/-1}
 }
 .ct3-card,.ct3-band{overflow:visible}
+/* contact: round Be mark in the form card head, success state and hero; inline email error; Skip button */
+.bb-card-head{display:flex;align-items:center;gap:12px;margin:0 0 24px;padding-bottom:20px;border-bottom:1px solid rgba(26,26,26,.1)}
+.bb-card-head img{width:40px;height:40px;flex:none;display:block}
+.bb-card-head b{display:block;font-size:16px;line-height:22px;font-weight:600;color:var(--ink)}
+.bb-card-head span{display:block;font-size:14px;line-height:20px;color:var(--ink-72)}
+.ct2-form.done .bb-card-head{display:none}
+.ct2-ok .tick{position:relative;width:72px;height:72px;background:none;font-size:0;margin-bottom:16px}
+.ct2-ok .tick img{width:72px;height:72px;display:block}
+.ct2-ok .tick i{position:absolute;right:-4px;bottom:-2px;width:26px;height:26px;border-radius:999px;background:var(--accent);color:#fff;font-style:normal;font-size:15px;line-height:26px;font-weight:700;box-shadow:0 0 0 3px #fff}
+.ct4-ferr{margin:8px 0 0;font-size:14px;line-height:20px;font-weight:500;color:#b3261e}
+.ct4-ferr[hidden]{display:none}
+.ct3-card input[aria-invalid=true]{border-color:#b3261e}
+.ct4-skip{min-height:52px;margin-left:auto;border:0;cursor:pointer;background:transparent;box-shadow:none;padding:0 20px;font-size:16px;color:var(--ink-72)}
+.ct4-skip+.ct4-next{margin-left:0}
+.site-v2 .ct4-skip{transition:color var(--ix-d) var(--ix-e),background-color var(--ix-d) var(--ix-e),transform var(--ix-d) var(--ix-e)}
+@media (hover:hover) and (pointer:fine){.site-v2 .ct4-skip:hover{color:var(--ink);background:rgba(26,26,26,.05)}}
+.site-v2 .ct4-skip:active{transform:scale(.98)}
+@media (max-width:640px){
+ .ct4-nav{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+ .ct4-nav>.ct4-next,.ct4-nav>[data-next]:first-of-type:not([hidden]){grid-column:1/-1;order:-1}
+ .ct4-skip{grid-column:2;margin-left:0;width:100%;padding:0 12px;justify-content:center;box-shadow:inset 0 0 0 1.5px rgba(26,26,26,.18)}
+ .ct4-back{grid-column:1}
+ .ct4-nav:has(.ct4-back[hidden]) .ct4-skip{grid-column:1/-1}
+ .bb-card-head{margin-bottom:20px;padding-bottom:16px}
+}
