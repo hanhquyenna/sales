@@ -114,7 +114,7 @@
     function fmt(el,n){return (el.getAttribute('data-pre')||'')+Math.round(n).toLocaleString('en-US')+(el.getAttribute('data-suf')||'')}
     function run(el){var to=+el.getAttribute('data-to');if(reduce||!to){el.textContent=fmt(el,to);return}
       var t0=0,d=1100;function f(t){if(!t0)t0=t;var p=Math.min(1,(t-t0)/d);p=1-Math.pow(1-p,3);el.textContent=fmt(el,to*p);if(p<1)requestAnimationFrame(f)}requestAnimationFrame(f)}
-    var nums=$$('.sx-n[data-to]');
+    var nums=$$('.sx-n[data-to],.cz-n[data-to]');
     if(!reduce&&'IntersectionObserver' in window&&nums.length){
       var io=new IntersectionObserver(function(en){en.forEach(function(x){if(x.isIntersecting){run(x.target);io.unobserve(x.target)}})},{threshold:.5});
       nums.forEach(function(el){if(el.getBoundingClientRect().top>innerHeight)el.textContent=fmt(el,0);io.observe(el)});
