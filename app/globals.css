@@ -34,7 +34,7 @@
   --color-pop-lime: #7a9a01;
   --color-pop-pink: #d63384;
   --color-pop-purple: #6c3ce9;
-  --font-sans: var(--font-inter-tight), ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --font-sans: var(--font-inter), var(--font-inter-tight), ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
 

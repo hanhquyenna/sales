@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Inter_Tight } from "next/font/google";
+import { Inter, Inter_Tight } from "next/font/google";
 import "./globals.css";
 import "./site-v2.css";
 
@@ -7,8 +7,16 @@ import "./site-v2.css";
 // (marketing type system, measured from clay.com screenshots, Nov 2026).
 const interTight = Inter_Tight({
   subsets: ["latin", "latin-ext", "vietnamese"],
-  weight: ["400", "500", "600", "700", "800"],
+  weight: ["500", "600"],
   variable: "--font-inter-tight",
+  display: "swap",
+});
+
+// Inter (normal cut) for all text under 24px; the tight cut is only for headings.
+const inter = Inter({
+  subsets: ["latin", "latin-ext", "vietnamese"],
+  weight: ["400", "500", "600"],
+  variable: "--font-inter",
   display: "swap",
 });
 
@@ -35,7 +43,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" className={`h-full antialiased ${interTight.variable}`}>
+    <html lang="en" className={`h-full antialiased ${interTight.variable} ${inter.variable}`}>
       <body className="min-h-full flex flex-col">{children}</body>
     </html>
   );
