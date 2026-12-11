@@ -982,3 +982,35 @@ main .n{font-weight:600!important}
 main [aria-hidden="true"] .text-\[11px\],main [aria-hidden="true"] .text-\[10px\]{font-size:12px!important}
 .bb-hero-media img{background:#f6f5f2}
 @media (max-width:860px){.bbt-panel{align-content:start;align-items:start}}
+/* ===== Card rules site-wide (00:05): 1px #e5e7eb, padding 24 (20 mobile), radius 16 / 12, lift + press only on clickable cards ===== */
+main :is(.v2-pastel,.v2-card,.card-site,.pc,.ct3-card,[class*="rounded-[18px]"],[class*="rounded-[22px]"],[class*="rounded-[24px]"],[class*="rounded-[26px]"],[class*="rounded-[28px]"],[class*="rounded-[32px]"]):not(.v2-glass):not(.v2-btn):not(.bbt-panel):not(.bbt-art){border-radius:16px!important}
+main :is(.v2-pastel,.v2-card,.card-site,.pc,.ct3-card,article[class*="rounded-["],div[class*="rounded-[28px]"][class*="bg-tint"],a.group[class*="rounded-["]):not(.v2-glass){border:1px solid #e5e7eb!important;box-shadow:none!important;background-color:#fff}
+main .v2-pastel,main div[class*="bg-tint"][class*="rounded-[28px]"],main .card-site{background:#f9fafb!important}
+main .v2-glass{border-radius:16px!important}
+main :is(.v2-pastel,.v2-glass,.v2-card:not(a),.card-site,.ct3-card){padding:24px!important}
+main .pc-b{padding:24px!important}
+main article.flex-col [class~="px-4"]{padding-left:24px!important;padding-right:24px!important}
+main .pc-ph,main .pc-ph img,main .bbt-art{border-radius:0}
+@media (max-width:640px){main :is(.v2-pastel,.v2-glass,.v2-card:not(a),.card-site,.ct3-card){padding:20px!important}main .pc-b{padding:20px!important}main article.flex-col [class~="px-4"]{padding-left:20px!important;padding-right:20px!important}}
+/* hover / press / focus: clickable cards only */
+main :is(a.pc,a.v2-card,a.v2-glass,a.v2-lift,a.group[class*="rounded-["]){transition:transform 180ms var(--bb-ease),box-shadow 180ms var(--bb-ease),border-color 180ms var(--bb-ease)!important;cursor:pointer}
+@media (hover:hover){main :is(a.pc,a.v2-card,a.v2-glass,a.v2-lift,a.group[class*="rounded-["]):hover{transform:translateY(-2px)!important;box-shadow:0 2px 2px rgba(0,0,0,.04),0 8px 16px -4px rgba(0,0,0,.08)!important}}
+main :is(a.pc,a.v2-card,a.v2-glass,a.v2-lift,a.group[class*="rounded-["]):active{transform:scale(.98)!important;box-shadow:none!important;transition-duration:80ms!important}
+main :is(.v2-pastel,.card-site,.ct3-card,article):not(a):hover{transform:none}
+/* about hero image is the shared frame; old small band removed */
+.ab-band{display:none}
+/* all pill buttons: identical height, arrow, gap */
+main :is(.v2-btn,.tm-btn,a.ct4-next){height:48px;min-height:48px;display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:0 24px;font-size:16px;font-weight:600;line-height:20px;border-radius:999px}
+.btn-site{height:48px;padding:0 24px;font-size:16px;gap:8px}
+.btn-site .ar,.tm-btn .ar{display:inline-block}
+[aria-label="Product tour"] button{height:44px;padding:0 16px;font-size:16px;font-weight:500;color:#171717}
+[data-compare-btn]{height:48px;padding:0 24px!important;font-size:16px!important}
+main :is(.ct2-m,.bl-feat,.bl-card){border-radius:16px!important;border:1px solid #e5e7eb!important;box-shadow:none!important}
+main .ct2-m{padding:24px}
+@media (max-width:640px){main .ct2-m{padding:20px}}
+/* radius system: 8 inputs, 12 inner media, 16 cards, 24 dark/large panels, pill buttons */
+main :is(.band-root,.band-frame,.band-gradient,.v2-dark,.ct3-band,.cz,.ar-cta,[class*="rounded-[36px]"],[class*="rounded-[40px]"],.group.relative.overflow-hidden):not(.bbt-panel){border-radius:24px!important}
+main :is(details.st,details.acc,.cp-t){border-radius:16px!important}
+main :is(.bl-feat img,.bl-card img,.bl-feat .v2-zoom){border-radius:12px}
+main input:not([type="checkbox"]):not([type="radio"]),main select,main textarea{border-radius:8px!important}
+main :is(span.absolute.-top-4,a.flex[class*="h-[44px]"]){border-radius:12px!important}
