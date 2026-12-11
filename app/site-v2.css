@@ -309,3 +309,24 @@ html.v2-js .v2-r.is-in{opacity:1;transform:none;transition:opacity .6s var(--eA)
  .site-v2 main a[href="/blog"]{display:inline-flex;align-items:center;min-height:44px}
 }
 @media (max-width:767px){.site-v2 .ar-crumb a{display:inline-flex;align-items:center;min-height:44px}}
+
+/* Mobile layout pass (11 Dec 2026): phone-only, desktop untouched */
+@media (max-width:640px){
+ .site-page .max-w-\[1328px\].px-4{padding-left:20px!important;padding-right:20px!important}
+ .site-page section.pt-24{padding-top:56px!important}
+ .site-page h2.text-\[40px\]{font-size:30px!important;line-height:1.12!important}
+ .site-page h2.text-\[52px\]{font-size:36px!important;line-height:1.08!important}
+ .site-page h3.text-\[36px\]{font-size:28px!important;line-height:1.1!important}
+ .site-page section.space-y-5 article.p-7{padding:22px!important;gap:18px!important;border-radius:28px!important}
+ .site-page section.space-y-5 article>div:last-child{max-width:230px;width:100%;margin:0 auto}
+ .site-page .relative.mt-10.h-\[320px\]{height:auto!important;aspect-ratio:16/10;width:auto!important;margin:28px 20px 0!important;border-radius:24px}
+ .site-page .relative.h-\[420px\]{height:300px!important}
+ .site-page .rounded-\[40px\]{border-radius:28px!important}
+ .site-page .band-frame{border-radius:24px!important}
+ .v2-wrap{padding:0 20px}
+ .v2-sec{padding:52px 0}.v2-sec.tight{padding:40px 0}.v2-sec.major{padding:64px 0}
+ .v2-dark{margin:0 12px}
+ .ab-band{height:220px;margin:0 20px}
+ .bb-call,.bb-whatsapp{width:48px!important;height:48px!important}
+ .bb-call svg,.bb-whatsapp svg{width:24px!important;height:24px!important}
+}
