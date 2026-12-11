@@ -43,4 +43,4 @@ Photographer names were read on the Pexels photo page or search result listing t
 
 | File (sales/public/) | Pexels page | Videographer | License | Content |
 |---|---|---|---|---|
-| video/contact-office.mp4, video/contact-office.webm, art/contact/office-poster.webp (cropped to 4:3, 10 seconds, muted, compressed from the 4K original) | https://www.pexels.com/video/three-women-in-agreement-of-something-shown-on-the-cellphone-4391549/ | Ketut Subiyanto | Pexels License (free for commercial use) | Three colleagues around a laptop and a phone in a bright office |
+| video/contact-call.mp4, video/contact-call.webm, art/contact/call-poster.webp (10 seconds, muted, 1280x720, compressed from the original) | https://www.pexels.com/video/call-center-female-agent-working-in-the-office-7682638/ | Mikhail Nilov | Pexels License (free for commercial use) | A woman with a headset on a call at her desk, colleagues behind her |
