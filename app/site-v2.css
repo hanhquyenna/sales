@@ -731,3 +731,13 @@ details[open] .st-c,details[open] .acc-c{animation:ucOpen .35s cubic-bezier(.075
  .site-v2 a:hover>.ar,.site-v2 button:hover>.ar{transform:none}
 }
 .ct4-prog-t [data-step-name]{display:none}
+/* step buttons: stay inside the card padding on small screens */
+.ct4-nav>*{min-width:0}
+@media (max-width:640px){
+ .ct4-nav{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:10px}
+ .ct4-nav>[data-next]:first-of-type:not([hidden]),.ct4-nav>.ct4-next{grid-column:2}
+ .ct4-back{grid-column:1;justify-content:center;padding:0 12px;width:100%}
+ .ct4-next{width:100%;margin-left:0;padding:0 16px;justify-content:center;white-space:nowrap}
+ .ct4-nav:has(.ct4-back[hidden]) .ct4-next{grid-column:1/-1}
+}
+.ct3-card,.ct3-band{overflow:visible}
