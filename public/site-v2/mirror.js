@@ -79,23 +79,14 @@
     var N=arts.length-2, a=1, dragging=null, dx=0, hover=false, anim=true, openIdx=null, vis=false, timer;
     var cnt=$('[data-count]',sec);
     arts.forEach(function(x,k){ $$('button',x).forEach(function(b){b.remove()}); });
-    var DATA=arts.map(function(x){return {name:$('.font-semibold',x).textContent,role:$('.text-white\\/75',x).textContent,quote:x.getAttribute('data-quote')||''}});
     function width(){return arts[0].getBoundingClientRect().width}
     function place(){var w=width();var off=window.innerWidth/2-w/2-a*(w+20)+(dragging===null?0:dx);
       track.style.transition=(anim&&dragging===null)?'transform .5s cubic-bezier(.075,.82,.165,1)':'none';track.style.transform='translateX('+off+'px)';}
     function mark(){
       arts.forEach(function(x,k){x.setAttribute('aria-hidden',k!==a);
-        var b=$('[data-read]',x); if(k===a){ if(!b){b=document.createElement('button');b.setAttribute('data-read','1');b.setAttribute('aria-label','Read story');
-          b.className='absolute left-1/2 top-1/2 flex h-12 scroll-mt-[84px] -translate-x-1/2 -translate-y-1/2 items-center gap-2.5 rounded-[16px] bg-white/90 pl-4 pr-5 text-[15px] font-semibold text-ink shadow-[0_10px_36px_rgba(0,0,0,0.28)] backdrop-blur transition duration-300 hover:bg-white';
-          b.innerHTML='<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" class="text-green"><path d="M4.5 6.5h5v5.2c0 3-1.9 5.1-4.4 6l-.8-1.6c1.3-.8 2-1.7 2.1-2.9H4.5v-6.7zm10 0h5v5.2c0 3-1.9 5.1-4.4 6l-.8-1.6c1.3-.8 2-1.7 2.1-2.9h-1.9V6.5z"/></svg>Read story';
-          b.addEventListener('click',function(){openStory(k)});x.appendChild(b)} b.style.display=openIdx===null?'':'none'} else if(b) b.remove();});
+        $$('a',x).forEach(function(l){l.tabIndex=(k===a)?0:-1});});
       var real=((a-1)%N+N)%N; if(cnt) cnt.textContent=(real+1)+' / '+N;
     }
-    function openStory(k){openIdx=k;closeStory(true);var x=arts[k],d=DATA[k];
-      var m=document.createElement('div');m.setAttribute('role','dialog');m.setAttribute('data-modal','1');m.className='absolute inset-0 flex items-center justify-center p-3 sm:p-6 lg:p-8';
-      m.innerHTML='<div class="relative max-h-full w-full max-w-[680px] overflow-y-auto rounded-[24px] bg-[#fffdf9]/[.97] p-4 shadow-[0_18px_60px_rgba(0,0,0,0.28)] sm:p-10"><button aria-label="Close story" class="absolute right-4 top-4 flex h-10 w-10 items-center justify-center rounded-full bg-white ring-1 ring-line transition duration-200 hover:bg-cream-dark"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg></button><p class="max-w-[620px] text-[20px] font-medium leading-snug tracking-[-0.01em] sm:text-[30px]">'+d.quote+'</p><div class="mt-7 text-[15.5px] font-semibold">'+d.name+'</div><div class="text-[14px] text-ink-soft">'+d.role+'</div></div>';
-      $('button',m).addEventListener('click',function(){closeStory()});x.appendChild(m);var l=$('[data-read]',x);if(l)l.style.display='none';
-      var nm=$('.absolute.bottom-0.left-0',x); if(nm) nm.style.display='none';}
     function closeStory(keep){$$('[data-modal]',track).forEach(function(m){m.remove()});$$('.absolute.bottom-0.left-0',track).forEach(function(e){e.style.display=''});if(!keep)openIdx=null;mark();}
     function go(d){closeStory();clearTimeout(timer2);var t=a+d;anim=true;a=t;place();mark();
       if(a===0||a===N+1){var tgt=a===0?N:1;timer2=setTimeout(function(){anim=false;a=tgt;place();mark();requestAnimationFrame(function(){requestAnimationFrame(function(){anim=true})})},560)}}
@@ -104,7 +95,7 @@
     $$('[data-next]',sec).forEach(function(b){b.addEventListener('click',function(){go(1)})});
     strip.addEventListener('keydown',function(e){if(e.key==='ArrowRight'){e.preventDefault();go(1)}if(e.key==='ArrowLeft'){e.preventDefault();go(-1)}});
     strip.addEventListener('mouseenter',function(){hover=true});strip.addEventListener('mouseleave',function(){hover=false});
-    strip.addEventListener('pointerdown',function(e){if(e.target.closest('button'))return;dragging=e.clientX;dx=0;strip.setPointerCapture(e.pointerId)});
+    strip.addEventListener('pointerdown',function(e){if(e.target.closest('button,a'))return;dragging=e.clientX;dx=0;strip.setPointerCapture(e.pointerId)});
     strip.addEventListener('pointermove',function(e){if(dragging===null)return;dx=e.clientX-dragging;place()});
     function up(){if(dragging===null)return;var d=dx;dragging=null;dx=0;if(d<=-60)go(1);else if(d>=60)go(-1);else place()}
     strip.addEventListener('pointerup',up);strip.addEventListener('pointercancel',up);
