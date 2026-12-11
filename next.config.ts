@@ -8,6 +8,21 @@ const nextConfig: NextConfig = {
       { source: "/app/meetings", destination: "/app/orders", permanent: false },
       { source: "/app/billing", destination: "/app/settings/billing", permanent: false },
       { source: "/app/find", destination: "/app/find/companies", permanent: false },
+      // Old self-serve marketing pages (11 Dec 2026): BeeBlast now sells
+      // appointment setting; the lead list is a done-for-you add-on. Page
+      // files are kept; visitors and old links land on the new pages.
+      { source: "/waterfall-enrichment/:path*", destination: "/pricing", permanent: true },
+      { source: "/find-people/:path*", destination: "/pricing", permanent: true },
+      { source: "/find-companies/:path*", destination: "/pricing", permanent: true },
+      { source: "/tables/:path*", destination: "/pricing", permanent: true },
+      { source: "/audiences/:path*", destination: "/pricing", permanent: true },
+      { source: "/agent-plugin/:path*", destination: "/", permanent: true },
+      { source: "/integrations/:path*", destination: "/", permanent: true },
+      { source: "/changelog/:path*", destination: "/", permanent: true },
+      { source: "/use-cases/:path*", destination: "/", permanent: true },
+      { source: "/blog/how-waterfall-enrichment-works", destination: "/blog", permanent: true },
+      { source: "/blog/pay-per-result-not-per-seat", destination: "/blog", permanent: true },
+      { source: "/blog/quarry-vs-clay", destination: "/blog", permanent: true },
     ];
   },
   // Self-hosted container build (k3s/GHCR): emit a standalone server bundle
