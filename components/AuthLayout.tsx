@@ -18,7 +18,7 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
 
       {/* Form side */}
       <div className="flex flex-col px-5 pb-6 pt-6 sm:px-10 lg:min-h-screen lg:px-12 lg:py-8">
-        <Link href="/" aria-label="BeeBlast — home" className="inline-flex w-fit">
+        <Link href="/" aria-label="BeeBlast home" className="inline-flex w-fit">
           <Image src="/brand/beeblast-logo.svg" alt="BeeBlast" width={199} height={52} className="block h-8 w-auto" />
         </Link>
         <div className="flex flex-1 items-center justify-center py-10 lg:py-12">

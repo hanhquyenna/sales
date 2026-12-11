@@ -840,3 +840,29 @@ details[open] .st-c,details[open] .acc-c{animation:ucOpen .35s cubic-bezier(.075
  .bb-contact .ct2-m .note,.bb-contact .ct2-m .go{display:none}
  .bb-contact .ct2-m::after{content:"→";grid-area:a;font-size:18px;color:var(--bb-ink)}
 }
+/* ===== Sharp text pass (23:08): no thin or grey text, one short line under headings, plain contact links ===== */
+:root{--ink-72:rgba(10,9,3,.86);--ink-48:rgba(10,9,3,.72)}
+.site-v2 .text-ink-soft{color:rgba(10,9,3,.86)!important}
+.site-v2 .text-ink\/35{color:rgba(10,9,3,.58)!important}
+.site-v2 .text-ink\/45{color:rgba(10,9,3,.64)!important}
+.site-v2 .text-ink\/55,.site-v2 .text-ink\/60{color:rgba(10,9,3,.74)!important}
+.site-v2 .text-ink\/70,.site-v2 .text-ink\/75{color:rgba(10,9,3,.86)!important}
+.site-v2 .text-white\/55,.site-v2 .text-white\/60{color:rgba(255,255,255,.78)!important}
+.site-v2 .text-white\/70,.site-v2 .text-white\/75,.site-v2 .text-white\/80{color:rgba(255,255,255,.92)!important}
+.site-v2 .text-white\/85,.site-v2 .text-white\/90,.site-v2 .text-white\/95{color:#fff!important}
+.v2-dark .v2-lead,.v2-dark p{color:#fff}
+.band-gradient p,.band-gradient .v2-lead{font-weight:500}
+.bb-cta-links{display:flex;flex-wrap:wrap;justify-content:center;gap:6px 28px;margin:24px 0 0;font-size:17px;line-height:24px}
+.bb-cta-links.bb-cta-left{justify-content:flex-start;margin-top:22px}
+.bb-cta-links a{display:inline-flex;align-items:center;min-height:44px;font-weight:600;color:#fff;white-space:nowrap;text-decoration:underline;text-decoration-color:rgba(255,255,255,.45);text-decoration-thickness:1.5px;text-underline-offset:5px;transition:color var(--ix-d) var(--ix-e),text-decoration-color var(--ix-d) var(--ix-e)}
+@media (hover:hover) and (pointer:fine){.bb-cta-links a:hover{color:var(--lime);text-decoration-color:var(--lime)}}
+.bb-side-links{display:flex;flex-direction:column;align-items:flex-start;gap:2px;margin:20px 0 0;font-size:18px;line-height:26px}
+.bb-side-links a{display:inline-flex;align-items:center;min-height:44px;font-weight:600;color:#0a0903;white-space:nowrap;text-decoration:underline;text-decoration-color:rgba(10,9,3,.3);text-decoration-thickness:1.5px;text-underline-offset:5px}
+@media (hover:hover) and (pointer:fine){.bb-side-links a:hover{color:var(--accent);text-decoration-color:var(--accent)}}
+/* every pill button: same structure, same arrow gap */
+.v2-btn .ar{display:inline-block;line-height:1}
+.site-v2 .soft,.v2-h1 .soft,.site-v2 h1 .text-ink\/45,.site-v2 h2 .text-ink\/45,.site-v2 h2 .text-ink\/35,.site-v2 h1 .text-ink\/35{color:rgba(10,9,3,.6)!important}
+.site-v2 p.text-ink\/70,.site-v2 .text-ink\/70.leading-snug{font-weight:500;color:#0a0903!important}
+.site-v2 input::placeholder,.site-v2 textarea::placeholder{color:rgba(10,9,3,.62)!important;opacity:1}
+.bb-cta-links.bb-cta-left{flex-direction:column;align-items:flex-start;gap:0}
+.bb-cta-links.bb-cta-left a{min-height:40px}
