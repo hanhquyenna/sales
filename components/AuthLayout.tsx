@@ -1,16 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
-import { SIGNUP_GRANT, fmtCredits } from "@/lib/pricing";
 
-/* Standardized split-side auth shell — ONE layout for /login and /signup.
-   Structure follows Clay's auth pages (see
-   research_notes/clay-ux-capture-20261129/clay2/website/auth/README.md):
-   form side carries logo, heading, Google first, OR divider, the form,
-   the switch line and a Terms of Service / Privacy Policy footer.
-   Right side (desktop only) is the brand panel: the approved hero plate,
-   the product line, a customer quote already used on the site, and the
-   decided signup-credit fact. Mobile gets a slim art strip instead and
-   the form on its own — the panel never squeezes the form. */
+/* One layout for /login and /signup: form on the left, brand picture on the right (desktop only). */
 export default function AuthLayout({ children }: { children: React.ReactNode }) {
   return (
     <div className="min-h-screen bg-white lg:grid lg:grid-cols-2">
@@ -57,19 +48,7 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
           className="object-cover"
         />
         <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#04231a]/90 via-[#04231a]/45 to-transparent px-12 pb-12 pt-44 text-white">
-          <p className="text-[32px] font-bold leading-[1.1]">Every source. One table.</p>
-          <blockquote className="mt-5 max-w-md">
-            <p className="text-[15px] leading-relaxed text-white/90">
-              &ldquo;We built our client list for the whole North West in one afternoon. The price was on
-              screen before we ran anything.&rdquo;
-            </p>
-            <footer className="mt-2 text-[13px] text-white/70">
-              Emma Clarke · Director, Engineering Recruitment
-            </footer>
-          </blockquote>
-          <p className="mt-7 inline-flex items-center rounded-full bg-white/10 px-3.5 py-1.5 text-[13px] font-medium text-white ring-1 ring-white/25">
-            {fmtCredits(SIGNUP_GRANT)} free credits on sign-up
-          </p>
+          <p className="text-[32px] font-bold leading-[1.1]">We call. You meet.</p>
         </div>
       </aside>
     </div>

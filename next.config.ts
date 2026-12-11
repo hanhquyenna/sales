@@ -11,6 +11,7 @@ const nextConfig: NextConfig = {
       // Old self-serve marketing pages (11 Dec 2026): BeeBlast now sells
       // appointment setting; the lead list is a done-for-you add-on. Page
       // files are kept; visitors and old links land on the new pages.
+      { source: "/docs/:path*", destination: "/", permanent: true },
       { source: "/waterfall-enrichment/:path*", destination: "/pricing", permanent: true },
       { source: "/find-people/:path*", destination: "/pricing", permanent: true },
       { source: "/find-companies/:path*", destination: "/pricing", permanent: true },

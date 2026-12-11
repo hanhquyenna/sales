@@ -52,14 +52,14 @@ export default function ForgotPasswordForm() {
       ) : (
         <form onSubmit={submit} className="mt-6 space-y-3">
           <label className="block">
-            <span className="mb-1 block text-[13px] font-medium">Work email</span>
+            <span className="mb-1 block text-[13px] font-medium">Email</span>
             <input
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               required
               type="email"
-              placeholder="Work email"
-              aria-label="Work email"
+              placeholder="Email"
+              aria-label="Email"
               className={`w-full ${fieldCls}`}
             />
           </label>

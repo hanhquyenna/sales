@@ -146,7 +146,7 @@ export default function HeroScene() {
       {/* Poster / pre-JS layer: the approved composite painting. */}
       <Image
         src="/art/hero-landscape.png"
-        alt="A clay quarry of layered strata with a clay grid table at its heart"
+        alt="Clay scene of green hills with an envelope, a magnifying glass and a small table"
         fill
         priority
         className="object-cover object-[50%_42%]"

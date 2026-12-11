@@ -68,7 +68,7 @@ export default function Footer() {
         </div>
         <div className="mt-10 flex flex-wrap items-center gap-4 border-t border-line pt-5">
           <Image src="/brand/beeblast-mark.svg" alt="BeeBlast" width={64} height={64} className="block h-8 w-8" />
-          <span className="text-xs text-ink-soft">© 2026 BeeBlast. Every source. One table.</span>
+          <span className="text-xs text-ink-soft">© 2026 BeeBlast. We call. You meet.</span>
           <span className="ml-auto flex gap-4 text-xs text-ink-soft">
             <Link href="/blog" className="transition-colors duration-100 hover:text-ink">Blog</Link>
             <Link href="/about" className="transition-colors duration-100 hover:text-ink">About</Link>
