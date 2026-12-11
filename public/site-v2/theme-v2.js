@@ -116,3 +116,32 @@
     function spy(){var cur=null;hs.forEach(function(h){if(h&&h.getBoundingClientRect().top<120)cur=h.id});toc.forEach(function(a){a.classList.toggle('on',cur&&a.getAttribute('href')==='#'+cur)})}
     addEventListener('scroll',spy,{passive:true});spy()}
 })();
+
+/* Home tabs: ARIA tabs with arrow keys, Home/End */
+(function(){
+  function init(root){
+    if(root.__bbt)return;root.__bbt=1;
+    var tabs=[].slice.call(root.querySelectorAll('[role="tab"]'));
+    function select(i,focus){
+      tabs.forEach(function(t,j){
+        var on=i===j;t.setAttribute('aria-selected',on?'true':'false');t.tabIndex=on?0:-1;
+        var p=document.getElementById(t.getAttribute('aria-controls'));
+        if(p){p.setAttribute('data-active',on?'true':'false');if(on)p.removeAttribute('inert');else p.setAttribute('inert','');}
+      });
+      if(focus){tabs[i].focus();}
+      if(focus!==null){var bar=tabs[i].parentNode;var l=tabs[i].offsetLeft-bar.offsetLeft-16;if(bar.scrollWidth>bar.clientWidth)bar.scrollTo({left:l,behavior:'smooth'})}
+    }
+    tabs.forEach(function(t,i){
+      t.addEventListener('click',function(){select(i,false)});
+      t.addEventListener('keydown',function(e){
+        var n=tabs.length,k=e.key,j=null;
+        if(k==='ArrowRight')j=(i+1)%n;else if(k==='ArrowLeft')j=(i-1+n)%n;else if(k==='Home')j=0;else if(k==='End')j=n-1;
+        if(j!==null){e.preventDefault();select(j,true)}
+      });
+    });
+    var cur=tabs.findIndex(function(t){return t.getAttribute('aria-selected')==='true'});select(cur<0?0:cur,null);
+  }
+  function scan(){document.querySelectorAll('[data-bb-tabs]').forEach(init)}
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',scan);else scan();
+  new MutationObserver(scan).observe(document.documentElement,{childList:true,subtree:true});
+})();
