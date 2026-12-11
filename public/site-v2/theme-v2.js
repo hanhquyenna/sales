@@ -57,14 +57,18 @@
     sheet.insertBefore(q,sheet.firstChild)}
   /* search inputs: show their hint text */
   $$('input[data-hint]').forEach(function(el){el.setAttribute('placeholder',el.getAttribute('data-hint'))});
+  /* contact hero video: still image only when reduced motion is set; otherwise make sure muted autoplay starts */
+  $$('[data-hero-video]').forEach(function(v){if(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches){v.pause();$$('source',v).forEach(function(x){x.remove()});v.removeAttribute('autoplay');v.load();v.style.display='none';return}
+    v.muted=true;v.setAttribute('muted','');var pl=v.play();if(pl&&pl.catch)pl.catch(function(){})});
   /* contact form: posts to /api/contact; success only after the server confirms; on failure offers a prefilled email and WhatsApp */
   $$('[data-contact-form]').forEach(function(f){var btn=$('button[type=submit]',f),err=$('.ct2-err',f);
     f.addEventListener('submit',function(e){e.preventDefault();if(err)err.hidden=true;
       if(!f.checkValidity()){f.reportValidity();return}
       var v=function(n){var el=f.elements[n];return el?String(el.value||'').trim():''};
-      var body='Who do you want to meet: '+v('message')+'\nCompany: '+(v('company')||'-')+'\nReply by: '+v('pref')+(v('phone')?'\nPhone: '+v('phone'):'');
+      var pick=function(n){var el=f.querySelector('input[name="'+n+'"]:checked');return el?el.value:'Not answered'};
+      var body='Who do you want to meet: '+v('who')+'\nCompany: '+v('company')+'\nPhone: '+(v('phone')||'-')+'\nAverage deal size: '+pick('deal')+'\nSales cycle: '+pick('cycle')+'\nCost of one new meeting today: '+pick('cost')+'\nMeetings needed a month: '+pick('need')+'\nLead list: '+pick('list')+'\nMessage: '+(v('note')||'-');
       var mail='mailto:business@beeblast.com?subject='+encodeURIComponent('New enquiry from '+v('name')+(v('company')?' ('+v('company')+')':''))+'&body='+encodeURIComponent('Name: '+v('name')+'\nEmail: '+v('email')+'\n'+body);
-      var wa='https://wa.me/31626280534?text='+encodeURIComponent('Hi BeeBlast, this is '+v('name')+'. '+v('message'));
+      var wa='https://wa.me/31626280534?text='+encodeURIComponent('Hi BeeBlast, this is '+v('name')+' from '+v('company')+'. I want to meet: '+v('who'));
       btn.disabled=true;var label=btn.innerHTML;btn.textContent='Sending…';
       fetch('/api/contact',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:v('name'),email:v('email'),message:body})})
       .then(function(r){if(!r.ok)throw new Error('status '+r.status);return r.json()})

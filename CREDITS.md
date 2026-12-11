@@ -38,3 +38,9 @@ Photographer names were read on the Pexels photo page or search result listing t
 | facility-services-firms.webp (replaced 11 Dec 2026, candid) | https://www.pexels.com/photo/serious-businesswoman-having-phone-conversation-in-light-workplace-4467785/ | kaboompics | Woman in a striped shirt on a phone call at work, natural light |
 | industrial-software-companies.webp (replaced 11 Dec 2026, brighter; +6% brightness) | https://www.pexels.com/photo/positive-adult-male-worker-using-tablet-in-workshop-3856116/ | Andrea Piacquadio | Man with a tablet in a daylight workshop |
 | advisory-firms.webp | https://www.pexels.com/photo/professional-man-in-business-suit-in-modern-office-28426637/ | Filip Rankovic Grobgaard | Man in a suit in a modern office |
+
+## Contact page hero video
+
+| File (sales/public/) | Pexels page | Videographer | License | Content |
+|---|---|---|---|---|
+| video/contact-office.mp4, video/contact-office.webm, art/contact/office-poster.webp (cropped to 4:3, 10 seconds, muted, compressed from the 4K original) | https://www.pexels.com/video/three-women-in-agreement-of-something-shown-on-the-cellphone-4391549/ | Ketut Subiyanto | Pexels License (free for commercial use) | Three colleagues around a laptop and a phone in a bright office |
