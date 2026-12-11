@@ -108,6 +108,28 @@
     place();mark();
   })();
 
+
+  /* use case pages: count-up numbers, step progress line, plan tabs */
+  (function(){
+    function fmt(el,n){return (el.getAttribute('data-pre')||'')+Math.round(n).toLocaleString('en-US')+(el.getAttribute('data-suf')||'')}
+    function run(el){var to=+el.getAttribute('data-to');if(reduce||!to){el.textContent=fmt(el,to);return}
+      var t0=0,d=1100;function f(t){if(!t0)t0=t;var p=Math.min(1,(t-t0)/d);p=1-Math.pow(1-p,3);el.textContent=fmt(el,to*p);if(p<1)requestAnimationFrame(f)}requestAnimationFrame(f)}
+    var nums=$$('.sx-n[data-to]');
+    if(!reduce&&'IntersectionObserver' in window&&nums.length){
+      var io=new IntersectionObserver(function(en){en.forEach(function(x){if(x.isIntersecting){run(x.target);io.unobserve(x.target)}})},{threshold:.5});
+      nums.forEach(function(el){if(el.getBoundingClientRect().top>innerHeight)el.textContent=fmt(el,0);io.observe(el)});
+    }
+    $$('[data-steps]').forEach(function(w){var fill=$('.st-fill',w),items=$$('.st',w);
+      function up(){var r=w.getBoundingClientRect(),mid=innerHeight*.62,p=Math.max(0,Math.min(1,(mid-r.top)/Math.max(1,r.height)));if(fill)fill.style.transform='scaleY('+p.toFixed(3)+')';
+        items.forEach(function(it){it.classList.toggle('on',it.getBoundingClientRect().top+20<mid)})}
+      up();window.addEventListener('scroll',up,{passive:true});window.addEventListener('resize',up);w.addEventListener('toggle',up,true)});
+    $$('[data-plans]').forEach(function(box){var tabs=$$('[role=tab]',box),num=$('[data-plan-num]',box),plus=$('[data-plan-plus]',box),price=$('[data-plan-price]',box);
+      function sel(t){tabs.forEach(function(x){x.setAttribute('aria-selected',x===t?'true':'false');x.tabIndex=x===t?0:-1});
+        var c=t.getAttribute('data-calls');num.setAttribute('data-to',c);plus.textContent=c==='1200'?'+':'';price.textContent=t.getAttribute('data-price');var pl=$('.pt-l',box);if(pl)pl.textContent=c==='1200'?'calls a week, from':'calls a week, up to';run(num)}
+      tabs.forEach(function(t,i){t.addEventListener('click',function(){sel(t)});
+        t.addEventListener('keydown',function(e){var k=e.key==='ArrowRight'?1:e.key==='ArrowLeft'?-1:0;if(!k)return;e.preventDefault();var n=tabs[(i+k+tabs.length)%tabs.length];n.focus();sel(n)})})});
+  })();
+
   /* header menus (desktop dropdowns, mobile sheet) */
   (function(){
     var nav=$('nav'); if(!nav) return;

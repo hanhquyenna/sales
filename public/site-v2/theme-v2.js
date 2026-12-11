@@ -43,7 +43,7 @@
     sched()}}
   if(d.readyState==='loading')d.addEventListener('DOMContentLoaded',initCover);else initCover();
   /* scroll reveals: only elements below the fold at load are hidden, content is visible without JS */
-  var sel=['main section h2','main .v2-r-group > *','main section .grid > article','main section .grid > a','main .v2-card','main .ct2-m','main .bl-cat','main .v2-pastel','main .v2-glass'];
+  var sel=['main section h2','main .v2-r-group > *','main section .grid > article','main section .grid > a','main .v2-card','main .ct2-m','main .bl-cat','main .v2-pastel','main .v2-glass','main .sx','main .st','main .acc','main .plans','main .uc-fit','main .pc-grid > a'];
   var els=[];sel.forEach(function(s){$$(s).forEach(function(e){if(els.indexOf(e)<0&&!e.closest('#customer-stories,[data-tour],[data-hero],header.band-gradient,.v2-noreveal,[data-panel],[data-sheet],.animate-marquee'))els.push(e)})});
   if(!reduce&&'IntersectionObserver' in window){
     var io=new IntersectionObserver(function(en){en.forEach(function(x){if(x.isIntersecting){x.target.classList.add('is-in');io.unobserve(x.target)}})},{threshold:.15,rootMargin:'0px 0px -5% 0px'});

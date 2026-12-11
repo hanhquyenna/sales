@@ -27,7 +27,7 @@ Downloaded 11 Dec 2026 from images.pexels.com, cropped and resized with PIL to t
 ## People photos for the use case cards and pages (12 Dec 2026)
 
 All from Pexels under the Pexels License (free for commercial use, no attribution required): https://www.pexels.com/license/
-Downloaded from images.pexels.com (w=2000), cropped to 4:5 and resized to 960x1200 WebP with PIL. They show stock models in business settings and are used only for "Example scenario" use cases. They are NOT customers, and the pages carry no names or quotes.
+Downloaded from images.pexels.com (w=2000), cropped to 4:5 and resized to 960x1200 WebP with PIL. They show stock models in business settings on the "who it is for" use case pages. They are not customers, and the pages carry no names, quotes or results.
 Photographer names were read on the Pexels photo page or search result listing this session; none are inferred.
 
 | File (sales/public/art/people/) | Pexels page | Photographer | Content |
@@ -35,6 +35,6 @@ Photographer names were read on the Pexels photo page or search result listing t
 | saas-sales-teams.webp | https://www.pexels.com/photo/smiling-young-professional-in-modern-office-29284336/ | Matheus Bertelli | Young man with laptop and lanyard in a modern office |
 | security-software-teams.webp | https://www.pexels.com/photo/a-man-sitting-at-the-table-7793197/ | Yan Krukau | Man in grey suit at a laptop, natural light |
 | recruitment-agency-founders.webp | https://www.pexels.com/photo/portrait-of-smiling-brunette-in-an-office-12903282/ | Mizuno K | Smiling woman with a green file in an office |
-| facility-services-firms.webp | https://www.pexels.com/photo/portrait-of-a-woman-wearing-an-office-smart-casual-attire-holding-an-ipad-7163384/ | Antoni Shkraba | Woman holding a tablet in a modern office |
-| industrial-software-companies.webp | https://www.pexels.com/photo/engineer-in-industrial-factory-using-tablet-32845694/ | Sergey Sergeev | Engineer in safety gear with a tablet in a factory |
+| facility-services-firms.webp (replaced 11 Dec 2026, candid) | https://www.pexels.com/photo/serious-businesswoman-having-phone-conversation-in-light-workplace-4467785/ | kaboompics | Woman in a striped shirt on a phone call at work, natural light |
+| industrial-software-companies.webp (replaced 11 Dec 2026, brighter; +6% brightness) | https://www.pexels.com/photo/positive-adult-male-worker-using-tablet-in-workshop-3856116/ | Andrea Piacquadio | Man with a tablet in a daylight workshop |
 | advisory-firms.webp | https://www.pexels.com/photo/professional-man-in-business-suit-in-modern-office-28426637/ | Filip Rankovic Grobgaard | Man in a suit in a modern office |
