@@ -617,3 +617,4 @@ details[open] .st-c,details[open] .acc-c{animation:ucOpen .35s cubic-bezier(.075
  .cz-o{width:88px;height:88px;margin-top:4px}
 }
 @media (max-width:860px){.cz-bg{-webkit-mask-image:linear-gradient(to bottom,transparent 0,#000 22%);mask-image:linear-gradient(to bottom,transparent 0,#000 22%)}}
+@media (max-width:640px){.v2-links{flex-wrap:nowrap;gap:6px;overflow-x:auto;scrollbar-width:none}.v2-links::-webkit-scrollbar{display:none}.v2-links>a{flex:0 0 auto;padding-left:12px;padding-right:12px}}
