@@ -1014,3 +1014,5 @@ main :is(details.st,details.acc,.cp-t){border-radius:16px!important}
 main :is(.bl-feat img,.bl-card img,.bl-feat .v2-zoom){border-radius:12px}
 main input:not([type="checkbox"]):not([type="radio"]),main select,main textarea{border-radius:8px!important}
 main :is(span.absolute.-top-4,a.flex[class*="h-[44px]"]){border-radius:12px!important}
+main header.band-gradient,main header.band-gradient>*{border-radius:0!important}
+main header.band-gradient.band-gradient.band-gradient.band-gradient{border-radius:0!important}
