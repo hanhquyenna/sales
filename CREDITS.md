@@ -23,3 +23,18 @@ Downloaded 11 Dec 2026 from images.pexels.com, cropped and resized with PIL to t
 | portraits/women-12.jpg (review avatar; no longer used on the site-v2 pages, still referenced by the legacy /audiences page) | https://www.pexels.com/photo/8171167/ | Kampus Production | Pexels License | Woman with curly hair, office |
 | portraits/women-44.jpg (review avatar; no longer used on the site-v2 pages, still referenced by the legacy /audiences page) | https://www.pexels.com/photo/32846944/ | Monica Crews | Pexels License | Woman in black blazer |
 | portraits/women-68.jpg (review avatar; no longer used on the site-v2 pages, still referenced by the legacy /audiences page) | https://www.pexels.com/photo/36819478/ | Speak Media Uganda | Pexels License | Young businesswoman in black suit |
+
+## People photos for the use case cards and pages (12 Dec 2026)
+
+All from Pexels under the Pexels License (free for commercial use, no attribution required): https://www.pexels.com/license/
+Downloaded from images.pexels.com (w=2000), cropped to 4:5 and resized to 960x1200 WebP with PIL. They show stock models in business settings and are used only for "Example scenario" use cases. They are NOT customers, and the pages carry no names or quotes.
+Photographer names were read on the Pexels photo page or search result listing this session; none are inferred.
+
+| File (sales/public/art/people/) | Pexels page | Photographer | Content |
+|---|---|---|---|
+| saas-sales-teams.webp | https://www.pexels.com/photo/smiling-young-professional-in-modern-office-29284336/ | Matheus Bertelli | Young man with laptop and lanyard in a modern office |
+| security-software-teams.webp | https://www.pexels.com/photo/a-man-sitting-at-the-table-7793197/ | Yan Krukau | Man in grey suit at a laptop, natural light |
+| recruitment-agency-founders.webp | https://www.pexels.com/photo/portrait-of-smiling-brunette-in-an-office-12903282/ | Mizuno K | Smiling woman with a green file in an office |
+| facility-services-firms.webp | https://www.pexels.com/photo/portrait-of-a-woman-wearing-an-office-smart-casual-attire-holding-an-ipad-7163384/ | Antoni Shkraba | Woman holding a tablet in a modern office |
+| industrial-software-companies.webp | https://www.pexels.com/photo/engineer-in-industrial-factory-using-tablet-32845694/ | Sergey Sergeev | Engineer in safety gear with a tablet in a factory |
+| advisory-firms.webp | https://www.pexels.com/photo/professional-man-in-business-suit-in-modern-office-28426637/ | Filip Rankovic Grobgaard | Man in a suit in a modern office |

@@ -95,8 +95,10 @@
     $$('[data-next]',sec).forEach(function(b){b.addEventListener('click',function(){go(1)})});
     strip.addEventListener('keydown',function(e){if(e.key==='ArrowRight'){e.preventDefault();go(1)}if(e.key==='ArrowLeft'){e.preventDefault();go(-1)}});
     strip.addEventListener('mouseenter',function(){hover=true});strip.addEventListener('mouseleave',function(){hover=false});
-    strip.addEventListener('pointerdown',function(e){if(e.target.closest('button,a'))return;dragging=e.clientX;dx=0;strip.setPointerCapture(e.pointerId)});
-    strip.addEventListener('pointermove',function(e){if(dragging===null)return;dx=e.clientX-dragging;place()});
+    var moved=false,pid=null;
+    strip.addEventListener('pointerdown',function(e){if(e.target.closest('button'))return;dragging=e.clientX;dx=0;moved=false;pid=e.pointerId});
+    strip.addEventListener('pointermove',function(e){if(dragging===null)return;dx=e.clientX-dragging;if(!moved&&Math.abs(dx)>8){moved=true;try{strip.setPointerCapture(pid)}catch(_){}}if(moved)place()});
+    strip.addEventListener('click',function(e){if(moved){e.preventDefault();e.stopPropagation();moved=false}},true);
     function up(){if(dragging===null)return;var d=dx;dragging=null;dx=0;if(d<=-60)go(1);else if(d>=60)go(-1);else place()}
     strip.addEventListener('pointerup',up);strip.addEventListener('pointercancel',up);
     if('IntersectionObserver' in window)new IntersectionObserver(function(e){vis=e[e.length-1].isIntersecting},{threshold:.25}).observe(strip);
