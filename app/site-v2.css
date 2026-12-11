@@ -606,3 +606,14 @@ details[open] .st-c,details[open] .acc-c{animation:ucOpen .35s cubic-bezier(.075
 .cp-out{align-items:flex-start}
 .cp-row{margin-left:-4px}
 .cf{margin:40px 0 0}
+@media (max-width:860px){
+ .cz{background:#bed7e1;padding-bottom:80px}
+ .cz-bg{top:auto;bottom:0;height:auto;aspect-ratio:3/2;object-position:50% 50%}
+ .cz-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));overflow:visible;scroll-snap-type:none;gap:18px 8px;padding:28px 12px 0}
+ .cz-i{flex:none;padding:0}
+ .cz-t{min-height:104px}
+ .cz-n{font-size:36px;line-height:40px}.cz-w{font-size:30px}
+ .cz-l{font-size:13.5px;line-height:18px;max-width:150px}
+ .cz-o{width:88px;height:88px;margin-top:4px}
+}
+@media (max-width:860px){.cz-bg{-webkit-mask-image:linear-gradient(to bottom,transparent 0,#000 22%);mask-image:linear-gradient(to bottom,transparent 0,#000 22%)}}
