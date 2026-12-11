@@ -13,10 +13,15 @@ const interTight = Inter_Tight({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL("https://beeblast.co"),
   title: "BeeBlast | We call the companies you want to meet",
   description:
     "You choose who to meet. BeeBlast calls them and books the meetings into your calendar. Pay by calling hour from €45 per calling hour.",
-  icons: { icon: "/brand/quarry-mark.webp" },
+  openGraph: {
+    title: "BeeBlast | We call the companies you want to meet",
+    siteName: "BeeBlast",
+    images: [{ url: "/brand/beeblast-og.png", width: 1200, height: 630, alt: "BeeBlast" }],
+  },
 };
 
 // iPhone: cover the notch area so env(safe-area-inset-*) works for the

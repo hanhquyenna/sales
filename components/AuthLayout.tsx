@@ -28,15 +28,7 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
       {/* Form side */}
       <div className="flex flex-col px-5 pb-6 pt-6 sm:px-10 lg:min-h-screen lg:px-12 lg:py-8">
         <Link href="/" aria-label="BeeBlast — home" className="inline-flex w-fit">
-          {/* AUD-213: the old quarry-logo.webp wordmark read "Quarry" while every
-              other surface says BeeBlast — use the mark + BeeBlast text, as the
-              site nav does, until a BeeBlast wordmark asset exists. */}
-          <span className="flex items-center gap-2">
-            <span className="block h-8 w-8 overflow-hidden">
-              <Image src="/brand/quarry-mark.webp" alt="" width={128} height={128} className="h-8 w-8 scale-[1.12] object-contain" />
-            </span>
-            <span className="text-[23px] font-bold leading-none tracking-[-0.02em]">BeeBlast</span>
-          </span>
+          <Image src="/brand/beeblast-logo.svg" alt="BeeBlast" width={199} height={52} className="block h-8 w-auto" />
         </Link>
         <div className="flex flex-1 items-center justify-center py-10 lg:py-12">
           <div className="w-full max-w-sm">{children}</div>

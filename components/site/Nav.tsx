@@ -113,10 +113,7 @@ export default function Nav() {
     <div ref={rootRef} className="sticky top-3 z-40 flex justify-center px-3 sm:px-4">
       <nav className="relative flex w-full max-w-[1408px] items-center gap-0.5 rounded-full bg-white py-2 pl-4 pr-2 ring-1 ring-black/5">
         <Link href="/" className="mr-2 flex items-center gap-2" aria-label="BeeBlast home">
-          <span className="block h-8 w-8 overflow-hidden">
-            <Image src="/brand/quarry-mark.webp" alt="" width={128} height={128} className="h-8 w-8 scale-[1.12] object-contain" priority />
-          </span>
-          <span className="text-[23px] font-bold leading-none tracking-[-0.02em]">BeeBlast</span>
+          <Image src="/brand/beeblast-logo.svg" alt="BeeBlast" width={199} height={52} className="block h-8 w-auto" priority />
         </Link>
 
         <div className="hidden items-center gap-0.5 lg:flex">

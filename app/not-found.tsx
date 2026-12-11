@@ -6,8 +6,7 @@ export default function NotFound() {
     <div className="min-h-screen bg-white">
       <header className="mx-auto flex max-w-[1328px] items-center px-5 py-5">
         <Link href="/" className="flex items-center gap-2 text-[18px] font-semibold">
-          <img src="/brand/quarry-mark.webp" alt="" width={28} height={28} />
-          BeeBlast
+          <img src="/brand/beeblast-logo.svg" alt="BeeBlast" width={109} height={28} className="h-7 w-auto" />
         </Link>
       </header>
       <main className="mx-auto max-w-2xl px-4 py-24 text-center">

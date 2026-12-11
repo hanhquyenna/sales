@@ -425,7 +425,7 @@ export default function AppShell({ data, children }: { data: ShellData; children
         <aside className="sticky top-0 z-40 flex h-screen w-[52px] shrink-0 flex-col items-center border-r border-line bg-white py-3 dark:border-[#2c2c2b] dark:bg-[#191918]">
           <Link href="/app" title="BeeBlast" className="mb-3 flex items-center justify-center">
             {/* AUD-173: the rail mark is above the fold on every app page — preload it. */}
-            <Image src="/brand/quarry-mark.webp" alt="BeeBlast" width={64} height={58} className="h-[26px] w-[26px] rounded object-contain" priority />
+            <Image src="/brand/beeblast-mark.svg" alt="BeeBlast" width={64} height={64} className="h-[26px] w-[26px] rounded-full object-contain" priority />
           </Link>
           <nav aria-label="Main" className="flex min-h-0 flex-1 flex-col items-center gap-0.5 overflow-y-auto"
             onScroll={() => { if (openFlyout) setPanel(null); }}
@@ -470,7 +470,7 @@ export default function AppShell({ data, children }: { data: ShellData; children
         <aside className="sticky top-0 z-40 flex h-screen w-[52px] shrink-0 flex-col border-r border-line bg-white px-1.5 py-4 dark:border-[#2c2c2b] dark:bg-[#191918] md:w-[224px] md:px-3">
           <Link href="/app" className="mb-4 flex items-center justify-center gap-2 px-1 md:justify-start">
             {/* AUD-173: the sidebar mark is above the fold on every app page — preload it. */}
-            <Image src="/brand/quarry-mark.webp" alt="BeeBlast" width={64} height={58} className="h-[26px] w-[26px] rounded object-contain" priority />
+            <Image src="/brand/beeblast-mark.svg" alt="BeeBlast" width={64} height={64} className="h-[26px] w-[26px] rounded-full object-contain" priority />
             <span className="hidden text-lg font-extrabold tracking-tight md:inline">BeeBlast</span>
           </Link>
           <nav
