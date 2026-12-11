@@ -420,3 +420,7 @@ html.v2-js .v2-r.is-in{opacity:1;transform:none;transition:opacity .6s var(--eA)
   #subscription article .h-\[136px\]{height:100px!important}
   #subscription article .h-\[70px\].w-\[70px\]{top:14px!important;left:auto!important;right:14px;height:44px!important;width:44px!important;box-shadow:none}
 }
+@media (max-width:640px){
+  #pay-by-calling-hour article .h-\[136px\]{height:100px!important}
+  #pay-by-calling-hour article .h-\[70px\].w-\[70px\]{top:14px!important;left:auto!important;right:14px;height:44px!important;width:44px!important;box-shadow:none}
+}
