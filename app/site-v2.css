@@ -330,3 +330,93 @@ html.v2-js .v2-r.is-in{opacity:1;transform:none;transition:opacity .6s var(--eA)
  .bb-call,.bb-whatsapp{width:48px!important;height:48px!important}
  .bb-call svg,.bb-whatsapp svg{width:24px!important;height:24px!important}
 }
+
+/* Mobile redesign pass 2 (11 Dec 2026): phone-only */
+@media (max-width:640px){
+ /* hero */
+ .site-page header [data-hero]{height:340px!important}
+ .site-page header [data-hero]+div>div{padding-top:8px!important;padding-bottom:150px!important;gap:20px!important}
+ .site-page header h1{font-size:39px!important;line-height:1.04!important;letter-spacing:-.025em}
+ .site-page header p.text-\[20px\]{font-size:17px!important;line-height:1.5!important}
+ .site-page header .mt-7.flex{flex-wrap:nowrap!important;gap:10px!important;margin-top:20px!important}
+ .site-page header .mt-7.flex>a{flex:1 1 0;display:inline-flex;justify-content:center;align-items:center;min-height:48px;padding-left:12px!important;padding-right:12px!important;white-space:nowrap}
+ /* card cluster: two tidy swipe rows */
+ .site-page .mosaic-rows{mask-image:none!important;-webkit-mask-image:none!important;margin-top:24px!important}
+ .site-page .mosaic-rows .marquee-track{animation:none!important;transform:none!important;width:auto!important;overflow-x:auto;scroll-snap-type:x mandatory;scroll-padding-left:20px;padding:2px 20px!important;gap:10px!important;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+ .site-page .mosaic-rows .marquee-track::-webkit-scrollbar{display:none}
+ .site-page .mosaic-rows .marquee-track>*{scroll-snap-align:start;height:92px!important}
+ .site-page .mosaic-rows .marquee-track>*:nth-child(n+7){display:none!important}
+ .site-page .mosaic-rows .marquee-track:nth-child(3){display:none!important}
+ .site-page .rounded-\[40px\].bg-\[\#f3efe3\]{padding-top:28px!important;padding-bottom:24px!important}
+ .site-page .rounded-\[40px\].bg-\[\#f3efe3\]>p{font-size:22px!important}
+ /* product tour tabs: one swipe row */
+ .site-page [role="group"][aria-label="Product tour"]{flex-wrap:nowrap!important;justify-content:flex-start!important;overflow-x:auto;scroll-snap-type:x proximity;margin-left:-20px;margin-right:-20px;padding:2px 20px;scrollbar-width:none;-webkit-mask-image:linear-gradient(90deg,#000 85%,transparent);mask-image:linear-gradient(90deg,#000 85%,transparent)}
+ .site-page [role="group"][aria-label="Product tour"]::-webkit-scrollbar{display:none}
+ .site-page [role="group"][aria-label="Product tour"]>button{flex:none;scroll-snap-align:start;min-height:44px}
+ .site-page [data-tour-subs] p{font-size:17px!important}
+ .site-page [data-tour-box]{padding:16px 12px!important;border-radius:28px!important}
+ /* lead table mockup -> stacked mini cards */
+ .site-page [data-tour-box] table thead{display:none}
+ .site-page [data-tour-box] table,.site-page [data-tour-box] tbody{display:block;width:100%}
+ .site-page [data-tour-box] table tr{display:grid;grid-template-columns:1fr 1fr;gap:2px 12px;padding:10px 0}
+ .site-page [data-tour-box] table td{display:block;padding:0!important;font-size:14px;line-height:1.35}
+ .site-page [data-tour-box] table td:nth-child(odd) span{color:#1a1a1a}
+ /* body text and labels */
+ .site-v2 main p[class*="text-[13"],.site-v2 main p[class*="text-[14"],.site-v2 main p[class*="text-[15"],.site-v2 main li[class*="text-[15"],.site-v2 main li[class*="text-[14"],.site-v2 main div[class*="text-[14.5"],.site-v2 main div[class*="text-[15"]{font-size:16px!important;line-height:1.5!important}
+ .site-v2 main [class*="text-[10px]"],.site-v2 main [class*="text-[11px]"],.site-v2 main [class*="text-[11.5px]"],.site-v2 main [class*="text-[12px]"],.site-v2 main [class*="text-[12.5px]"]{font-size:13px!important}
+ .v2-small,.tm-line,.tm-bio,.ct-note,.ct2-m .note{font-size:16px!important;line-height:1.5!important}
+ .tm-role,.tm-chip,.tm-free,.tm-eyebrow,.v2-eyebrow,.ct2-m .lab,.tm-facts div{font-size:13px!important}
+ .site-v2 main h2{font-size:29px!important;line-height:1.12!important}
+ /* team cards */
+ .tm-grid{gap:16px}
+ .tm-photo{height:auto!important;aspect-ratio:16/10}
+ .tm-photo img{object-position:50% 50%!important}
+ .tm-body{padding:16px 18px 18px!important}
+ .tm-facts{display:grid;grid-template-columns:1fr 1fr;gap:0 14px}
+ .tm-facts div{flex-direction:column;justify-content:flex-start;gap:1px;padding:7px 0!important}
+ .tm-facts dd{text-align:left!important}
+ .tm-hero-photo{margin-top:28px;border-radius:24px}
+ /* pricing cards */
+ #subscription article .h-\[136px\],.site-v2 main article .h-\[136px\]{height:96px!important}
+ .site-v2 main article .h-\[70px\].w-\[70px\]{height:48px!important;width:48px!important;top:-10px!important}
+ .site-v2 main article h2.text-\[27px\]{font-size:23px!important}
+ .site-v2 main article .text-\[52px\]{font-size:40px!important}
+ .site-v2 main article .text-\[22px\]{font-size:17px!important}
+ .site-v2 main article .text-\[18px\]{font-size:16px!important}
+ .site-v2 main article .mt-6 ul.space-y-2>li+li{margin-top:4px!important}
+ .site-v2 main article .mt-6{margin-top:14px!important}
+ .site-v2 main article .mt-5{margin-top:14px!important}
+ .site-v2 main article .pt-5{padding-top:14px!important}
+ .site-v2 main article .pb-5{padding-bottom:16px!important}
+ /* contact */
+ .v2-hero-art{max-width:200px!important;max-height:200px;margin:0 auto}
+ .ct2-methods{grid-template-columns:1fr 1fr!important;gap:10px}
+ .ct2-m{padding:16px;min-height:0;border-radius:20px;gap:4px}
+ .ct2-m img{width:44px;height:44px;margin-bottom:6px;border-radius:12px}
+ .ct2-m .val{font-size:15px;line-height:20px}
+ .ct2-m .note{display:none}
+ .ct2-m .go{display:inline-flex;align-items:center;min-height:44px;padding-top:4px;font-size:14px}
+ .ct2-form{padding:22px;border-radius:24px}
+ /* blog + articles */
+ .ar-body{font-size:17px}
+}
+
+/* Contact form: hint and honest error state (11 Dec 2026) */
+.ct2-form .ct-hint{font-size:13px;line-height:1.45;color:var(--ink-soft,#5b5a55);margin:6px 0 0}
+.ct2-form .ct2-err{margin-top:18px;padding:12px 14px;border-radius:12px;background:#fdecea;color:#7a1f14;font-size:15px;line-height:1.5}
+.ct2-form .ct2-err a{text-decoration:underline;font-weight:600}
+.ct2-form .ct2-err[hidden]{display:none}
+.ct2-form button[disabled]{opacity:.7;cursor:progress}
+
+/* Mobile pass 2b: closing CTA band and footer (11 Dec 2026) */
+@media (max-width:640px){
+  main section .group.relative.overflow-hidden.rounded-\[40px\] > .relative.h-\[420px\]{height:auto;min-height:440px}
+  main section .group.relative.overflow-hidden.rounded-\[40px\] > .relative.h-\[420px\] > .absolute.inset-0.flex{position:relative;inset:auto;min-height:440px;padding:56px 20px 104px}
+  main section .group.relative.overflow-hidden.rounded-\[40px\] h2{font-size:32px;line-height:1.1}
+  footer > .rounded-\[32px\]{padding:28px 22px}
+  footer a[href^="mailto:"]{white-space:nowrap}
+}
+@media (max-width:640px){
+  #subscription article .h-\[136px\]{height:100px!important}
+  #subscription article .h-\[70px\].w-\[70px\]{top:14px!important;left:auto!important;right:14px;height:44px!important;width:44px!important;box-shadow:none}
+}

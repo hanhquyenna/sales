@@ -345,3 +345,4 @@ html, body { overflow-x: clip; }
   /* 2 columns: the sm rules already place every divider correctly.
      1 column: the base top-border rule is the only divider. */
 }
+.prompt-ta::placeholder{color:rgba(26,26,26,.35)}

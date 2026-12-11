@@ -1,5 +1,5 @@
-/* BeeBlast preview v2 behaviour: reveals, header elevation, floating contact visibility, mobile quick row,
-   local-only contact form, blog filter, FAQ search, article TOC + progress. Nothing is sent anywhere. */
+/* BeeBlast site behaviour: reveals, header elevation, floating contact visibility, mobile quick row,
+   contact form, blog filter, FAQ search, article TOC + progress. */
 (function(){
   var d=document,de=d.documentElement,$=function(s,r){return (r||d).querySelector(s)},$$=function(s,r){return Array.prototype.slice.call((r||d).querySelectorAll(s))};
   var reduce=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -55,9 +55,22 @@
   if(sheet&&!$('.v2-quick',sheet)){var base=d.body.getAttribute('data-base')||'';var q=d.createElement('div');q.className='v2-quick';
     q.innerHTML='<a class="dark" href="/contact">Contact</a><a href="/team">Our team</a><a href="tel:+31626280534"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M9.2 3.5 13 2.3c1-.3 2 .2 2.4 1.2l1.6 4.1c.3.8.1 1.7-.6 2.2l-2.1 1.7c1.2 2.5 3.2 4.5 5.7 5.7l1.7-2.1c.5-.7 1.4-.9 2.2-.6l4.1 1.6c1 .4 1.5 1.4 1.2 2.4l-1.2 3.8c-.3 1-1.3 1.7-2.3 1.7C13.7 24 8 18.3 8 11.8c0-1 .7-2 1.7-2.3l-.5-6Z"/></svg>Call us</a><a class="wa" href="https://wa.me/31626280534?text=Hi%20BeeBlast%2C%20I%20have%20a%20question." target="_blank" rel="noopener noreferrer">WhatsApp</a>';
     sheet.insertBefore(q,sheet.firstChild)}
-  /* contact form: local success state only, never sends */
-  $$('[data-local-form]').forEach(function(f){f.addEventListener('submit',function(e){e.preventDefault();if(!f.checkValidity()){f.reportValidity();return}
-    var box=f.closest('.ct2-form');box.classList.add('done');var ok=$('.ct2-ok',box);if(ok){ok.setAttribute('tabindex','-1');ok.focus()}})});
+  /* search inputs: show their hint text */
+  $$('input[data-hint]').forEach(function(el){el.setAttribute('placeholder',el.getAttribute('data-hint'))});
+  /* contact form: posts to /api/contact; success only after the server confirms; on failure offers a prefilled email and WhatsApp */
+  $$('[data-contact-form]').forEach(function(f){var btn=$('button[type=submit]',f),err=$('.ct2-err',f);
+    f.addEventListener('submit',function(e){e.preventDefault();if(err)err.hidden=true;
+      if(!f.checkValidity()){f.reportValidity();return}
+      var v=function(n){var el=f.elements[n];return el?String(el.value||'').trim():''};
+      var body='Who do you want to meet: '+v('message')+'\nCompany: '+(v('company')||'-')+'\nReply by: '+v('pref')+(v('phone')?'\nPhone: '+v('phone'):'');
+      var mail='mailto:business@beeblast.com?subject='+encodeURIComponent('New enquiry from '+v('name')+(v('company')?' ('+v('company')+')':''))+'&body='+encodeURIComponent('Name: '+v('name')+'\nEmail: '+v('email')+'\n'+body);
+      var wa='https://wa.me/31626280534?text='+encodeURIComponent('Hi BeeBlast, this is '+v('name')+'. '+v('message'));
+      btn.disabled=true;var label=btn.innerHTML;btn.textContent='Sending…';
+      fetch('/api/contact',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:v('name'),email:v('email'),message:body})})
+      .then(function(r){if(!r.ok)throw new Error('status '+r.status);return r.json()})
+      .then(function(j){if(!j||!j.ok)throw new Error('not ok');var box=f.closest('.ct2-form');box.classList.add('done');var ok=$('.ct2-ok',box);if(ok){ok.setAttribute('tabindex','-1');ok.focus()}})
+      .catch(function(){if(err){$('a[data-mail]',err).href=mail;$('a[data-wa]',err).href=wa;err.hidden=false;err.focus()}})
+      .then(function(){btn.disabled=false;btn.innerHTML=label})})});
   /* blog filter + search */
   var grid=$('[data-blog-grid]');
   if(grid){var cards=$$('[data-cat]',grid),pills=$$('[data-filter]'),q=$('[data-blog-search]'),cnt=$('[data-blog-count]'),cur='All';

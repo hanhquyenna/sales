@@ -1,5 +1,5 @@
-/* Offline behaviour for the BeeBlast preview. Re-creates the live site's interactions (hero parallax, marquee-friendly,
-   video autoplay, product tour tabs, typewriter prompt, story carousel, menus, FAQ) without the Next.js bundles. DRAFT preview. */
+/* Behaviour for the BeeBlast site. Re-creates the live site's interactions (hero parallax, marquee-friendly,
+   video autoplay, product tour tabs, typewriter prompt, story carousel, menus, FAQ) without the Next.js bundles. */
 (function(){
   var $=function(s,r){return (r||document).querySelector(s)}, $$=function(s,r){return Array.prototype.slice.call((r||document).querySelectorAll(s))};
   var reduce=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -72,7 +72,7 @@
     $$('[data-prompt] [data-chip]').forEach(function(b){b.addEventListener('click',function(){ta.value=b.getAttribute('data-chip');ta.focus()})});
   })();
 
-  /* customer stories carousel (sample reviews for the local vision preview) */
+  /* customer stories carousel (example use cases) */
   (function(){
     var sec=$('#customer-stories'); if(!sec) return;
     var strip=$('[role=group]',sec), track=strip.firstElementChild, arts=$$('article',track);
@@ -93,7 +93,7 @@
     }
     function openStory(k){openIdx=k;closeStory(true);var x=arts[k],d=DATA[k];
       var m=document.createElement('div');m.setAttribute('role','dialog');m.setAttribute('data-modal','1');m.className='absolute inset-0 flex items-center justify-center p-3 sm:p-6 lg:p-8';
-      m.innerHTML='<div class="relative max-h-full w-full max-w-[680px] overflow-y-auto rounded-[24px] bg-[#fffdf9]/[.97] p-4 shadow-[0_18px_60px_rgba(0,0,0,0.28)] sm:p-10"><button aria-label="Close story" class="absolute right-4 top-4 flex h-10 w-10 items-center justify-center rounded-full bg-white ring-1 ring-line transition duration-200 hover:bg-cream-dark"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg></button><p class="max-w-[620px] text-[20px] font-medium leading-snug tracking-[-0.01em] sm:text-[30px]">“'+d.quote+'”</p><div class="mt-7 text-[15.5px] font-semibold">'+d.name+'</div><div class="text-[14px] text-ink-soft">'+d.role+'</div><div class="story-sample">Sample review for the local vision preview</div></div>';
+      m.innerHTML='<div class="relative max-h-full w-full max-w-[680px] overflow-y-auto rounded-[24px] bg-[#fffdf9]/[.97] p-4 shadow-[0_18px_60px_rgba(0,0,0,0.28)] sm:p-10"><button aria-label="Close story" class="absolute right-4 top-4 flex h-10 w-10 items-center justify-center rounded-full bg-white ring-1 ring-line transition duration-200 hover:bg-cream-dark"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg></button><p class="max-w-[620px] text-[20px] font-medium leading-snug tracking-[-0.01em] sm:text-[30px]">'+d.quote+'</p><div class="mt-7 text-[15.5px] font-semibold">'+d.name+'</div><div class="text-[14px] text-ink-soft">'+d.role+'</div></div>';
       $('button',m).addEventListener('click',function(){closeStory()});x.appendChild(m);var l=$('[data-read]',x);if(l)l.style.display='none';
       var nm=$('.absolute.bottom-0.left-0',x); if(nm) nm.style.display='none';}
     function closeStory(keep){$$('[data-modal]',track).forEach(function(m){m.remove()});$$('.absolute.bottom-0.left-0',track).forEach(function(e){e.style.display=''});if(!keep)openIdx=null;mark();}
