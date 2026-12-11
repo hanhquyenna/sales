@@ -972,3 +972,13 @@ main .n{font-weight:600!important}
 .ar-toc a,.ar-body p,.ar-body li,main .v2-wrap p{color:var(--bb-text)}
 .ar-side .v2-btn,.ar-side a.v2-btn{height:48px}
 .ar-side .v2-btn,.ar-side a.v2-btn{height:48px!important}
+/* ===== Skill 12-19 pass (23:55): one neutral panel colour, radius 8/12/16, 1px borders, text in graphics 12px+ ===== */
+.bbt-panel.bbt-panel{background:#f6f5f2;border:1px solid rgba(0,0,0,.08);border-radius:16px}
+.bbt-art{border-radius:12px;background:#fff;border:1px solid rgba(0,0,0,.08)}
+.bbt-art img{border-radius:0}
+.bbt-price{border-radius:12px}
+@media (max-width:860px){.bbt-panel.bbt-panel{border-radius:16px}}
+.pill{font-size:12px!important}
+main [aria-hidden="true"] .text-\[11px\],main [aria-hidden="true"] .text-\[10px\]{font-size:12px!important}
+.bb-hero-media img{background:#f6f5f2}
+@media (max-width:860px){.bbt-panel{align-content:start;align-items:start}}
