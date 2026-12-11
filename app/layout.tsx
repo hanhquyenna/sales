@@ -1,21 +1,31 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Inter_Tight } from "next/font/google";
 import "./globals.css";
+import "./site-v2.css";
 
 // Inter Tight: the tight neo-grotesque that matches Clay's type feel
 // (marketing type system, measured from clay.com screenshots, Nov 2026).
 const interTight = Inter_Tight({
-  subsets: ["latin"],
+  subsets: ["latin", "latin-ext", "vietnamese"],
   weight: ["400", "500", "600", "700", "800"],
   variable: "--font-inter-tight",
   display: "swap",
 });
 
 export const metadata: Metadata = {
-  title: "BeeBlast - Every source. One table.",
+  title: "BeeBlast | We call the companies you want to meet",
   description:
-    "BeeBlast is a Clay-like leads platform: find, enrich and verify B2B contacts from many sources in one table, pay per result in credits, and upgrade rows to booked calls and held meetings.",
+    "You choose who to meet. BeeBlast calls them and books the meetings into your calendar. Pay by calling hour from €45 per calling hour.",
   icons: { icon: "/brand/quarry-mark.webp" },
+};
+
+// iPhone: cover the notch area so env(safe-area-inset-*) works for the
+// sticky header and the floating Call/WhatsApp buttons.
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+  themeColor: "#ffffff",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
