@@ -10,7 +10,7 @@ import { useEffect, useState } from "react";
 type Step = { icon: string; t: string; d: string };
 type Pkg = {
   key: string; hash: string; tab: string; price: string; unit: string; pitch: string;
-  prepare: string[]; steps: Step[]; get: string[];
+  prepare: Item[]; steps: Step[]; get: string[];
 };
 
 const ICON: Record<string, number> = {
@@ -18,17 +18,25 @@ const ICON: Record<string, number> = {
   "icon-contact": 1600, "icon-plan-growth": 1809, "icon-coin-stack": 1600,
 };
 
-const BASE = [
-  "What you sell",
-  "Who you want to meet: type of company, size, region and job titles",
-  "What counts as a good meeting, written down",
-];
+type Item = { t: string; d: string };
+/* Standard onboarding-brief names (as used by B2B appointment-setting agencies),
+   mapped one to one from the knowledge base Requirements notes. */
+const KIT: Record<string, Item> = {
+  offer: { t: "Product and offer overview", d: "What you sell, in a few lines." },
+  icp: { t: "Ideal customer profile (ICP)", d: "The companies you want to meet: type, size and region." },
+  titles: { t: "Target job titles", d: "The people we ask for at each company." },
+  criteria: { t: "Qualification criteria", d: "What counts as a qualified meeting, in writing." },
+  list: { t: "Lead list", d: "The companies and contacts we call. You bring it." },
+  calendar: { t: "Calendar access", d: "Where we book your meetings." },
+  company: { t: "Company and contact details", d: "Your company and the person we work with." },
+};
+const kit = (...k: string[]) => k.map((x) => KIT[x]);
 
 const PKGS: Pkg[] = [
   {
     key: "flex", hash: "flex-details", tab: "Flex", price: "€45", unit: "per calling hour",
     pitch: "You choose the hours and bring the list.",
-    prepare: [...BASE, "Your lead list", "Your calendar, so we can book meetings into it", "Your company and contact details"],
+    prepare: kit("offer", "icp", "titles", "criteria", "list", "calendar", "company"),
     steps: [
       { icon: "icon-credits", t: "Agree your hours", d: "You choose Flex and how many calling hours you want." },
       { icon: "icon-verified-email", t: "Fill in a short form", d: "Who you want to meet and what a good meeting is." },
@@ -40,7 +48,7 @@ const PKGS: Pkg[] = [
   {
     key: "held", hash: "held-meeting-details", tab: "Pay per held meeting", price: "€288", unit: "per held meeting",
     pitch: "You pay when the meeting is held.",
-    prepare: [...BASE, "Your calendar, so we can book meetings into it", "Your company and contact details"],
+    prepare: kit("offer", "icp", "titles", "criteria", "calendar", "company"),
     steps: [
       { icon: "icon-verified-email", t: "Sign and fill in a short form", d: "You can start straight on this package." },
       { icon: "icon-trust-shield", t: "Approve before we call", d: "You approve your rules, the messages and the list." },
@@ -52,7 +60,7 @@ const PKGS: Pkg[] = [
   {
     key: "sub", hash: "subscription-details", tab: "Subscription", price: "From €699", unit: "a month",
     pitch: "A set number of calls every week.",
-    prepare: [...BASE, "Your lead list", "Your calendar, so we can book meetings into it", "Your company and contact details"],
+    prepare: kit("offer", "icp", "titles", "criteria", "list", "calendar", "company"),
     steps: [
       { icon: "icon-plan-growth", t: "Pick a plan and sign", d: "Starter, Growth, Scale or Enterprise." },
       { icon: "icon-verified-email", t: "Fill in a short form", d: "Who you want to meet and what a good meeting is." },
@@ -79,19 +87,19 @@ function Icon({ name, size = "h-14 w-14" }: { name: string; size?: string }) {
   );
 }
 
-function Checklist({ items, id }: { items: string[]; id: string }) {
+function Checklist({ items, id }: { items: Item[]; id: string }) {
   const [done, setDone] = useState<boolean[]>(() => items.map(() => false));
   const n = done.filter(Boolean).length;
   return (
     <div>
       <div className="flex items-baseline justify-between gap-3">
-        <h3 className="text-[20px] font-semibold leading-[26px] tracking-[-0.01em] text-ink">What you prepare</h3>
+        <h3 className="text-[20px] font-semibold leading-[26px] tracking-[-0.01em] text-ink">Your onboarding brief</h3>
         <span className="text-[14px] font-medium text-ink" aria-live="polite">{n} of {items.length} ready</span>
       </div>
-      <p className="mt-1 text-[15px] leading-[22px] text-ink">Tick what you already have.</p>
+      <p className="mt-1 text-[15px] leading-[22px] text-ink">What you hand over before we start. Tick what you already have.</p>
       <ul className="mt-4 space-y-2.5">
         {items.map((t, i) => (
-          <li key={t}>
+          <li key={t.t}>
             <button
               type="button" aria-pressed={done[i]} id={`${id}-c${i}`}
               onClick={() => setDone((d) => d.map((v, j) => (j === i ? !v : v)))}
@@ -100,7 +108,7 @@ function Checklist({ items, id }: { items: string[]; id: string }) {
               <span aria-hidden="true" className={"mt-[1px] flex h-5 w-5 flex-none items-center justify-center rounded-full border-2 transition-colors duration-[180ms] " + (done[i] ? "border-[#0a7a44] bg-[#0a7a44]" : "border-black/25 bg-white group-hover:border-[#0a7a44]")}>
                 <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="3.4" strokeLinecap="round" strokeLinejoin="round" className={done[i] ? "opacity-100" : "opacity-0"}><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
               </span>
-              <span className={done[i] ? "line-through decoration-black/30" : ""}>{t}</span>
+              <span className="min-w-0"><b className={"ck-t block text-[15px] font-semibold leading-[22px] " + (done[i] ? "line-through decoration-black/30" : "")}>{t.t}</b><span className="block text-[14px] leading-[20px] text-ink">{t.d}</span></span>
             </button>
           </li>
         ))}
