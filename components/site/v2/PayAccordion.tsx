@@ -10,21 +10,21 @@ type Pkg = { name: string; pitch: string; price: string; unit: string; icon: str
 const PKGS: Pkg[] = [
   {
     name: "Flex", pitch: "You choose the hours.", price: "€45", unit: "per calling hour",
-    icon: "icon-pack-1000", iw: 1273, anchor: "pay-by-calling-hour",
+    icon: "icon-pack-1000", iw: 1273, anchor: "flex-details",
     get: ["Calls to the companies you want to meet", "Meetings booked into your calendar", "A check that each meeting fits your rules"],
     bring: ["Your lead list", "Who to meet and what a good meeting is", "Your calendar"],
     best: ["Trying outbound calling before a monthly plan", "Setting your own number of hours"],
   },
   {
     name: "Pay per held meeting", pitch: "Not held, not charged.", price: "€288", unit: "per held meeting",
-    icon: "icon-pack-10000", iw: 1615, anchor: "pay-per-held-meeting",
+    icon: "icon-pack-10000", iw: 1615, anchor: "held-meeting-details",
     get: ["Meetings held with companies that fit your profile", "Booked into your calendar", "Held means the prospect joins and the meeting fits your rules"],
     bring: ["Who to meet and what a good meeting is", "Your calendar", "The lead list: we agree it with you"],
     best: ["Paying only for meetings that take place", "Starting straight away as a new customer"],
   },
   {
     name: "Subscription", pitch: "A set number of calls every week.", price: "From €699", unit: "a month",
-    icon: "icon-plan-growth", iw: 1809, anchor: "subscription",
+    icon: "icon-plan-growth", iw: 1809, anchor: "subscription-details",
     get: ["Starter €699, Growth €1,299, Scale €2,399 a month", "Up to 150, 300 or 600 calls a week", "Enterprise from 1,200 calls a week, quote on request"],
     bring: ["Your lead list", "Who to meet and what a good meeting is", "Your calendar"],
     best: ["Steady calling every week", "A fixed monthly fee"],
