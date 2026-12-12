@@ -53,7 +53,7 @@
   /* mobile menu quick row */
   var sheet=$('[data-sheet]');
   if(sheet&&!$('.v2-quick',sheet)){var base=d.body.getAttribute('data-base')||'';var q=d.createElement('div');q.className='v2-quick';
-    q.innerHTML='<a class="dark" href="/contact">Contact</a><a href="/team">Our team</a><a href="tel:+31626280534"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M9.2 3.5 13 2.3c1-.3 2 .2 2.4 1.2l1.6 4.1c.3.8.1 1.7-.6 2.2l-2.1 1.7c1.2 2.5 3.2 4.5 5.7 5.7l1.7-2.1c.5-.7 1.4-.9 2.2-.6l4.1 1.6c1 .4 1.5 1.4 1.2 2.4l-1.2 3.8c-.3 1-1.3 1.7-2.3 1.7C13.7 24 8 18.3 8 11.8c0-1 .7-2 1.7-2.3l-.5-6Z"/></svg>Call us</a><a class="wa" href="https://wa.me/31626280534?text=Hi%20BeeBlast%2C%20I%20have%20a%20question." target="_blank" rel="noopener noreferrer">WhatsApp</a>';
+    q.innerHTML='<a class="dark" href="/contact">Contact</a><a href="tel:+31626280534"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M9.2 3.5 13 2.3c1-.3 2 .2 2.4 1.2l1.6 4.1c.3.8.1 1.7-.6 2.2l-2.1 1.7c1.2 2.5 3.2 4.5 5.7 5.7l1.7-2.1c.5-.7 1.4-.9 2.2-.6l4.1 1.6c1 .4 1.5 1.4 1.2 2.4l-1.2 3.8c-.3 1-1.3 1.7-2.3 1.7C13.7 24 8 18.3 8 11.8c0-1 .7-2 1.7-2.3l-.5-6Z"/></svg>Call us</a><a class="wa" href="https://wa.me/31626280534?text=Hi%20BeeBlast%2C%20I%20have%20a%20question." target="_blank" rel="noopener noreferrer">WhatsApp</a>';
     sheet.insertBefore(q,sheet.firstChild)}
   /* search inputs: show their hint text */
   $$('input[data-hint]').forEach(function(el){el.setAttribute('placeholder',el.getAttribute('data-hint'))});

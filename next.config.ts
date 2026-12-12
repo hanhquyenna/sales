@@ -17,6 +17,7 @@ const nextConfig: NextConfig = {
       { source: "/find-companies/:path*", destination: "/pricing", permanent: true },
       { source: "/tables/:path*", destination: "/pricing", permanent: true },
       { source: "/audiences/:path*", destination: "/pricing", permanent: true },
+      { source: "/team", destination: "/about", permanent: true },
       { source: "/agent-plugin/:path*", destination: "/", permanent: true },
       { source: "/integrations/:path*", destination: "/", permanent: true },
       { source: "/changelog/:path*", destination: "/", permanent: true },
