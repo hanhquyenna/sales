@@ -346,3 +346,13 @@ html, body { overflow-x: clip; }
      1 column: the base top-border rule is the only divider. */
 }
 .prompt-ta::placeholder{color:rgba(26,26,26,.35)}
+
+/* ---- Clay step scenes (same layered technique as the hero) ---- */
+.cs { position: relative; overflow: hidden; aspect-ratio: 4 / 3; background: #cfe0c4; isolation: isolate; border-radius: 0; }
+@keyframes cs-float { from { transform: translateY(5px) rotate(-1deg); } to { transform: translateY(-5px) rotate(1deg); } }
+.cs-float { animation: cs-float 7s ease-in-out -2s infinite alternate; transform-origin: 50% 100%; will-change: transform; }
+.cs-stack { position: relative; border-radius: 24px; overflow: hidden; aspect-ratio: 4 / 3; box-shadow: 0 0 0 1px rgba(0,0,0,.08); }
+.cs-stack > .cs { position: absolute; inset: 0; aspect-ratio: auto; opacity: 0; visibility: hidden; transform: scale(1.03); transition: opacity .5s cubic-bezier(.075,.82,.165,1), transform .6s cubic-bezier(.075,.82,.165,1), visibility 0s .5s; }
+.cs-stack > .cs[data-on="true"] { opacity: 1; visibility: visible; transform: none; transition-delay: 0s; }
+@media (prefers-reduced-motion: reduce) { .cs-float { animation: none; } .cs-stack > .cs { transition: none; transform: none; } }
+.cs-stack:not(:has([data-on])) > .cs:first-child { opacity: 1; visibility: visible; transform: none; }

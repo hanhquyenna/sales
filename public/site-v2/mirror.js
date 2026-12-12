@@ -7,14 +7,24 @@
 
   /* hero parallax (same maths as live: ease .055, +-6px / +-3.5px) */
   (function(){
-    var h=$('[data-hero]'); if(!h||!fine||reduce) return;
+    $$('[data-hero],[data-scene]').forEach(function(h){ if(!fine||reduce) return;
     var raf=0,tx=0,ty=0,x=0,y=0;
     function step(){x+=(tx-x)*.055;y+=(ty-y)*.055;h.style.setProperty('--px',x.toFixed(2)+'px');h.style.setProperty('--py',y.toFixed(2)+'px');raf=(Math.abs(tx-x)>.02||Math.abs(ty-y)>.02)?requestAnimationFrame(step):0}
     function go(){if(!raf)raf=requestAnimationFrame(step)}
     h.addEventListener('pointermove',function(e){var r=h.getBoundingClientRect();tx=((e.clientX-r.left)/r.width*2-1)*6;ty=((e.clientY-r.top)/r.height*2-1)*3.5;go()});
     h.addEventListener('pointerleave',function(){tx=0;ty=0;go()});
+  });
   })();
 
+
+  /* step list drives the clay scene beside it */
+  (function(){
+    $$('[data-steps]').forEach(function(w){var box=$('[data-step-scenes]',w.closest('section')||document);if(!box)return;
+      var sc=$$('.cs',box),items=$$('.st',w);function show(i){sc.forEach(function(s,j){s.setAttribute('data-on',j===i?'true':'false')})}
+      show(0);items.forEach(function(it,i){it.addEventListener('toggle',function(){if(it.open)show(i)})});
+      function sc2(){var last=0;items.forEach(function(it,i){if(it.classList.contains('on'))last=i});if(!Array.prototype.some.call(items,function(it){return it.open}))show(last)}
+      window.addEventListener('scroll',sc2,{passive:true})})
+  })();
   /* clay waterfall band: pause animation when off screen */
   $$('.band-root').forEach(function(el){
     if(!('IntersectionObserver' in window)) return;
