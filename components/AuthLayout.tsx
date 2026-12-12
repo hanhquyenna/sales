@@ -24,13 +24,10 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
         <div className="flex flex-1 items-center justify-center py-10 lg:py-12">
           <div className="w-full max-w-sm">{children}</div>
         </div>
-        <p className="text-center text-xs text-ink-soft">
+        <p className="flex justify-center gap-6 text-center text-sm text-ink-soft">
           <Link href="/terms" className="transition-colors hover:text-ink hover:underline">
             Terms of Service
           </Link>
-          <span className="mx-2" aria-hidden="true">
-            ·
-          </span>
           <Link href="/privacy" className="transition-colors hover:text-ink hover:underline">
             Privacy Policy
           </Link>

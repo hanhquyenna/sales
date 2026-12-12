@@ -1100,3 +1100,5 @@ main header.band-gradient.band-gradient.band-gradient.band-gradient{border-radiu
 .bb-tabs .bbt-tab{flex:none}
 @media(max-width:639px){.bb-tabs .bbt-tab{flex:1 1 0;padding:0 12px}}
 @media (prefers-reduced-motion:reduce){.bb-tile,.bb-acc-row,.bb-chevron,.bb-step-icon,.bb-acc-panel{transition:none}.bb-tile:hover,.bb-tile:active,.bb-acc-row:active{transform:none}.bb-float{animation:none}}
+/* footer and mega-menu group headings: nothing under 13px */
+.site-v2 .text-\[11px\],.site-v2 .text-\[12px\],.site-v2 .text-xs{font-size:13px!important;line-height:18px}
