@@ -1035,3 +1035,68 @@ main header.band-gradient.band-gradient.band-gradient.band-gradient{border-radiu
  .bbm-row{-webkit-mask-image:none;mask-image:none}
  .bbm-row:nth-child(n+2){display:none}
 }
+
+/* ===== BeeBlast UI tokens (12 Dec 2026). One type scale and one component set.
+   New components use only these classes plus Tailwind layout utilities on the
+   4px scale; no ad-hoc font sizes, paddings or radii inside components. ===== */
+:root{--bb-cream:#f7f4ec;--bb-green:#0a7a44;--bb-r-card:16px;--bb-r-inner:12px;--bb-shadow-hover:0 2px 2px rgba(0,0,0,.04),0 8px 16px -4px rgba(0,0,0,.08)}
+/* type scale: eyebrow / title (h3) / price / lead / body / strong / small / label. Weights 400 and 600 only (tabs 500). */
+.bb-eyebrow{font-size:13px;line-height:18px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--bb-green)}
+.bb-title,main .bb-title{font-family:var(--font-inter),system-ui,sans-serif;font-size:clamp(20px,.6vw + 17.5px,24px)!important;line-height:1.3!important;font-weight:600!important;letter-spacing:-.015em!important;color:var(--bb-text)}
+.bb-price{font-family:var(--font-inter-tight),var(--font-inter),sans-serif;font-size:clamp(28px,1.2vw + 23px,36px);line-height:1.1;font-weight:600;letter-spacing:-.02em;font-feature-settings:"tnum";color:var(--bb-text);white-space:nowrap}
+.bb-lead,main .bb-lead{font-size:clamp(18px,.3vw + 16.8px,20px);line-height:1.5;font-weight:400;color:var(--bb-text)}
+.bb-body{font-size:16px;line-height:26px;font-weight:400;letter-spacing:0;color:var(--bb-text)}
+.bb-strong{font-size:16px;line-height:24px;font-weight:600;letter-spacing:0;color:var(--bb-text)}
+.bb-small{font-size:14px;line-height:22px;font-weight:400;letter-spacing:0;color:var(--bb-text)}
+.bb-label{font-size:13px;line-height:18px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--bb-text)}
+.bb-nowrap{white-space:nowrap}
+/* layout */
+.bb-wrap{width:100%;max-width:1328px;margin:0 auto;padding:0 20px}
+@media(min-width:640px){.bb-wrap{padding:0 24px}}
+.bb-section{padding-top:96px}
+@media(max-width:767px){.bb-section{padding-top:64px}}
+.bb-anchor{display:block;scroll-margin-top:96px}
+.bb-reserve{min-height:52px}
+/* card */
+.bb-card{background:#fff;border:1px solid var(--bb-line);border-radius:var(--bb-r-card)}
+.bb-clip{overflow:hidden}
+.bb-pad{padding:24px}
+@media(min-width:768px){.bb-pad{padding:40px}}
+.bb-divider{border-top:1px solid var(--bb-line)}
+/* small parts */
+.bb-icon-tile{display:flex;flex:none;align-items:center;justify-content:center;width:56px;height:56px;border-radius:var(--bb-r-inner);background:var(--bb-cream)}
+.bb-icon-tile img{width:44px;height:44px;object-fit:contain}
+@media(min-width:768px){.bb-icon-tile{width:64px;height:64px}.bb-icon-tile img{width:48px;height:48px}}
+.bb-dot{flex:none;width:6px;height:6px;margin-top:10px;border-radius:999px;background:var(--bb-green)}
+.bb-check{flex:none;width:20px;height:20px;margin-top:2px;color:var(--bb-green)}
+.bb-ico{width:16px;height:16px}
+.bb-chevron{display:flex;flex:none;align-items:center;justify-content:center;width:40px;height:40px;border-radius:999px;border:1px solid var(--bb-line);background:#fff;color:var(--bb-text);transition:transform 240ms var(--bb-ease)}
+.bb-chevron[data-open="true"]{transform:rotate(180deg)}
+/* accordion */
+.bb-acc-item+.bb-acc-item{border-top:1px solid var(--bb-line)}
+.bb-acc-row{display:flex;width:100%;align-items:center;gap:16px;padding:24px 20px;text-align:left;cursor:pointer;transition:box-shadow 180ms var(--bb-ease),transform 180ms var(--bb-ease)}
+@media(hover:hover){.bb-acc-row:hover{box-shadow:inset 0 0 0 999px rgba(26,26,26,.025)}}
+.bb-acc-row:active{transform:scale(.98);transition-duration:80ms}
+@media(min-width:768px){.bb-acc-row{gap:24px;padding:28px 32px}}
+.bb-acc-panel{display:grid;transition:grid-template-rows 300ms var(--bb-ease)}
+.bb-acc-body{padding:0 20px 32px}
+@media(min-width:768px){.bb-acc-body{padding:0 32px 40px 120px}}
+/* selectable step tile */
+.bb-tile{position:relative;display:flex;width:100%;min-height:44px;flex-direction:column;align-items:center;gap:8px;padding:20px 12px 24px;border-radius:var(--bb-r-inner);border:1px solid var(--bb-line);background:var(--bb-cream);text-align:center;cursor:pointer;transition:transform 180ms var(--bb-ease),box-shadow 180ms var(--bb-ease),border-color 180ms var(--bb-ease),background-color 180ms var(--bb-ease)}
+@media(hover:hover){.bb-tile:hover{transform:translateY(-2px);box-shadow:var(--bb-shadow-hover);border-color:rgba(26,26,26,.18)}}
+.bb-tile:active{transform:scale(.98);box-shadow:none;transition-duration:80ms}
+.bb-tile[aria-pressed="true"]{background:#fff;border-color:rgba(26,26,26,.24);box-shadow:var(--bb-shadow-hover)}
+.bb-tile::after{content:"";position:absolute;left:24px;right:24px;bottom:0;height:3px;border-radius:999px;background:var(--bb-green);opacity:0;transition:opacity 180ms var(--bb-ease)}
+.bb-tile[aria-pressed="true"]::after{opacity:1}
+.bb-num{position:absolute;left:12px;top:12px;display:flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:999px;background:#fff;font-size:13px;line-height:1;font-weight:600;color:var(--bb-text)}
+.bb-tile[aria-pressed="true"] .bb-num{background:var(--bb-text);color:#fff}
+.bb-step-icon{display:block;width:56px;height:56px;transition:transform 300ms var(--bb-ease)}
+@media(min-width:768px){.bb-step-icon{width:72px;height:72px}}
+.bb-tile[aria-pressed="true"] .bb-step-icon{transform:scale(1.1)}
+.bb-step-icon>span,.bb-step-icon img{display:block;width:100%;height:100%;object-fit:contain}
+.bb-float{animation:cs-float 7s ease-in-out -2s infinite alternate;transform-origin:50% 100%}
+/* tabs: reuse .bbt-tabs/.bbt-tab (site tab style); centre on every width when they fit */
+.bb-tabs.bbt-tabs{justify-content:center;flex-wrap:nowrap;gap:8px;margin:32px 0 0;padding:0;overflow:visible;-webkit-mask-image:none;mask-image:none}
+.bb-tabs .bbt-tab{flex:none}
+@media(max-width:639px){.bb-tabs .bbt-tab{flex:1 1 0;padding:0 12px}}
+@media (prefers-reduced-motion:reduce){.bb-tile,.bb-acc-row,.bb-chevron,.bb-step-icon,.bb-acc-panel{transition:none}.bb-tile:hover,.bb-tile:active,.bb-acc-row:active{transform:none}.bb-float{animation:none}}
