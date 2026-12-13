@@ -107,3 +107,33 @@ export function Touches({ n, title, line, end, src, srcHref }: { n: number; titl
   );
 }
 export const Pull = ({ children }: { children: ReactNode }) => <div className="bb-pull">{children}</div>;
+
+/* Dot plot: each row is a ruler with one dot that slides to its value; a dashed line marks the sector average. */
+export function DotScale({ title, line, rows, avg, refLabel, max, unit, src, srcHref, gapNote }: { title: string; line: string; rows: { label: string; value: number; mark?: boolean }[]; avg: number; refLabel: string; max: number; unit: string; src: string; srcHref: string; gapNote: string }) {
+  const [el, on] = useReveal<HTMLDivElement>(0.3);
+  const ticks = Array.from({ length: max / 2 + 1 }, (_, i) => i * 2);
+  const pct = (v: number) => (v / max) * 100 + "%";
+  return (
+    <figure className={"bb-card bb-draw bb-pad bb-scale" + (on ? " is-on" : "")} ref={el}>
+      <figcaption className="bb-draw-head"><span className="bb-title">{title}</span><span className="bb-body">{line}</span></figcaption>
+      <div className="bb-scale-body">
+        <div className="bb-scale-ticks" aria-hidden="true">{ticks.map((t) => <span key={t} className="bb-small" style={{ left: pct(t) }}>{t}{unit}</span>)}</div>
+        <div className="bb-scale-rows">
+          <span className="bb-scale-ref" style={{ left: pct(avg) }} aria-hidden="true"><span className="bb-scale-reflabel bb-label">{refLabel}</span></span>
+          {rows.map((r, i) => (
+            <div key={r.label} className="bb-scale-row">
+              <span className="bb-scale-top"><span className={r.mark ? "bb-strong" : "bb-body"}>{r.label}</span><span className="bb-strong bb-grow-v">{r.value}{unit}</span></span>
+              <span className="bb-scale-track">
+                {r.mark ? <span className="bb-scale-gap" style={{ left: pct(r.value), width: "calc(" + pct(avg) + " - " + pct(r.value) + ")" }} /> : null}
+                <span className={"bb-scale-dot" + (r.mark ? " is-mark" : "")} style={{ ["--x" as string]: pct(r.value), transitionDelay: 0.2 + i * 0.25 + "s" }} />
+              </span>
+            </div>
+          ))}
+        </div>
+      </div>
+      <p className="bb-strong bb-scale-say">{gapNote}</p>
+      <div className="bb-draw-foot"><SrcLink label={src} href={srcHref} /></div>
+    </figure>
+  );
+}
+

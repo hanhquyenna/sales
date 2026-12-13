@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { Chapter, Essay, Rules, Steps } from "./Deep";
 import Conversation, { type Scenario } from "./Conversation";
-import { DrawLine, GrowBars, BuildGroup, Touches } from "./Signature";
+import { DrawLine, GrowBars, BuildGroup, Touches, DotScale } from "./Signature";
 import { Quote } from "./Viz";
 
 /* The five other industry pages. Each has one argument, one signature graphic with a sourced insight, one set of
@@ -76,7 +76,7 @@ export function DeepSecurity() {
         ]} photo={{ id: "1181354", alt: "Software engineer standing beside server racks", caption: "Source: Gartner, six to 10 decision makers in a typical B2B buying group." }} />
       </Chapter>
       <Chapter n="02" kicker="The group" title="Who is behind one name" lead="You set the job titles. We ask for the first person by name, then ask who else is involved." tint>
-        <BuildGroup variant="group" big={{ n: "6 to 10", label: "decision makers in a typical B2B buying group" }} title="One call, a whole group" line="Each person below is brought in by the one before. The first meeting is booked with more than one of them." src="Gartner, Win more B2B sales deals" srcHref={GARTNER} people={[
+        <BuildGroup variant="group" big={{ n: "6 to 10", label: "decision makers in a typical B2B buying group" }} title="How a typical buying group looks for this kind of purchase" line="This is our reading of who is usually involved. Gartner supports only the group size, six to 10 people." src="Gartner, group size only" srcHref={GARTNER} people={[
           { role: "The security lead", text: "Owns the problem every day and has the most to say.", tag: "We call this person first" },
           { role: "The infrastructure lead", text: "Knows how the setup works and what a change would touch.", tag: "Asked for by the first contact" },
           { role: "The CISO or IT director", text: "Signs off on risk and on the vendor.", tag: "Invited to the meeting" },
@@ -172,22 +172,19 @@ export function DeepFacility() {
     <>
       <Chapter n="01" kicker="The argument" title="The sector is growing. The question is who gets the first conversation with the facility manager." lead="Dutch business services turnover rose 7.2% in Q3 2026 compared with a year earlier. Cleaning companies rose 5.4%.">
         <Essay paras={[
-          "Growth means more firms are after the same facility managers. A site walk with the right person is how most of these contracts begin.",
+          "A growing sector means more firms are after the same facility managers. A site walk is a practical way to compare suppliers.",
           "The hard part is not the quote. It is getting thirty minutes on site with the person who decides. That is the meeting we book.",
         ]} photo={{ id: "38767972", alt: "Worker sweeping the floor of an office", caption: "Source: CBS, business services Q3 2026." }} />
       </Chapter>
-      <Chapter n="02" kicker="The market" title="Where cleaning sits in a growing sector" lead="Turnover growth against a year earlier, Q3 2026. The bars grow as you scroll." tint>
-        <GrowBars title="Turnover growth, Q3 2026" line="Business services overall grew 7.2%. Cleaning companies grew 5.4%, IT services 3.1%." unit="%" max={8} src="CBS, business services Q3 2026" srcHref={CBSZD} rows={[
-          { label: "Business services overall", value: 7.2 }, { label: "Cleaning companies", value: 5.4, mark: true }, { label: "IT services", value: 3.1 },
+      <Chapter n="02" kicker="The market" title="Cleaning grew, but slower than the sector around it" lead="Turnover growth against a year earlier, Q3 2026. The dots slide into place as you scroll." tint>
+        <DotScale title="Where cleaning sits among business services" line="Each dot is one sector. The dashed line is business services overall." unit="%" max={10} avg={7.2} refLabel="All business services 7.2%" src="CBS, business services Q3 2026" srcHref={CBSZD} gapNote="Cleaning companies grew 1.8 points slower than business services overall." rows={[
+          { label: "Legal services", value: 8.4 }, { label: "Accountancy", value: 6.1 }, { label: "Management consultancies", value: 5.4 }, { label: "Cleaning companies", value: 5.4, mark: true }, { label: "IT services", value: 3.1 },
         ]} />
       </Chapter>
-      <Chapter n="03" kicker="The touches" title="It takes eight touches to get a first meeting" lead="RAIN Group's research: it takes an average of eight touchpoints to get an initial meeting with a new prospect.">
-        <Touches n={8} title="Eight touches, one meeting" line="We make the touches, so your team does not have to." end="First meeting" src="RAIN Group, touchpoints" srcHref={RAIN8} />
-      </Chapter>
-      <Chapter n="04" kicker="The call" title="How we get a site walk" lead="Three calls with a facility manager. Pick one to listen to." tint>
+      <Chapter n="03" kicker="The call" title="How we get a site walk" lead="Three calls with a facility manager. Pick one to listen to.">
         <Conversation head="Calls with a facility manager" sub={SUB} caller={caller} buyer={{ name: "Pieter Mol", role: "Facility manager, Rijnpark Offices", initials: "PM" }} foot={FOOT} scenarios={sc} />
       </Chapter>
-      <Tail n1="05" photo="32588555" alt="Technician servicing an air conditioning unit" />
+      <Tail n1="04" photo="32588555" alt="Technician servicing an air conditioning unit" />
     </>
   );
 }
@@ -226,7 +223,7 @@ export function DeepIndustrial() {
         ]} photo={{ id: "32845694", alt: "Engineer holding a tablet inside an industrial hall", caption: "Source: Gartner, six to 10 decision makers in a typical B2B buying group." }} />
       </Chapter>
       <Chapter n="02" kicker="The chain" title="Three yeses in one plant" lead="The chain builds as you scroll. Each step is the person the first contact brings in." tint>
-        <BuildGroup variant="chain" title="Who has to agree" line="Each of these roles is asked for by name on the first call." src="Gartner, Win more B2B sales deals" srcHref={GARTNER} people={[
+        <BuildGroup variant="chain" title="How a typical buying group looks for this kind of purchase" line="This is our reading of the three roles that usually carry the sale. Gartner supports only the group size, six to 10 people." src="Gartner, group size only" srcHref={GARTNER} people={[
           { role: "Operations", text: "Sees the downtime, the scrap and the waiting. The problem starts here.", tag: "We call this person first" },
           { role: "IT", text: "Decides if the software can reach the plant systems and who looks after it.", tag: "Brought in by operations" },
           { role: "Finance", text: "Decides whether the case is worth the budget.", tag: "Joins when there is a number" },

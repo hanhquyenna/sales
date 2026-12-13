@@ -1415,3 +1415,41 @@ main header.band-gradient.band-gradient.band-gradient.band-gradient{border-radiu
 @media (prefers-reduced-motion:reduce){.bb-draw-path,.bb-draw-dot,.bb-grow-fill,.bb-build-node,.bb-touch-dot,.bb-touch-end{transition:none}}
 
 .bb-touch-row{margin-top:8px}
+
+.bb-scale-body{display:grid;gap:12px}
+.bb-scale-ticks{position:relative;height:20px;margin-top:8px}
+.bb-scale-ticks span{position:absolute;top:0;transform:translateX(-50%)}
+.bb-scale-ticks span:first-child{transform:none}
+.bb-scale-ticks span:last-child{transform:translateX(-100%)}
+.bb-scale-rows{position:relative;display:grid;gap:20px;padding-top:28px;background:repeating-linear-gradient(90deg,var(--bb-line) 0 1px,transparent 1px 20%);background-size:100% 100%;background-repeat:no-repeat}
+.bb-scale-ref{position:absolute;top:0;bottom:0;width:0;border-left:2px dashed var(--bb-text);z-index:1}
+.bb-scale-reflabel{position:absolute;top:0;left:8px;white-space:nowrap}
+.bb-scale-row{display:grid;gap:8px}
+.bb-scale-top{display:flex;justify-content:space-between;align-items:baseline;gap:16px}
+.bb-scale-track{position:relative;display:block;height:28px;border-radius:999px;background:var(--bb-cream)}
+.bb-scale-dot{position:absolute;top:50%;left:0;width:20px;height:20px;margin:-10px 0 0 -10px;border-radius:999px;background:var(--bb-text);transition:left 1.1s var(--bb-ease)}
+.bb-scale.is-on .bb-scale-dot{left:var(--x)}
+.bb-scale-dot.is-mark{background:var(--bb-green);width:28px;height:28px;margin:-14px 0 0 -14px}
+.bb-scale-gap{position:absolute;top:50%;height:4px;margin-top:-2px;border-radius:2px;background:var(--bb-green);opacity:0;transition:opacity .5s var(--bb-ease) 1.6s}
+.bb-scale.is-on .bb-scale-gap{opacity:.45}
+.bb-scale-say{padding-top:8px;opacity:0;transition:opacity .5s var(--bb-ease) 1.8s}
+.bb-scale.is-on .bb-scale-say{opacity:1}
+@media (prefers-reduced-motion:reduce){.bb-scale-dot,.bb-scale-gap,.bb-scale-say{transition:none}}
+
+
+/* chain variant: a line draws across and the steps sit on it */
+.bb-build.is-chain .bb-build-list{position:relative}
+.bb-build.is-chain .bb-build-list::before{content:"";position:absolute;left:23px;top:24px;bottom:24px;width:2px;background:var(--bb-text);transform:scaleY(0);transform-origin:top;transition:transform 1.6s var(--bb-ease)}
+.bb-build.is-chain.is-on .bb-build-list::before{transform:scaleY(1)}
+.bb-build.is-chain .bb-build-node{background:transparent;border:0;padding:0;position:relative;z-index:1}
+.bb-build.is-chain .bb-build-node::after{content:none!important}
+.bb-build.is-chain .bb-cv-av{width:48px;height:48px;background:#fff;box-shadow:inset 0 0 0 2px var(--bb-text)}
+.bb-build.is-chain .bb-cv-av.is-caller{background:var(--bb-green);box-shadow:none}
+@media (min-width:1024px){
+ .bb-build.is-chain .bb-build-list{grid-template-columns:repeat(3,minmax(0,1fr));gap:48px}
+ .bb-build.is-chain .bb-build-list::before{left:0;right:0;top:23px;bottom:auto;width:auto;height:2px;transform:scaleX(0);transform-origin:left}
+ .bb-build.is-chain.is-on .bb-build-list::before{transform:scaleX(1)}
+ .bb-build.is-chain .bb-build-node{grid-template-columns:1fr;gap:24px}
+}
+@media (prefers-reduced-motion:reduce){.bb-build.is-chain .bb-build-list::before{transition:none}}
+
