@@ -1168,3 +1168,17 @@ main header.band-gradient.band-gradient.band-gradient.band-gradient{border-radiu
 
 @media(max-width:1023px){.bb-tile{padding-top:44px}}
 @media(min-width:900px){.bb-uc-split-rev>.bb-uc-rows{order:-1}}
+
+/* roles + photos */
+.bb-photo{margin:0;width:100%;aspect-ratio:3/2;border-radius:16px;overflow:hidden;border:1px solid var(--bb-line);background:var(--bb-cream)}
+.bb-photo img{display:block;width:100%;height:100%;object-fit:cover}
+.bb-uc-roles{display:grid;gap:64px;margin-top:40px}
+@media(max-width:767px){.bb-uc-roles{gap:48px;margin-top:32px}}
+.bb-uc-role{display:grid;gap:24px;align-items:start}
+@media(min-width:900px){.bb-uc-role{grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:56px}.bb-uc-role-rev>.bb-photo{order:2}}
+.bb-uc-rolebody{display:grid;gap:12px}
+.bb-uc-dl{margin:12px 0 0;display:grid}
+.bb-uc-dlrow{display:grid;gap:6px;padding:16px 0;border-top:1px solid var(--bb-line)}
+@media(min-width:640px){.bb-uc-dlrow{grid-template-columns:160px minmax(0,1fr);gap:24px}}
+.bb-uc-dl dd{margin:0}
+.bb-uc-buyer{margin:0 0 24px;max-width:520px}

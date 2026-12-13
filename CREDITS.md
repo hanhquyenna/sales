@@ -44,3 +44,36 @@ Photographer names were read on the Pexels photo page or search result listing t
 | File (sales/public/) | Pexels page | Videographer | License | Content |
 |---|---|---|---|---|
 | video/contact-call.mp4, video/contact-call.webm, art/contact/call-poster.webp (10 seconds, muted, 1280x720, compressed from the original) | https://www.pexels.com/video/call-center-female-agent-working-in-the-office-7682638/ | Mikhail Nilov | Pexels License (free for commercial use) | A woman with a headset on a call at her desk, colleagues behind her |
+
+## Role photos for the use case pages (13 Dec 2026)
+
+All from Pexels under the Pexels License (free for commercial use, no attribution required): https://www.pexels.com/license/
+Downloaded from images.pexels.com (w=2000), cropped to 3:2 and resized to 600, 1200 and 1920 wide WebP with PIL. They are stock models in business settings, never described as customers. Photographer names were read from the Pexels photo page; none are inferred.
+
+| File (public/art/) | Pexels page | Photographer | Pexels title |
+|---|---|---|---|
+| roles/10376033-{600,1200,1920}.webp | https://www.pexels.com/photo/10376033/ | RDNE Stock project | Man sitting at desk in office, talking on phone |
+| roles/3760263-{600,1200,1920}.webp | https://www.pexels.com/photo/3760263/ | Andrea Piacquadio | Smiling formal male with laptop chatting via phone |
+| roles/8133865-{600,1200,1920}.webp | https://www.pexels.com/photo/8133865/ | Alena Darmel | Man in Black Suit Discussing with his Colleagues using Laptop |
+| roles/7651734-{600,1200,1920}.webp | https://www.pexels.com/photo/7651734/ | Kindel Media | Business People Working Together In Front of Their Laptops |
+| roles/7644158-{600,1200,1920}.webp | https://www.pexels.com/photo/7644158/ | not read on the Pexels page | Business People in a Meeting Via Video Call |
+| roles/7888673-{600,1200,1920}.webp | https://www.pexels.com/photo/7888673/ | RDNE Stock project | A Man and a Woman Using a Laptop |
+| roles/8374251-{600,1200,1920}.webp | https://www.pexels.com/photo/8374251/ | ANTONI SHKRABA production | Man Sitting at Desk Working on Laptop |
+| roles/7642130-{600,1200,1920}.webp | https://www.pexels.com/photo/7642130/ | Alena Darmel | A Man and a Woman Sitting at the Table with a Consultant |
+| roles/10041247-{600,1200,1920}.webp | https://www.pexels.com/photo/10041247/ | Los Muertos Crew | Business Meeting at Conference Table |
+| roles/7971724-{600,1200,1920}.webp | https://www.pexels.com/photo/7971724/ | Antoni Shkraba | A Woman in Black Blazer Having a Phone Call while Using a Laptop |
+| roles/36729965-{600,1200,1920}.webp | https://www.pexels.com/photo/36729965/ | Vitaly Gariev | Young Couple Meeting with Business Consultant |
+| roles/8428095-{600,1200,1920}.webp | https://www.pexels.com/photo/8428095/ | Kampus Production | Businessman in a Suit Holding a Tablet |
+| roles/8117474-{600,1200,1920}.webp | https://www.pexels.com/photo/8117474/ | Ivan S | Colleagues Planning and Working Together in an Office |
+| roles/6592405-{600,1200,1920}.webp | https://www.pexels.com/photo/6592405/ | Mikhail Nilov | Coworkers Working Together at the Office |
+| roles/6016370-{600,1200,1920}.webp | https://www.pexels.com/photo/6016370/ | Arina Krasnikova | Two Women Talking at an Office Desk |
+| roles/5325045-{600,1200,1920}.webp | https://www.pexels.com/photo/5325045/ | Anna Shvets | Focused colleagues working together on laptop in light workspace |
+| roles/8062282-{600,1200,1920}.webp | https://www.pexels.com/photo/8062282/ | Nataliya Vaitkevich | Businesspeople Using Laptops on a Table |
+| roles/5256817-{600,1200,1920}.webp | https://www.pexels.com/photo/5256817/ | Thirdman | Group of People in a Meeting Looking at a Laptop Screen |
+| roles/7651811-{600,1200,1920}.webp | https://www.pexels.com/photo/7651811/ | Kindel Media | People Working Together at the Table |
+| roles/32845694-{600,1200,1920}.webp | https://www.pexels.com/photo/32845694/ | Sergey Sergeev | Engineer in Industrial Factory Using Tablet |
+| roles/5439438-{600,1200,1920}.webp | https://www.pexels.com/photo/5439438/ | Tima Miroshnichenko | Recruiter Interviewing a Candidate |
+| roles/3756681-{600,1200,1920}.webp | https://www.pexels.com/photo/3756681/ | Andrea Piacquadio | Concentrated female entrepreneur typing on laptop in workplace |
+| roles/5685959-{600,1200,1920}.webp | https://www.pexels.com/photo/5685959/ | Tima Miroshnichenko | A Woman Talking on a Phone in the office |
+| roles/5668863-{600,1200,1920}.webp | https://www.pexels.com/photo/5668863/ | Sora Shimazaki | Professional Man Interviewing an Applicant |
+| roles/7821671-{600,1200,1920}.webp | https://www.pexels.com/photo/7821671/ | RDNE Stock project | An Agent Showing Documents To His Client |

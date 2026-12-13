@@ -1,19 +1,28 @@
 import type { ReactNode } from "react";
 import type { UseCase } from "./useCaseData";
+import { ROLE_DATA } from "./roleData";
+import type { Photo } from "./roleData";
 
 /* Use-case page body. Uses only shared UI tokens (app/site-v2.css): bb-wrap, bb-section, bb-card, bb-pad,
    bb-title, bb-lead, bb-body, bb-small, bb-strong, bb-label, bb-eyebrow, bb-icon-tile, bb-check, bb-chevron, v2-btn.
    Section layouts differ on purpose: split with visual, list card, script card, step cards, plan card, FAQ. */
+
+const Pic = ({ p, eager }: { p: Photo; eager?: boolean }) => (
+  <figure className="bb-photo">
+    <img src={"/art/roles/" + p.id + "-1200.webp"} srcSet={"/art/roles/" + p.id + "-600.webp 600w, /art/roles/" + p.id + "-1200.webp 1200w"} sizes="(min-width: 900px) 520px, 100vw" alt={p.alt} width={1200} height={800} loading={eager ? "eager" : "lazy"} decoding="async" />
+  </figure>
+);
 
 const Check = () => (
   <svg aria-hidden="true" className="bb-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
 );
 
 export default function UseCasePage({ d, extra }: { d: UseCase; extra?: ReactNode }) {
+  const R = ROLE_DATA[d.slug];
   return (
     <main id="main" className="v2">
       <div className="bb-hero-media" data-hero-media="1">
-        <img alt="" src={"/art/people/" + d.slug + "-960.webp"} srcSet={"/art/people/" + d.slug + "-960.webp 960w"} sizes="100vw" loading="eager" fetchPriority="high" decoding="async" width={960} height={1200} style={{ objectPosition: d.heroPos || "50% 28%" }} />
+        <img alt={R.hero.alt} src={"/art/roles/" + R.hero.id + "-1920.webp"} srcSet={"/art/roles/" + R.hero.id + "-1200.webp 1200w, /art/roles/" + R.hero.id + "-1920.webp 1920w"} sizes="100vw" loading="eager" fetchPriority="high" decoding="async" width={1920} height={1280} style={{ objectPosition: R.heroPos || "50% 40%" }} />
       </div>
       <section className="v2-sec uc-hero bb-after-media">
         <div className="v2-wrap uc-hero-g bb-hero-solo">
@@ -49,6 +58,30 @@ export default function UseCasePage({ d, extra }: { d: UseCase; extra?: ReactNod
         </div>
       </section>
 
+      {/* 2. Roles: one block per role, photo and rows alternate sides */}
+      <section className="bb-section">
+        <div className="bb-wrap">
+          <h2 className="v2-h2">{R.rolesTitle}</h2>
+          <p className="bb-lead bb-uc-line">{R.rolesLine}</p>
+          <div className="bb-uc-roles">
+            {R.roles.map((r, i) => (
+              <article key={r.name} className={"bb-uc-role" + (i % 2 ? " bb-uc-role-rev" : "")}>
+                <Pic p={r.photo} />
+                <div className="bb-uc-rolebody">
+                  <h3 className="bb-title">{r.name}</h3>
+                  <p className="bb-lead">{r.pain}</p>
+                  <dl className="bb-uc-dl">
+                    {([["You hand us", r.hand], ["We do", r.we], ["In your calendar", r.calendar], ["You do next", r.next], ["It worked when", r.worked], ["Plan that fits", r.plan]] as [string, string][]).map(([k, v]) => (
+                      <div key={k} className="bb-uc-dlrow"><dt className="bb-label">{k}</dt><dd className="bb-body">{v}</dd></div>
+                    ))}
+                  </dl>
+                </div>
+              </article>
+            ))}
+          </div>
+        </div>
+      </section>
+
       {/* 2. Who we call: one list card with labelled rows */}
       <section className="bb-section">
         <div className="bb-wrap">
@@ -56,6 +89,7 @@ export default function UseCasePage({ d, extra }: { d: UseCase; extra?: ReactNod
                         <div>
               <h2 className="v2-h2">{d.who.title}</h2>
               <p className="bb-lead bb-uc-line">{d.who.line}</p>
+              {R.buyer && <div className="bb-uc-buyer"><Pic p={R.buyer} /></div>}
               <a className="v2-btn ghost" href="/about#contact">Tell us who you want to meet <span className="ar" aria-hidden="true">→</span></a>
             </div>
             <div className="bb-card bb-uc-rows">
@@ -106,28 +140,6 @@ export default function UseCasePage({ d, extra }: { d: UseCase; extra?: ReactNod
               </li>
             ))}
           </ol>
-        </div>
-      </section>
-
-      {/* 5. Who does what */}
-      <section className="bb-section">
-        <div className="bb-wrap">
-          <h2 className="v2-h2">Who does what</h2>
-          <p className="bb-lead bb-uc-line">You keep control. We do the calling.</p>
-          <div className="bb-uc-two">
-            <div className="bb-card bb-pad">
-              <h3 className="bb-title">You</h3>
-              <ul className="bb-uc-list">
-                {["Bring your lead list and who you want to meet", "Approve the rules, the call script and your list", "Hold the meetings"].map((t) => (<li key={t}><Check /><span className="bb-body">{t}</span></li>))}
-              </ul>
-            </div>
-            <div className="bb-card bb-pad">
-              <h3 className="bb-title">BeeBlast</h3>
-              <ul className="bb-uc-list">
-                {["Calls the companies on your list", "Books meetings into your calendar", "Checks every meeting against your rules and reports back"].map((t) => (<li key={t}><Check /><span className="bb-body">{t}</span></li>))}
-              </ul>
-            </div>
-          </div>
         </div>
       </section>
 
