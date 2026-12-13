@@ -58,7 +58,7 @@ export function GrowBars({ title, line, rows, unit, src, srcHref, max }: { title
       <div className="bb-grow">
         {rows.map((r, i) => (
           <div key={r.label} className="bb-grow-row">
-            <span className="bb-grow-top"><span className={r.mark ? "bb-strong" : "bb-body"}>{r.label}</span><span className="bb-strong bb-grow-v">{r.value.toString().replace(".", ",")}{unit}</span></span>
+            <span className="bb-grow-top"><span className={r.mark ? "bb-strong" : "bb-body"}>{r.label}</span><span className="bb-strong bb-grow-v">{r.value}{unit}</span></span>
             <span className="bb-hc-track"><span className={"bb-grow-fill" + (r.mark ? " is-mark" : "") + (on ? " is-on" : "")} style={{ ["--w" as string]: (r.value / max) * 100 + "%", transitionDelay: i * 0.15 + "s" }} /></span>
           </div>
         ))}
