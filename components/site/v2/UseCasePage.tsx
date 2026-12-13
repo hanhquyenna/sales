@@ -53,6 +53,11 @@ export default function UseCasePage({ d, extra }: { d: UseCase; extra?: ReactNod
       <section className="bb-section">
         <div className="bb-wrap">
           <div className="bb-uc-split bb-uc-split-rev">
+                        <div>
+              <h2 className="v2-h2">{d.who.title}</h2>
+              <p className="bb-lead bb-uc-line">{d.who.line}</p>
+              <a className="v2-btn ghost" href="/about#contact">Tell us who you want to meet <span className="ar" aria-hidden="true">→</span></a>
+            </div>
             <div className="bb-card bb-uc-rows">
               {d.who.rows.map((r) => (
                 <div key={r.k} className="bb-uc-row">
@@ -60,11 +65,6 @@ export default function UseCasePage({ d, extra }: { d: UseCase; extra?: ReactNod
                   <span className="bb-strong">{r.v}</span>
                 </div>
               ))}
-            </div>
-            <div>
-              <h2 className="v2-h2">{d.who.title}</h2>
-              <p className="bb-lead bb-uc-line">{d.who.line}</p>
-              <a className="v2-btn ghost" href="/about#contact">Tell us who you want to meet <span className="ar" aria-hidden="true">→</span></a>
             </div>
           </div>
         </div>
