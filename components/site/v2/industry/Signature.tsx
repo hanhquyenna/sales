@@ -25,13 +25,29 @@ const SrcLink = ({ label, href }: { label: string; href: string }) => (
 /* Line chart that draws itself. */
 export function DrawLine({ title, line, unit, points, src, srcHref, note }: { title: string; line: string; unit: string; points: { label: string; value: number }[]; src: string; srcHref: string; note: string }) {
   const [ref, on] = useReveal<HTMLDivElement>();
-  const W = 800, H = 280, P = 24;
   const vals = points.map((p) => p.value);
   const lo = Math.floor(Math.min(...vals) / 10) * 10 - 10, hi = Math.ceil(Math.max(...vals) / 10) * 10 + 10;
-  const x = (i: number) => P + (i * (W - 2 * P)) / (points.length - 1);
-  const y = (v: number) => H - P - ((v - lo) / (hi - lo)) * (H - 2 * P);
-  const d = points.map((p, i) => (i ? "L" : "M") + x(i).toFixed(1) + " " + y(p.value).toFixed(1)).join(" ");
   const first = points[0], last = points[points.length - 1];
+  const plot = (W: number, H: number, xs: number[], cls: string) => {
+    const P = 16;
+    const x = (i: number) => P + (i * (W - 2 * P)) / (points.length - 1);
+    const y = (v: number) => P + ((hi - v) / (hi - lo)) * (H - 2 * P);
+    const d = points.map((p, i) => (i ? "L" : "M") + x(i).toFixed(1) + " " + y(p.value).toFixed(1)).join(" ");
+    const grid = [hi, (hi + lo) / 2, lo];
+    return (
+      <div className={"bb-draw-plot " + cls}>
+        <div className="bb-draw-area">
+          <svg className="bb-draw-svg" viewBox={"0 0 " + W + " " + H} aria-hidden="true">
+            {grid.map((g) => <line key={g} x1={0} x2={W} y1={y(g)} y2={y(g)} className="bb-draw-grid" />)}
+            <path d={d} pathLength={1} className={"bb-draw-path" + (on ? " is-on" : "")} fill="none" />
+            {points.map((p, i) => <circle key={p.label} cx={x(i)} cy={y(p.value)} r={i === points.length - 1 ? 7 : 5} className={"bb-draw-dot" + (on ? " is-on" : "")} style={{ transitionDelay: (0.2 + (i / points.length) * 1.6) + "s" }} />)}
+          </svg>
+          {grid.map((g) => <span key={g} className="bb-small bb-draw-y" style={{ top: (y(g) / H) * 100 + "%" }}>{g}</span>)}
+        </div>
+        <div className="bb-draw-x">{xs.map((i) => <span key={i} className="bb-small" style={{ left: (x(i) / W) * 100 + "%" }}>{points[i].label}</span>)}</div>
+      </div>
+    );
+  };
   return (
     <figure className="bb-card bb-draw bb-pad" ref={ref}>
       <figcaption className="bb-draw-head"><span className="bb-title">{title}</span><span className="bb-body">{line}</span></figcaption>
@@ -39,11 +55,10 @@ export function DrawLine({ title, line, unit, points, src, srcHref, note }: { ti
         <span className="bb-draw-num"><span className="bb-price">{first.value}</span><span className="bb-small">{first.label}</span></span>
         <span className="bb-draw-num is-end"><span className="bb-price">{last.value}</span><span className="bb-small">{last.label}</span></span>
       </div>
-      <svg className="bb-draw-svg" viewBox={"0 0 " + W + " " + H} role="img" aria-label={title + ", " + first.label + " " + first.value + " to " + last.label + " " + last.value + " " + unit}>
-        {[0, 1, 2].map((k) => <line key={k} x1={P} x2={W - P} y1={P + k * ((H - 2 * P) / 2)} y2={P + k * ((H - 2 * P) / 2)} className="bb-draw-grid" />)}
-        <path d={d} pathLength={1} className={"bb-draw-path" + (on ? " is-on" : "")} fill="none" />
-        {points.map((p, i) => <circle key={p.label} cx={x(i)} cy={y(p.value)} r={i === points.length - 1 ? 7 : 4} className={"bb-draw-dot" + (on ? " is-on" : "")} style={{ transitionDelay: (0.2 + (i / points.length) * 1.6) + "s" }} />)}
-      </svg>
+      <div role="img" aria-label={title + ", " + first.label + " " + first.value + " to " + last.label + " " + last.value + " " + unit}>
+        {plot(800, 300, [0, 4, 8, points.length - 1], "is-wide")}
+        {plot(360, 300, [0, Math.round((points.length - 1) / 2), points.length - 1], "is-narrow")}
+      </div>
       <div className="bb-draw-foot"><span className="bb-small">{note}</span><SrcLink label={src} href={srcHref} /></div>
     </figure>
   );

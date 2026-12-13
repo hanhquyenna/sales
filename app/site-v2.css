@@ -1453,3 +1453,23 @@ main header.band-gradient.band-gradient.band-gradient.band-gradient{border-radiu
 }
 @media (prefers-reduced-motion:reduce){.bb-build.is-chain .bb-build-list::before{transition:none}}
 
+/* line chart axes, phone layout */
+.bb-draw-plot{display:grid;gap:8px}
+.bb-draw-area{position:relative}
+.bb-draw-y{position:absolute;left:0;transform:translateY(-120%);color:var(--bb-text)}
+.bb-draw-x{position:relative;height:22px}
+.bb-draw-x span{position:absolute;top:0;transform:translateX(-50%);white-space:nowrap}
+.bb-draw-x span:first-child{transform:none}
+.bb-draw-x span:last-child{transform:translateX(-100%)}
+.bb-draw-plot.is-narrow{display:none}
+@media (max-width:639px){.bb-draw-plot.is-wide{display:none}.bb-draw-plot.is-narrow{display:grid}}
+/* conversation tabs on phone and tablet: one scrollable row */
+@media (max-width:1023px){
+ .bb-cv-tabs{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin:0 -20px;padding:2px 20px;scroll-snap-type:x proximity;scroll-padding:0 20px}
+ .bb-cv-tabs::-webkit-scrollbar{display:none}
+ .bb-cv-tab{flex:none;white-space:nowrap;height:44px;scroll-snap-align:start}
+ .bb-cv-tab:last-child:nth-child(odd){grid-column:auto}
+}
+.bb-draw-area{padding-left:44px}
+.bb-draw-y{left:0;width:36px;transform:translateY(-50%);text-align:right}
+.bb-draw-x{margin-left:44px}
