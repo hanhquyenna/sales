@@ -77,3 +77,23 @@ Downloaded from images.pexels.com (w=2000), cropped to 3:2 and resized to 600, 1
 | roles/5685959-{600,1200,1920}.webp | https://www.pexels.com/photo/5685959/ | Tima Miroshnichenko | A Woman Talking on a Phone in the office |
 | roles/5668863-{600,1200,1920}.webp | https://www.pexels.com/photo/5668863/ | Sora Shimazaki | Professional Man Interviewing an Applicant |
 | roles/7821671-{600,1200,1920}.webp | https://www.pexels.com/photo/7821671/ | RDNE Stock project | An Agent Showing Documents To His Client |
+
+## Industry page photos (13 Dec 2026)
+
+Pexels License (free for commercial use): https://www.pexels.com/license/ . Downloaded from images.pexels.com (w=2000), cropped to 3:2 (600/1200/1920 WebP) or 4:5 (-p480/-p960 WebP). Photographer names read from the Pexels photo page.
+
+| File (public/art/roles/) | Pexels page | Photographer | Pexels title |
+|---|---|---|---|
+| 34516670 | https://www.pexels.com/photo/34516670/ | Caleb Oquendo | Janitorial Staff with Cleaning Equipment Indoors |
+| 38767972 | https://www.pexels.com/photo/38767972/ | Aji Yasa Darmawan | Uniformed Worker Sweeping Office Floor |
+| 32588555 | https://www.pexels.com/photo/32588555/ | Bulat843 🌙 | Technician Performing Air Conditioning Maintenance |
+| 1181354 | https://www.pexels.com/photo/1181354/ | Christina Morillo | Software Engineer Standing Beside Server Racks |
+| 1181335 | https://www.pexels.com/photo/1181335/ | Christina Morillo | Software Engineer Looking at an Ipad |
+| 6804068 | https://www.pexels.com/photo/6804068/ | cottonbro studio | Men Sitting at the Desks in an Office and Using Computers |
+| 32845692 | https://www.pexels.com/photo/32845692/ | Sergey Sergeev | Industrial Worker Using Tablet in Factory |
+| 36692505 | https://www.pexels.com/photo/36692505/ | Hoang NC | Engineer supervises robotic machinery in factory |
+| 3856116 | https://www.pexels.com/photo/3856116/ | Andrea Piacquadio | Positive adult male worker using tablet in workshop |
+
+## Tool logos (public/art/tools/)
+
+Monochrome SVG marks from the Simple Icons project (CC0 package, https://simpleicons.org), downloaded 13 Dec 2026. The marks are trademarks of their owners and are shown only to name tools a sales team may already use. BeeBlast does not claim an integration or partnership with any of them.

@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import type { UseCase } from "./useCaseData";
 import { ROLE_DATA } from "./roleData";
+import IndustryBody from "./industry/IndustryBody";
 import type { Photo } from "./roleData";
 
 /* Use-case page body. Uses only shared UI tokens (app/site-v2.css): bb-wrap, bb-section, bb-card, bb-pad,
@@ -38,116 +39,7 @@ export default function UseCasePage({ d, extra }: { d: UseCase; extra?: ReactNod
         </div>
       </section>
 
-      {/* 1. Problem: text left, clay visual right */}
-      <section className="bb-section">
-        <div className="bb-wrap">
-          <div className="bb-uc-split">
-            <div>
-              <h2 className="v2-h2">{d.problem.title}</h2>
-              <p className="bb-lead bb-uc-line">{d.problem.line}</p>
-              <ul className="bb-uc-list">
-                {d.problem.points.map((p) => (
-                  <li key={p}><Check /><span className="bb-body">{p}</span></li>
-                ))}
-              </ul>
-            </div>
-            <div className="bb-card bb-uc-visual" aria-hidden="true">
-              <img src={"/art/" + d.problem.icon + ".webp"} alt="" width={1273} height={1273} loading="lazy" decoding="async" />
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* 2. Roles: one block per role, photo and rows alternate sides */}
-      <section className="bb-section">
-        <div className="bb-wrap">
-          <h2 className="v2-h2">{R.rolesTitle}</h2>
-          <p className="bb-lead bb-uc-line">{R.rolesLine}</p>
-          <div className="bb-uc-roles">
-            {R.roles.map((r, i) => (
-              <article key={r.name} className={"bb-uc-role" + (i % 2 ? " bb-uc-role-rev" : "")}>
-                <Pic p={r.photo} />
-                <div className="bb-uc-rolebody">
-                  <h3 className="bb-title">{r.name}</h3>
-                  <p className="bb-lead">{r.pain}</p>
-                  <dl className="bb-uc-dl">
-                    {([["You hand us", r.hand], ["We do", r.we], ["In your calendar", r.calendar], ["You do next", r.next], ["It worked when", r.worked], ["Plan that fits", r.plan]] as [string, string][]).map(([k, v]) => (
-                      <div key={k} className="bb-uc-dlrow"><dt className="bb-label">{k}</dt><dd className="bb-body">{v}</dd></div>
-                    ))}
-                  </dl>
-                </div>
-              </article>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* 2. Who we call: one list card with labelled rows */}
-      <section className="bb-section">
-        <div className="bb-wrap">
-          <div className="bb-uc-split bb-uc-split-rev">
-                        <div>
-              <h2 className="v2-h2">{d.who.title}</h2>
-              <p className="bb-lead bb-uc-line">{d.who.line}</p>
-              {R.buyer && <div className="bb-uc-buyer"><Pic p={R.buyer} /></div>}
-              <a className="v2-btn ghost" href="/about#contact">Tell us who you want to meet <span className="ar" aria-hidden="true">→</span></a>
-            </div>
-            <div className="bb-card bb-uc-rows">
-              {d.who.rows.map((r) => (
-                <div key={r.k} className="bb-uc-row">
-                  <span className="bb-label">{r.k}</span>
-                  <span className="bb-strong">{r.v}</span>
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* 3. The call: heading, then a phone-style script card */}
-      <section className="bb-section">
-        <div className="bb-wrap">
-          <div className="bb-card bb-uc-call">
-            <div>
-              <h2 className="v2-h2">{d.call.title}</h2>
-              <p className="bb-lead bb-uc-line">{d.call.line}</p>
-              <p className="bb-uc-note bb-strong"><Check /><span>{d.call.note}</span></p>
-            </div>
-            <div className="bb-uc-script">
-              {d.call.opener.map((o, i) => (
-                <div key={i} className="bb-uc-bubble">
-                  <span className="bb-label">{o.from}, to {o.to}</span>
-                  <p className="bb-body">{o.text}</p>
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* 4. Meeting: three step cards */}
-      <section className="bb-section">
-        <div className="bb-wrap">
-          <h2 className="v2-h2">{d.meeting.title}</h2>
-          <p className="bb-lead bb-uc-line">{d.meeting.line}</p>
-          <ol className="bb-uc-steps">
-            {d.meeting.steps.map((s, i) => (
-              <li key={s.t} className="bb-card bb-uc-step">
-                <span className="bb-uc-num">{i + 1}</span>
-                <span className="bb-uc-stepimg" aria-hidden="true"><img src={"/art/" + s.icon + ".webp"} alt="" width={1273} height={1273} loading="lazy" decoding="async" /></span>
-                <h3 className="bb-title">{s.t}</h3>
-                <p className="bb-body">{s.d}</p>
-              </li>
-            ))}
-          </ol>
-        </div>
-      </section>
-
-      {extra && (
-        <section className="bb-section">
-          <div className="bb-wrap">{extra}</div>
-        </section>
-      )}
+      <IndustryBody slug={d.slug} extra={extra} />
 
       {/* 6. Plan */}
       <section className="bb-section">
