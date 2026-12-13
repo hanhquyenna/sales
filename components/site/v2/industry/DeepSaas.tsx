@@ -1,4 +1,5 @@
-import { Chapter, Essay, HourCost, Script, Brief, Rules, Steps } from "./Deep";
+import { Chapter, Essay, HourCost, Brief, Rules, Steps } from "./Deep";
+import Conversation from "./Conversation";
 
 /* SaaS sales teams. One argument: the hour your seller spends cold calling costs about the same as ours,
    but only your seller can run the meeting and close. Hand off the first yes and keep their hours for that.
@@ -37,37 +38,43 @@ export default function DeepSaas() {
       </Chapter>
 
       <Chapter n="03" kicker="The call" title="What the first call sounds like" lead="You approve the call before we start. This is how a caller opens with a SaaS buyer, and how three common objections are handled.">
-        <Script
+        <Conversation
           head="First call with a head of revenue operations"
           sub="Callers work under the BeeBlast name. You approve every line before the first call."
-          names={{ caller: "Tom, caller", buyer: "Sanne, buyer" }}
-          parts={[
-            { title: "Opening", lines: [
+          caller={{ name: "Tom", role: "BeeBlast caller", initials: "T" }}
+          buyer={{ name: "Sanne de Vries", role: "Head of revenue operations, Lumen Freight", initials: "SV" }}
+          foot="No pressure lines and no false urgency. When the answer is a clear no, the caller thanks the buyer and ends the call."
+          scenarios={[
+            { id: "open", tab: "The opening", title: "The opening call", note: "One line on what the product does, then a question about her work. No company history, no list of features.", turns: [
               { who: "caller", text: "Hi Sanne, this is Tom from BeeBlast, calling for Northwind Software. You look after revenue operations at Lumen Freight, is that right?" },
               { who: "buyer", text: "Yes, that's me." },
               { who: "caller", text: "I'll keep it short. Northwind shows software teams which deals are slipping before the quarter ends. Is your forecast still built in spreadsheets?" },
-              { who: "buyer", text: "Partly, yes." },
-            ], note: "One line on what the product does, then a question about her work. No company history, no list of features." },
-            { title: "Objection: just send me an email", lines: [
+              { who: "buyer", text: "Partly, yes. Every Monday, to be honest." },
+              { who: "caller", text: "Then it may be worth 20 minutes with one of Northwind's specialists. Would Thursday at 10 or 2 suit you?" },
+              { who: "buyer", text: "Thursday at 10 works." },
+            ] },
+            { id: "email", tab: "Send me an email", title: "Objection: just send me an email", note: "A request for an email is often a polite exit. Asking what it should answer turns it into a real question, and that question becomes the reason to meet.", turns: [
               { who: "buyer", text: "Can you just send me an email?" },
               { who: "caller", text: "Happy to. So it is useful and not one more email, what should it answer?" },
               { who: "buyer", text: "Whether it works with Salesforce." },
               { who: "caller", text: "That is best shown on your own setup. Shall I book 20 minutes with one of Northwind's specialists instead? Thursday at 10 or 2?" },
-            ], note: "A request for an email is often a polite exit. Asking what it should answer turns it into a real question, and that question becomes the reason to meet." },
-            { title: "Objection: we already have a tool", lines: [
+              { who: "buyer", text: "Fine, Thursday at 10." },
+            ] },
+            { id: "tool", tab: "We have a tool", title: "Objection: we already have a tool", note: "We never argue with the current tool. We ask why it was chosen, then offer a short comparison with an easy way out.", turns: [
               { who: "buyer", text: "We already have something for that." },
               { who: "caller", text: "Makes sense. What made you pick it?" },
               { who: "buyer", text: "It came with our CRM." },
               { who: "caller", text: "Then 20 minutes will tell you whether it misses anything. If it doesn't, you have lost 20 minutes. Fair?" },
-            ], note: "We never argue with the current tool. We ask why it was chosen, then offer a short comparison with an easy way out." },
-            { title: "Objection: call me next quarter", lines: [
+              { who: "buyer", text: "Fair enough. Send me a time." },
+            ] },
+            { id: "later", tab: "Call me later", title: "Objection: call me next quarter", note: "Later is often a real answer. We ask what changes then and book the meeting for that moment, not a vague call back.", turns: [
               { who: "buyer", text: "Not now. Call me next quarter." },
               { who: "caller", text: "Of course. So I call at the right moment, what happens next quarter?" },
               { who: "buyer", text: "We set budgets in March." },
               { who: "caller", text: "Then a first conversation in February gives you time to compare before budgets close. Shall I put 20 minutes in the first week of February?" },
-            ], note: "Later is often a real answer. We ask what changes then and book the meeting for that moment, not a vague call back." },
+              { who: "buyer", text: "Yes, put it in." },
+            ] },
           ]}
-          foot="No pressure lines and no false urgency. When the answer is a clear no, the caller thanks the buyer and ends the call."
         />
       </Chapter>
 

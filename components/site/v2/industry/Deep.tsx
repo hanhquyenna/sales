@@ -29,29 +29,6 @@ export const Essay = ({ paras, photo }: { paras: string[]; photo?: { id: string;
   </div>
 );
 
-export type Line = { who: "caller" | "buyer"; text: string };
-export type ScriptPart = { title: string; lines: Line[]; note?: string };
-
-export const Script = ({ head, sub, names, parts, foot }: { head: string; sub: string; names: { caller: string; buyer: string }; parts: ScriptPart[]; foot: string }) => (
-  <article className="bb-doc">
-    <header className="bb-doc-head"><span className="bb-title">{head}</span><span className="bb-small">{sub}</span></header>
-    {parts.map((p) => (
-      <div key={p.title} className="bb-scr-part">
-        <p className="bb-label bb-scr-t">{p.title}</p>
-        <div className="bb-scr-grid">
-          <div className="bb-scr-lines">
-            {p.lines.map((l, i) => (
-              <p key={i} className={"bb-scr-line is-" + l.who}><span className="bb-strong bb-scr-who">{names[l.who]}</span><span className="bb-scr-say">{l.text}</span></p>
-            ))}
-          </div>
-          {p.note ? <aside className="bb-scr-note"><span className="bb-label">Why it works</span><span className="bb-body">{p.note}</span></aside> : <span aria-hidden="true" />}
-        </div>
-      </div>
-    ))}
-    <p className="bb-body bb-doc-foot">{foot}</p>
-  </article>
-);
-
 export type BriefRow = { k: string; v: string };
 export const Brief = ({ title, when, people, rows, aside }: { title: string; when: string; people: string[]; rows: BriefRow[]; aside: ReactNode }) => (
   <div className="bb-brief-wrap">
