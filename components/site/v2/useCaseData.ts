@@ -31,8 +31,8 @@ const APPROVE = { q: "Who approves what you say?", a: "You do. You approve the r
 
 export const USE_CASES: UseCase[] = [
   {
-    slug: "saas-sales-teams", eyebrow: "SaaS sales teams", h1: "Reps in meetings, not on cold calls", lead: "We make the first calls. Your team holds the meetings.",
-    metaTitle: "Reps in meetings, not on cold calls | BeeBlast", metaDesc: "BeeBlast calls the companies on your list and books meetings into your sales team calendar. You hold the meetings.",
+    slug: "saas-sales-teams", eyebrow: "SaaS sales teams", h1: "Keep your sellers in meetings, not on cold calls", lead: "What an hour of cold calling costs your team, and what we hand back instead.",
+    metaTitle: "Keep your sellers in meetings, not on cold calls | BeeBlast", metaDesc: "BeeBlast calls the companies on your list and books meetings into your sales team calendar. You hold the meetings.",
     problem: { title: "Your reps should be selling, not dialling", line: "Cold calling eats the hours your closers need.", icon: "icon-booked-meeting", points: ["Good reps burn their week on calls that go nowhere.", "Pipeline stalls when nobody has time to prospect.", "Hiring an SDR is slow and the ramp-up is on you."] },
     who: { title: "Who we call", line: "You choose the buyers. We ask for them by name and title.", rows: [{ k: "Titles", v: "Head of department, IT lead, operations director" }, { k: "Companies", v: "The type and size of company you sell to" }, { k: "Region", v: "The countries and cities you want to cover, such as the Netherlands" }] },
     call: { title: "How the first call starts", line: "Short, direct and about their work, not ours.", opener: [{ from: "BeeBlast caller", to: "Sanne", text: "Hi Sanne, this is Tom calling for Northwind Software. We help finance teams close their books faster. Do you have two minutes?" }, { from: "BeeBlast caller", to: "Sanne", text: "If it sounds relevant, I can book 20 minutes with one of our account executives." }], note: "You approve the script before we call." },

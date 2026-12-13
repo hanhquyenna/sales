@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { Article, Prose, Split, StatTiles, Bars, Ring, Quote, Stack, Gallery } from "./Viz";
 import type { Src } from "./Viz";
 import Calculator from "./Calculator";
+import DeepSaas from "./DeepSaas";
 import { ROLE_DATA } from "../roleData";
 import { USE_CASES } from "../useCaseData";
 
@@ -229,5 +230,6 @@ const BODIES: Record<string, (extra?: ReactNode) => ReactNode> = {
 };
 
 export default function IndustryBody({ slug, extra }: { slug: string; extra?: ReactNode }) {
+  if (slug === "saas-sales-teams") return <DeepSaas />;
   return <>{BODIES[slug](extra)}</>;
 }
