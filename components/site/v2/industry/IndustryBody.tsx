@@ -3,6 +3,7 @@ import { Article, Prose, Split, StatTiles, Bars, Ring, Quote, Stack, Gallery } f
 import type { Src } from "./Viz";
 import Calculator from "./Calculator";
 import DeepSaas from "./DeepSaas";
+import { DeepSecurity, DeepRecruitment, DeepFacility, DeepIndustrial, DeepAdvisory } from "./DeepPages";
 import { ROLE_DATA } from "../roleData";
 import { USE_CASES } from "../useCaseData";
 
@@ -231,5 +232,10 @@ const BODIES: Record<string, (extra?: ReactNode) => ReactNode> = {
 
 export default function IndustryBody({ slug, extra }: { slug: string; extra?: ReactNode }) {
   if (slug === "saas-sales-teams") return <DeepSaas />;
+  if (slug === "security-software-teams") return <DeepSecurity />;
+  if (slug === "recruitment-agency-founders") return <DeepRecruitment extra={extra} />;
+  if (slug === "facility-services-firms") return <DeepFacility />;
+  if (slug === "industrial-software-companies") return <DeepIndustrial />;
+  if (slug === "advisory-firms") return <DeepAdvisory />;
   return <>{BODIES[slug](extra)}</>;
 }

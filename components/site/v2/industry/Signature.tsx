@@ -1,0 +1,109 @@
+"use client";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+
+/* Signature blocks: scroll-built graphics that each carry one sourced insight. Shared tokens only.
+   prefers-reduced-motion: the finished graphic is shown at once. */
+
+function useReveal<T extends HTMLElement>(threshold = 0.35): [React.RefObject<T | null>, boolean] {
+  const ref = useRef<T>(null);
+  const [on, setOn] = useState(true);
+  useEffect(() => {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    setOn(false);
+    const el = ref.current; if (!el) return;
+    const io = new IntersectionObserver((es) => { if (es.some((e) => e.isIntersecting)) { setOn(true); io.disconnect(); } }, { threshold });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [threshold]);
+  return [ref, on];
+}
+
+const SrcLink = ({ label, href }: { label: string; href: string }) => (
+  <a className="bb-src" href={href} target="_blank" rel="noopener noreferrer">{label} <span aria-hidden="true">↗</span></a>
+);
+
+/* Line chart that draws itself. */
+export function DrawLine({ title, line, unit, points, src, srcHref, note }: { title: string; line: string; unit: string; points: { label: string; value: number }[]; src: string; srcHref: string; note: string }) {
+  const [ref, on] = useReveal<HTMLDivElement>();
+  const W = 800, H = 280, P = 24;
+  const vals = points.map((p) => p.value);
+  const lo = Math.floor(Math.min(...vals) / 10) * 10 - 10, hi = Math.ceil(Math.max(...vals) / 10) * 10 + 10;
+  const x = (i: number) => P + (i * (W - 2 * P)) / (points.length - 1);
+  const y = (v: number) => H - P - ((v - lo) / (hi - lo)) * (H - 2 * P);
+  const d = points.map((p, i) => (i ? "L" : "M") + x(i).toFixed(1) + " " + y(p.value).toFixed(1)).join(" ");
+  const first = points[0], last = points[points.length - 1];
+  return (
+    <figure className="bb-card bb-draw bb-pad" ref={ref}>
+      <figcaption className="bb-draw-head"><span className="bb-title">{title}</span><span className="bb-body">{line}</span></figcaption>
+      <div className="bb-draw-nums">
+        <span className="bb-draw-num"><span className="bb-price">{first.value}</span><span className="bb-small">{first.label}</span></span>
+        <span className="bb-draw-num is-end"><span className="bb-price">{last.value}</span><span className="bb-small">{last.label}</span></span>
+      </div>
+      <svg className="bb-draw-svg" viewBox={"0 0 " + W + " " + H} role="img" aria-label={title + ", " + first.label + " " + first.value + " to " + last.label + " " + last.value + " " + unit}>
+        {[0, 1, 2].map((k) => <line key={k} x1={P} x2={W - P} y1={P + k * ((H - 2 * P) / 2)} y2={P + k * ((H - 2 * P) / 2)} className="bb-draw-grid" />)}
+        <path d={d} pathLength={1} className={"bb-draw-path" + (on ? " is-on" : "")} fill="none" />
+        {points.map((p, i) => <circle key={p.label} cx={x(i)} cy={y(p.value)} r={i === points.length - 1 ? 7 : 4} className={"bb-draw-dot" + (on ? " is-on" : "")} style={{ transitionDelay: (0.2 + (i / points.length) * 1.6) + "s" }} />)}
+      </svg>
+      <div className="bb-draw-foot"><span className="bb-small">{note}</span><SrcLink label={src} href={srcHref} /></div>
+    </figure>
+  );
+}
+
+/* Bars that grow when scrolled into view. */
+export function GrowBars({ title, line, rows, unit, src, srcHref, max }: { title: string; line: string; rows: { label: string; value: number; mark?: boolean }[]; unit: string; src: string; srcHref: string; max: number }) {
+  const [ref, on] = useReveal<HTMLDivElement>();
+  return (
+    <figure className="bb-card bb-draw bb-pad" ref={ref}>
+      <figcaption className="bb-draw-head"><span className="bb-title">{title}</span><span className="bb-body">{line}</span></figcaption>
+      <div className="bb-grow">
+        {rows.map((r, i) => (
+          <div key={r.label} className="bb-grow-row">
+            <span className="bb-grow-top"><span className={r.mark ? "bb-strong" : "bb-body"}>{r.label}</span><span className="bb-strong bb-grow-v">{r.value.toString().replace(".", ",")}{unit}</span></span>
+            <span className="bb-hc-track"><span className={"bb-grow-fill" + (r.mark ? " is-mark" : "") + (on ? " is-on" : "")} style={{ ["--w" as string]: (r.value / max) * 100 + "%", transitionDelay: i * 0.15 + "s" }} /></span>
+          </div>
+        ))}
+      </div>
+      <div className="bb-draw-foot"><SrcLink label={src} href={srcHref} /></div>
+    </figure>
+  );
+}
+
+/* People who join a decision, built one by one. variant "group" = grid, "chain" = connected steps. */
+export type Person = { role: string; text: string; tag?: string };
+export function BuildGroup({ title, line, people, variant, src, srcHref, big }: { title: string; line: string; people: Person[]; variant: "group" | "chain"; src?: string; srcHref?: string; big?: { n: string; label: string } }) {
+  const [ref, on] = useReveal<HTMLDivElement>(0.25);
+  return (
+    <div className={"bb-build is-" + variant + (on ? " is-on" : "")} ref={ref}>
+      <div className="bb-build-head">
+        {big ? <span className="bb-build-big"><span className="bb-price">{big.n}</span><span className="bb-small">{big.label}</span></span> : null}
+        <span className="bb-build-ttl"><span className="bb-title">{title}</span><span className="bb-body">{line}</span>{src && srcHref ? <SrcLink label={src} href={srcHref} /> : null}</span>
+      </div>
+      <ol className="bb-build-list">
+        {people.map((p, i) => (
+          <li key={p.role} className="bb-build-node" style={{ transitionDelay: (0.15 + i * 0.35) + "s" }}>
+            <span className={"bb-cv-av" + (i === 0 ? " is-caller" : "")} aria-hidden="true">{i + 1}</span>
+            <span className="bb-build-txt"><span className="bb-title">{p.role}</span><span className="bb-body">{p.text}</span>{p.tag ? <span className="bb-label bb-build-tag">{p.tag}</span> : null}</span>
+          </li>
+        ))}
+      </ol>
+    </div>
+  );
+}
+
+/* Touches that fill one by one until the first meeting. */
+export function Touches({ n, title, line, end, src, srcHref }: { n: number; title: string; line: string; end: string; src: string; srcHref: string }) {
+  const [ref, on] = useReveal<HTMLDivElement>(0.4);
+  return (
+    <figure className={"bb-card bb-touch bb-pad" + (on ? " is-on" : "")} ref={ref}>
+      <figcaption className="bb-draw-head"><span className="bb-title">{title}</span><span className="bb-body">{line}</span></figcaption>
+      <ol className="bb-touch-row">
+        {Array.from({ length: n }, (_, i) => (
+          <li key={i} className="bb-touch-dot" style={{ transitionDelay: 0.2 + i * 0.3 + "s" }}><span className="bb-strong">{i + 1}</span><span className="bb-small">touch</span></li>
+        ))}
+        <li className="bb-touch-end" style={{ transitionDelay: 0.2 + n * 0.3 + "s" }}><span className="bb-strong">{end}</span></li>
+      </ol>
+      <div className="bb-draw-foot"><SrcLink label={src} href={srcHref} /></div>
+    </figure>
+  );
+}
+export const Pull = ({ children }: { children: ReactNode }) => <div className="bb-pull">{children}</div>;

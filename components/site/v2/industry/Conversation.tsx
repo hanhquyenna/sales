@@ -73,7 +73,7 @@ export default function Conversation({ head, sub, caller, buyer, scenarios, foot
 
   return (
     <div className="bb-cv" ref={root}>
-      <div className="bb-cv-tabs" role="tablist" aria-label="Choose a conversation">
+      <div className="bb-cv-tabs" role="tablist" aria-label="Choose a conversation" style={{ ["--n" as string]: scenarios.length }}>
         {scenarios.map((s, i) => (
           <button key={s.id} id={"bb-cv-tab-" + s.id} type="button" role="tab" aria-selected={i === idx} aria-controls="bb-cv-panel" tabIndex={i === idx ? 0 : -1} className="bb-cv-tab" onClick={() => pick(i)} onKeyDown={(e) => onKey(e, i)}>{s.tab}</button>
         ))}
