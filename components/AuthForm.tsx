@@ -81,7 +81,7 @@ export default function AuthForm({
           </a>
           <div className="mt-4 flex items-center gap-3" aria-hidden="true">
             <span className="h-px flex-1 bg-line" />
-            <span className="text-xs text-ink-soft">OR</span>
+            <span className="text-[13px] text-ink">OR</span>
             <span className="h-px flex-1 bg-line" />
           </div>
         </div>
@@ -115,7 +115,7 @@ export default function AuthForm({
         )}
       </p>
       {mode === "signup" && (
-        <p className="mt-4 text-xs leading-relaxed text-ink-soft">
+        <p className="mt-4 text-[13px] leading-relaxed text-ink">
           By creating an account, you agree to our{" "}
           <Link href="/terms" className="underline decoration-line underline-offset-2 transition-colors hover:text-ink">
             Terms of Service
